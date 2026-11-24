@@ -1,0 +1,135 @@
+Mark the types Apple's Combine declares @frozen as @frozen
+
+Apple's Combine.swiftinterface declares Subscribers.Demand, Subscribers.Completion,
+AnySubscriber and AnyPublisher @frozen. Their stored properties are the same as
+OpenCombine's, in the same order. Clients built against the SDK therefore pass them
+by value. A resilient OpenCombine type is passed indirectly instead: Word's call to
+Subscription.request(.unlimited) delivered 0x8000000000000000 where the overlay
+expected a pointer, and crashed in Notification.Subscription.request(_:).
+
+A @frozen struct needs @usableFromInline stored properties, property types and
+witnesses in those types, so patch 0002's removals are restored for them. @inlinable stays off.
+No mangled name changes.
+
+--- a/AnyPublisher.swift
++++ b/AnyPublisher.swift
+@@ -62,11 +62,12 @@
+ ///
+ /// You can use OpenCombine’s `eraseToAnyPublisher()` operator to wrap a publisher with
+ /// `AnyPublisher`.
++@frozen
+ public struct AnyPublisher<Output, Failure: Error>
+   : CustomStringConvertible,
+     CustomPlaygroundDisplayConvertible
+ {
+-    
++    @usableFromInline
+     internal let box: PublisherBoxBase<Output, Failure>
+ 
+     /// Creates a type-erasing publisher to wrap the provided publisher.
+@@ -113,12 +114,13 @@
+ /// A type-erasing base class. Its concrete subclass is generic over the underlying
+ /// publisher.
+ 
++@usableFromInline
+ internal class PublisherBoxBase<Output, Failure: Error>: Publisher {
+ 
+-    
++    @usableFromInline
+     internal init() {}
+ 
+-    
++    @usableFromInline
+     internal func receive<Downstream: Subscriber>(subscriber: Downstream)
+         where Failure == Downstream.Failure, Output == Downstream.Input
+     {
+--- a/AnySubscriber.swift
++++ b/AnySubscriber.swift
+@@ -11,21 +11,22 @@
+ /// expose. You can also use `AnySubscriber` to create a custom subscriber by providing
+ /// closures for the methods defined in `Subscriber`, rather than implementing
+ /// `Subscriber` directly.
++@frozen
+ public struct AnySubscriber<Input, Failure: Error>: Subscriber,
+                                                     CustomStringConvertible,
+                                                     CustomReflectable,
+                                                     CustomPlaygroundDisplayConvertible
+ {
+-    
++    @usableFromInline
+     internal let box: AnySubscriberBase<Input, Failure>
+ 
+-    
++    @usableFromInline
+     internal let descriptionThunk: () -> String
+ 
+-    
++    @usableFromInline
+     internal let customMirrorThunk: () -> Mirror
+ 
+-    
++    @usableFromInline
+     internal let playgroundDescriptionThunk: () -> Any
+ 
+     public let combineIdentifier: CombineIdentifier
+@@ -131,27 +132,28 @@
+ /// A type-erasing base class. Its concrete subclass is generic over the underlying
+ /// subscriber.
+ 
++@usableFromInline
+ internal class AnySubscriberBase<Input, Failure: Error>: Subscriber {
+ 
+     @inline(__always)
+-    
++    @usableFromInline
+     internal init() {}
+ 
+     @inline(__always)
+     
+     deinit {}
+ 
+-    
++    @usableFromInline
+     internal func receive(subscription: Subscription) {
+         abstractMethod()
+     }
+ 
+-    
++    @usableFromInline
+     internal func receive(_ input: Input) -> Subscribers.Demand {
+         abstractMethod()
+     }
+ 
+-    
++    @usableFromInline
+     internal func receive(completion: Subscribers.Completion<Failure>) {
+         abstractMethod()
+     }
+--- a/Subscribers/Subscribers.Completion.swift
++++ b/Subscribers/Subscribers.Completion.swift
+@@ -13,6 +13,7 @@
+ 
+     /// A signal that a publisher doesn’t produce additional elements, either due to
+     /// normal completion or an error.
++    @frozen
+     public enum Completion<Failure: Error> {
+ 
+         /// The publisher finished normally.
+--- a/Subscribers/Subscribers.Demand.swift
++++ b/Subscribers/Subscribers.Demand.swift
+@@ -15,13 +15,14 @@
+ 
+     /// A requested number of items, sent to a publisher from a subscriber through
+     /// the subscription.
++    @frozen
+     public struct Demand: Equatable,
+                           Comparable,
+                           Hashable,
+                           Codable,
+                           CustomStringConvertible
+     {
+-        
++        @usableFromInline
+         internal let rawValue: UInt
+ 
+         @inline(__always)
