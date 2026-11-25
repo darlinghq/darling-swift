@@ -97,14 +97,6 @@ extension CGContext {
       CGContextDrawImage(self, rect, image)
     }
   }
-
-  // CGBitmapContextCreateImage, which Apple's apinotes renames onto CGContext rather than onto a
-  // bitmap-context type: CGBitmapContext is not a separate type in C. Darling's CGBitmapContext.h is
-  // outside a CF_IMPLICIT_BRIDGING region, so the importer hands back an Unmanaged; the C function
-  // follows the Create rule and returns +1, so the reference is taken retained.
-  public func makeImage() -> CGImage? {
-    return CGBitmapContextCreateImage(self)?.takeRetainedValue()
-  }
 }
 
 extension CGColor {
