@@ -60,9 +60,11 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	# CGFloat and the CoreGraphics Swift API. The module re-exports libswiftCoreFoundation, which defines CGFloat
 	# as the SDK's CoreGraphics does, so binaries that look it up through libswiftCoreGraphics still find it.
 	file(GLOB COREGRAPHICS_SOURCES "${OVERLAYS}/CoreGraphics/*.swift")
+	# Its objects autolink libswiftXPC (the CoreGraphics clang module imports XPC): declared, so a parallel clean
+	# build links it after XPC.
 	add_darling_swift_library(CoreGraphics
 		SOURCES ${COREGRAPHICS_SOURCES}
-		MODULES CoreFoundation ObjectiveC Darwin
+		MODULES XPC CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES CoreGraphics)
 	reexport(swiftCoreGraphics swiftCoreFoundation "${CMAKE_CURRENT_BINARY_DIR}/libswiftCoreFoundation.dylib")
