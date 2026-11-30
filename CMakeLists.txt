@@ -135,6 +135,14 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 			-Xcc -I${DARLING_TOP_DIRECTORY}/src/frameworks/CoreServices/include
 		LIBRARIES Foundation)
+
+	# Symbols.framework (macOS 14+): the public API shape that the symbols apps bind imply, as an opaque shim (see
+	# overlays/README.md). Library evolution, which every overlay is built with, is what makes swiftc emit those names.
+	add_darling_swift_library(Symbols
+		FRAMEWORK
+		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
+		FLAGS ${overlay_shims}
+		LINK_FLAGS -Wl,-current_version,190.4.0)
 endif()
 
 # Newer SDKs split parts of the Darwin overlay out of libswiftDarwin.dylib into
