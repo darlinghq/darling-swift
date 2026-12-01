@@ -12,8 +12,7 @@
 // (Copyright (c) 2014 - 2017 Apple Inc. and the Swift project authors, Apache License v2.0 with Runtime Library
 // Exception), calling the C functions directly because Darling's headers have no Swift names for them.
 extension CGContext {
-  // Not in the 5.2 source this block comes from; written like addLine(to:) over CGContextMoveToPoint
-  // (the documented CGContext.move(to:), which begins a new subpath).
+  // Written like addLine(to:) over CGContextMoveToPoint (the public CGContext.move(to:), which begins a new subpath).
   public func move(to point: CGPoint) {
     CGContextMoveToPoint(self, point.x, point.y)
   }

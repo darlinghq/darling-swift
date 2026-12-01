@@ -22,7 +22,7 @@ check(CGContextGetPathCurrentPoint(context) == CGPoint(x: 30, y: 40), "addLine(t
 check(CGContextGetPathBoundingBox(context) == CGRect(x: 10, y: 20, width: 20, height: 20),
       "the path runs from the move(to:) point to the line end")
 
-// A second move(to:) starts a separate subpath, so the box grows without a connecting line.
+// A second move(to:) moves the current point to the new subpath start; the box covers both segments.
 context.move(to: CGPoint(x: 50, y: 5))
 check(CGContextGetPathCurrentPoint(context) == CGPoint(x: 50, y: 5), "a second move(to:) starts a new subpath")
 context.addLine(to: CGPoint(x: 55, y: 6))
