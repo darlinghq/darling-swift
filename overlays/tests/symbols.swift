@@ -43,6 +43,14 @@ check("Mc Automatic conforms", (automatic as Any) is SymbolEffect)
 check("Mc VariableColor conforms", (variable as Any) is SymbolEffect)
 check("SymbolEffectOptions is not a SymbolEffect", !((SymbolEffectOptions.default as Any) is SymbolEffect))
 
+// ContentTransitionSymbolEffect is what SwiftUI's ContentTransition.symbolEffect asks of its argument. It is a marker
+// protocol (as in the Symbols module interface of the macOS SDK), which has no runtime conformance records and cannot
+// be used in a dynamic cast, so the conformances of the automatic and replace effects are checked by the compiler through
+// a generic constraint. Bounce and variable color do not conform: passing one is a compile error.
+func drivesContentTransition<T: ContentTransitionSymbolEffect>(_ effect: T) -> Bool { true }
+check("Automatic is a content transition effect", drivesContentTransition(automatic))
+check("Replace is a content transition effect", drivesContentTransition(replace))
+
 // Existential boxing through the conformance, which is what a Tj call needs.
 let asProtocol: [SymbolEffect] = [bounce, replace, automatic, variable]
 check("existential array", asProtocol.count == 4)
