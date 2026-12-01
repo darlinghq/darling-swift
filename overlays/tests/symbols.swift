@@ -49,6 +49,12 @@ check("Mc Automatic is a content transition effect", (automatic as Any) is Conte
 check("Mc Replace is a content transition effect", (replace as Any) is ContentTransitionSymbolEffect)
 check("Bounce is not a content transition effect", !((bounce as Any) is ContentTransitionSymbolEffect))
 check("VariableColor is not a content transition effect", !((variable as Any) is ContentTransitionSymbolEffect))
+// The protocol refines SymbolEffect: a value known only as a content transition effect is a symbol effect.
+let asTransition: ContentTransitionSymbolEffect = replace
+check("a content transition effect is a SymbolEffect", (asTransition as Any) is SymbolEffect)
+func takesSymbolEffect<E: SymbolEffect>(_ effect: E) -> Bool { true }
+func takesTransition<E: ContentTransitionSymbolEffect>(_ effect: E) -> Bool { takesSymbolEffect(effect) }
+check("a content transition effect is accepted where a SymbolEffect is", takesTransition(automatic))
 
 // Existential boxing through the conformance, which is what a Tj call needs.
 let asProtocol: [SymbolEffect] = [bounce, replace, automatic, variable]

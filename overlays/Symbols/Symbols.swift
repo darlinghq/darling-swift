@@ -24,7 +24,9 @@ extension SymbolEffect {
 }
 
 // The effects that can drive a content transition between two symbols (SwiftUI's ContentTransition.symbolEffect).
-public protocol ContentTransitionSymbolEffect {}
+// It refines SymbolEffect, as the public documentation of the protocol lists it (not read from a binary), so that
+// code that takes a SymbolEffect accepts one.
+public protocol ContentTransitionSymbolEffect: SymbolEffect {}
 
 public struct AutomaticSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect {
 	public init() {}
