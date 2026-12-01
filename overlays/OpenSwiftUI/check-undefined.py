@@ -12,8 +12,14 @@ nm, allow_file, image = sys.argv[1:4]
 roots = sys.argv[4:]
 MAGICS = {0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca}
 
-def names(*args):
-    out = subprocess.run([nm, *args], capture_output=True, text=True).stdout
+def names(*args, strict=True):
+    run = subprocess.run([nm, *args], capture_output=True, text=True)
+    if run.returncode != 0 and not strict:
+        return set()           # a library nm cannot read defines nothing for this check
+    if run.returncode != 0:
+        # An nm that fails would read as "nothing imported": the check must not pass then.
+        sys.exit(f'error: {nm} {" ".join(args)} failed ({run.returncode}): {run.stderr.strip()[:300]}')
+    out = run.stdout
     return {line.split()[-1] for line in out.splitlines() if line.strip()}
 
 objdump = os.path.join(os.path.dirname(nm), 'llvm-objdump')
@@ -31,6 +37,8 @@ for line in open(allow_file):
         allowed.add(line)
 
 imported = names('-u', image)
+if not imported:
+    sys.exit(f'error: {image} imports nothing, which is not true of a framework: is it the right file?')
 defined = set()
 seen = set()
 for root in roots:
@@ -48,13 +56,15 @@ for root in roots:
             if len(head) < 4 or struct.unpack('>I', head)[0] not in MAGICS:
                 continue
             seen.add(real)
-            defined |= names('-gU', '--defined-only', real) | reexports(real)
+            defined |= names('-gU', '--defined-only', real, strict=False) | reexports(real)
 
 missing = sorted(imported - defined)
 unexpected = [n for n in missing if n not in allowed]
 resolved = sorted(n for n in allowed if n in defined or n not in imported)
 for n in resolved:
-    print(f'note: {n} is on the allow list but is defined (or no longer imported); remove it')
+    print(f'error: {n} is on the allow list but is defined (or no longer imported): remove it from undefined-allowlist.txt')
+if resolved:
+    sys.exit(1)
 if unexpected:
     print(f'error: {os.path.basename(image)} imports {len(unexpected)} name(s) that nothing defines:')
     for n in unexpected[:40]:
