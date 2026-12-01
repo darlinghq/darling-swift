@@ -1,9 +1,9 @@
 Subject: Use the public CoreGraphics path API on Darling
 
 ORBPathCallbacks declares CGPathGetNumberOfPoints, CGPathGetNumberOfElements and CGPathApplyWithBlock2 itself, private
-functions that Darling's CoreGraphics does not export, and casts through CGPath *, which is not a complete type behind
-Darling's CGPathRef. This version applies the path with the public CGPathApply, derives the bezier order from the elements,
-and converts between CGPathRef and the storage pointer through void *.
+functions that Darling's CoreGraphics did not export until darling-cocotron#1125, which is merged but not yet in the cocotron
+revision that Darling pins. This version applies the path with the public CGPathApply, derives the bezier order from the
+elements, and converts between CGPathRef and the storage pointer through void *. Drop it once Darling's pin of cocotron has #1125.
 
 ---
 diff --git a/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp b/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp
