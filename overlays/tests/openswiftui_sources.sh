@@ -9,8 +9,13 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 dir=$here/../OpenSwiftUI
-scratch=${1:-$(mktemp -d)}
-mkdir -p "$scratch"
+if [ $# -ge 1 ]; then
+	scratch=$1
+	mkdir -p "$scratch"
+else
+	scratch=$(mktemp -d)
+	trap 'rm -rf "$scratch"' EXIT
+fi
 dest=$scratch/sources
 fail=0
 check() { # check <label> <command...>
@@ -32,7 +37,7 @@ done < "$scratch/pins.txt"
 tree() { ls -d "$dest/$1"-[0-9a-f]*; }
 # Every patch is applied and changes something that the pin does not have; and no patch is missing (the counts are the
 # patches of this directory: adding or removing one means changing the number here).
-for project in OpenSwiftUI:10 OpenAttributeGraph:2 OpenRenderBox:1; do
+for project in OpenSwiftUI:12 OpenAttributeGraph:2 OpenRenderBox:1; do
 	name=${project%%:*}; want=${project##*:}
 	check "$name has $want patches" test "$(ls "$dir/patches/$name"/*.patch | wc -l)" -eq "$want"
 	check "$name: every patch is applied and changes the pin" python3 "$here/openswiftui_patch_check.py" "$dir/patches/$name" "$(tree "$name")"
@@ -63,9 +68,29 @@ if offline cmake -DOPENSWIFTUI_DEST="$scratch/offline" -P "$dir/fetch-sources.cm
 else
 	echo "ok: a fetch without network access fails"
 fi
-check "the failed fetch left no source directory" test -z "$(ls -d "$scratch"/offline/*-[0-9a-f]*-[0-9a-f]* 2>/dev/null | grep -v '\.partial$' || true)"
-check "the next run replaces what was left over" test "$(offline cmake -DOPENSWIFTUI_DEST="$scratch/offline" -P "$dir/fetch-sources.cmake" 2>&1 | grep -c 'Fetching OpenSwiftUI')" -eq 1
+check "the failed fetch left no source directory" test -z "$(ls -d "$scratch"/offline/*-[0-9a-f]*-[0-9a-f]* 2>/dev/null | grep -v '\.partial\.' || true)"
+check "the next run is not blocked by what was left over" test "$(cmake -DOPENSWIFTUI_DEST="$scratch/offline" -P "$dir/fetch-sources.cmake" 2>&1 | grep -c 'Fetching OpenSwiftUI')" -eq 1
 check "sources.cmake holds paths relative to itself" test -z "$(grep -c "$scratch" "$dest/sources.cmake" | grep -v '^0$' || true)"
+
+# A complete directory needs no git, and is checked to be the pinned commit.
+mkdir -p "$scratch/nogit"; ln -sf "$(command -v cmake)" "$scratch/nogit/cmake"
+check "a complete directory needs no git" env PATH="$scratch/nogit" "$scratch/nogit/cmake" -DOPENSWIFTUI_DEST="$dest" -P "$dir/fetch-sources.cmake"
+cp -a "$dest/swift-log-"* "$scratch/swiftlog.keep"
+stamp=$(ls -d "$dest"/swift-log-[0-9a-f]*)/.fetched
+echo 0000000000000000000000000000000000000001 > "$stamp"
+if cmake -DOPENSWIFTUI_DEST="$dest" -P "$dir/fetch-sources.cmake" > "$scratch/tamper.log" 2>&1; then
+	echo "FAIL: a directory whose stamp is not the pinned commit was accepted"; fail=1
+else
+	echo "ok: a directory whose stamp is not the pinned commit is refused"
+fi
+cat "$scratch/swiftlog.keep/.fetched" > "$stamp"
+# Two fetches into one directory at once both end well.
+cmake -DOPENSWIFTUI_DEST="$scratch/concurrent" -P "$dir/fetch-sources.cmake" > "$scratch/c1.log" 2>&1 & p1=$!
+cmake -DOPENSWIFTUI_DEST="$scratch/concurrent" -P "$dir/fetch-sources.cmake" > "$scratch/c2.log" 2>&1 & p2=$!
+wait $p1 && r1=0 || r1=$?
+wait $p2 && r2=0 || r2=$?
+check "two fetches into one directory both succeed" test "$r1" -eq 0 -a "$r2" -eq 0
+check "and leave a complete tree" test -f "$(ls -d "$scratch"/concurrent/swift-log-[0-9a-f]*)/.fetched"
 
 # The guard on the checkout: a pin that is not a full commit id (here a branch name, which fetches fine) is not accepted,
 # whatever it resolves to. A local repository makes the fetch itself succeed, so it is the guard that has to refuse.

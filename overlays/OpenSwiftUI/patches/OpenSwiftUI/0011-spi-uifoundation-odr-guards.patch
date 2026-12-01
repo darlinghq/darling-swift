@@ -1,3 +1,9 @@
+Subject: SPI: take the AppKit definitions of the UIFoundation classes where Darling has them
+
+Darling's AppKit declares NSTextTab, NSParagraphStyle, NSMutableParagraphStyle and NSLineBreakMode publicly, with public ivars the SPI
+headers cannot match, so redeclaring them is an ODR clash. Where those AppKit headers exist, their classes are used instead.
+
+---
 diff --git a/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSParagraphStyle.h b/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSParagraphStyle.h
 index 7ce94129..3de47845 100644
 --- a/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSParagraphStyle.h

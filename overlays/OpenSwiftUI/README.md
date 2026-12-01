@@ -1,6 +1,6 @@
 # SwiftUI from OpenSwiftUI
 
-Darling has no SwiftUI. [OpenSwiftUI](https://github.com/OpenSwiftUIProject/OpenSwiftUI) (MIT) is an open source reimplementation. Compiled as one Swift module named `SwiftUI`, it exports the mangled names that applications bind, because a Swift symbol name is the declared API plus the module name. This directory holds what is needed to build it here. It is opt-in: nothing in it is part of a default build.
+Darling has no SwiftUI. [OpenSwiftUI](https://github.com/OpenSwiftUIProject/OpenSwiftUI) (MIT) is an open source reimplementation. Compiled as one Swift module named `SwiftUI`, it exports the mangled names that applications bind, because a Swift symbol name is the declared API plus the module name. This directory holds what is needed to build it here.
 
 ## Sources
 
@@ -16,7 +16,7 @@ Darling has no SwiftUI. [OpenSwiftUI](https://github.com/OpenSwiftUIProject/Open
 | [swift-log](https://github.com/apple/swift-log) | `9c6fb142` (1.15.1) | Apache-2.0 | as it is |
 | [swift](https://github.com/swiftlang/swift) | `064859e4` (swift-6.3.3-RELEASE) | Apache-2.0 | the runtime's C++ headers only (sparse checkout) |
 
-`cmake -DOPENSWIFTUI_DEST=<directory> -P fetch-sources.cmake` checks each one out at its commit, refuses a checkout that is not that commit, and applies `patches/<project>/*.patch` in file name order. A patch that does not apply stops the fetch. Each source ends up in `<directory>/<project>-<commit>-<patch hash>`, so changing a pin or a patch gives a new directory and overwrites nothing.
+`cmake -DOPENSWIFTUI_DEST=<directory> -P fetch-sources.cmake` checks each one out at its commit, refuses a checkout that is not that commit, and applies `patches/<project>/*.patch` in file name order. A patch that does not apply stops the fetch. Each source ends up in `<directory>/<project>-<commit>-<patch hash>`, so changing a pin or a patch gives a new directory and overwrites nothing (old directories stay until someone removes them, about 100 MB per move of the pins; an interrupted fetch leaves a `<name>.partial.<random>` that nothing removes). A directory that is complete is checked to be the pinned commit and used without git or network access; its files are not hashed, so do not keep a cache in a directory that others can write. Two fetches into one directory at once are safe.
 
 To move a pin, change the commit in `pins.cmake`, run the fetch and `tests/openswiftui_sources.sh`, and drop the patches that the new commit contains.
 
@@ -27,6 +27,7 @@ Upstream did not take the Darling adaptations (its maintainer asked for the SDK,
 - `OpenSwiftUI/0001` to `0003`, `0008`, `0010`: build against Darling's SDK and overlays, and fix AppKit rendering found by running an application.
 - `OpenSwiftUI/0002`: spell hand-written mangled names with the ABI module `SwiftUI`.
 - `OpenSwiftUI/0004` to `0007`: SwiftUI API that applications bind and this OpenSwiftUI revision lacks (`allowsHitTesting`, `contentShape`, mask and blend effects, button styles, `Toggle` titles, an AppKit `TextField`, gradient layouts, hover, `accessibilityHidden`, the symbol-effect content transition). Upstream has since added some of it; a later pin would drop those patches.
+- `OpenSwiftUI/0011`, `0012`: the SPI headers take the definitions of Darling's AppKit and QuartzCore where it has them (an ODR clash otherwise).
 - `OpenSwiftUI/0009`: `DragGesture`, the files of upstream `4a8e9bd7`, which is newer than the pin.
 - `OpenAttributeGraph/0001`, `0002`: compile out what needs API Darling's overlays lack (`archiveJSON`, the Network debug client).
 - `OpenRenderBox/0001`: the public CoreGraphics path API instead of three private functions that Darling's CoreGraphics gets with darling-cocotron#1125; it can go once Darling's pin of cocotron has that.
@@ -41,14 +42,11 @@ The patched `Sources/` are what the framework was first built and run from.
 
 ## Staging
 
-OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/` turns the patched checkout into the tree that is compiled as that one module:
+OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/stage-as-swiftui.py` turns the patched checkout into the tree that is compiled as that one module: it copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, and renames the five files whose names occur in both targets. swiftc rejects two files with one base name in a module, so two files that would end up under one are an error, whatever order the file system lists them in.
 
-1. `stage-as-swiftui.py` copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, and renames the five files whose names occur in both targets. Two files that would end up under one name are an error.
-2. `stage-spi.sh` copies `Sources/OpenSwiftUI_SPI` and applies `stage/spi-patches` (header clashes between the SPI shims and Darling's AppKit and QuartzCore). A patch applies without fuzz, and a failure removes the staged copy.
+Every other change, the SPI headers and the source edits Darling's SDK needs (and the function that exports `Log.runtimeIssues` under the `OSLog` getter name applications bind), is a patch of the checkout (`patches/OpenSwiftUI/0010` to `0012`).
 
-The source edits Darling's SDK needs (and the function that exports `Log.runtimeIssues` under the `OSLog` getter name applications bind) are `patches/OpenSwiftUI/0010`, like the other changes to the sources.
-
-`tests/openswiftui_stage.sh` runs both steps on freshly fetched sources and checks the result, and that a header that does not match a patch and two files staged under one name are refused.
+`tests/openswiftui_stage.sh` runs the step on freshly fetched sources and checks the result, that a self alias is dropped, and that two files staged under one base name are refused.
 
 ## Building
 

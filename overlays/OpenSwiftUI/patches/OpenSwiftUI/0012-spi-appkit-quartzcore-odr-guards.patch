@@ -1,3 +1,10 @@
+Subject: SPI: take the AppKit and QuartzCore definitions where Darling has them
+
+Darling's AppKit declares NSStringDrawingContext and NSStringDrawingOptions, and its QuartzCore declarations clash with the SPI
+shims in the same way: where the header exists, its definitions are used.
+
+---
+diff --git a/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSStringDrawing.h b/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSStringDrawing.h
 --- a/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSStringDrawing.h
 +++ b/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSStringDrawing.h
 @@ -22,10 +22,20 @@
@@ -47,6 +54,7 @@
  // NOTE: All of the following methods will default to drawing on a baseline, limiting drawing to a single line.
  // To correctly draw and size multi-line text, pass NSStringDrawingUsesLineFragmentOrigin in the options parameter.
  @interface NSString (NSExtendedStringDrawing)
+diff --git a/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSText.h b/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSText.h
 --- a/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSText.h
 +++ b/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSText.h
 @@ -33,6 +33,17 @@
@@ -67,6 +75,7 @@
  #pragma mark NSTextAlignment
  typedef NS_ENUM(NSInteger, NSTextAlignment) {
      NSTextAlignmentLeft      = 0,    // Visually left aligned
+diff --git a/Sources/OpenSwiftUI_SPI/Shims/QuartzCore/CALayerPrivate.h b/Sources/OpenSwiftUI_SPI/Shims/QuartzCore/CALayerPrivate.h
 --- a/Sources/OpenSwiftUI_SPI/Shims/QuartzCore/CALayerPrivate.h
 +++ b/Sources/OpenSwiftUI_SPI/Shims/QuartzCore/CALayerPrivate.h
 @@ -47,7 +47,11 @@
