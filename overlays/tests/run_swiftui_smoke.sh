@@ -11,18 +11,20 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 build=$1; swiftc=$2; sdk=$3; root=$4; darling=$5; ld=$6; modules=$7; resource=$8; stdlib=$9
+# The architecture is the one of the module directory (<build>/swift-overlay-modules/<arch>).
+arch=$(basename "$modules")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fail=0
 check() { label=$1; shift; if "$@" >/dev/null 2>&1; then echo "ok: $label"; else echo "FAIL: $label"; fail=1; fi; }
 
-common="-target arm64-apple-macosx26.0 -sdk $sdk -resource-dir $resource -I $stdlib -I $modules -module-cache-path $work/cache
+common="-target $arch-apple-macosx26.0 -sdk $sdk -resource-dir $resource -I $stdlib -I $modules -module-cache-path $work/cache
 	-Xcc -iframework -Xcc $sdk/System/Library/Frameworks/CoreServices.framework/Frameworks -swift-version 5"
 compile_and_link() { # <source> <output> [extra ld inputs...]
 	src=$1; out=$2; shift 2
 	# shellcheck disable=SC2086
 	"$swiftc" -c $common @"$build/openswiftui-test-flags.rsp" -o "$out.o" "$src" 2> "$work/compile.log" || { grep -a "error" "$work/compile.log"; exit 1; }
-	"$ld" -arch arm64 -platform_version macos 26.0 26.0 -syslibroot "$root" -o "$out" "$out.o" -L "$root/usr/lib" -L "$root/usr/lib/swift" \
+	"$ld" -arch $arch -platform_version macos 26.0 26.0 -syslibroot "$root" -o "$out" "$out.o" -L "$root/usr/lib" -L "$root/usr/lib/swift" \
 		-F "$root/System/Library/Frameworks" -lSystem -lobjc "$@" 2>&1 | grep -av "^ld: warning" || true
 }
 framework=$root/System/Library/Frameworks

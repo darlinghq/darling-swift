@@ -19,9 +19,13 @@ if (ENABLE_TESTS)
 	set(DARLING_OPENSWIFTUI_TEST_ROOT "" CACHE PATH "Installed libexec/darling that holds this build's SwiftUI, for the openswiftui_smoke test")
 	set(DARLING_OPENSWIFTUI_TEST_DARLING "" CACHE FILEPATH "The darling executable that runs the openswiftui_smoke test")
 	if (DARLING_OPENSWIFTUI_TEST_ROOT AND DARLING_OPENSWIFTUI_TEST_DARLING)
+		set(osui_ld_prefix ${osui_arch})
+		if (osui_arch STREQUAL "arm64")
+			set(osui_ld_prefix aarch64)
+		endif()
 		add_test(NAME openswiftui_smoke COMMAND sh "${osui_tests}/run_swiftui_smoke.sh"
 			"${CMAKE_CURRENT_BINARY_DIR}" "${SWIFT_COMPILER}" "${DARLING_SWIFT_SDK}" "${DARLING_OPENSWIFTUI_TEST_ROOT}"
-			"${DARLING_OPENSWIFTUI_TEST_DARLING}" "${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/ld64/src/aarch64-apple-darwin20-ld"
-			"${DARLING_SWIFT_MODULE_DIR}/arm64" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
+			"${DARLING_OPENSWIFTUI_TEST_DARLING}" "${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/ld64/src/${osui_ld_prefix}-apple-darwin20-ld"
+			"${DARLING_SWIFT_MODULE_DIR}/${osui_arch}" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
 	endif()
 endif()

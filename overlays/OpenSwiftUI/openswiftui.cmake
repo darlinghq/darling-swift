@@ -13,6 +13,8 @@
 # (DYLD_INSERT_LIBRARIES), as it does for an application that binds their symbols.
 
 set(OPENSWIFTUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/OpenSwiftUI")
+# The one 64-bit slice of this build (CMakeLists.txt checked that there is exactly one): modules and libraries are built for it.
+set(osui_arch "${DARLING_ARCHS_64BIT}")
 
 # With DARLING_BUILD_OPENSWIFTUI=AUTO a build host that cannot fetch or stage the sources gets a warning and no SwiftUI, as
 # one that has no Swift toolchain does; with ON it is an error. The warning says that this build has no SwiftUI, because
@@ -50,9 +52,21 @@ if (DARLING_OPENSWIFTUI_SOURCE_CACHE)
 else()
 	set(openswiftui_dest "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-sources")
 endif()
-message(STATUS "OpenSwiftUI: sources in ${openswiftui_dest} (fetched from GitHub when they are not there; needs git)")
+# AUTO, the default, never fetches: it builds SwiftUI when every source is already there (and is the pinned one) and says in one
+# line that it does not otherwise, so that a default configure needs no network and no git. ON fetches what is missing.
+if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO")
+	execute_process(COMMAND "${CMAKE_COMMAND}" -DOPENSWIFTUI_DEST=${openswiftui_dest} -DOPENSWIFTUI_OFFLINE=1
+		-P "${OPENSWIFTUI_DIR}/fetch-sources.cmake"
+		RESULT_VARIABLE openswiftui_fetch_rc OUTPUT_QUIET ERROR_VARIABLE openswiftui_fetch_err TIMEOUT 60)
+	if (NOT openswiftui_fetch_rc EQUAL 0)
+		message(STATUS "SwiftUI.framework is not built: the OpenSwiftUI sources are not in ${openswiftui_dest} "
+			"(DARLING_BUILD_OPENSWIFTUI=AUTO does not fetch; -DDARLING_BUILD_OPENSWIFTUI=ON does)")
+		return()
+	endif()
+else()
 execute_process(COMMAND "${CMAKE_COMMAND}" -DOPENSWIFTUI_DEST=${openswiftui_dest} -P "${OPENSWIFTUI_DIR}/fetch-sources.cmake"
 	RESULT_VARIABLE openswiftui_fetch_rc TIMEOUT 1800)
+endif()
 if (NOT openswiftui_fetch_rc EQUAL 0)
 	osui_unavailable("the OpenSwiftUI sources could not be fetched or are not the pinned ones (see above; no network access? no git?).\n"
 		"Fill a directory with overlays/OpenSwiftUI/fetch-sources.cmake on a host that has network access and set "
@@ -116,7 +130,7 @@ file(CONFIGURE OUTPUT "${OSUI_MODMAPS}/COpenSwiftUI.modulemap" CONTENT "module C
 file(CONFIGURE OUTPUT "${OSUI_MODMAPS}/OpenObservationCxx.modulemap" CONTENT "module OpenObservationCxx {\n export *\n}\n" @ONLY)
 
 set(osui_clang "${SWIFT_TOOLCHAIN_USR}/bin/clang")
-set(osui_target -target arm64-apple-macosx${DARLING_SWIFT_DEPLOYMENT_TARGET} -isysroot "${DARLING_SWIFT_SDK}")
+set(osui_target -target ${osui_arch}-apple-macosx${DARLING_SWIFT_DEPLOYMENT_TARGET} -isysroot "${DARLING_SWIFT_SDK}")
 set(osui_bridged "-DCF_BRIDGED_TYPE(...)=" "-DCG_BRIDGED_TYPE(...)=")
 set(osui_subframeworks -F "${DARLING_SWIFT_SDK}/System/Library/Frameworks/CoreServices.framework/Frameworks")
 set(osui_oag_includes "${OAG_SRC}/Sources/OpenAttributeGraphCxx/include" "${OAG_SRC}/Sources/Utilities/include"
@@ -175,7 +189,7 @@ endfunction()
 # usr/lib. Undefined symbols are an error: every symbol the library needs resolves in the overlays or the frameworks.
 function(osui_dylib name install_name)
 	set(DYLIB_INSTALL_NAME "${install_name}")
-	set(DARLING_LIB_ARCHS arm64)
+	set(DARLING_LIB_ARCHS ${osui_arch})
 	add_darling_library(${name} SHARED ${ARGN})
 	set_target_properties(${name} PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}")
 	set_property(TARGET ${name} APPEND_STRING PROPERTY LINK_FLAGS
@@ -295,7 +309,7 @@ set(osui_shim_modulemaps
 foreach(include IN LISTS osui_oag_includes)
 	list(APPEND osui_shim_modulemaps "${include}/module.modulemap")
 endforeach()
-set(osui_shim_flags "-I${DARLING_SWIFT_MODULE_DIR}/arm64" ${osui_subframeworks}
+set(osui_shim_flags "-I${DARLING_SWIFT_MODULE_DIR}/${osui_arch}" ${osui_subframeworks}
 	-DOPENSWIFTUI_SWIFTUI_ABI=1 -DOPENSWIFTUI_CF_CGTYPES=1 -DOPENRENDERBOX_CF_CGTYPES=1 -DOPENSWIFTUI_LINK_COREUI=0
 	-DOPENSWIFTUI_LINK_CORESVG=0 -DOPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH -DOPENSWIFTUI_DARLING=1 -Wno-undef-prefix
 	${osui_bridged} -fblocks -fmodules-cache-path=${osui_clang_modules})
@@ -374,7 +388,7 @@ file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-stub.c" CONTENT "
 # function, so that the variables add_darling_library reads do not leak into the rest of the directory.
 function(osui_stub framework version)
 	set(DYLIB_INSTALL_NAME "/System/Library/Frameworks/${framework}.framework/Versions/${version}/${framework}")
-	set(DARLING_LIB_ARCHS arm64)
+	set(DARLING_LIB_ARCHS ${osui_arch})
 	add_darling_library(OpenSwiftUIStub${framework} SHARED "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-stub.c")
 	set_target_properties(OpenSwiftUIStub${framework} PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "openswiftui-stub-${framework}")
 endfunction()
@@ -399,8 +413,8 @@ set(osui_combine "${CMAKE_CURRENT_BINARY_DIR}/Combine.framework/Versions/A/Combi
 
 # The two modules that only re-export an SDK framework have no library: a target stands for them, so that SwiftUI is
 # compiled after them.
-add_custom_target(OpenSwiftUIModules DEPENDS "${DARLING_SWIFT_MODULE_DIR}/arm64/OpenCoreGraphicsShims.swiftmodule"
-	"${DARLING_SWIFT_MODULE_DIR}/arm64/OpenQuartzCoreShims.swiftmodule")
+add_custom_target(OpenSwiftUIModules DEPENDS "${DARLING_SWIFT_MODULE_DIR}/${osui_arch}/OpenCoreGraphicsShims.swiftmodule"
+	"${DARLING_SWIFT_MODULE_DIR}/${osui_arch}/OpenQuartzCoreShims.swiftmodule")
 add_darling_swift_library(SwiftUI
 	FRAMEWORK
 	SOURCES ${openswiftui_swift_sources}

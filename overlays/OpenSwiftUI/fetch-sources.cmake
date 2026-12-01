@@ -11,6 +11,7 @@
 # set(OPENSWIFTUI_SRC_<NAME> ...) per source (a path relative to that file), which the build includes. git has a time
 # limit per command and needs network access to GitHub for what is not there yet (DARLING_OPENSWIFTUI_SOURCE_CACHE in the
 # build, see README.md).
+# -DOPENSWIFTUI_OFFLINE=1 fetches nothing: it succeeds only when every source is already there (the AUTO build uses it).
 cmake_minimum_required(VERSION 3.18)
 
 if (NOT OPENSWIFTUI_DEST)
@@ -69,6 +70,9 @@ foreach(entry IN LISTS OPENSWIFTUI_SOURCES)
 	else()
 		if (EXISTS "${dir}")
 			message(FATAL_ERROR "${dir} exists and is not a complete fetch: remove it")
+		endif()
+		if (OPENSWIFTUI_OFFLINE)
+			message(FATAL_ERROR "${name} is not in ${OPENSWIFTUI_DEST} and OPENSWIFTUI_OFFLINE is set: nothing is fetched")
 		endif()
 		find_program(OPENSWIFTUI_GIT git)
 		if (NOT OPENSWIFTUI_GIT)
