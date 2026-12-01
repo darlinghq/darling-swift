@@ -25,6 +25,7 @@ if os.path.exists(DST):
 stripped = requalified = files = renamed = dropped = 0
 # swiftc rejects two sources with the same file name in one module.
 seen = set()
+written = set()
 for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
     for root, _, names in os.walk(os.path.join(SRC, target)):
         for n in sorted(names):
@@ -37,9 +38,15 @@ for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
             if n in seen:
                 d = os.path.join(os.path.dirname(d), f'{n[:-6]}+{target}.swift')
                 renamed += 1
+            if d in written:
+                sys.exit(f'{s}: another file was already staged as {d}')
+            written.add(d)
             seen.add(n)
             out = []
-            for line in open(s).read().splitlines():
+            text = open(s).read().split('\n')
+            if text and text[-1] == '':
+                text.pop()
+            for line in text:
                 if IMPORT.match(line):
                     while out and ATTR.match(out[-1]):
                         out.pop()
@@ -48,8 +55,8 @@ for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
                 if SELF_ALIAS.match(line):
                     dropped += 1
                     continue
-                line, n = QUAL.subn('SwiftUI.', line)
-                requalified += n
+                line, count = QUAL.subn('SwiftUI.', line)
+                requalified += count
                 out.append(line)
             open(d, 'w').write('\n'.join(out) + '\n')
 print(f'staged {files} swift files, stripped {stripped} OpenSwiftUICore imports, requalified {requalified} module-qualified references, renamed {renamed} duplicate file names, dropped {dropped} self-aliases -> {DST}')
