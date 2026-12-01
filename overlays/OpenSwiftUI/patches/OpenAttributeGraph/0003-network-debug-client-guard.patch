@@ -1,0 +1,20 @@
+Subject: Skip the Network debug client where Darling's Network has no Swift API
+
+DebugClient.swift imports Network and uses NWConnection. Darling's Network overlay is not the one the file was written for,
+so the file is compiled out under OPENATTRIBUTEGRAPH_DARLING (upstream guards the import with canImport(Network) in #247,
+which does not help: the module exists).
+
+---
+diff --git a/Sources/OpenAttributeGraphShims/DebugClient.swift b/Sources/OpenAttributeGraphShims/DebugClient.swift
+index 5ba7cee..a4d6f57 100644
+--- a/Sources/OpenAttributeGraphShims/DebugClient.swift
++++ b/Sources/OpenAttributeGraphShims/DebugClient.swift
+@@ -2,7 +2,7 @@
+ //  DebugServerTests.swift
+ //  OpenAttributeGraphShims
+ 
+-#if canImport(Darwin)
++#if canImport(Darwin) && canImport(Network) && !OPENATTRIBUTEGRAPH_DARLING
+ public import Foundation
+ public import Network
+ 
