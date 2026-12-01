@@ -38,3 +38,14 @@ The patched `Sources/` are what the framework was first built and run from.
 ## Test
 
 `overlays/tests/openswiftui_sources.sh` fetches into a scratch directory and checks the commits, that every patch is applied and changes something the pin does not have (`openswiftui_patch_check.py`), that a second run fetches nothing, that a pin that is not a commit is refused, and that a complete directory is used without network access. It needs network access to GitHub (about 100 MB).
+
+## Staging
+
+OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/` turns the patched checkout into the tree that is compiled as that one module:
+
+1. `stage-as-swiftui.py` copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, and renames the five files whose names occur in both targets. Two files that would end up under one name are an error.
+2. `stage-spi.sh` copies `Sources/OpenSwiftUI_SPI` and applies `stage/spi-patches` (header clashes between the SPI shims and Darling's AppKit and QuartzCore). A patch applies without fuzz, and a failure removes the staged copy.
+
+The source edits Darling's SDK needs (and the function that exports `Log.runtimeIssues` under the `OSLog` getter name applications bind) are `patches/OpenSwiftUI/0010`, like the other changes to the sources.
+
+`tests/openswiftui_stage.sh` runs both steps on freshly fetched sources and checks the result, and that a header that does not match a patch and two files staged under one name are refused.
