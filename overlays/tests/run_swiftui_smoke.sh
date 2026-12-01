@@ -7,9 +7,12 @@
 #                        <overlay module dir> <swift resource dir> <stdlib module dir>
 set -eu
 
+[ $# -eq 9 ] || { echo "usage: $0 <build dir> <swiftc> <sdk> <root> <darling> <ld64> <module dir> <resource dir> <stdlib module dir> (9 arguments, got $#)" >&2; exit 2; }
+
 here=$(cd "$(dirname "$0")" && pwd)
 build=$1; swiftc=$2; sdk=$3; root=$4; darling=$5; ld=$6; modules=$7; resource=$8; stdlib=$9
 work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 fail=0
 check() { label=$1; shift; if "$@" >/dev/null 2>&1; then echo "ok: $label"; else echo "FAIL: $label"; fail=1; fi; }
 

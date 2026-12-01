@@ -15,26 +15,34 @@
 set(OPENSWIFTUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/OpenSwiftUI")
 
 # With DARLING_BUILD_OPENSWIFTUI=AUTO a build host that cannot fetch or stage the sources gets a warning and no SwiftUI, as
-# one that has no Swift toolchain does; with ON it is an error.
+# one that has no Swift toolchain does; with ON it is an error. The warning says that this build has no SwiftUI, because
+# under AUTO the same commit builds with it on one host and without it on another.
 macro(osui_unavailable reason)
 	if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO")
-		message(WARNING "SwiftUI.framework is not built: ${reason}\nTurn this off with -DDARLING_BUILD_OPENSWIFTUI=OFF.")
+		message(WARNING "THIS BUILD HAS NO SwiftUI.framework: ${reason}\n"
+			"DARLING_BUILD_OPENSWIFTUI is AUTO, so the build goes on without it; the same commit builds it where this works. "
+			"-DDARLING_BUILD_OPENSWIFTUI=OFF says that SwiftUI is not wanted, ON makes this an error.")
 		return()
 	endif()
 	message(FATAL_ERROR "${reason}")
 endmacro()
 
-# File(CONFIGURE), the CMP0116 depfiles and LAST_EXT. Darling itself needs less, so this is checked here and not by the
+# file(CONFIGURE), the CMP0116 depfiles and LAST_EXT. Darling itself needs less, so this is checked here and not by the
 # top level.
 if (CMAKE_VERSION VERSION_LESS 3.20)
 	osui_unavailable("it needs CMake 3.20 or newer (this is ${CMAKE_VERSION})")
+endif()
+# Before anything is fetched: python3 stages the sources.
+find_program(OPENSWIFTUI_PYTHON NAMES python3 python)
+if (NOT OPENSWIFTUI_PYTHON)
+	osui_unavailable("staging OpenSwiftUI needs python3")
 endif()
 
 # --- The sources -------------------------------------------------------------------------------------------------------
 
 # The fetched sources are kept in a directory that outlives the build directory when one is given. A directory that is
 # complete is not fetched again, so a host without network access uses one that was filled on another host (run
-# fetch-sources.cmake once, copy the directory).
+# fetch-sources.cmake once, copy the directory). Two configures may share it.
 set(DARLING_OPENSWIFTUI_SOURCE_CACHE "" CACHE PATH
 	"Directory for the fetched OpenSwiftUI sources (empty: openswiftui-sources in the build directory)")
 if (DARLING_OPENSWIFTUI_SOURCE_CACHE)
@@ -42,10 +50,11 @@ if (DARLING_OPENSWIFTUI_SOURCE_CACHE)
 else()
 	set(openswiftui_dest "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-sources")
 endif()
+message(STATUS "OpenSwiftUI: sources in ${openswiftui_dest} (fetched from GitHub when they are not there; needs git)")
 execute_process(COMMAND "${CMAKE_COMMAND}" -DOPENSWIFTUI_DEST=${openswiftui_dest} -P "${OPENSWIFTUI_DIR}/fetch-sources.cmake"
-	RESULT_VARIABLE openswiftui_fetch_rc OUTPUT_QUIET ERROR_VARIABLE openswiftui_fetch_err)
+	RESULT_VARIABLE openswiftui_fetch_rc TIMEOUT 1800)
 if (NOT openswiftui_fetch_rc EQUAL 0)
-	osui_unavailable("the OpenSwiftUI sources could not be fetched (no network access? no git?):\n${openswiftui_fetch_err}\n"
+	osui_unavailable("the OpenSwiftUI sources could not be fetched or are not the pinned ones (see above; no network access? no git?).\n"
 		"Fill a directory with overlays/OpenSwiftUI/fetch-sources.cmake on a host that has network access and set "
 		"DARLING_OPENSWIFTUI_SOURCE_CACHE to it.")
 endif()
@@ -65,42 +74,31 @@ foreach(osui_source OSUI_SRC OAG_SRC ORB_SRC OO_SRC OCG_SRC LOG_SRC SWIFT_SRC)
 	endif()
 endforeach()
 
-# OpenSwiftUICore and OpenSwiftUI become one tree (module SwiftUI), and the SPI headers are staged next to it (stage/).
-# The tree is made again only when what it is made from changes (the sources, the scripts, the SPI patches): its files'
-# times are what ninja compares, so a tree made at every configure would recompile all of SwiftUI at every configure.
-find_program(OPENSWIFTUI_PYTHON NAMES python3 python)
-find_program(OPENSWIFTUI_PATCH patch)
-if (NOT OPENSWIFTUI_PYTHON OR NOT OPENSWIFTUI_PATCH)
-	osui_unavailable("staging OpenSwiftUI needs python3 and patch")
-endif()
+# OpenSwiftUICore and OpenSwiftUI become one tree (module SwiftUI; stage/). The tree is made again only when what it is made
+# from changes (the sources and the script): its files' times are what ninja compares, so a tree made at every configure
+# would recompile all of SwiftUI at every configure.
 set(OSUI_STAGE "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-stage")
 set(OSUI_STAGE_DIR "${OPENSWIFTUI_DIR}/stage")
-file(GLOB osui_stage_inputs "${OSUI_STAGE_DIR}/stage-as-swiftui.py" "${OSUI_STAGE_DIR}/stage-spi.sh" "${OSUI_STAGE_DIR}/spi-patches/*.patch")
-set(osui_stage_key "${OSUI_SRC}")
-foreach(osui_input IN LISTS osui_stage_inputs)
-	file(SHA256 "${osui_input}" osui_input_hash)
-	string(APPEND osui_stage_key "\n${osui_input_hash}")
-endforeach()
-string(SHA256 osui_stage_key "${osui_stage_key}")
+set(osui_stage_inputs "${OSUI_STAGE_DIR}/stage-as-swiftui.py")
+file(SHA256 "${osui_stage_inputs}" osui_script_hash)
+string(SHA256 osui_stage_key "${OSUI_SRC}\n${osui_script_hash}")
 set(osui_stage_stamp "${OSUI_STAGE}/.key")
 set(osui_staged_key "")
 if (EXISTS "${osui_stage_stamp}")
 	file(READ "${osui_stage_stamp}" osui_staged_key)
 endif()
-function(osui_stage)
-	execute_process(COMMAND ${ARGN} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
-	if (NOT rc EQUAL 0)
-		message(FATAL_ERROR "staging OpenSwiftUI failed (${ARGN}):\n${out}${err}")
-	endif()
-endfunction()
 if (NOT osui_staged_key STREQUAL osui_stage_key)
+	message(STATUS "OpenSwiftUI: staging the sources as the module SwiftUI")
 	file(REMOVE "${osui_stage_stamp}")
-	osui_stage("${OPENSWIFTUI_PYTHON}" "${OSUI_STAGE_DIR}/stage-as-swiftui.py" "${OSUI_SRC}/Sources" "${OSUI_STAGE}/Sources")
-	osui_stage("${OSUI_STAGE_DIR}/stage-spi.sh" "${OSUI_SRC}" "${OSUI_STAGE}")
+	execute_process(COMMAND "${OPENSWIFTUI_PYTHON}" "${OSUI_STAGE_DIR}/stage-as-swiftui.py" "${OSUI_SRC}/Sources" "${OSUI_STAGE}/Sources"
+		RESULT_VARIABLE osui_stage_rc OUTPUT_QUIET ERROR_VARIABLE osui_stage_err)
+	if (NOT osui_stage_rc EQUAL 0)
+		osui_unavailable("staging the OpenSwiftUI sources failed:\n${osui_stage_err}")
+	endif()
 	file(WRITE "${osui_stage_stamp}" "${osui_stage_key}")
 endif()
-# A change to a pin, a patch or a script has to run CMake again; the fetched trees are named by commit and patch hash.
-file(GLOB osui_patch_files "${OPENSWIFTUI_DIR}/patches/*/*.patch")
+# A change to a pin, a patch or the script has to run CMake again; a new patch file too (CONFIGURE_DEPENDS).
+file(GLOB osui_patch_files CONFIGURE_DEPENDS "${OPENSWIFTUI_DIR}/patches/*/*.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 	"${OPENSWIFTUI_DIR}/pins.cmake" "${OPENSWIFTUI_DIR}/fetch-sources.cmake" ${osui_patch_files} ${osui_stage_inputs})
 file(GLOB_RECURSE openswiftui_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUICore/*.swift" "${OSUI_STAGE}/Sources/OpenSwiftUI/*.swift")
@@ -283,16 +281,16 @@ endforeach()
 
 # --- SwiftUI.framework ----------------------------------------------------------------------------------------------------
 
-# The C and Objective-C shims of OpenSwiftUI: Sources/COpenSwiftUI as it is, Sources/OpenSwiftUI_SPI as staged.
+# The C and Objective-C shims of OpenSwiftUI: Sources/COpenSwiftUI as it is, Sources/OpenSwiftUI_SPI, both patched.
 file(GLOB_RECURSE osui_shim_sources
 	"${OSUI_SRC}/Sources/COpenSwiftUI/*.c" "${OSUI_SRC}/Sources/COpenSwiftUI/*.m"
-	"${OSUI_STAGE}/Sources/OpenSwiftUI_SPI/*.c" "${OSUI_STAGE}/Sources/OpenSwiftUI_SPI/*.m")
+	"${OSUI_SRC}/Sources/OpenSwiftUI_SPI/*.c" "${OSUI_SRC}/Sources/OpenSwiftUI_SPI/*.m")
 # UIKit is for the iOS targets of OpenSwiftUI.
 list(FILTER osui_shim_sources EXCLUDE REGEX "/UIKit/")
 list(SORT osui_shim_sources)
 set(osui_combine_helpers "${OPENCOMBINE_HELPERS_INCLUDE}")
 set(osui_shim_modulemaps
-	"${OSUI_MODMAPS}/COpenSwiftUI.modulemap" "${OSUI_STAGE}/Sources/OpenSwiftUI_SPI/module.modulemap"
+	"${OSUI_MODMAPS}/COpenSwiftUI.modulemap" "${OSUI_SRC}/Sources/OpenSwiftUI_SPI/module.modulemap"
 	"${osui_combine_helpers}/module.modulemap" "${OSUI_MODMAPS}/OpenObservationCxx.modulemap")
 foreach(include IN LISTS osui_oag_includes)
 	list(APPEND osui_shim_modulemaps "${include}/module.modulemap")
@@ -308,7 +306,7 @@ foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include)
 	list(APPEND osui_shim_flags -I "${include}")
 endforeach()
 list(APPEND osui_shim_flags -I "${OO_SRC}/Sources/OpenObservationCxx/include" -I "${osui_combine_helpers}"
-	-I "${OSUI_STAGE}/Sources/OpenSwiftUI_SPI" -I "${OSUI_SRC}/Sources/COpenSwiftUI")
+	-I "${OSUI_SRC}/Sources/OpenSwiftUI_SPI" -I "${OSUI_SRC}/Sources/COpenSwiftUI")
 # The shims that import frameworks with @import need clang modules; the others are built without, as SwiftPM does.
 set(osui_modular_shims ${osui_shim_sources})
 list(FILTER osui_modular_shims INCLUDE REGEX "/Overlay/CoreGraphics/[^/]*\\.m$|/CUIDefaultDisplayGamut\\.m$")
@@ -326,7 +324,7 @@ set(osui_swiftui_test_flags -Xcc -DOPENSWIFTUI_SWIFTUI_ABI=1 -Xcc -DOPENSWIFTUI_
 foreach(map IN LISTS osui_shim_modulemaps)
 	list(APPEND osui_swiftui_test_flags -Xcc -fmodule-map-file=${map})
 endforeach()
-foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include ITEMS "${OSUI_STAGE}/Sources/OpenSwiftUI_SPI" "${OSUI_SRC}/Sources/COpenSwiftUI")
+foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include ITEMS "${OSUI_SRC}/Sources/OpenSwiftUI_SPI" "${OSUI_SRC}/Sources/COpenSwiftUI")
 	list(APPEND osui_swiftui_test_flags -Xcc -I${include})
 endforeach()
 
@@ -357,7 +355,7 @@ foreach(map IN LISTS osui_shim_modulemaps)
 	list(APPEND osui_swiftui_flags -Xcc -fmodule-map-file=${map})
 endforeach()
 foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include osui_combine_helpers ITEMS
-		"${OO_SRC}/Sources/OpenObservationCxx/include" "${OSUI_STAGE}/Sources/OpenSwiftUI_SPI" "${OSUI_SRC}/Sources/COpenSwiftUI")
+		"${OO_SRC}/Sources/OpenObservationCxx/include" "${OSUI_SRC}/Sources/OpenSwiftUI_SPI" "${OSUI_SRC}/Sources/COpenSwiftUI")
 	list(APPEND osui_swiftui_flags -I "${include}" -Xcc -I${include})
 endforeach()
 
@@ -426,21 +424,5 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OPENSWIFTUI_DI
 # One target for everything a program that binds SwiftUI needs: the framework and the four libraries the loader inserts.
 add_custom_target(openswiftui DEPENDS swiftSwiftUI OpenSwiftUILogging OpenSwiftUIObservation OpenSwiftUIAttributeGraph OpenSwiftUIRenderBox)
 
-# The flags a program that imports the module needs are written to openswiftui-test-flags.rsp, for the smoke test.
-# The tests of this directory (cmake -DENABLE_TESTS=ON, then ctest -R openswiftui). The first two fetch from GitHub. The
-# smoke test runs a program in a Darling guest: it needs an installed tree (libexec/darling) with the result of this build in
-# it, and the darling executable, which are not products of this build, so it is registered when they are given:
-# -DDARLING_OPENSWIFTUI_TEST_ROOT=<libexec/darling> -DDARLING_OPENSWIFTUI_TEST_DARLING=<darling executable>.
-string(REPLACE ";" "\n" osui_test_flags "${osui_swiftui_test_flags}")
-file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-test-flags.rsp" CONTENT "${osui_test_flags}\n" @ONLY)
-if (ENABLE_TESTS)
-	add_test(NAME openswiftui_sources COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/overlays/tests/openswiftui_sources.sh")
-	add_test(NAME openswiftui_stage COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/overlays/tests/openswiftui_stage.sh")
-	set(DARLING_OPENSWIFTUI_TEST_ROOT "" CACHE PATH "Installed libexec/darling that holds this build's SwiftUI, for the swiftui_smoke test")
-	set(DARLING_OPENSWIFTUI_TEST_DARLING "" CACHE FILEPATH "The darling executable that runs the swiftui_smoke test")
-	if (DARLING_OPENSWIFTUI_TEST_ROOT AND DARLING_OPENSWIFTUI_TEST_DARLING)
-		add_test(NAME openswiftui_smoke COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/overlays/tests/run_swiftui_smoke.sh"
-			"${CMAKE_CURRENT_BINARY_DIR}" "${SWIFT_COMPILER}" "${DARLING_SWIFT_SDK}" "${DARLING_OPENSWIFTUI_TEST_ROOT}"
-			"${DARLING_OPENSWIFTUI_TEST_DARLING}" "${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/ld64/src/aarch64-apple-darwin20-ld")
-	endif()
-endif()
+# The tests (tests.cmake): the flags a program that imports the module needs are written to openswiftui-test-flags.rsp.
+include("${OPENSWIFTUI_DIR}/tests.cmake")
