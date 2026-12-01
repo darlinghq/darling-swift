@@ -1,0 +1,143 @@
+Subject: AppKit rendering: layer metadata, explicit frames, drawing orientation
+
+Fixes found by running an app on the result: SwiftUI layer metadata is stored with Objective-C associations (a CALayer
+subclass cannot carry it), layer views get an explicit frame, the drawing layer is invalidated when content changes, the AppKit
+drawing context is flipped to match CGContext, and a hosting view without a controller view is tolerated.
+
+---
+diff --git a/Sources/OpenSwiftUI/Integration/Representable/Platform/PlatformViewHost.swift b/Sources/OpenSwiftUI/Integration/Representable/Platform/PlatformViewHost.swift
+index e042f954..a1671c5d 100644
+--- a/Sources/OpenSwiftUI/Integration/Representable/Platform/PlatformViewHost.swift
++++ b/Sources/OpenSwiftUI/Integration/Representable/Platform/PlatformViewHost.swift
+@@ -286,7 +286,9 @@ where Content: PlatformViewRepresentable {
+         guard let viewController = representedViewProvider as? PlatformViewController else {
+             return
+         }
+-        let view = viewController.view
++        guard let view = viewController.view else {
++            return
++        }
+         guard view.superview != newSuperview else {
+             return
+         }
+diff --git a/Sources/OpenSwiftUI/Render/DisplayList/AppKitDisplayList.swift b/Sources/OpenSwiftUI/Render/DisplayList/AppKitDisplayList.swift
+index 1d0f87cc..52910efc 100644
+--- a/Sources/OpenSwiftUI/Render/DisplayList/AppKitDisplayList.swift
++++ b/Sources/OpenSwiftUI/Render/DisplayList/AppKitDisplayList.swift
+@@ -34,8 +34,9 @@ final class NSViewPlatformViewDefinition: PlatformViewDefinition, @unchecked Sen
+         case .mask:
+             view = _NSInheritedView()
+             let maskView = _NSInheritedView()
+-            view.mask = maskView
+             initView(maskView, kind: .inherited)
++            view.wantsLayer = true
++            view.layer?.mask = maskView.layer
+         default:
+             view = kind.isContainer ? _NSInheritedView() : _NSGraphicsView()
+         }
+@@ -53,7 +54,7 @@ final class NSViewPlatformViewDefinition: PlatformViewDefinition, @unchecked Sen
+         default:
+             cls = kind.isContainer ? _NSInheritedView.self : _NSGraphicsView.self
+         }
+-        let view = cls.init()
++        let view = cls.init(frame: .zero)
+         let layer = type.init()
+         _SetLayerViewDelegate(layer, view)
+         view.layer = layer
+diff --git a/Sources/OpenSwiftUI/Render/DisplayList/DisplayListViewDrawing.swift b/Sources/OpenSwiftUI/Render/DisplayList/DisplayListViewDrawing.swift
+index 60466efd..597ab987 100644
+--- a/Sources/OpenSwiftUI/Render/DisplayList/DisplayListViewDrawing.swift
++++ b/Sources/OpenSwiftUI/Render/DisplayList/DisplayListViewDrawing.swift
+@@ -92,6 +92,7 @@ final class CGDrawingView: PlatformGraphicsView, PlatformDrawable {
+         #if os(iOS) || os(visionOS)
+         layer.setNeedsDisplay()
+         #elseif os(macOS)
++        layer?.setNeedsDisplay()
+         needsDisplay = true
+         #endif
+         return true
+@@ -237,4 +238,3 @@ final class ORBDrawingView: OpenRenderBoxView, PlatformDrawable {
+ }
+ 
+ #endif
+-
+diff --git a/Sources/OpenSwiftUICore/Render/PlatformDrawable.swift b/Sources/OpenSwiftUICore/Render/PlatformDrawable.swift
+index 7c8875a5..215d6c3a 100644
+--- a/Sources/OpenSwiftUICore/Render/PlatformDrawable.swift
++++ b/Sources/OpenSwiftUICore/Render/PlatformDrawable.swift
+@@ -13,6 +13,9 @@ public import OpenQuartzCoreShims
+ #if canImport(QuartzCore)
+ import QuartzCore_Private
+ #endif
++#if os(macOS)
++import AppKit
++#endif
+ import OpenSwiftUI_SPI
+ 
+ // MARK: - PlatformDrawable
+@@ -106,6 +109,14 @@ public struct PlatformDrawableContent: @unchecked Sendable {
+             #if canImport(Darwin)
+             let cgContext = CoreGraphicsContext(cgContext: ctx)
+             cgContext.push()
++            #if os(macOS)
++            // The bitmap context can have either vertical direction. Keep
++            // AppKit's flipped flag in sync with the actual CGContext so
++            // text layout and its glyph baseline use the same coordinates.
++            NSGraphicsContext.setCurrent(
++                NSGraphicsContext(cgContext: ctx, flipped: ctx.ctm.d < 0)
++            )
++            #endif
+             callback(size)
+             cgContext.pop()
+             #else
+diff --git a/Sources/OpenSwiftUI_SPI/Overlay/QuartzCore/CALayer+OpenSwiftUIAdditions.m b/Sources/OpenSwiftUI_SPI/Overlay/QuartzCore/CALayer+OpenSwiftUIAdditions.m
+index e9b25dd6..3a3e29b0 100644
+--- a/Sources/OpenSwiftUI_SPI/Overlay/QuartzCore/CALayer+OpenSwiftUIAdditions.m
++++ b/Sources/OpenSwiftUI_SPI/Overlay/QuartzCore/CALayer+OpenSwiftUIAdditions.m
+@@ -7,6 +7,7 @@
+ 
+ #import "CALayer+OpenSwiftUIAdditions.h"
+ #import "CANullAction.h"
++#import <objc/runtime.h>
+ 
+ #if __has_include(<QuartzCore/QuartzCore.h>)
+ 
+@@ -31,25 +32,32 @@
+ 
+ @implementation CALayer (OpenSwiftUIAdditions)
+ 
++static char viewTestPropertiesKey;
++static char displayListIDKey;
++
+ - (uint64_t)openSwiftUI_viewTestProperties {
+-    NSNumber *properties = [self valueForKey:@"_openSwiftUI_viewTestProperties"];
+-    return properties.integerValue;
++    NSNumber *properties = objc_getAssociatedObject(self, &viewTestPropertiesKey);
++    return properties.unsignedLongLongValue;
+ }
+ 
+ - (void)setOpenSwiftUI_viewTestProperties:(uint64_t)properties {
+-    [self setValue:[NSNumber numberWithUnsignedLongLong:properties] forKey:@"_openSwiftUI_viewTestProperties"];
++    objc_setAssociatedObject(self, &viewTestPropertiesKey,
++                             [NSNumber numberWithUnsignedLongLong:properties],
++                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ }
+ 
+ - (int64_t)openSwiftUI_displayListID {
+-    NSNumber *value = [self valueForKey:@"_openSwiftUI_displayListID"];
++    NSNumber *value = objc_getAssociatedObject(self, &displayListIDKey);
+     if (value == nil) {
+         return INT64_MAX;
+     }
+-    return value.integerValue;
++    return value.longLongValue;
+ }
+ 
+ - (void)setOpenSwiftUI_displayListID:(int64_t)displayListID {
+-    [self setValue:[NSNumber numberWithInteger:displayListID] forKey:@"_openSwiftUI_displayListID"];
++    objc_setAssociatedObject(self, &displayListIDKey,
++                             [NSNumber numberWithLongLong:displayListID],
++                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ }
+ 
+ - (void)openSwiftUI_setNoAnimationDelegate {
