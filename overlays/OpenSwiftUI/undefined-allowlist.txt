@@ -1,0 +1,26 @@
+# Names SwiftUI.framework imports that no library of the build defines, because Darling does not have them yet.
+# One per line, as llvm-nm prints them. check-undefined.py fails the build on any other undefined name, and says when a name
+# here is defined after all (then remove it).
+#
+# QuartzCore (CALayer's private API, a class)
+_CALayerGetSuperlayer
+_OBJC_CLASS_$_CATransactionCompletionItem
+# CoreFoundation (private, in swift-corelibs-foundation but not exported by Darling's)
+__CFCalendarGetUnitsFromDateFormat
+__CFDateFormatterCreateSkeletonFromTemplate
+# CoreText (font constants)
+_kCTFontWidthCompressed
+_kCTUIFontTextStyleCaption3
+_kCTUIFontTextStyleExtraLargeTitle
+_kCTUIFontTextStyleExtraLargeTitle2
+#
+# Names that no library of a build tree defines as an export, but that an installed Darling provides: dyld resolves them in a
+# guest (the missing-name list of a run holds only the eight above). libSystem's memory functions are local symbols of
+# libsystem_kernel and friends in the tree, exported by the installed libSystem; the date format keys are Foundation's.
+_bzero
+_memcpy
+_memmove
+_memset
+_NSDateFormatterPatternCharacterKey
+_NSDateFormatterPatternLiteralKey
+_NSDateFormatterPatternStringKey
