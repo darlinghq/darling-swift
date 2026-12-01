@@ -30,6 +30,9 @@ Upstream did not take the Darling adaptations (its maintainer asked for the SDK,
 - `OpenSwiftUI/0011`, `0012`: the SPI headers take the definitions of Darling's AppKit and QuartzCore where it has them (an ODR clash otherwise).
 - `OpenSwiftUI/0009`: `DragGesture`, the files of upstream `4a8e9bd7`, which is newer than the pin.
 - `OpenAttributeGraph/0001`, `0002`: compile out what needs API Darling's overlays lack (`archiveJSON`, the Network debug client).
+- `OpenAttributeGraph/0003` to `0005`: the graph context (values stored in the graph, rules evaluated, weak, indirect and offset attributes forwarded, callback closures retained), which is a set of TODO stubs upstream, including two fixes found by running an application: an indirect attribute evaluates its dependency before it is read (no `AnyGesture` ran before), and `@State`, `@Environment` and `@Binding` fields of a view are found (`OAGTypeApplyFields2` finds nothing).
+- `OpenAttributeGraph/0006`: `OAGGraphSetValue` no longer notifies invalidation, which with the fields installed made an endless chain of empty transactions at 100% CPU.
+- `OpenSwiftUI/0013`, `0014`: **Darling-specific stand-ins that make `Button` and `Slider` behave beyond what upstream implements** (a tap on a `Button`'s label runs its action; the system slider style is an `NSSlider`), until upstream has them.
 - `OpenRenderBox/0001`: the public CoreGraphics path API instead of three private functions that Darling's CoreGraphics gets with darling-cocotron#1125; it can go once Darling's pin of cocotron has that.
 
 Two earlier patches (`std::countr_zero` and `std::optional` for an older libc++) are gone: Darling's libc++ has both now.
