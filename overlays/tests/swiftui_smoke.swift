@@ -2,13 +2,10 @@
 // made and read back, and that value-type API an app binds behaves. Nothing here needs a window server: no view is
 // hosted, so this does not show that anything is drawn.
 //
-// Build it for arm64-apple-macosx26.0 against the overlay modules and SwiftUI.swiftmodule of the build tree (the module needs
-// the Clang module maps of OpenAttributeGraph, OpenRenderBox and the SPI shims, -Xcc -fmodule-map-file=...), link it with
-// Darling's ld64 against the installed SwiftUI, Combine and Symbols, and run it with `darling shell`, with the four
-// libraries the framework binds inserted (the framework is linked flat):
-//   DYLD_INSERT_LIBRARIES=/usr/lib/libLogging.dylib:/usr/lib/libOpenObservation.dylib:/usr/lib/libOpenRenderBox.dylib:/usr/lib/libOpenAttributeGraph.dylib
-// and DARLING_DYLD_COLLECT_MISSING=<file>, because eight names the framework imports do not exist in Darling yet (README.md).
-// Without the inserted libraries the program dies at load, which is what shows that they are what it binds.
+// Run by overlays/tests/run_swiftui_smoke.sh (CTest: openswiftui_smoke), which compiles it against the module of the
+// build and runs it in a Darling guest with the libraries the framework binds inserted (the framework is linked flat) and
+// DARLING_DYLD_COLLECT_MISSING set, because eight names the framework imports do not exist in Darling yet
+// (OpenSwiftUI/undefined-allowlist.txt). Without the inserted libraries it dies at load: they are what it binds.
 import SwiftUI
 
 var failures = 0
@@ -31,9 +28,7 @@ struct Greeting: View {
 }
 let greeting = Greeting(name: "Darling")
 check(greeting.name == "Darling", "a View is made and its stored property reads back")
-_ = greeting.body
-check(true, "the body of a View is built")
-check(String(describing: type(of: greeting.body)).contains("ModifiedContent"), "the body is built from modifiers")
+check(String(describing: type(of: greeting.body)).contains("ModifiedContent"), "the body of a View is built, from modifiers")
 
 // DragGesture and its configuration, as an app binds them.
 let drag = DragGesture(minimumDistance: 6, coordinateSpace: .global)
@@ -41,8 +36,10 @@ check(drag.minimumDistance == 6, "DragGesture.minimumDistance")
 check(drag.coordinateSpace == .global, "DragGesture.coordinateSpace")
 let defaultDrag = DragGesture()
 check(defaultDrag.minimumDistance == 10, "DragGesture default minimumDistance")
-_ = defaultDrag.onChanged { _ in }.onEnded { _ in }
-check(true, "a DragGesture takes onChanged and onEnded")
+let changed = defaultDrag.onChanged { _ in }
+let ended = changed.onEnded { _ in }
+check(String(describing: type(of: changed)).contains("_ChangedGesture"), "onChanged wraps a DragGesture")
+check(String(describing: type(of: ended)).contains("_EndedGesture"), "onEnded wraps it again")
 
 // Value types an app binds.
 check(Color.red == Color.red, "Color equality")
