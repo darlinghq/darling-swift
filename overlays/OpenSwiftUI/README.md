@@ -45,3 +45,26 @@ OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a nam
 3. `adapt-stage.py` makes the source edits Darling's SDK needs. Each edit asserts its anchor, so a drifted tree fails instead of compiling something else. It also adds the one function that exports `Log.runtimeIssues` under the name applications bind (the `OSLog` getter); the file it replaces is OpenSwiftUI's `swift-log` one.
 
 `tests/openswiftui_stage.sh` runs the three steps on freshly fetched sources and checks the result, and that a drifted anchor and a header that does not match a patch are refused.
+
+## Building
+
+```
+cmake ... -DDARLING_BUILD_OPENSWIFTUI=ON -DTARGET_x86_64=OFF
+ninja openswiftui
+```
+
+The option is OFF by default and, when it is OFF, changes nothing: the generated `build.ninja` and the target list are the same. When it is ON, configuring fetches the sources into the build directory (or uses `-DOPENSWIFTUI_SOURCES_DIR=<directory>`, a directory made by `fetch-sources.cmake`, for a host without network access), stages them, and adds:
+
+| Target | Output | Installed in |
+|---|---|---|
+| `swiftSwiftUI` | `SwiftUI.framework`, module `SwiftUI`, install name `/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI` | `libexec/darling/System/Library/Frameworks` |
+| `OpenSwiftUILogging`, `OpenSwiftUIObservation`, `OpenSwiftUIAttributeGraph`, `OpenSwiftUIRenderBox` | `libLogging.dylib`, `libOpenObservation.dylib`, `libOpenAttributeGraph.dylib`, `libOpenRenderBox.dylib` | `libexec/darling/usr/lib` |
+| `openswiftui` | all of the above | |
+
+It uses the Swift toolchain and the overlay modules that the other overlays use (`swift-overlay-modules/arm64`), so `SWIFT_TOOLCHAIN` has to be set as for them, and the AppKit, CoreText, UniformTypeIdentifiers, Symbols and Combine overlays are built first. The Swift compile of the 894 staged files, with `-Onone`, is the longest step of this option. Only the arm64 slice is supported: the option refuses to configure with another.
+
+The framework is linked flat. An application that binds it needs the four libraries inserted, `DYLD_INSERT_LIBRARIES=/usr/lib/libLogging.dylib:/usr/lib/libOpenObservation.dylib:/usr/lib/libOpenRenderBox.dylib:/usr/lib/libOpenAttributeGraph.dylib`, as it would for any library that provides names the application imports. ld64 reads every library a flat link names, and everything those re-export, by install name, and a build tree is not a sysroot, so the frameworks that the overlays depend on (CoreGraphics, CoreText, QuartzCore, AppKit, UniformTypeIdentifiers, Security) are linked as empty stubs with the right install name; dyld loads the real ones through them.
+
+Eight names that the framework imports do not exist in Darling yet: `_CALayerGetSuperlayer`, the class `CATransactionCompletionItem`, `__CFCalendarGetUnitsFromDateFormat`, `__CFDateFormatterCreateSkeletonFromTemplate` and four CoreText constants (`kCTFontWidthCompressed`, `kCTUIFontTextStyleCaption3`, `kCTUIFontTextStyleExtraLargeTitle`, `kCTUIFontTextStyleExtraLargeTitle2`). They are not stubbed here: dyld refuses to load the framework unless it is run with `DARLING_DYLD_COLLECT_MISSING=<file>`, which binds missing names to traps and lists them. Using one of the functions traps.
+
+`tests/swiftui_smoke.swift` makes a `View` and a `DragGesture` and reads them back, in a guest.
