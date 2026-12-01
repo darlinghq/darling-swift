@@ -16,6 +16,14 @@ def names(*args):
     out = subprocess.run([nm, *args], capture_output=True, text=True).stdout
     return {line.split()[-1] for line in out.splitlines() if line.strip()}
 
+objdump = os.path.join(os.path.dirname(nm), 'llvm-objdump')
+
+def reexports(path):
+    # nm -gU does not list a name that a dylib re-exports from another library (libsystem_c's _memcpy is libsystem_platform's
+    # __platform_memmove); the export trie does.
+    out = subprocess.run([objdump, '--macho', '--exports-trie', path], capture_output=True, text=True).stdout
+    return {line.split()[1] for line in out.splitlines() if line.startswith('[re-export] ')}
+
 allowed = set()
 for line in open(allow_file):
     line = line.strip()
@@ -40,7 +48,7 @@ for root in roots:
             if len(head) < 4 or struct.unpack('>I', head)[0] not in MAGICS:
                 continue
             seen.add(real)
-            defined |= names('-gU', '--defined-only', real)
+            defined |= names('-gU', '--defined-only', real) | reexports(real)
 
 missing = sorted(imported - defined)
 unexpected = [n for n in missing if n not in allowed]

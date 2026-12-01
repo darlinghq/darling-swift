@@ -14,13 +14,7 @@ _kCTUIFontTextStyleCaption3
 _kCTUIFontTextStyleExtraLargeTitle
 _kCTUIFontTextStyleExtraLargeTitle2
 #
-# Names that no library of a build tree defines as an export, but that an installed Darling provides: dyld resolves them in a
-# guest (the missing-name list of a run holds only the eight above). libSystem's memory functions are local symbols of
-# libsystem_kernel and friends in the tree, exported by the installed libSystem; the date format keys are Foundation's.
-_bzero
-_memcpy
-_memmove
-_memset
+# Foundation (the date format keys: not in darling-foundation yet; an installed Darling has them only with a local change)
 _NSDateFormatterPatternCharacterKey
 _NSDateFormatterPatternLiteralKey
 _NSDateFormatterPatternStringKey
