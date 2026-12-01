@@ -35,3 +35,13 @@ The tree that results from the pins and patches is the one the framework was fir
 ## Test
 
 `overlays/tests/openswiftui_sources.sh` fetches into a scratch directory and checks the commits, one marker per patch, that a second run fetches nothing, and that a pin that is not a commit is refused. It needs network access to GitHub (about 100 MB).
+
+## Staging
+
+OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/` turns the patched checkout into the tree that is compiled as that one module:
+
+1. `stage-as-swiftui.py` copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, and renames the five files whose names occur in both targets.
+2. `stage-spi.sh` copies `Sources/OpenSwiftUI_SPI` and applies `stage/spi-patches` (header clashes between the SPI shims and Darling's AppKit and QuartzCore). A patch applies without fuzz, and a failure removes the staged copy.
+3. `adapt-stage.py` makes the source edits Darling's SDK needs. Each edit asserts its anchor, so a drifted tree fails instead of compiling something else. It also adds the one function that exports `Log.runtimeIssues` under the name applications bind (the `OSLog` getter); the file it replaces is OpenSwiftUI's `swift-log` one.
+
+`tests/openswiftui_stage.sh` runs the three steps on freshly fetched sources and checks the result, and that a drifted anchor and a header that does not match a patch are refused.
