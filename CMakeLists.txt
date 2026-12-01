@@ -9,6 +9,14 @@ set(DARLING_LIB_64BIT_ONLY TRUE)
 set(DARLING_SWIFT_STDLIB_MODULES "${CMAKE_CURRENT_SOURCE_DIR}/stdlib-modules")
 set(DARLING_SWIFT_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
+# SwiftUI.framework, built from OpenSwiftUI as the module SwiftUI, with the libraries it binds at run time (included below,
+# with the other overlays). Off by default: it fetches six projects at pinned commits and adds a few hundred compile steps
+# (overlays/OpenSwiftUI/README.md).
+option(DARLING_BUILD_OPENSWIFTUI "Build SwiftUI.framework from OpenSwiftUI (fetches sources from GitHub at configure time)" OFF)
+if (DARLING_BUILD_OPENSWIFTUI AND NOT SWIFT_TOOLCHAIN_FOUND)
+	message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI needs the Swift toolchain that builds the overlays (SWIFT_TOOLCHAIN)")
+endif()
+
 if (SWIFT_TOOLCHAIN_FOUND)
 	set(OVERLAYS "${CMAKE_CURRENT_SOURCE_DIR}/overlays")
 	set(overlay_shims -Xcc -fmodule-map-file=${OVERLAYS}/shims/overlay-shims.modulemap)
@@ -144,9 +152,6 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 		LINK_FLAGS -Wl,-current_version,190.4.0)
 
-	# SwiftUI.framework, built from OpenSwiftUI as the module SwiftUI, with the libraries it binds at run time. Off by
-	# default: it fetches six projects at pinned commits and adds a few thousand compile steps (overlays/OpenSwiftUI/README.md).
-	option(DARLING_BUILD_OPENSWIFTUI "Build SwiftUI.framework from OpenSwiftUI (fetches sources from GitHub at configure time)" OFF)
 	if (DARLING_BUILD_OPENSWIFTUI)
 		include(overlays/OpenSwiftUI/openswiftui.cmake)
 	endif()
