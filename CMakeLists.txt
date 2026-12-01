@@ -10,11 +10,29 @@ set(DARLING_SWIFT_STDLIB_MODULES "${CMAKE_CURRENT_SOURCE_DIR}/stdlib-modules")
 set(DARLING_SWIFT_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # SwiftUI.framework, built from OpenSwiftUI as the module SwiftUI, with the libraries it binds at run time (included below,
-# with the other overlays). Off by default: it fetches six projects at pinned commits and adds a few hundred compile steps
-# (overlays/OpenSwiftUI/README.md).
-option(DARLING_BUILD_OPENSWIFTUI "Build SwiftUI.framework from OpenSwiftUI (fetches sources from GitHub at configure time)" OFF)
-if (DARLING_BUILD_OPENSWIFTUI AND NOT SWIFT_TOOLCHAIN_FOUND)
-	message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI needs the Swift toolchain that builds the overlays (SWIFT_TOOLCHAIN)")
+# with the other overlays; overlays/OpenSwiftUI/README.md). AUTO, the default, builds it when the Swift toolchain was found
+# and arm64 is the only 64-bit slice, and otherwise says why it does not (and so does it when the sources cannot be fetched
+# or staged); ON stops the configuration when it cannot be built; OFF leaves the configuration as it is without it. Same
+# convention as DARLING_CRYPTOKIT.
+set(DARLING_BUILD_OPENSWIFTUI AUTO CACHE STRING "Build SwiftUI.framework from OpenSwiftUI: AUTO, ON or OFF (fetches sources from GitHub at configure time)")
+set_property(CACHE DARLING_BUILD_OPENSWIFTUI PROPERTY STRINGS AUTO ON OFF)
+set(DARLING_OPENSWIFTUI_ENABLED FALSE)
+if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO")
+	if (NOT SWIFT_TOOLCHAIN_FOUND)
+		message(STATUS "SwiftUI.framework is not built: no Swift toolchain (DARLING_BUILD_OPENSWIFTUI=AUTO)")
+	elseif (NOT "${DARLING_ARCHS_64BIT}" STREQUAL "arm64")
+		message(STATUS "SwiftUI.framework is not built: it needs arm64 as the only 64-bit slice, not '${DARLING_ARCHS_64BIT}' (DARLING_BUILD_OPENSWIFTUI=AUTO)")
+	else()
+		set(DARLING_OPENSWIFTUI_ENABLED TRUE)
+	endif()
+elseif (DARLING_BUILD_OPENSWIFTUI)
+	if (NOT SWIFT_TOOLCHAIN_FOUND)
+		message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI=ON needs the Swift toolchain that builds the overlays (SWIFT_TOOLCHAIN)")
+	elseif (NOT "${DARLING_ARCHS_64BIT}" STREQUAL "arm64")
+		message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI=ON builds the arm64 slice only (DARLING_ARCHS_64BIT is '${DARLING_ARCHS_64BIT}'): "
+			"configure with -DTARGET_x86_64=OFF")
+	endif()
+	set(DARLING_OPENSWIFTUI_ENABLED TRUE)
 endif()
 
 if (SWIFT_TOOLCHAIN_FOUND)
@@ -152,7 +170,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 		LINK_FLAGS -Wl,-current_version,190.4.0)
 
-	if (DARLING_BUILD_OPENSWIFTUI)
+	if (DARLING_OPENSWIFTUI_ENABLED)
 		include(overlays/OpenSwiftUI/openswiftui.cmake)
 	endif()
 endif()
