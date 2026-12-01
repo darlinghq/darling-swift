@@ -1,0 +1,8 @@
+# Names SwiftUI.framework imports that no library of the build defines, because Darling does not have them yet.
+# One per line, as llvm-nm prints them. check-undefined.py fails the build on any other undefined name, and says when a name
+# here is defined after all (then remove it).
+#
+# Foundation (the date format keys: not in darling-foundation yet; an installed Darling has them only with a local change)
+_NSDateFormatterPatternCharacterKey
+_NSDateFormatterPatternLiteralKey
+_NSDateFormatterPatternStringKey

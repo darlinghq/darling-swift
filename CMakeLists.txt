@@ -9,6 +9,34 @@ set(DARLING_LIB_64BIT_ONLY TRUE)
 set(DARLING_SWIFT_STDLIB_MODULES "${CMAKE_CURRENT_SOURCE_DIR}/stdlib-modules")
 set(DARLING_SWIFT_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
+# SwiftUI.framework, built from OpenSwiftUI as the module SwiftUI, with the libraries it binds at run time (included below,
+# with the other overlays; overlays/OpenSwiftUI/README.md). AUTO, the default, builds it when the Swift toolchain was found,
+# there is exactly one 64-bit slice (arm64 or x86_64) and the sources are already fetched (it never fetches by itself: ON does),
+# and otherwise says why it does not; ON stops the configuration when it cannot be built; OFF leaves the configuration as it is without it. Same
+# convention as DARLING_CRYPTOKIT.
+set(DARLING_BUILD_OPENSWIFTUI AUTO CACHE STRING "Build SwiftUI.framework from OpenSwiftUI: AUTO, ON or OFF (fetches sources from GitHub at configure time)")
+set_property(CACHE DARLING_BUILD_OPENSWIFTUI PROPERTY STRINGS AUTO ON OFF)
+if (NOT DARLING_BUILD_OPENSWIFTUI MATCHES "^(AUTO|ON|OFF)$")
+	message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI must be AUTO, ON or OFF, not '${DARLING_BUILD_OPENSWIFTUI}'")
+endif()
+set(DARLING_OPENSWIFTUI_ENABLED FALSE)
+if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO")
+	if (NOT SWIFT_TOOLCHAIN_FOUND)
+		message(STATUS "SwiftUI.framework is not built: no Swift toolchain (DARLING_BUILD_OPENSWIFTUI=AUTO)")
+	elseif (NOT DARLING_ARCHS_64BIT MATCHES "^[a-z0-9_]+$")
+		message(STATUS "SwiftUI.framework is not built: it needs exactly one 64-bit slice, not '${DARLING_ARCHS_64BIT}' (DARLING_BUILD_OPENSWIFTUI=AUTO)")
+	else()
+		set(DARLING_OPENSWIFTUI_ENABLED TRUE)
+	endif()
+elseif (DARLING_BUILD_OPENSWIFTUI STREQUAL "ON")
+	if (NOT SWIFT_TOOLCHAIN_FOUND)
+		message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI=ON needs the Swift toolchain that builds the overlays (SWIFT_TOOLCHAIN)")
+	elseif (NOT DARLING_ARCHS_64BIT MATCHES "^[a-z0-9_]+$")
+		message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI=ON builds exactly one 64-bit slice (DARLING_ARCHS_64BIT is '${DARLING_ARCHS_64BIT}')")
+	endif()
+	set(DARLING_OPENSWIFTUI_ENABLED TRUE)
+endif()
+
 if (SWIFT_TOOLCHAIN_FOUND)
 	set(OVERLAYS "${CMAKE_CURRENT_SOURCE_DIR}/overlays")
 	set(overlay_shims -Xcc -fmodule-map-file=${OVERLAYS}/shims/overlay-shims.modulemap)
@@ -143,6 +171,10 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
 		FLAGS ${overlay_shims}
 		LINK_FLAGS -Wl,-current_version,190.4.0)
+
+	if (DARLING_OPENSWIFTUI_ENABLED)
+		include(overlays/OpenSwiftUI/openswiftui.cmake)
+	endif()
 endif()
 
 # Newer SDKs split parts of the Darwin overlay out of libswiftDarwin.dylib into

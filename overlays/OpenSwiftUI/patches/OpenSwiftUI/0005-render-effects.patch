@@ -1,0 +1,393 @@
+Subject: Add mask, blend mode, compositing group and opacity shape style
+
+SwiftUI API that apps bind and this OpenSwiftUI revision lacks: the mask and blendMode renderer effects, compositingGroup, and
+opacity as a ShapeStyle. Written against the display list the revision already has.
+
+---
+diff --git a/Sources/OpenSwiftUICore/Modifier/ViewModifier/OverlayModifier.swift b/Sources/OpenSwiftUICore/Modifier/ViewModifier/OverlayModifier.swift
+index 67180192..9e84ea95 100644
+--- a/Sources/OpenSwiftUICore/Modifier/ViewModifier/OverlayModifier.swift
++++ b/Sources/OpenSwiftUICore/Modifier/ViewModifier/OverlayModifier.swift
+@@ -20,10 +20,35 @@ package func makeSecondaryLayerView<SecondaryLayer>(
+     var inputs = inputs
+     inputs.base.pushStableIndex(0)
+     let primaryOutputs = body(_Graph(), inputs)
+-    let layoutDirection = inputs.layoutDirection
++    let secondaryOutputs = makeSecondaryLayer(
++        secondaryLayer: secondaryLayer,
++        alignment: alignment,
++        primaryOutputs: primaryOutputs,
++        inputs: inputs
++    )
++    var visitor = PairwisePreferenceCombinerVisitor(
++        outputs: flipOrder ? (secondaryOutputs, primaryOutputs) : (primaryOutputs, secondaryOutputs)
++    )
++    for key in inputs.preferences.keys {
++        key.visitKey(&visitor)
++    }
++    var result = visitor.result
++    result.layoutComputer = primaryOutputs.layoutComputer
++    return result
++}
++
++/// Makes `secondaryLayer` sized and aligned against the primary view that
++/// `inputs` and `primaryOutputs` describe.
++package func makeSecondaryLayer<SecondaryLayer>(
++    secondaryLayer: Attribute<SecondaryLayer>,
++    alignment: Attribute<Alignment>?,
++    primaryOutputs: _ViewOutputs,
++    inputs: _ViewInputs
++) -> _ViewOutputs where SecondaryLayer: View {
++    var inputs = inputs
+     let geometry = Attribute(SecondaryLayerGeometryQuery(
+         alignment: .init(alignment),
+-        layoutDirection: layoutDirection,
++        layoutDirection: inputs.layoutDirection,
+         primaryPosition: inputs.position,
+         primarySize: inputs.size,
+         primaryLayoutComputer: .init(primaryOutputs.layoutComputer),
+@@ -39,15 +64,7 @@ package func makeSecondaryLayerView<SecondaryLayer>(
+     geometry.mutateBody(as: SecondaryLayerGeometryQuery.self, invalidating: true) { query in
+         query.$secondaryLayoutComputer = secondaryOutputs.layoutComputer
+     }
+-    var visitor = PairwisePreferenceCombinerVisitor(
+-        outputs: flipOrder ? (secondaryOutputs, primaryOutputs) : (primaryOutputs, secondaryOutputs)
+-    )
+-    for key in inputs.preferences.keys {
+-        key.visitKey(&visitor)
+-    }
+-    var result = visitor.result
+-    result.layoutComputer = primaryOutputs.layoutComputer
+-    return result
++    return secondaryOutputs
+ }
+ 
+ // MARK: - OverlayModifier
+diff --git a/Sources/OpenSwiftUICore/Render/RendererEffect/BlendModeEffect.swift b/Sources/OpenSwiftUICore/Render/RendererEffect/BlendModeEffect.swift
+new file mode 100644
+index 00000000..95735ebf
+--- /dev/null
++++ b/Sources/OpenSwiftUICore/Render/RendererEffect/BlendModeEffect.swift
+@@ -0,0 +1,65 @@
++//
++//  BlendModeEffect.swift
++//  OpenSwiftUICore
++//
++//  Status: Complete
++
++public import Foundation
++
++// MARK: - _BlendModeEffect
++
++@available(OpenSwiftUI_v1_0, *)
++@frozen
++public struct _BlendModeEffect: RendererEffect, Equatable {
++    public var blendMode: BlendMode
++
++    @inlinable
++    nonisolated public init(blendMode: BlendMode) {
++        self.blendMode = blendMode
++    }
++
++    package func effectValue(size: CGSize) -> DisplayList.Effect {
++        .blendMode(GraphicsBlendMode(blendMode))
++    }
++}
++
++@available(OpenSwiftUI_v1_0, *)
++extension View {
++    /// Sets the blend mode for compositing this view with overlapping views.
++    ///
++    /// - Parameter blendMode: The ``BlendMode`` for compositing this view.
++    ///
++    /// - Returns: A view that applies `blendMode` to this view.
++    @inlinable
++    nonisolated public func blendMode(_ blendMode: BlendMode) -> some View {
++        modifier(_BlendModeEffect(blendMode: blendMode))
++    }
++}
++
++// MARK: - _CompositingGroupEffect
++
++@available(OpenSwiftUI_v1_0, *)
++@frozen
++public struct _CompositingGroupEffect: RendererEffect, Equatable {
++    @inlinable
++    nonisolated public init() {}
++
++    package func effectValue(size: CGSize) -> DisplayList.Effect {
++        .compositingGroup
++    }
++}
++
++@available(OpenSwiftUI_v1_0, *)
++extension View {
++    /// Wraps this view in a compositing group.
++    ///
++    /// A compositing group makes compositing effects in this view's ancestor
++    /// views, such as opacity and the blend mode, take effect before this view
++    /// is rendered.
++    ///
++    /// - Returns: A view that wraps this view in a compositing group.
++    @inlinable
++    nonisolated public func compositingGroup() -> some View {
++        modifier(_CompositingGroupEffect())
++    }
++}
+diff --git a/Sources/OpenSwiftUICore/Render/RendererEffect/MaskEffect.swift b/Sources/OpenSwiftUICore/Render/RendererEffect/MaskEffect.swift
+new file mode 100644
+index 00000000..be20b329
+--- /dev/null
++++ b/Sources/OpenSwiftUICore/Render/RendererEffect/MaskEffect.swift
+@@ -0,0 +1,170 @@
++//
++//  MaskEffect.swift
++//  OpenSwiftUICore
++//
++//  Status: Complete
++
++public import Foundation
++package import OpenAttributeGraphShims
++
++// MARK: - _MaskEffect
++
++@available(OpenSwiftUI_v1_0, *)
++@frozen
++public struct _MaskEffect<Mask>: ViewModifier, MultiViewModifier, PrimitiveViewModifier where Mask: View {
++    public var mask: Mask
++
++    @inlinable
++    nonisolated public init(mask: Mask) {
++        self.mask = mask
++    }
++
++    nonisolated public static func _makeView(
++        modifier: _GraphValue<Self>,
++        inputs: _ViewInputs,
++        body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
++    ) -> _ViewOutputs {
++        makeMaskView(
++            mask: modifier[offset: { .of(&$0.mask) }].value,
++            alignment: nil,
++            inputs: inputs,
++            body: body
++        )
++    }
++
++    public typealias Body = Never
++}
++
++@available(*, unavailable)
++extension _MaskEffect: Sendable {}
++
++@available(OpenSwiftUI_v1_0, *)
++extension _MaskEffect: Equatable where Mask: Equatable {
++    nonisolated public static func == (a: _MaskEffect<Mask>, b: _MaskEffect<Mask>) -> Bool {
++        a.mask == b.mask
++    }
++}
++
++// MARK: - _MaskAlignmentEffect
++
++@available(OpenSwiftUI_v3_0, *)
++@frozen
++public struct _MaskAlignmentEffect<Mask>: ViewModifier, MultiViewModifier, PrimitiveViewModifier where Mask: View {
++    public var alignment: Alignment
++
++    public var mask: Mask
++
++    @inlinable
++    nonisolated public init(alignment: Alignment, mask: Mask) {
++        self.alignment = alignment
++        self.mask = mask
++    }
++
++    nonisolated public static func _makeView(
++        modifier: _GraphValue<Self>,
++        inputs: _ViewInputs,
++        body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
++    ) -> _ViewOutputs {
++        makeMaskView(
++            mask: modifier[offset: { .of(&$0.mask) }].value,
++            alignment: modifier[offset: { .of(&$0.alignment) }].value,
++            inputs: inputs,
++            body: body
++        )
++    }
++
++    public typealias Body = Never
++}
++
++@available(*, unavailable)
++extension _MaskAlignmentEffect: Sendable {}
++
++// MARK: - View + mask
++
++@available(OpenSwiftUI_v1_0, *)
++extension View {
++    /// Masks this view using the alpha channel of the given view.
++    ///
++    /// - Parameter mask: The view whose alpha the rendering system applies to
++    ///   the specified view.
++    @available(*, deprecated, message: "Use overload where mask accepts a @ViewBuilder instead.")
++    @inlinable
++    nonisolated public func mask<Mask>(_ mask: Mask) -> some View where Mask: View {
++        modifier(_MaskEffect(mask: mask))
++    }
++}
++
++@available(OpenSwiftUI_v3_0, *)
++extension View {
++    /// Masks this view using the alpha channel of the given view.
++    ///
++    /// The mask is sized and positioned like an overlay: `alignment` places it
++    /// when its size differs from the size of this view.
++    ///
++    /// - Parameters:
++    ///   - alignment: The alignment for `mask` in relation to this view.
++    ///   - mask: The view whose alpha the rendering system applies to
++    ///     the specified view.
++    @inlinable
++    nonisolated public func mask<Mask>(
++        alignment: Alignment = .center,
++        @ViewBuilder _ mask: () -> Mask
++    ) -> some View where Mask: View {
++        modifier(_MaskAlignmentEffect(alignment: alignment, mask: mask()))
++    }
++}
++
++// MARK: - makeMaskView
++
++/// Lays the mask out like an overlay of the content; when a display list is
++/// requested, the mask's display list becomes the content's `.mask` effect.
++private func makeMaskView<Mask>(
++    mask: Attribute<Mask>,
++    alignment: Attribute<Alignment>?,
++    inputs: _ViewInputs,
++    body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
++) -> _ViewOutputs where Mask: View {
++    let effect = inputs.preferences.requiresDisplayList ? Attribute(MaskEffectValue(mask: .init())) : nil
++    let makeContent = { (inputs: _ViewInputs) -> _ViewOutputs in
++        var inputs = inputs
++        inputs.base.pushStableIndex(0)
++        let outputs = body(_Graph(), inputs)
++        var maskInputs = inputs
++        maskInputs.preferences = PreferencesInputs(hostKeys: inputs.preferences.hostKeys)
++        maskInputs.preferences.requiresDisplayList = effect != nil
++        let maskOutputs = makeSecondaryLayer(
++            secondaryLayer: mask,
++            alignment: alignment,
++            primaryOutputs: outputs,
++            inputs: maskInputs
++        )
++        effect?.mutateBody(as: MaskEffectValue.self, invalidating: true) { value in
++            value.$mask = maskOutputs.displayList
++        }
++        return outputs
++    }
++    guard let effect else {
++        return makeContent(inputs)
++    }
++    return MaskDisplayListEffect._makeRendererEffect(effect: _GraphValue(effect), inputs: inputs) { _, inputs in
++        makeContent(inputs)
++    }
++}
++
++// MARK: - MaskDisplayListEffect
++
++private struct MaskDisplayListEffect: RendererEffect {
++    var mask: DisplayList
++
++    func effectValue(size: CGSize) -> DisplayList.Effect {
++        .mask(mask)
++    }
++}
++
++private struct MaskEffectValue: Rule, AsyncAttribute {
++    @OptionalAttribute var mask: DisplayList?
++
++    var value: MaskDisplayListEffect {
++        MaskDisplayListEffect(mask: mask ?? DisplayList())
++    }
++}
+diff --git a/Sources/OpenSwiftUICore/Render/RendererEffect/OpacityEffect.swift b/Sources/OpenSwiftUICore/Render/RendererEffect/OpacityEffect.swift
+index 9bb9e23b..38df72d6 100644
+--- a/Sources/OpenSwiftUICore/Render/RendererEffect/OpacityEffect.swift
++++ b/Sources/OpenSwiftUICore/Render/RendererEffect/OpacityEffect.swift
+@@ -215,7 +215,75 @@ extension _OpacityEffect: ProtobufMessage {
+ 
+ // MARK: - ShapeStyle + _OpacityShapeStyle
+ 
+-// TODO: _OpacityShapeStyle
++@available(OpenSwiftUI_v3_0, *)
++extension ShapeStyle {
++    /// Returns a new style based on `self` that multiplies by the specified
++    /// opacity when drawing.
++    @inlinable
++    public func opacity(_ opacity: Double) -> some ShapeStyle {
++        _OpacityShapeStyle(style: self, opacity: Float(opacity))
++    }
++}
++
++@available(OpenSwiftUI_v4_0, *)
++extension ShapeStyle where Self == AnyShapeStyle {
++    /// Returns a new style based on the current style that multiplies by
++    /// `opacity` when drawing.
++    ///
++    /// In most contexts the current style is the foreground but e.g.
++    /// when setting the value of the background style, that becomes
++    /// the current implicit style.
++    @_alwaysEmitIntoClient
++    public static func opacity(_ opacity: Double) -> some ShapeStyle {
++        _OpacityShapeStyle(style: _ImplicitShapeStyle(), opacity: Float(opacity))
++    }
++}
++
++@available(OpenSwiftUI_v3_0, *)
++@frozen
++public struct _OpacityShapeStyle<Style>: ShapeStyle, PrimitiveShapeStyle where Style: ShapeStyle {
++    public var style: Style
++
++    public var opacity: Float
++
++    @inlinable
++    public init(style: Style, opacity: Float) {
++        self.style = style
++        self.opacity = opacity
++    }
++
++    public func _apply(to shape: inout _ShapeStyle_Shape) {
++        switch shape.operation {
++        case .prepareText:
++            style._apply(to: &shape)
++            if case let .preparedText(.foregroundColor(color)) = shape.result {
++                shape.result = .preparedText(.foregroundColor(color.opacity(Double(opacity))))
++            }
++        case let .resolveStyle(name, levels):
++            style._apply(to: &shape)
++            shape.stylePack.modify(name: name, levels: levels) { style in
++                style.applyOpacity(opacity)
++            }
++        case .fallbackColor:
++            style._apply(to: &shape)
++            if case let .color(color) = shape.result {
++                shape.result = .color(color.opacity(Double(opacity)))
++            }
++        case .modifyBackground, .multiLevel:
++            style._apply(to: &shape)
++        case .copyStyle:
++            style.mapCopiedStyle(in: &shape) { style in
++                _OpacityShapeStyle<AnyShapeStyle>(style: style, opacity: opacity)
++            }
++        case .primaryStyle:
++            break
++        }
++    }
++
++    public static func _apply(to type: inout _ShapeStyle_ShapeType) {
++        Style._apply(to: &type)
++    }
++}
+ 
+ // TODO: _OpacitiesShapeStyle
+ 

@@ -1,0 +1,136 @@
+Subject: Use the public CoreGraphics path API on Darling
+
+ORBPathCallbacks declares CGPathGetNumberOfPoints, CGPathGetNumberOfElements and CGPathApplyWithBlock2 itself, private
+functions that Darling's CoreGraphics did not export until darling-cocotron#1125, which is merged but not yet in the cocotron
+revision that Darling pins. This version applies the path with the public CGPathApply, derives the bezier order from the
+elements, and converts between CGPathRef and the storage pointer through void *. Drop it once Darling's pin of cocotron has #1125.
+
+---
+diff --git a/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp b/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp
+index 3364c4b..1fee47f 100644
+--- a/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp
++++ b/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp
+@@ -58,6 +58,12 @@ void ORBPathRelease(ORBPath path) {
+ // MARK: - Path Creation
+ 
+ namespace {
++ORBPathStorage *storageForCGPath(CGPathRef path) {
++    return reinterpret_cast<ORBPathStorage *>(
++        const_cast<void *>(reinterpret_cast<const void *>(path))
++    );
++}
++
+ ORBPath make_rect(CGRect rect, const CGAffineTransform *transform, ORBPathElement element) {
+     if (CGRectIsNull(rect)) {
+         return ORBPathNull;
+@@ -80,7 +86,7 @@ ORBPath ORBPathMakeWithCGPath(CGPathRef cgPath) {
+     }
+     CFRetain(cgPath);
+     return ORBPath {
+-        reinterpret_cast<ORBPathStorage *>(const_cast<CGPath *>(cgPath)),
++        storageForCGPath(cgPath),
+         &ORBPathCGPathCallbacks,
+     };
+ }
+@@ -92,7 +98,7 @@ ORBPath ORBPathMakeRect(CGRect rect, const CGAffineTransform *transform) {
+ ORBPath ORBPathMakeEllipse(CGRect rect, const CGAffineTransform *transform) {
+     CGPathRef cgPath = CGPathCreateWithEllipseInRect(rect, transform);
+     ORBPath path = {
+-        reinterpret_cast<ORBPathStorage *>(const_cast<CGPath *>(cgPath)),
++        storageForCGPath(cgPath),
+         &ORBPathCGPathCallbacks,
+     };
+     return path;
+@@ -102,7 +108,7 @@ ORBPath ORBPathMakeRoundedRect(CGRect rect, CGFloat cornerWidth, CGFloat cornerH
+     // TODO: Handle ORBRoundedCornerStyleContinuous with custom bezier curves
+     CGPathRef cgPath = CGPathCreateWithRoundedRect(rect, cornerWidth, cornerHeight, transform);
+     ORBPath path = {
+-        reinterpret_cast<ORBPathStorage *>(const_cast<CGPath *>(cgPath)),
++        storageForCGPath(cgPath),
+         &ORBPathCGPathCallbacks,
+     };
+     return path;
+diff --git a/Sources/OpenRenderBoxCxx/Path/ORBPathCallbacks.cpp b/Sources/OpenRenderBoxCxx/Path/ORBPathCallbacks.cpp
+index 0c091d1..5346bbc 100644
+--- a/Sources/OpenRenderBoxCxx/Path/ORBPathCallbacks.cpp
++++ b/Sources/OpenRenderBoxCxx/Path/ORBPathCallbacks.cpp
+@@ -12,17 +12,12 @@
+ 
+ #if ORB_TARGET_OS_DARWIN
+ 
+-CG_EXTERN size_t CGPathGetNumberOfPoints(CGPathRef cg_nullable path);
+-CG_EXTERN size_t CGPathGetNumberOfElements(CGPathRef cg_nullable path);
+-typedef void (^CGPathApplyBlock2)(const CGPathElement * element, bool *stop);
+-CG_EXTERN void CGPathApplyWithBlock2(CGPathRef path, CGPathApplyBlock2 CF_NOESCAPE block);
+-
+ namespace {
++    CGPathRef cgPathFromStorage(const void *object) {
++        return reinterpret_cast<CGPathRef>(const_cast<void *>(object));
++    }
++
+     uint32_t cgpath_bezier_order(CGPathRef cgPath) {
+-        size_t pointsCount = CGPathGetNumberOfPoints(cgPath);
+-        size_t elementsCount = CGPathGetNumberOfElements(cgPath);
+-        if (pointsCount > elementsCount) { return 3; }
+-        if (pointsCount != 3 || elementsCount != 3) { return 1; }
+         bool hasCurve = false;
+         CGPathApply(cgPath, &hasCurve, [](void *info, const CGPathElement *element) {
+             if (element->type == kCGPathElementAddQuadCurveToPoint
+@@ -39,37 +34,40 @@ const ORBPathCallbacks ORBPathCGPathCallbacks = {
+     .retain = CFRetain,
+     .release = CFRelease,
+     .apply = +[](const void *object, void *info, ORBPathApplyCallback callback) -> bool {
+-        CGPathRef cgPath = reinterpret_cast<CGPathRef>(object);
+-        __block bool shouldStop = false;
+-        CGPathApplyWithBlock2(cgPath, ^(const CGPathElement *element, bool *stop) {
+-            bool result = callback(info,
+-                                   (ORBPathElement)element->type,
+-                                   (CGFloat *)element->points,
+-                                   nullptr);
+-            if (!result) {
+-                *stop = true;
+-                shouldStop = true;
+-            }
++        struct ApplyContext {
++            void *info;
++            ORBPathApplyCallback callback;
++            bool shouldStop;
++        } context = {info, callback, false};
++        CGPathApply(cgPathFromStorage(object), &context, [](void *rawContext, const CGPathElement *element) {
++            auto *context = static_cast<ApplyContext *>(rawContext);
++            if (context->shouldStop) { return; }
++            context->shouldStop = !context->callback(
++                context->info,
++                (ORBPathElement)element->type,
++                (CGFloat *)element->points,
++                nullptr
++            );
+         });
+-        return !shouldStop;
++        return !context.shouldStop;
+     },
+     .isEqual = +[](const void *object, const void *otherObject) -> bool {
+-        return CGPathEqualToPath(static_cast<CGPathRef>(object), static_cast<CGPathRef>(otherObject));
++        return CGPathEqualToPath(cgPathFromStorage(object), cgPathFromStorage(otherObject));
+     },
+     .isEmpty = +[](const void *object) -> bool {
+-        return CGPathIsEmpty(static_cast<CGPathRef>(object));
++        return CGPathIsEmpty(cgPathFromStorage(object));
+     },
+     .isSingleElement = +[](const void *object) -> bool {
+         return false;
+     },
+     .bezierOrder = +[](const void *object) -> uint32_t {
+-        return cgpath_bezier_order(static_cast<CGPathRef>(object));
++        return cgpath_bezier_order(cgPathFromStorage(object));
+     },
+     .boundingRect = +[](const void *object) -> CGRect {
+-        return CGPathGetPathBoundingBox(static_cast<CGPathRef>(object));
++        return CGPathGetPathBoundingBox(cgPathFromStorage(object));
+     },
+     .cgPath = +[](const void *object) -> CGPathRef {
+-        return static_cast<CGPathRef>(object);
++        return cgPathFromStorage(object);
+     },
+     .next = nullptr,
+ };

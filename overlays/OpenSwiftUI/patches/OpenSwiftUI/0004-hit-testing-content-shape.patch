@@ -1,0 +1,382 @@
+Subject: Add allowsHitTesting and contentShape
+
+SwiftUI API that apps bind and this OpenSwiftUI revision lacks (upstream has since added allowsHitTesting in 9fc35591; drop
+this patch when the pin moves past it). The Path and RoundedCornerStyle changes are what contentShape needs: a retained CGPath in PathBox
+and the Darwin corner geometry.
+
+---
+diff --git a/Sources/OpenSwiftUICore/Event/Responder/AllowsHitTestingModifier.swift b/Sources/OpenSwiftUICore/Event/Responder/AllowsHitTestingModifier.swift
+new file mode 100644
+index 00000000..f92202e8
+--- /dev/null
++++ b/Sources/OpenSwiftUICore/Event/Responder/AllowsHitTestingModifier.swift
+@@ -0,0 +1,114 @@
++//
++//  AllowsHitTestingModifier.swift
++//  OpenSwiftUICore
++//
++//  Status: Complete
++
++package import OpenAttributeGraphShims
++
++// MARK: - _AllowsHitTestingModifier
++
++@available(OpenSwiftUI_v1_0, *)
++@frozen
++public struct _AllowsHitTestingModifier: ViewModifier, Equatable, MultiViewModifier, PrimitiveViewModifier {
++    public var allowsHitTesting: Bool
++
++    @inlinable
++    nonisolated public init(allowsHitTesting: Bool) {
++        self.allowsHitTesting = allowsHitTesting
++    }
++
++    nonisolated public static func _makeView(
++        modifier: _GraphValue<Self>,
++        inputs: _ViewInputs,
++        body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
++    ) -> _ViewOutputs {
++        var outputs = body(_Graph(), inputs)
++        guard inputs.preferences.requiresViewResponders else {
++            return outputs
++        }
++        let responder = AllowsHitTestingResponder(inputs: inputs)
++        outputs.preferences.viewResponders = Attribute(
++            AllowsHitTestingResponderFilter(
++                modifier: modifier.value,
++                children: .init(outputs.preferences.viewResponders),
++                responder: responder
++            )
++        )
++        return outputs
++    }
++
++    public typealias Body = Never
++}
++
++@available(OpenSwiftUI_v1_0, *)
++extension View {
++    /// Configures whether this view participates in hit test operations.
++    ///
++    /// - Parameter enabled: A Boolean value that indicates whether this view
++    ///   and its subviews can be the target of hit testing.
++    @inlinable
++    nonisolated public func allowsHitTesting(_ enabled: Bool) -> some View {
++        modifier(_AllowsHitTestingModifier(allowsHitTesting: enabled))
++    }
++}
++
++// MARK: - AllowsHitTestingResponder
++
++private final class AllowsHitTestingResponder: DefaultLayoutViewResponder {
++    var isEnabled = true
++
++    override var allowsHitTesting: Bool { isEnabled }
++
++    override func containsGlobalPoints(
++        _ points: [PlatformPoint],
++        cacheKey: UInt32?,
++        options: ViewResponder.ContainsPointsOptions
++    ) -> ViewResponder.ContainsPointsResult {
++        guard isEnabled else {
++            return .init(mask: [], priority: .zero, children: children)
++        }
++        return super.containsGlobalPoints(points, cacheKey: cacheKey, options: options)
++    }
++
++    override func addContentPath(
++        to path: inout Path,
++        kind: ContentShapeKinds,
++        in space: CoordinateSpace,
++        observer: (any ContentPathObserver)?
++    ) {
++        guard isEnabled || kind != .interaction else {
++            if let observer { addObserver(observer) }
++            return
++        }
++        super.addContentPath(to: &path, kind: kind, in: space, observer: observer)
++    }
++
++    override func extendPrintTree(string: inout String) {
++        string.append("allowsHitTesting \(isEnabled)")
++    }
++}
++
++// MARK: - AllowsHitTestingResponderFilter
++
++private struct AllowsHitTestingResponderFilter: StatefulRule {
++    @Attribute var modifier: _AllowsHitTestingModifier
++    @OptionalAttribute var children: [ViewResponder]?
++    let responder: AllowsHitTestingResponder
++
++    typealias Value = [ViewResponder]
++
++    func updateValue() {
++        let isEnabled = modifier.allowsHitTesting
++        if responder.isEnabled != isEnabled {
++            responder.isEnabled = isEnabled
++            responder.childrenDidChange()
++        }
++        if let (children, changed) = $children?.changedValue(), changed {
++            responder.children = children
++        }
++        if !hasValue {
++            value = [responder]
++        }
++    }
++}
+diff --git a/Sources/OpenSwiftUICore/Event/Responder/ContentShapeModifier.swift b/Sources/OpenSwiftUICore/Event/Responder/ContentShapeModifier.swift
+new file mode 100644
+index 00000000..f83af868
+--- /dev/null
++++ b/Sources/OpenSwiftUICore/Event/Responder/ContentShapeModifier.swift
+@@ -0,0 +1,146 @@
++//
++//  ContentShapeModifier.swift
++//  OpenSwiftUICore
++//
++//  Status: Complete
++
++package import Foundation
++package import OpenAttributeGraphShims
++
++// MARK: - _ContentShapeModifier
++
++@available(OpenSwiftUI_v1_0, *)
++@frozen
++public struct _ContentShapeModifier<ContentShape>: ViewModifier, MultiViewModifier, PrimitiveViewModifier where ContentShape: Shape {
++    public var shape: ContentShape
++
++    public var eoFill: Bool
++
++    @inlinable
++    nonisolated public init(shape: ContentShape, eoFill: Bool = false) {
++        self.shape = shape
++        self.eoFill = eoFill
++    }
++
++    nonisolated public static func _makeView(
++        modifier: _GraphValue<Self>,
++        inputs: _ViewInputs,
++        body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
++    ) -> _ViewOutputs {
++        var outputs = body(_Graph(), inputs)
++        guard inputs.preferences.requiresViewResponders else {
++            return outputs
++        }
++        let responder = ContentShapeResponder<ContentShape>(inputs: inputs)
++        outputs.preferences.viewResponders = Attribute(
++            ContentShapeResponderFilter(
++                modifier: modifier.value,
++                children: .init(outputs.preferences.viewResponders),
++                size: inputs.animatedSize(),
++                position: inputs.animatedPosition(),
++                transform: inputs.transform,
++                responder: responder
++            )
++        )
++        return outputs
++    }
++
++    public typealias Body = Never
++}
++
++@available(*, unavailable)
++extension _ContentShapeModifier: Sendable {}
++
++@available(OpenSwiftUI_v1_0, *)
++extension View {
++    /// Defines the content shape for hit testing.
++    ///
++    /// - Parameters:
++    ///   - shape: The hit testing shape for the view.
++    ///   - eoFill: A Boolean that indicates whether the shape is interpreted
++    ///     with the even-odd winding number rule.
++    ///
++    /// - Returns: A view that uses the given shape for hit testing.
++    @inlinable
++    nonisolated public func contentShape<S>(_ shape: S, eoFill: Bool = false) -> some View where S: Shape {
++        modifier(_ContentShapeModifier(shape: shape, eoFill: eoFill))
++    }
++}
++
++// MARK: - ContentShapeData
++
++struct ContentShapeData<ContentShape>: ContentResponder where ContentShape: Shape {
++    var shape: ContentShape
++    var eoFill: Bool
++
++    func contains(points: UnsafeBufferPointer<PlatformPoint>, size: CGSize) -> BitVector64 {
++        contentPath(size: size).contains(points: points, eoFill: eoFill)
++    }
++
++    func contentPath(size: CGSize) -> Path {
++        shape.effectivePath(in: CGRect(origin: .zero, size: size))
++    }
++}
++
++// MARK: - ContentShapeResponder
++
++/// Hit tests against the content shape instead of the union of the
++/// children, while still offering the children as hit-test targets.
++private final class ContentShapeResponder<ContentShape>: DefaultLayoutViewResponder where ContentShape: Shape {
++    var helper = ContentResponderHelper<ContentShapeData<ContentShape>>()
++
++    override func containsGlobalPoints(
++        _ points: [PlatformPoint],
++        cacheKey: UInt32?,
++        options: ViewResponder.ContainsPointsOptions
++    ) -> ViewResponder.ContainsPointsResult {
++        helper.containsGlobalPoints(points, cacheKey: cacheKey, options: options, children: children)
++    }
++
++    override func addContentPath(
++        to path: inout Path,
++        kind: ContentShapeKinds,
++        in space: CoordinateSpace,
++        observer: (any ContentPathObserver)?
++    ) {
++        if kind == .interaction || !_SemanticFeature_v3.isEnabled {
++            helper.addContentPath(to: &path, kind: kind, in: space, observer: observer)
++        } else {
++            super.addContentPath(to: &path, kind: kind, in: space, observer: observer)
++        }
++    }
++
++    override func extendPrintTree(string: inout String) {
++        string.append("contentShape \(ContentShape.self) [\(helper.size.width), \(helper.size.height)]")
++    }
++}
++
++// MARK: - ContentShapeResponderFilter
++
++private struct ContentShapeResponderFilter<ContentShape>: StatefulRule where ContentShape: Shape {
++    @Attribute var modifier: _ContentShapeModifier<ContentShape>
++    @OptionalAttribute var children: [ViewResponder]?
++    @Attribute var size: ViewSize
++    @Attribute var position: ViewOrigin
++    @Attribute var transform: ViewTransform
++    let responder: ContentShapeResponder<ContentShape>
++
++    typealias Value = [ViewResponder]
++
++    func updateValue() {
++        let (modifier, modifierChanged) = $modifier.changedValue()
++        responder.helper.update(
++            data: (ContentShapeData(shape: modifier.shape, eoFill: modifier.eoFill), modifierChanged),
++            size: $size.changedValue(),
++            position: $position.changedValue(),
++            transform: $transform.changedValue(),
++            parent: responder
++        )
++        if let (children, changed) = $children?.changedValue(), changed {
++            responder.children = children
++        }
++        if !hasValue {
++            value = [responder]
++        }
++    }
++}
+diff --git a/Sources/OpenSwiftUICore/Shape/Path.swift b/Sources/OpenSwiftUICore/Shape/Path.swift
+index 6d15b332..742a5f16 100644
+--- a/Sources/OpenSwiftUICore/Shape/Path.swift
++++ b/Sources/OpenSwiftUICore/Shape/Path.swift
+@@ -38,7 +38,7 @@ public struct Path: Equatable, LosslessStringConvertible, @unchecked Sendable {
+         @inline(__always)
+         init(_ path: CGPath) {
+             kind = .cgPath
+-            data = PathData(cgPath: .passUnretained(path))
++            data = PathData(cgPath: .passRetained(path))
+         }
+         #endif
+ 
+@@ -198,6 +198,17 @@ public struct Path: Equatable, LosslessStringConvertible, @unchecked Sendable {
+             }
+         }
+ 
++        fileprivate func contains(_ point: CGPoint, eoFill: Bool) -> Bool {
++            let path = rbPath
++            defer {
++                #if canImport(CoreGraphics) || !OPENSWIFTUI_CF_CGTYPES
++                // `rbPath` wraps a CGPath-backed box in a new, retained ORBPath.
++                if kind == .cgPath { path.release() }
++                #endif
++            }
++            return path.contains(point: point, eoFill: eoFill)
++        }
++
+         @inline(__always)
+         fileprivate func retainRBPath() -> ORBPath {
+             let rbPath = rbPath
+@@ -530,7 +541,24 @@ public struct Path: Equatable, LosslessStringConvertible, @unchecked Sendable {
+     /// If `eoFill` is true, this method uses the even-odd rule to define which
+     /// points are inside the path. Otherwise, it uses the non-zero rule.
+     public func contains(_ p: CGPoint, eoFill: Bool = false) -> Bool {
+-        _openSwiftUIUnimplementedFailure()
++        switch storage {
++        case .empty:
++            return false
++        case let .rect(rect):
++            return rect.contains(p)
++        case let .ellipse(rect):
++            let rect = rect.standardized
++            guard rect.width > 0, rect.height > 0 else { return false }
++            let dx = (p.x - rect.midX) / (rect.width / 2)
++            let dy = (p.y - rect.midY) / (rect.height / 2)
++            return dx * dx + dy * dy < 1
++        case let .roundedRect(fixedRoundedRect):
++            return fixedRoundedRect.contains(p)
++        case .stroked, .trimmed:
++            _openSwiftUIUnreachableCode()
++        case let .path(pathBox):
++            return pathBox.contains(p, eoFill: eoFill)
++        }
+     }
+ 
+     package func contains(
+@@ -548,7 +576,9 @@ public struct Path: Equatable, LosslessStringConvertible, @unchecked Sendable {
+         eoFill: Bool = false,
+         origin: CGPoint = .zero
+     ) -> BitVector64 {
+-        _openSwiftUIUnimplementedFailure()
++        points.mapBool { point in
++            contains(CGPoint(x: point.x - origin.x, y: point.y - origin.y), eoFill: eoFill)
++        }
+     }
+ 
+     /// An element of a path.
+diff --git a/Sources/OpenSwiftUICore/Shape/RoundedCornerStyle.swift b/Sources/OpenSwiftUICore/Shape/RoundedCornerStyle.swift
+index 50f6bab3..e8c68346 100644
+--- a/Sources/OpenSwiftUICore/Shape/RoundedCornerStyle.swift
++++ b/Sources/OpenSwiftUICore/Shape/RoundedCornerStyle.swift
+@@ -92,13 +92,27 @@ package struct FixedRoundedRect: Equatable {
+             )
+         }
+     }
++    #endif
+ 
+     package func contains(_ point: CGPoint) -> Bool {
+-        withTemporaryPath { path in
+-            path.contains(point: point, eoFill: false)
++        #if canImport(Darwin)
++        // OpenRenderBox does not implement path containment yet.
++        if renderBoxVendor == .rb {
++            return withTemporaryPath { $0.contains(point: point, eoFill: false) }
+         }
++        #endif
++        return containsApproximatingCornersAsCircularArcs(point)
++    }
++
++    private func containsApproximatingCornersAsCircularArcs(_ point: CGPoint) -> Bool {
++        let rect = rect.standardized
++        guard rect.contains(point) else { return false }
++        let corner = clampedCornerSize
++        guard corner.width > 0, corner.height > 0 else { return true }
++        let dx = max(rect.minX + corner.width - point.x, point.x - (rect.maxX - corner.width), 0) / corner.width
++        let dy = max(rect.minY + corner.height - point.y, point.y - (rect.maxY - corner.height), 0) / corner.height
++        return dx * dx + dy * dy < 1
+     }
+-    #endif
+ 
+     package func applying(_ m: CGAffineTransform) -> FixedRoundedRect {
+         let newRect = rect.applying(m)

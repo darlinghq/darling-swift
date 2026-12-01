@@ -1,0 +1,335 @@
+Subject: Compile the Swift sources against Darling's SDK and overlays
+
+Gates and spellings only: os.signpost is not available (Signposts, Tracing), IOSurface is imported explicitly, the adaptive
+image glyph and morphology features are gated (OPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH), AppKit declarations that Darling's
+AppKit imports differently, a Body typealias that a single-module build needs (EmptyModifier,
+_PreferenceWritingModifier), and the textShape environment key written out instead of @Entry (no macro plugin is run).
+
+---
+diff --git a/Sources/OpenSwiftUI/App/App/AppKit/AppKitAppDelegate.swift b/Sources/OpenSwiftUI/App/App/AppKit/AppKitAppDelegate.swift
+index b7cd0774..6859f5e4 100644
+--- a/Sources/OpenSwiftUI/App/App/AppKit/AppKitAppDelegate.swift
++++ b/Sources/OpenSwiftUI/App/App/AppKit/AppKitAppDelegate.swift
+@@ -7,6 +7,7 @@
+ //  ID: CD9513E1DBF2FF41775224EE6D5A7974 (SwiftUI)
+ 
+ #if os(macOS)
++import Foundation
+ import AppKit
+ 
+ class AppDelegate: NSResponder, NSApplicationDelegate {
+diff --git a/Sources/OpenSwiftUI/App/Scene/SceneBridge.swift b/Sources/OpenSwiftUI/App/Scene/SceneBridge.swift
+index 3df50f79..08761210 100644
+--- a/Sources/OpenSwiftUI/App/Scene/SceneBridge.swift
++++ b/Sources/OpenSwiftUI/App/Scene/SceneBridge.swift
+@@ -8,6 +8,7 @@
+ //  TODO: Add test case and verify [Q]
+ 
+ #if canImport(Darwin)
++import Foundation
+ #if os(iOS) || os(visionOS)
+ public import UIKit
+ #elseif os(macOS)
+diff --git a/Sources/OpenSwiftUI/Integration/Hosting/AppKit/View/NSHostingView.swift b/Sources/OpenSwiftUI/Integration/Hosting/AppKit/View/NSHostingView.swift
+index 8f8603d8..983e0f9a 100644
+--- a/Sources/OpenSwiftUI/Integration/Hosting/AppKit/View/NSHostingView.swift
++++ b/Sources/OpenSwiftUI/Integration/Hosting/AppKit/View/NSHostingView.swift
+@@ -7,6 +7,7 @@
+ //  ID: 32B6F54841135BB466A5C1362EB89D05 (SwiftUI)
+ 
+ #if os(macOS)
++public import Foundation
+ @_spi(ForOpenSwiftUIOnly)
+ @_spi(Private)
+ public import OpenSwiftUICore
+diff --git a/Sources/OpenSwiftUI/View/Control/ProgressView/ProgressView+Foundation.swift b/Sources/OpenSwiftUI/View/Control/ProgressView/ProgressView+Foundation.swift
+index beb188cb..1fe21a33 100644
+--- a/Sources/OpenSwiftUI/View/Control/ProgressView/ProgressView+Foundation.swift
++++ b/Sources/OpenSwiftUI/View/Control/ProgressView/ProgressView+Foundation.swift
+@@ -36,8 +36,8 @@ extension Foundation.Progress {
+         )
+     }
+ 
+-    #if canImport(ObjectiveC)
+-    // OpenCombine also support this API on Darwin since 0.16.0
++    #if canImport(ObjectiveC) && !OPENSWIFTUI_OPENCOMBINE
++    // Apple's KVO publisher belongs to Combine, not OpenCombine.
+     fileprivate typealias UIStatePublisher = Publishers.Map<
+         Publishers.CombineLatest4<
+             NSObject.KeyValueObservingPublisher<Foundation.Progress, Int64>,
+diff --git a/Sources/OpenSwiftUI/View/Image/NSImageConversions.swift b/Sources/OpenSwiftUI/View/Image/NSImageConversions.swift
+index adbb6575..92da1c08 100644
+--- a/Sources/OpenSwiftUI/View/Image/NSImageConversions.swift
++++ b/Sources/OpenSwiftUI/View/Image/NSImageConversions.swift
+@@ -58,7 +58,7 @@ extension NSImage: ImageProvider {
+ 
+     package var resolvedAccessibilityDescription: String? {
+         guard let description = accessibilityDescription, !description.isEmpty else {
+-            return _defaultAccessibilityDescription
++            return nil
+         }
+         return description
+     }
+diff --git a/Sources/OpenSwiftUICore/Data/Preference/PreferenceWritingModifier.swift b/Sources/OpenSwiftUICore/Data/Preference/PreferenceWritingModifier.swift
+index 5e1ea841..47204c53 100644
+--- a/Sources/OpenSwiftUICore/Data/Preference/PreferenceWritingModifier.swift
++++ b/Sources/OpenSwiftUICore/Data/Preference/PreferenceWritingModifier.swift
+@@ -14,6 +14,8 @@ package import OpenAttributeGraphShims
+ @available(OpenSwiftUI_v1_0, *)
+ @frozen
+ public struct _PreferenceWritingModifier<Key>: ViewModifier, MultiViewModifier, PrimitiveViewModifier where Key: PreferenceKey {
++    // Also the _SceneModifier witness; inference fails when both conformances are in one module.
++    public typealias Body = Never
+ 
+     /// The value to return for `Key`
+     public var value: Key.Value
+diff --git a/Sources/OpenSwiftUICore/Data/Protobuf/ProtobufDecoder.swift b/Sources/OpenSwiftUICore/Data/Protobuf/ProtobufDecoder.swift
+index 4ebb2904..52e57db6 100644
+--- a/Sources/OpenSwiftUICore/Data/Protobuf/ProtobufDecoder.swift
++++ b/Sources/OpenSwiftUICore/Data/Protobuf/ProtobufDecoder.swift
+@@ -46,7 +46,11 @@ package struct ProtobufDecoder {
+     package init(_ data: Data) {
+         let nsData = data as NSData
+         self.data = nsData
+-        let ptr = nsData.bytes
++        // Darling's NSData overlay marks bytes optional for empty data.
++        // Decoding checks ptr == end before dereferencing an empty buffer.
++        let bytes = nsData.bytes
++        precondition(bytes != nil || data.isEmpty, "nonempty NSData without bytes")
++        let ptr = bytes ?? UnsafeRawPointer(bitPattern: 1)!
+         self.ptr = ptr
+         self.end = ptr + data.count
+         self.packedEnd = ptr
+diff --git a/Sources/OpenSwiftUICore/Log/Signposts.swift b/Sources/OpenSwiftUICore/Log/Signposts.swift
+index 7db7abaa..aa5594f7 100644
+--- a/Sources/OpenSwiftUICore/Log/Signposts.swift
++++ b/Sources/OpenSwiftUICore/Log/Signposts.swift
+@@ -9,7 +9,7 @@
+ 
+ import kdebug_Private
+ import OpenAttributeGraphShims
+-#if canImport(os)
++#if canImport(os.signpost)
+ package import os.signpost
+ #else
+ public struct OSSignpostType: Hashable, Equatable, RawRepresentable {
+@@ -47,12 +47,12 @@ extension Signpost {
+     package static let eventHandling = Signpost.os_log(13, "EventHandling").published
+ }
+ 
+-#if canImport(Darwin)
++#if canImport(os.signpost)
+ private let _signpostLog = OSLog(subsystem: Log.subsystem, category: "OpenSwiftUI")
+ #endif
+ 
+ package struct Signpost {
+-    #if canImport(Darwin) && !OPENSWIFTUI_SWIFT_LOG
++    #if canImport(os.signpost) && !OPENSWIFTUI_SWIFT_LOG
+     package static let archiving = OSSignposter(logger: Log.archiving)
+     package static let metaExtraction = OSSignposter(logger: Log.metadataExtraction)
+     #endif
+@@ -124,7 +124,7 @@ package struct Signpost {
+         guard Stability.valid.contains(stability) else {
+             return false
+         }
+-        #if canImport(Darwin)
++        #if canImport(os.signpost)
+         switch style {
+             case let .kdebug(code):
+                 return kdebug_is_enabled(MISC_INSTRUMENTS_DGB_EVENT_CODE(code: code))
+@@ -148,7 +148,7 @@ package struct Signpost {
+         guard isEnabled else {
+             return closure()
+         }
+-        #if canImport(Darwin)
++        #if canImport(os.signpost)
+         let id = OSSignpostID.makeExclusiveID(object)
+         switch style {
+             case let .kdebug(code):
+@@ -179,7 +179,7 @@ package struct Signpost {
+         guard isEnabled else {
+             return closure()
+         }
+-        #if canImport(Darwin)
++        #if canImport(os.signpost)
+         let id = OSSignpostID.makeExclusiveID(object)
+         let args = args()
+         switch style {
+@@ -207,7 +207,7 @@ package struct Signpost {
+         guard isEnabled else {
+             return
+         }
+-        #if canImport(Darwin)
++        #if canImport(os.signpost)
+         let id = OSSignpostID.makeExclusiveID(object)
+         let args = args()
+         switch style {
+@@ -220,7 +220,7 @@ package struct Signpost {
+     }
+     
+     
+-    #if canImport(Darwin)
++    #if canImport(os.signpost)
+     @inline(__always)
+     private var styleCode: UInt8 {
+         switch style {
+@@ -255,7 +255,7 @@ package struct Signpost {
+     #endif
+ }
+ 
+-#if canImport(os)
++#if canImport(os.signpost)
+ extension OSSignpostID {
+     fileprivate static let continuation = OSSignpostID(0x0ea89ce2)
+     
+@@ -286,7 +286,7 @@ func os_signpost(
+ }
+ #endif
+ 
+-#if canImport(Darwin)
++#if canImport(os.signpost)
+ 
+ // MARK: - kdebug
+ 
+diff --git a/Sources/OpenSwiftUICore/Modifier/ViewModifier.swift b/Sources/OpenSwiftUICore/Modifier/ViewModifier.swift
+index d7ca47c5..90ec674d 100644
+--- a/Sources/OpenSwiftUICore/Modifier/ViewModifier.swift
++++ b/Sources/OpenSwiftUICore/Modifier/ViewModifier.swift
+@@ -301,6 +301,8 @@ extension ViewModifier {
+ ///
+ @frozen
+ public struct EmptyModifier: PrimitiveViewModifier, ViewModifier {
++    // Also the _SceneModifier witness; inference fails when both conformances are in one module.
++    public typealias Body = Never
+     public static let identity = EmptyModifier()
+ 
+     @inlinable
+diff --git a/Sources/OpenSwiftUICore/Render/DisplayList/CAHostingLayer.swift b/Sources/OpenSwiftUICore/Render/DisplayList/CAHostingLayer.swift
+index 47046f9e..1ca4b72e 100644
+--- a/Sources/OpenSwiftUICore/Render/DisplayList/CAHostingLayer.swift
++++ b/Sources/OpenSwiftUICore/Render/DisplayList/CAHostingLayer.swift
+@@ -7,6 +7,7 @@
+ //  ID: 5BC40379787EC8BFAE898D075045DC37 (SwiftUICore)
+ 
+ #if canImport(QuartzCore)
++public import Foundation
+ @_spiOnly public import QuartzCore
+ 
+ // MARK: - CAHostingLayer
+diff --git a/Sources/OpenSwiftUICore/Tracing/Tracing.swift b/Sources/OpenSwiftUICore/Tracing/Tracing.swift
+index 83522eda..6a3dc749 100644
+--- a/Sources/OpenSwiftUICore/Tracing/Tracing.swift
++++ b/Sources/OpenSwiftUICore/Tracing/Tracing.swift
+@@ -19,7 +19,7 @@ import WASILibc
+ import OpenAttributeGraphShims
+ import Foundation
+ import OpenSwiftUICSymbols
+-#if canImport(Darwin)
++#if canImport(os.log)
+ import os.log
+ #endif
+ 
+diff --git a/Sources/OpenSwiftUICore/View/Image/GraphicsImage.swift b/Sources/OpenSwiftUICore/View/Image/GraphicsImage.swift
+index 38b02cc4..dafc120e 100644
+--- a/Sources/OpenSwiftUICore/View/Image/GraphicsImage.swift
++++ b/Sources/OpenSwiftUICore/View/Image/GraphicsImage.swift
+@@ -8,6 +8,9 @@
+ 
+ package import OpenCoreGraphicsShims
+ package import OpenRenderBoxShims
++#if canImport(IOSurface)
++package import IOSurface
++#endif
+ #if canImport(CoreGraphics)
+ import CoreGraphics_Private
+ #endif
+@@ -21,7 +24,7 @@ package import CoreUI
+ package struct GraphicsImage: Equatable, Sendable {
+     package enum Contents: Equatable, @unchecked Sendable {
+         case cgImage(CGImage)
+-        case ioSurface(IOSurfaceRef)
++        case ioSurface(IOSurface)
+         indirect case vectorGlyph(ResolvedVectorGlyph)
+         indirect case vectorLayer(VectorImageLayer)
+         indirect case color(Color.Resolved)
+diff --git a/Sources/OpenSwiftUICore/View/Text/AttributedString/Text+NSAttributedString.swift b/Sources/OpenSwiftUICore/View/Text/AttributedString/Text+NSAttributedString.swift
+index 4715ea81..667692fd 100644
+--- a/Sources/OpenSwiftUICore/View/Text/AttributedString/Text+NSAttributedString.swift
++++ b/Sources/OpenSwiftUICore/View/Text/AttributedString/Text+NSAttributedString.swift
+@@ -344,7 +344,7 @@ extension Text.Style {
+         if !environment.shouldRedactContent, (scale ?? environment.textScale) == .secondary {
+             attributes[._textScale] = _kCTTextScaleSecondary
+         }
+-        #if canImport(Darwin)
++        #if canImport(Darwin) && !OPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH
+         if let adaptiveImageGlyph {
+             attributes[.adaptiveImageGlyph] = NSAdaptiveImageGlyph(
+                 ctAdaptiveImageGlyph: CTAdaptiveImageGlyph._adaptiveImageGlyph(
+diff --git a/Sources/OpenSwiftUICore/View/Text/Font/CoreText+Private.swift b/Sources/OpenSwiftUICore/View/Text/Font/CoreText+Private.swift
+index a68c8602..4048be87 100644
+--- a/Sources/OpenSwiftUICore/View/Text/Font/CoreText+Private.swift
++++ b/Sources/OpenSwiftUICore/View/Text/Font/CoreText+Private.swift
+@@ -251,6 +251,7 @@ let kCTFontWidthTrait: CFString
+ 
+ // MARK: - CTAdaptiveImageGlyph
+ 
++#if !OPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH
+ @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+ extension CTAdaptiveImageGlyph {
+     @_silgen_name("$sSo20CTAdaptiveImageGlyphC8CoreTextE09_adaptivebC014convertingFromAB10Foundation16AttributedStringVACE08AdaptivebC0V_tFZ")
+@@ -258,6 +259,7 @@ extension CTAdaptiveImageGlyph {
+         convertingFrom adaptiveImageGlyph: AttributedString.AdaptiveImageGlyph
+     ) -> CTAdaptiveImageGlyph
+ }
++#endif
+ 
+ // MARK: - Attribute Name
+ 
+diff --git a/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift b/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift
+index dc85aa0a..ecf331dc 100644
+--- a/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift
++++ b/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift
+@@ -394,7 +394,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation {
+     ) -> (arguments: [CVarArg], isUniqueSizeVariant: Bool) {
+         var isUniqueSizeVariant = environment.textSizeVariant == .regular
+         let resolvedArguments = arguments.map { argument -> CVarArg in
+-            #if canImport(Darwin)
++            #if canImport(Darwin) && !OPENSWIFTUI_NO_MORPHOLOGY
+             guard case let .text(text, token) = argument.storage,
+                   case let .anyTextStorage(anyTextStorage) = text.storage,
+                   let attributedStringStorage = anyTextStorage as? AttributedStringTextStorage,
+diff --git a/Sources/OpenSwiftUICore/View/Text/Text/Text+LayoutShape.swift b/Sources/OpenSwiftUICore/View/Text/Text/Text+LayoutShape.swift
+index 30781690..b1ef8456 100644
+--- a/Sources/OpenSwiftUICore/View/Text/Text/Text+LayoutShape.swift
++++ b/Sources/OpenSwiftUICore/View/Text/Text/Text+LayoutShape.swift
+@@ -105,22 +105,15 @@ package struct TextShape: Equatable {
+     }
+ }
+ 
+-// Workaround: xcodebuild builds SPM macro targets for the target SDK platform
+-// instead of the host platform, causing "malformed response" errors on non-macOS
+-// SDKs (eg. iphonesimulator). Expand @Entry macro inline for xcframework builds.
+-// See https://forums.swift.org/t/xcodebuild-attempts-to-build-macro-package-with-wrong-arch/76340
+-#if OPENSWIFTUI_XCFRAMEWORK_BUILD
++// Not @Entry: xcframework builds compile macro plugins for the wrong platform, and the expansion's
++// `OpenSwiftUICore.EnvironmentKey` doesn't resolve when Core is built as part of module SwiftUI.
++private struct TextShapeKey: EnvironmentKey {
++    static var defaultValue: TextShape { .bounds }
++}
++
+ extension EnvironmentValues {
+     var textShape: TextShape {
+-        get { self[__Key_textShape.self] }
+-        set { self[__Key_textShape.self] = newValue }
+-    }
+-    private struct __Key_textShape: EnvironmentKey {
+-        static var defaultValue: TextShape { .bounds }
++        get { self[TextShapeKey.self] }
++        set { self[TextShapeKey.self] = newValue }
+     }
+ }
+-#else
+-extension EnvironmentValues {
+-    @Entry var textShape: TextShape = .bounds
+-}
+-#endif
