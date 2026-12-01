@@ -52,12 +52,17 @@ The source edits Darling's SDK needs (and the function that exports `Log.runtime
 
 ## Building
 
+`DARLING_BUILD_OPENSWIFTUI` is `AUTO` by default: SwiftUI is built when the Swift toolchain that builds the overlays was found and arm64 is the only 64-bit slice (`-DTARGET_x86_64=OFF`); otherwise configuring says why it is not and goes on. `ON` makes either a hard error, `OFF` restores the configuration without it (the generated `build.ninja` and the target list are the same as without this directory). **The default is ON because it was asked for; a maintainer may prefer OFF: change the first line of `set(DARLING_BUILD_OPENSWIFTUI ...)` in `CMakeLists.txt`.**
+
 ```
-cmake ... -DDARLING_BUILD_OPENSWIFTUI=ON -DTARGET_x86_64=OFF
-ninja openswiftui
+cmake ... -DTARGET_x86_64=OFF                       # SwiftUI is built when the toolchain is found
+cmake ... -DDARLING_BUILD_OPENSWIFTUI=OFF           # not built, as before
+ninja openswiftui                                   # only SwiftUI and what it binds
 ```
 
-The option is OFF by default and, when it is OFF, changes nothing: the generated `build.ninja` and the target list are the same. When it is ON, configuring fetches the sources into the build directory (or uses `-DOPENSWIFTUI_SOURCES_DIR=<directory>`, a directory made by `fetch-sources.cmake`, for a host without network access), stages them, and adds:
+What configuring needs when it is on: network access to GitHub for the sources (about 100 MB of git data), unless they are already in `DARLING_OPENSWIFTUI_SOURCE_CACHE` (a directory made by `cmake -DOPENSWIFTUI_DEST=<dir> -P fetch-sources.cmake`, which another host may have made; nothing is fetched for what is complete), `git`, `python3`, `patch`, and CMake 3.20 or newer (Darling itself needs 3.13). With `AUTO`, a host that lacks any of them gets a warning that says which, and no SwiftUI; with `ON` it is an error.
+
+Configuring again changes nothing: the staged tree is made again only when the sources, the staging scripts or the SPI patches change, so ninja does not recompile SwiftUI because CMake ran.
 
 | Target | Output | Installed in |
 |---|---|---|
@@ -65,10 +70,21 @@ The option is OFF by default and, when it is OFF, changes nothing: the generated
 | `OpenSwiftUILogging`, `OpenSwiftUIObservation`, `OpenSwiftUIAttributeGraph`, `OpenSwiftUIRenderBox` | `libLogging.dylib`, `libOpenObservation.dylib`, `libOpenAttributeGraph.dylib`, `libOpenRenderBox.dylib` | `libexec/darling/usr/lib` |
 | `openswiftui` | all of the above | |
 
-It uses the Swift toolchain and the overlay modules that the other overlays use (`swift-overlay-modules/arm64`), so `SWIFT_TOOLCHAIN` has to be set as for them, and the AppKit, CoreText, UniformTypeIdentifiers, Symbols and Combine overlays are built first. The Swift compile of the 894 staged files, with `-Onone`, is the longest step of this option. Only the arm64 slice is supported: the option refuses to configure with another.
+It uses the Swift toolchain and the overlay modules that the other overlays use (`swift-overlay-modules/arm64`), and the AppKit, CoreText, UniformTypeIdentifiers, Symbols and Combine overlays are built first.
 
-The framework is linked flat. An application that binds it needs the four libraries inserted, `DYLD_INSERT_LIBRARIES=/usr/lib/libLogging.dylib:/usr/lib/libOpenObservation.dylib:/usr/lib/libOpenRenderBox.dylib:/usr/lib/libOpenAttributeGraph.dylib`, as it would for any library that provides names the application imports. ld64 reads every library a flat link names, and everything those re-export, by install name, and a build tree is not a sysroot, so the frameworks that the overlays depend on (CoreGraphics, CoreText, QuartzCore, AppKit, UniformTypeIdentifiers, Security) are linked as empty stubs with the right install name; dyld loads the real ones through them.
+## What an installed SwiftUI does to programs
 
-Eight names that the framework imports do not exist in Darling yet: `_CALayerGetSuperlayer`, the class `CATransactionCompletionItem`, `__CFCalendarGetUnitsFromDateFormat`, `__CFDateFormatterCreateSkeletonFromTemplate` and four CoreText constants (`kCTFontWidthCompressed`, `kCTUIFontTextStyleCaption3`, `kCTUIFontTextStyleExtraLargeTitle`, `kCTUIFontTextStyleExtraLargeTitle2`). They are not stubbed here: dyld refuses to load the framework unless it is run with `DARLING_DYLD_COLLECT_MISSING=<file>`, which binds missing names to traps and lists them. Using one of the functions traps.
+Read this before turning it on in a build that is installed.
 
-`tests/swiftui_smoke.swift` makes a `View` and a `DragGesture` and reads them back, in a guest.
+- **The framework is linked flat.** A program that binds it needs the four libraries inserted, `DYLD_INSERT_LIBRARIES=/usr/lib/libLogging.dylib:/usr/lib/libOpenObservation.dylib:/usr/lib/libOpenRenderBox.dylib:/usr/lib/libOpenAttributeGraph.dylib`, or it dies at load.
+- **Eight names it imports are not in Darling yet** (`undefined-allowlist.txt`): `_CALayerGetSuperlayer`, the class `CATransactionCompletionItem`, `__CFCalendarGetUnitsFromDateFormat`, `__CFDateFormatterCreateSkeletonFromTemplate` and four CoreText constants. They are in merged changes to darling-cocotron (#1128, #1129), darling-corefoundation (#97), darling-swift (#48) and darling (#2841), but the pointers of Darling's submodules do not include them yet. Until they do, dyld refuses to load the framework (see the next point) unless `DARLING_DYLD_COLLECT_MISSING=<file>` is set, which binds missing names to traps and lists them.
+- **Before, there was no SwiftUI; now there is one that does not load.** Measured in a guest while the eight names are missing and `DARLING_DYLD_COLLECT_MISSING` is not set: a program that links SwiftUI **strongly is stopped by dyld at launch** (`dyld: Symbol not found: _OBJC_CLASS_$_CATransactionCompletionItem`, exit 134), and so is one that links it **weakly**, which started without SwiftUI before; `dlopen` of the framework returns NULL with the same message in `dlerror`, and the program goes on. `tests/run_swiftui_smoke.sh` checks all three. With the eight names present (or collected) the framework loads.
+- The build checks the names itself: `check-undefined.py` runs after the link and fails the build on any imported name that no library of the build defines, except the eight above.
+
+Frameworks that ld64 cannot read in a build tree (it reads every library a flat link names, and what those re-export, by install name) are linked as empty stubs with the right install name: CoreGraphics, CoreText, QuartzCore, AppKit, UniformTypeIdentifiers, Security. dyld loads the real ones through them.
+
+## Tests
+
+`tests/openswiftui_sources.sh` and `tests/openswiftui_stage.sh` (fetching, patching, staging; network access). `tests/run_swiftui_smoke.sh` builds `swiftui_smoke.swift` against the module of the build, links it against an installed tree and runs it in a guest: a `View` and a `DragGesture` are made and read back; without the inserted libraries it does not run; and `swiftui_load.swift` shows what loading the framework does. With `-DENABLE_TESTS=ON` CTest has `openswiftui_sources` and `openswiftui_stage`, and `openswiftui_smoke` when `-DDARLING_OPENSWIFTUI_TEST_ROOT=<installed libexec/darling>` and `-DDARLING_OPENSWIFTUI_TEST_DARLING=<darling>` are given.
+
+Not verified: x86_64 (refused), Swift 6.4, an application on this build's output, anything drawn.
