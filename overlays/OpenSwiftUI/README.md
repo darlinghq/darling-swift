@@ -1,6 +1,6 @@
 # SwiftUI from OpenSwiftUI
 
-Darling has no SwiftUI. [OpenSwiftUI](https://github.com/OpenSwiftUIProject/OpenSwiftUI) (MIT) is an open source reimplementation. Compiled as one Swift module named `SwiftUI`, it exports the mangled names that applications bind, because a Swift symbol name is the declared API plus the module name. This directory holds what is needed to build it here. It is opt-in: nothing in it is part of a default build.
+Darling has no SwiftUI. [OpenSwiftUI](https://github.com/OpenSwiftUIProject/OpenSwiftUI) (MIT) is an open source reimplementation. Compiled as one Swift module named `SwiftUI`, it exports the mangled names that applications bind, because a Swift symbol name is the declared API plus the module name. This directory holds what is needed to build it here.
 
 ## Sources
 
@@ -16,7 +16,7 @@ Darling has no SwiftUI. [OpenSwiftUI](https://github.com/OpenSwiftUIProject/Open
 | [swift-log](https://github.com/apple/swift-log) | `9c6fb142` (1.15.1) | Apache-2.0 | as it is |
 | [swift](https://github.com/swiftlang/swift) | `064859e4` (swift-6.3.3-RELEASE) | Apache-2.0 | the runtime's C++ headers only (sparse checkout) |
 
-`cmake -DOPENSWIFTUI_DEST=<directory> -P fetch-sources.cmake` checks each one out at its commit, refuses a checkout that is not that commit, and applies `patches/<project>/*.patch` in file name order. A patch that does not apply stops the fetch. Each source ends up in `<directory>/<project>-<commit>-<patch hash>`, so changing a pin or a patch gives a new directory and overwrites nothing.
+`cmake -DOPENSWIFTUI_DEST=<directory> -P fetch-sources.cmake` checks each one out at its commit, refuses a checkout that is not that commit, and applies `patches/<project>/*.patch` in file name order. A patch that does not apply stops the fetch. Each source ends up in `<directory>/<project>-<commit>-<patch hash>`, so changing a pin or a patch gives a new directory and overwrites nothing (old directories stay until someone removes them, about 100 MB per move of the pins; an interrupted fetch leaves a `<name>.partial.<random>` that nothing removes). A directory that is complete is checked to be the pinned commit and used without git or network access; its files are not hashed, so do not keep a cache in a directory that others can write. Two fetches into one directory at once are safe.
 
 To move a pin, change the commit in `pins.cmake`, run the fetch and `tests/openswiftui_sources.sh`, and drop the patches that the new commit contains.
 
@@ -27,6 +27,7 @@ Upstream did not take the Darling adaptations (its maintainer asked for the SDK,
 - `OpenSwiftUI/0001` to `0003`, `0008`, `0010`: build against Darling's SDK and overlays, and fix AppKit rendering found by running an application.
 - `OpenSwiftUI/0002`: spell hand-written mangled names with the ABI module `SwiftUI`.
 - `OpenSwiftUI/0004` to `0007`: SwiftUI API that applications bind and this OpenSwiftUI revision lacks (`allowsHitTesting`, `contentShape`, mask and blend effects, button styles, `Toggle` titles, an AppKit `TextField`, gradient layouts, hover, `accessibilityHidden`, the symbol-effect content transition). Upstream has since added some of it; a later pin would drop those patches.
+- `OpenSwiftUI/0011`, `0012`: the SPI headers take the definitions of Darling's AppKit and QuartzCore where it has them (an ODR clash otherwise).
 - `OpenSwiftUI/0009`: `DragGesture`, the files of upstream `4a8e9bd7`, which is newer than the pin.
 - `OpenAttributeGraph/0001`, `0002`: compile out what needs API Darling's overlays lack (`archiveJSON`, the Network debug client).
 - `OpenRenderBox/0001`: the public CoreGraphics path API instead of three private functions that Darling's CoreGraphics gets with darling-cocotron#1125; it can go once Darling's pin of cocotron has that.
