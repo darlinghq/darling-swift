@@ -1,0 +1,176 @@
+Subject: Adapt the sources to the AppKit, CoreGraphics and Foundation overlays of Darling
+
+What is left to change once the patches before this one are applied, for Darling's SDK and overlays:
+NSTextField.stringValue is a property here, not a method pair (TextField), and NSView.layer is not optional (DisplayListViewDrawing);
+CTFont is not toll-free bridged to NSFont, so the progress view and switch toggle build the NSFont from the CTFont's name and
+size; the Foundation overlay has no morphology attribute (OPENSWIFTUI_NO_MORPHOLOGY); one @_alwaysEmitIntoClient opaque result
+function leaves its descriptor undefined in a merged module; a few spellings (_CGBitmapContextCreate, kCGBitmapByteOrder32Little,
+Optional<String>.none).
+
+It also adds one function that exports Log.runtimeIssues under the name applications bind. With OPENSWIFTUI_SWIFT_LOG the
+getter is typed as a swift-log Logger, whose getter has a different mangled name; applications bind the OSLog one.
+
+---
+diff --git a/Sources/OpenSwiftUI/Render/DisplayList/DisplayListViewDrawing.swift b/Sources/OpenSwiftUI/Render/DisplayList/DisplayListViewDrawing.swift
+index 597ab98..058c021 100644
+--- a/Sources/OpenSwiftUI/Render/DisplayList/DisplayListViewDrawing.swift
++++ b/Sources/OpenSwiftUI/Render/DisplayList/DisplayListViewDrawing.swift
+@@ -92,7 +92,7 @@ final class CGDrawingView: PlatformGraphicsView, PlatformDrawable {
+         #if os(iOS) || os(visionOS)
+         layer.setNeedsDisplay()
+         #elseif os(macOS)
+-        layer?.setNeedsDisplay()
++        layer.setNeedsDisplay()
+         needsDisplay = true
+         #endif
+         return true
+diff --git a/Sources/OpenSwiftUI/Test/PerformanceTest.swift b/Sources/OpenSwiftUI/Test/PerformanceTest.swift
+index 0e62ead..9fa94d3 100644
+--- a/Sources/OpenSwiftUI/Test/PerformanceTest.swift
++++ b/Sources/OpenSwiftUI/Test/PerformanceTest.swift
+@@ -60,7 +60,7 @@ extension _BenchmarkHost {
+         #if os(iOS) || os(visionOS)
+         UIApplication.shared.failedTest(test.name, withFailure: nil)
+         #elseif os(macOS)
+-        NSApplication.shared.failedTest(test.name, withFailure: nil)
++        NSApplication.shared.failedTest(test.name, withFailure: Optional<String>.none)
+         #else
+         #endif
+     }
+diff --git a/Sources/OpenSwiftUI/View/Control/ProgressView/AppKitProgressView.swift b/Sources/OpenSwiftUI/View/Control/ProgressView/AppKitProgressView.swift
+index e497e89..ab8483d 100644
+--- a/Sources/OpenSwiftUI/View/Control/ProgressView/AppKitProgressView.swift
++++ b/Sources/OpenSwiftUI/View/Control/ProgressView/AppKitProgressView.swift
+@@ -45,7 +45,7 @@ struct AppKitProgressView: NSViewRepresentable {
+             nsView.controlSize = controlSize
+         }
+ 
+-        nsView.font = font.platformFont(in: context.environment)
++        nsView.font = font.platformFont(in: context.environment).openSwiftUINSFont
+         if let superview = nsView.superview {
+             let appearance = superview.effectiveAppearance
+             nsView.appearance = if let tint, tint != Color.accentColor {
+@@ -106,3 +106,10 @@ struct LinearAppKitProgressView: View {
+     }
+ }
+ #endif
++
++// CTFont and NSFont are not toll-free bridged in Darling's AppKit, so make the NSFont from the CTFont's name and size.
++extension CTFont {
++    var openSwiftUINSFont: NSFont? {
++        NSFont(name: CTFontCopyPostScriptName(self) as String, size: CTFontGetSize(self))
++    }
++}
+diff --git a/Sources/OpenSwiftUI/View/Control/TextField/TextField.swift b/Sources/OpenSwiftUI/View/Control/TextField/TextField.swift
+index 9e3c9fe..9a49ba2 100644
+--- a/Sources/OpenSwiftUI/View/Control/TextField/TextField.swift
++++ b/Sources/OpenSwiftUI/View/Control/TextField/TextField.swift
+@@ -70,8 +70,8 @@ private struct AppKitTextField: NSViewRepresentable {
+         context.coordinator.onEditingChanged = onEditingChanged
+         context.coordinator.onCommit = onCommit
+         context.coordinator.onSubmit = onSubmit
+-        if view.stringValue() != text {
+-            view.setStringValue(text)
++        if view.stringValue != text {
++            view.stringValue = text
+         }
+     }
+ 
+@@ -103,7 +103,7 @@ private struct AppKitTextField: NSViewRepresentable {
+ 
+         @objc override func controlTextDidChange(_ notification: Notification) {
+             guard let field = notification.object as? NSTextField else { return }
+-            text.wrappedValue = field.stringValue() ?? ""
++            text.wrappedValue = field.stringValue
+         }
+ 
+         @objc override func controlTextDidEndEditing(_ notification: Notification) {
+diff --git a/Sources/OpenSwiftUI/View/Toggle/SwitchToggleStyle.swift b/Sources/OpenSwiftUI/View/Toggle/SwitchToggleStyle.swift
+index 507becd..376a67f 100644
+--- a/Sources/OpenSwiftUI/View/Toggle/SwitchToggleStyle.swift
++++ b/Sources/OpenSwiftUI/View/Toggle/SwitchToggleStyle.swift
+@@ -183,7 +183,7 @@ private struct Switch: NSViewRepresentable {
+             nsView.animator().state = isOn ? .on : .off
+         }
+         context.coordinator._isOn = _isOn
+-        nsView.font = font.platformFont(in: context.environment)
++        nsView.font = font.platformFont(in: context.environment).openSwiftUINSFont
+         if let superview = nsView.superview {
+             let appearance = superview.effectiveAppearance
+             nsView.appearance = if let tint, tint != Color.accentColor {
+diff --git a/Sources/OpenSwiftUICore/Animation/Transition/TransitionTraitKey.swift b/Sources/OpenSwiftUICore/Animation/Transition/TransitionTraitKey.swift
+index 511b1f8..5a173ef 100644
+--- a/Sources/OpenSwiftUICore/Animation/Transition/TransitionTraitKey.swift
++++ b/Sources/OpenSwiftUICore/Animation/Transition/TransitionTraitKey.swift
+@@ -52,7 +52,6 @@ extension View {
+     ///         }
+     ///     }
+     @available(OpenSwiftUI_v5_0, *)
+-    @_alwaysEmitIntoClient
+     nonisolated public func transition<T>(_ transition: T) -> some View where T: Transition {
+         self.transition(AnyTransition(transition))
+     }
+diff --git a/Sources/OpenSwiftUICore/Log/DarlingRuntimeIssuesABI.swift b/Sources/OpenSwiftUICore/Log/DarlingRuntimeIssuesABI.swift
+new file mode 100644
+index 0000000..c37dc32
+--- /dev/null
++++ b/Sources/OpenSwiftUICore/Log/DarlingRuntimeIssuesABI.swift
+@@ -0,0 +1,6 @@
++package import os
++
++@_silgen_name("$s7SwiftUI3LogO013runtimeIssuesC0So9OS_os_logCvgZ")
++package func _darlingLogRuntimeIssuesOSLog() -> OSLog {
++    OSLog(subsystem: "com.apple.SwiftUI", category: "Runtime Issues")
++}
+diff --git a/Sources/OpenSwiftUICore/View/Image/CGImageConversions.swift b/Sources/OpenSwiftUICore/View/Image/CGImageConversions.swift
+index 4be2b8f..96075b7 100644
+--- a/Sources/OpenSwiftUICore/View/Image/CGImageConversions.swift
++++ b/Sources/OpenSwiftUICore/View/Image/CGImageConversions.swift
+@@ -113,16 +113,16 @@ extension CGImage {
+ 
+     package static func context(_ pixelWidth: Int, _ pixelHeight: Int, prefersMask: Bool) -> CGContext? {
+         if prefersMask {
+-            _CGBitmapContextCreate(
++            return _CGBitmapContextCreate(
+                 pixelWidth, pixelHeight,
+                 nil,
+                 CGImageAlphaInfo.alphaOnly.rawValue
+             )
+         } else {
+-            _CGBitmapContextCreate(
++            return _CGBitmapContextCreate(
+                 pixelWidth, pixelHeight,
+                 CGImage.sRGB,
+-                CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
++                UInt32(kCGBitmapByteOrder32Little) | CGImageAlphaInfo.premultipliedLast.rawValue
+             )
+         }
+     }
+diff --git a/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift b/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift
+index ecf331d..7418c5f 100644
+--- a/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift
++++ b/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift
+@@ -398,7 +398,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation {
+             guard case let .text(text, token) = argument.storage,
+                   case let .anyTextStorage(anyTextStorage) = text.storage,
+                   let attributedStringStorage = anyTextStorage as? AttributedStringTextStorage,
+-                  attributedStringStorage.str.foundation.morphology != nil else {
++                  attributedStringStorage.str.openSwiftUIHasMorphology else {
+                 let resolved = argument.resolve(in: environment, idiom: idiom)
+                 isUniqueSizeVariant = isUniqueSizeVariant || resolved.exact
+                 return resolved.result
+@@ -1302,3 +1302,14 @@ extension NSObject: @retroactive CVarArg {
+ }
+ 
+ #endif
++
++// Darling's Foundation overlay has no morphology attribute (OPENSWIFTUI_NO_MORPHOLOGY).
++extension AttributedString {
++    fileprivate var openSwiftUIHasMorphology: Bool {
++        #if OPENSWIFTUI_NO_MORPHOLOGY
++        false
++        #else
++        foundation.morphology != nil
++        #endif
++    }
++}

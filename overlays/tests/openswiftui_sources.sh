@@ -1,7 +1,8 @@
 #!/bin/sh
 # Fetches the OpenSwiftUI sources with overlays/OpenSwiftUI/fetch-sources.cmake and checks the result against pins.cmake:
-# every checkout is at its pinned commit, every patch is applied (a marker line from each patch is in the tree), a second
-# run changes nothing and a pin that is not a commit is refused. Needs git, cmake and network access to GitHub.
+# every checkout is at its pinned commit, every patch is applied and changes something the pin does not have, a second
+# run changes nothing, a pin that is not a commit is refused, and nothing needs network access that is already there. Needs
+# python3, git, cmake and network access to GitHub.
 #
 #   overlays/tests/openswiftui_sources.sh [<scratch directory>]
 set -eu
@@ -29,15 +30,13 @@ while read -r name commit; do
 done < "$scratch/pins.txt"
 
 tree() { ls -d "$dest/$1"-[0-9a-f]*; }
-# One marker per patch of each project: a line that only the patch adds.
-check "OpenSwiftUI 0001: CADisplayLink category is gated" grep -q "OPENSWIFTUI" "$(tree OpenSwiftUI)/Sources/OpenSwiftUI_SPI/Shims/QuartzCore/CoreAnimation_Private.h"
-check "OpenSwiftUI 0004: contentShape exists" test -f "$(tree OpenSwiftUI)/Sources/OpenSwiftUICore/Event/Responder/ContentShapeModifier.swift"
-check "OpenSwiftUI 0005: mask effect exists" test -f "$(tree OpenSwiftUI)/Sources/OpenSwiftUICore/Render/RendererEffect/MaskEffect.swift"
-check "OpenSwiftUI 0009: DragGesture exists" test -f "$(tree OpenSwiftUI)/Sources/OpenSwiftUI/Event/Gesture/DragGesture.swift"
-check "OpenAttributeGraph 0001: archiveJSON is compiled out" grep -q "OPENATTRIBUTEGRAPH_DARLING" "$(tree OpenAttributeGraph)/Sources/OpenAttributeGraph/Graph/Graph.swift"
-check "OpenAttributeGraph 0002: ctzll" grep -q "__builtin_ctzll" "$(tree OpenAttributeGraph)/Sources/OpenAttributeGraphCxx/Data/table.cpp"
-check "OpenRenderBox 0001: Optional alias" grep -q "ORB::Optional" "$(tree OpenRenderBox)/Sources/OpenRenderBoxCxx/Color/ColorSpace.cpp"
-check "OpenRenderBox 0002: public CGPathApply" grep -q "cgPathFromStorage" "$(tree OpenRenderBox)/Sources/OpenRenderBoxCxx/Path/ORBPathCallbacks.cpp"
+# Every patch is applied and changes something that the pin does not have; and no patch is missing (the counts are the
+# patches of this directory: adding or removing one means changing the number here).
+for project in OpenSwiftUI:10 OpenAttributeGraph:2 OpenRenderBox:1; do
+	name=${project%%:*}; want=${project##*:}
+	check "$name has $want patches" test "$(ls "$dir/patches/$name"/*.patch | wc -l)" -eq "$want"
+	check "$name: every patch is applied and changes the pin" python3 "$here/openswiftui_patch_check.py" "$dir/patches/$name" "$(tree "$name")"
+done
 check "swift: the runtime headers are there" test -f "$(tree swift)/include/swift/Runtime/CMakeConfig.h.in"
 check "swift: only the sparse paths are checked out" test ! -d "$(tree swift)/lib"
 check "unpatched projects have no changes" test -z "$(git -C "$(tree OpenObservation)" status --porcelain --untracked-files=no)"
@@ -54,6 +53,34 @@ if cmake -DOPENSWIFTUI_DEST="$scratch/bad-dest" -P "$scratch/bad/fetch-sources.c
 	echo "FAIL: a pin that is not a commit was accepted"; fail=1
 else
 	echo "ok: a pin that is not a commit is refused"
+fi
+
+# Without network access a complete directory is used as it is, and an empty one fails clearly and leaves no source behind.
+offline() { HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 GIT_TERMINAL_PROMPT=0 "$@"; }
+check "a complete directory needs no network access" offline cmake -DOPENSWIFTUI_DEST="$dest" -P "$dir/fetch-sources.cmake"
+if offline cmake -DOPENSWIFTUI_DEST="$scratch/offline" -P "$dir/fetch-sources.cmake" > "$scratch/offline.log" 2>&1; then
+	echo "FAIL: a fetch without network access succeeded"; fail=1
+else
+	echo "ok: a fetch without network access fails"
+fi
+check "the failed fetch left no source directory" test -z "$(ls -d "$scratch"/offline/*-[0-9a-f]*-[0-9a-f]* 2>/dev/null | grep -v '\.partial$' || true)"
+check "the next run replaces what was left over" test "$(offline cmake -DOPENSWIFTUI_DEST="$scratch/offline" -P "$dir/fetch-sources.cmake" 2>&1 | grep -c 'Fetching OpenSwiftUI')" -eq 1
+check "sources.cmake holds paths relative to itself" test -z "$(grep -c "$scratch" "$dest/sources.cmake" | grep -v '^0$' || true)"
+
+# The guard on the checkout: a pin that is not a full commit id (here a branch name, which fetches fine) is not accepted,
+# whatever it resolves to. A local repository makes the fetch itself succeed, so it is the guard that has to refuse.
+git init -q "$scratch/guard-repo"
+git -C "$scratch/guard-repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m one
+git -C "$scratch/guard-repo" branch -M main
+mkdir -p "$scratch/guard/patches"
+cp "$dir/fetch-sources.cmake" "$scratch/guard/"
+printf 'set(OPENSWIFTUI_SOURCES "guard|file://%s|main|")\n' "$scratch/guard-repo" > "$scratch/guard/pins.cmake"
+if cmake -DOPENSWIFTUI_DEST="$scratch/guard-dest" -P "$scratch/guard/fetch-sources.cmake" > "$scratch/guard.log" 2>&1; then
+	echo "FAIL: a checkout that is not the pinned commit was accepted"; fail=1
+elif tr "\n" " " < "$scratch/guard.log" | grep -q "not the *pinned"; then
+	echo "ok: a checkout that is not the pinned commit is refused by the guard"
+else
+	echo "FAIL: the fetch failed, but not at the guard"; fail=1
 fi
 
 if [ "$fail" -eq 0 ]; then echo "PASS: openswiftui_sources"; else echo "FAIL: openswiftui_sources"; exit 1; fi

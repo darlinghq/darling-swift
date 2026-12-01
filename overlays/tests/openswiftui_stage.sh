@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stages the patched OpenSwiftUI sources as the one module SwiftUI (overlays/OpenSwiftUI/stage) and checks the result:
 # one tree with both targets, no import of OpenSwiftUICore left, no reference qualified with the old module names, the SPI
-# headers patched for Darling's SDK, and the Darling adaptations in place. Also checks that the steps refuse a tree that does
+# headers patched for Darling's SDK, and the adaptations of the sources (patch 0010) in place. Also checks that the steps refuse a tree that does
 # not match what they were written for. Needs git, cmake, python3, patch and network access to GitHub (about 100 MB).
 #
 #   overlays/tests/openswiftui_stage.sh [<scratch directory>]
@@ -23,7 +23,6 @@ stage=$scratch/stage
 
 python3 "$dir/stage/stage-as-swiftui.py" "$src/Sources" "$stage/Sources" > "$scratch/merge.log"
 sh "$dir/stage/stage-spi.sh" "$src" "$stage" > "$scratch/spi.log"
-python3 "$dir/stage/adapt-stage.py" "$stage/Sources"
 
 count=$(find "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" -name '*.swift' | wc -l)
 check "both targets are in the tree and renamed duplicates are kept ($count Swift files)" test "$count" -eq 894
@@ -34,14 +33,17 @@ check "the checkout's SPI headers are untouched" test -z "$(grep -l '__has_inclu
 check "Log.runtimeIssues is exported under the OSLog name" grep -q 'runtimeIssuesC0So9OS_os_logCvgZ' "$stage/Sources/OpenSwiftUICore/Log/DarlingRuntimeIssuesABI.swift"
 check "the morphology adaptation is in place" grep -q 'openSwiftUIHasMorphology' "$stage/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift"
 
-# The adaptations assert their anchors: a tree they were not written for fails instead of compiling something else.
-cp -R "$stage/Sources" "$scratch/drifted"
-sed -i 's/_CGBitmapContextCreate(/_CGBitmapContextCreateX(/' "$scratch/drifted/OpenSwiftUICore/View/Image/CGImageConversions.swift"
-if python3 "$dir/stage/adapt-stage.py" "$scratch/drifted" > "$scratch/drift.log" 2>&1; then
-	echo "FAIL: adapt-stage.py accepted a tree whose anchors changed"; fail=1
+# Two files of one directory that would be staged under one name: refused, not overwritten.
+mkdir -p "$scratch/dup/OpenSwiftUICore/d1" "$scratch/dup/OpenSwiftUICore/d2" "$scratch/dup/OpenSwiftUI"
+echo 'let a = 1' > "$scratch/dup/OpenSwiftUICore/d1/X.swift"
+echo 'let b = 2' > "$scratch/dup/OpenSwiftUICore/d2/X.swift"
+echo 'let c = 3' > "$scratch/dup/OpenSwiftUICore/d2/X+OpenSwiftUICore.swift"
+if python3 "$dir/stage/stage-as-swiftui.py" "$scratch/dup" "$scratch/dupstage" > "$scratch/dup.log" 2>&1; then
+	echo "FAIL: two files were staged under one name"; fail=1
 else
-	echo "ok: adapt-stage.py refuses a tree whose anchors changed"
+	echo "ok: two files that would be staged under one name are refused"
 fi
+
 # A patch whose context does not match is not applied with fuzz.
 mkdir -p "$scratch/badsrc/Sources"
 cp -R "$src/Sources/OpenSwiftUI_SPI" "$scratch/badsrc/Sources/"

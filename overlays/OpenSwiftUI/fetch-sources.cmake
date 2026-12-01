@@ -3,11 +3,13 @@
 #   cmake -DOPENSWIFTUI_DEST=<directory> -P fetch-sources.cmake
 #
 # Each source ends up in <directory>/<name>-<commit>-<patch hash>, so a changed pin or patch is a new directory and
-# nothing is ever overwritten. A directory that holds the stamp file .fetched is complete and is not touched. The
-# directories are written to <directory>/sources.cmake, one set(OPENSWIFTUI_SRC_<NAME> ...) per source, which the build
-# includes. Needs git and network access to GitHub; without them, fill <directory> by hand (a source tree per name, at
-# the pin, patches applied) or point OPENSWIFTUI_SOURCES_DIR at one that was prepared on another host (see README.md).
-cmake_minimum_required(VERSION 3.16)
+# nothing is ever overwritten. A directory that holds the stamp file .fetched is complete: it is not touched and nothing
+# is fetched for it, so a directory filled on one host works on one without network access. A fetch that is interrupted
+# leaves only <name>.partial, which the next run replaces. The directories are written to <directory>/sources.cmake, one
+# set(OPENSWIFTUI_SRC_<NAME> ...) per source (a path relative to that file), which the build includes. Needs git and network access to GitHub for what
+# is not there yet (DARLING_OPENSWIFTUI_SOURCE_CACHE in the build, see README.md).
+# 3.18 for find_program(REQUIRED). Run by the build only when the option is on; Darling itself needs 3.13.
+cmake_minimum_required(VERSION 3.18)
 
 if (NOT OPENSWIFTUI_DEST)
 	message(FATAL_ERROR "usage: cmake -DOPENSWIFTUI_DEST=<directory> -P fetch-sources.cmake")
@@ -53,37 +55,42 @@ foreach(entry IN LISTS OPENSWIFTUI_SOURCES)
 	set(dir "${OPENSWIFTUI_DEST}/${name}-${short}-${patch_hash}")
 
 	if (NOT EXISTS "${dir}/.fetched")
-		if (EXISTS "${dir}")
-			message(FATAL_ERROR "${dir} is an interrupted fetch: remove it and run again")
-		endif()
+		# The tree is made next to its final name and renamed when it is complete, so an interrupted fetch (no network)
+		# leaves nothing that looks like a source. A leftover of an earlier one is this script's own and is replaced.
+		set(work "${dir}.partial")
+		file(REMOVE_RECURSE "${work}" "${dir}")
 		message(STATUS "Fetching ${name} at ${short}")
-		file(MAKE_DIRECTORY "${dir}")
-		_git("${dir}" init -q)
-		_git("${dir}" remote add origin "${url}")
+		file(MAKE_DIRECTORY "${work}")
+		_git("${work}" init -q)
+		_git("${work}" remote add origin "${url}")
 		set(filter "")
 		if (paths)
 			set(filter --filter=blob:none)
 			# Anchored, so that "include" does not also select every include directory below the root.
 			string(REPLACE " " "/\n/" sparse "/${paths}/")
-			_git("${dir}" config core.sparseCheckout true)
-			file(WRITE "${dir}/.git/info/sparse-checkout" "${sparse}\n")
+			_git("${work}" config core.sparseCheckout true)
+			file(WRITE "${work}/.git/info/sparse-checkout" "${sparse}\n")
 		endif()
-		_git("${dir}" fetch -q --depth 1 ${filter} origin "${commit}")
-		_git("${dir}" -c advice.detachedHead=false checkout -q FETCH_HEAD)
-		_git("${dir}" rev-parse HEAD)
+		_git("${work}" fetch -q --depth 1 ${filter} origin "${commit}")
+		_git("${work}" -c advice.detachedHead=false checkout -q FETCH_HEAD)
+		_git("${work}" rev-parse HEAD)
 		if (NOT GIT_OUTPUT STREQUAL commit)
 			message(FATAL_ERROR "${name}: the checkout is ${GIT_OUTPUT}, not the pinned ${commit}")
 		endif()
 		foreach(patch IN LISTS patches)
 			get_filename_component(patch_name "${patch}" NAME)
 			message(STATUS "  applying ${patch_name}")
-			_git("${dir}" apply --whitespace=nowarn "${patch}")
+			_git("${work}" apply --whitespace=nowarn "${patch}")
 		endforeach()
-		file(WRITE "${dir}/.fetched" "${commit}\n")
+		file(WRITE "${work}/.fetched" "${commit}\n")
+		file(RENAME "${work}" "${dir}")
 	endif()
 	string(TOUPPER "${name}" upper)
 	string(REPLACE "-" "_" upper "${upper}")
-	string(APPEND manifest "set(OPENSWIFTUI_SRC_${upper} \"${dir}\")\n")
+	# Relative to sources.cmake, so that the directory can be moved to another host.
+	get_filename_component(dir_name "${dir}" NAME)
+	string(APPEND manifest "set(OPENSWIFTUI_SRC_${upper} \"\${CMAKE_CURRENT_LIST_DIR}/${dir_name}\")\n")
 endforeach()
-file(WRITE "${OPENSWIFTUI_DEST}/sources.cmake" "${manifest}")
+# Written only when it changes: the build includes it, and a newer file would make every build re-run CMake.
+file(CONFIGURE OUTPUT "${OPENSWIFTUI_DEST}/sources.cmake" CONTENT "${manifest}" @ONLY)
 message(STATUS "Sources are listed in ${OPENSWIFTUI_DEST}/sources.cmake")
