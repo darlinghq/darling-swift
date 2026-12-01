@@ -50,7 +50,7 @@ Every other change, the SPI headers and the source edits Darling's SDK needs (an
 
 ## Building
 
-`DARLING_BUILD_OPENSWIFTUI` is `AUTO` by default: SwiftUI is built when the Swift toolchain that builds the overlays was found and arm64 is the only 64-bit slice (`-DTARGET_x86_64=OFF`); otherwise configuring says why it is not and goes on. `ON` makes either a hard error, `OFF` restores the configuration without it (the generated `build.ninja` and the target list are the same as without this directory). **The default is ON because it was asked for; a maintainer may prefer OFF: change the first line of `set(DARLING_BUILD_OPENSWIFTUI ...)` in `CMakeLists.txt`.**
+`DARLING_BUILD_OPENSWIFTUI` is `AUTO` by default: SwiftUI is built when the Swift toolchain that builds the overlays was found and arm64 is the only 64-bit slice (`-DTARGET_x86_64=OFF`); otherwise configuring says why it is not and goes on. `ON` makes either a hard error, `OFF` restores the configuration without it (the generated `build.ninja` and the target list are the same as without this directory).  Only `AUTO`, `ON` and `OFF` are accepted (as for `DARLING_CRYPTOKIT`). Under `AUTO` the same commit builds with SwiftUI on a host where fetching and staging work and without it where they do not; the warning that says so starts with "THIS BUILD HAS NO SwiftUI.framework".
 
 ```
 cmake ... -DTARGET_x86_64=OFF                       # SwiftUI is built when the toolchain is found
@@ -58,7 +58,7 @@ cmake ... -DDARLING_BUILD_OPENSWIFTUI=OFF           # not built, as before
 ninja openswiftui                                   # only SwiftUI and what it binds
 ```
 
-What configuring needs when it is on: network access to GitHub for the sources (about 100 MB of git data), unless they are already in `DARLING_OPENSWIFTUI_SOURCE_CACHE` (a directory made by `cmake -DOPENSWIFTUI_DEST=<dir> -P fetch-sources.cmake`, which another host may have made; nothing is fetched for what is complete), `git`, `python3`, `patch`, and CMake 3.20 or newer (Darling itself needs 3.13). With `AUTO`, a host that lacks any of them gets a warning that says which, and no SwiftUI; with `ON` it is an error.
+What configuring needs when it is on: network access to GitHub for the sources (about 100 MB of git data), unless they are already in `DARLING_OPENSWIFTUI_SOURCE_CACHE` (a directory made by `cmake -DOPENSWIFTUI_DEST=<dir> -P fetch-sources.cmake`, which another host may have made; nothing is fetched for what is complete, and two configures may share it), `git` (only to fetch what is not in the cache), `python3`, and CMake 3.20 or newer (Darling itself needs 3.13). With `AUTO`, a host that lacks any of them gets a warning that says which, and no SwiftUI; with `ON` it is an error.
 
 Configuring again changes nothing: the staged tree is made again only when the sources, the staging scripts or the SPI patches change, so ninja does not recompile SwiftUI because CMake ran.
 
@@ -83,6 +83,6 @@ Frameworks that ld64 cannot read in a build tree (it reads every library a flat 
 
 ## Tests
 
-`tests/openswiftui_sources.sh` and `tests/openswiftui_stage.sh` (fetching, patching, staging; network access). `tests/run_swiftui_smoke.sh` builds `swiftui_smoke.swift` against the module of the build, links it against an installed tree and runs it in a guest: a `View` and a `DragGesture` are made and read back; without the inserted libraries it does not run; and `swiftui_load.swift` shows what loading the framework does. With `-DENABLE_TESTS=ON` CTest has `openswiftui_sources` and `openswiftui_stage`, and `openswiftui_smoke` when `-DDARLING_OPENSWIFTUI_TEST_ROOT=<installed libexec/darling>` and `-DDARLING_OPENSWIFTUI_TEST_DARLING=<darling>` are given.
+`tests/openswiftui_sources.sh` and `tests/openswiftui_stage.sh` (fetching, patching, staging; network access), `tests/openswiftui_check_undefined.sh` (the name check, with a stand-in `nm`). `tests/run_swiftui_smoke.sh` builds `swiftui_smoke.swift` against the module of the build, links it against an installed tree and runs it in a guest: a `View` and a `DragGesture` are made and read back; without the inserted libraries it does not run; and `swiftui_load.swift` shows what loading the framework does. With `-DENABLE_TESTS=ON` CTest has `openswiftui_sources` and `openswiftui_stage`, and `openswiftui_smoke` when `-DDARLING_OPENSWIFTUI_TEST_ROOT=<installed libexec/darling>` and `-DDARLING_OPENSWIFTUI_TEST_DARLING=<darling>` are given.
 
 Not verified: x86_64 (refused), Swift 6.4, an application on this build's output, anything drawn.
