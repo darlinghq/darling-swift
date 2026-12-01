@@ -87,6 +87,37 @@ private func _languageDirection(_ layoutType: ULayoutType) -> Locale.LanguageDir
 
 @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
 extension Locale {
+    /// The syntaxes of a locale identifier that `identifier(_:)` converts to.
+    public enum IdentifierType : Sendable {
+        /// ICU syntax, the one `identifier` has: `en_US@calendar=buddhist`.
+        case icu
+        /// BCP 47 language tag: `en-US-u-ca-buddhist`.
+        case bcp47
+        /// CLDR syntax, the language tag with underscores: `en_US_u_ca_buddhist`.
+        case cldr
+    }
+
+    /// The identifier of the locale in the syntax of `type`.
+    ///
+    /// The BCP 47 form is ICU's `uloc_toLanguageTag` (non-strict), as upstream. GUESS (not stated in the
+    /// documentation text used): the CLDR form is that tag with `-` replaced by `_`; for a locale without
+    /// extensions (`en_US`, `zh_Hans_CN`) this is the plain ICU identifier.
+    public func identifier(_ type: IdentifierType) -> String {
+        switch type {
+        case .icu:
+            return identifier
+        case .bcp47:
+            return _icuString { buffer, capacity, status in
+                uloc_toLanguageTag(identifier, buffer, capacity, 0, &status)
+            } ?? identifier
+        case .cldr:
+            return identifier(.bcp47).replacingOccurrences(of: "-", with: "_")
+        }
+    }
+}
+
+@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+extension Locale {
     /// The numbering system of the locale: the `numbers` keyword if the identifier has one,
     /// otherwise the locale's default, `latn` if ICU cannot tell.
     public var numberingSystem: Locale.NumberingSystem {
