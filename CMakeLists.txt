@@ -143,6 +143,13 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
 		FLAGS ${overlay_shims}
 		LINK_FLAGS -Wl,-current_version,190.4.0)
+
+	# SwiftUI.framework, built from OpenSwiftUI as the module SwiftUI, with the libraries it binds at run time. Off by
+	# default: it fetches six projects at pinned commits and adds a few thousand compile steps (overlays/OpenSwiftUI/README.md).
+	option(DARLING_BUILD_OPENSWIFTUI "Build SwiftUI.framework from OpenSwiftUI (fetches sources from GitHub at configure time)" OFF)
+	if (DARLING_BUILD_OPENSWIFTUI)
+		include(overlays/OpenSwiftUI/openswiftui.cmake)
+	endif()
 endif()
 
 # Newer SDKs split parts of the Darwin overlay out of libswiftDarwin.dylib into
