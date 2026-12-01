@@ -1,0 +1,30 @@
+Subject: Do not notify graph invalidation from OAGGraphSetValue
+
+GraphHost sets its transaction and transactionSeed attributes at the start of every transaction. Once @State fields are installed,
+every body evaluation after a write runs a transaction, and each of those setValue calls told the host through the invalidation
+callback; the host queued an empty transaction that ran on the next run loop iteration and set both attributes again: an endless chain
+of transactions at 100% CPU, with the application no longer handling events. setValue now only drops the cached rules that read the
+attribute. The callback stays on invalidateValue and mutateAttribute(invalidating:), which State and the invalidating mutations use.
+
+---
+diff --git a/Sources/OpenAttributeGraphCxx/Attribute/OAGAttribute.cpp b/Sources/OpenAttributeGraphCxx/Attribute/OAGAttribute.cpp
+index 2be9548..d390d9c 100644
+--- a/Sources/OpenAttributeGraphCxx/Attribute/OAGAttribute.cpp
++++ b/Sources/OpenAttributeGraphCxx/Attribute/OAGAttribute.cpp
+@@ -351,11 +351,12 @@ bool OAGGraphSetValue(OAGAttribute attribute, const void *value, OAGTypeID type)
+     entry->hasValue = true;
+     ++entry->generation;
+     invalidateObservers(entry);
+-    const OAGGraphRef graph = entry->graph;
+     pthread_mutex_unlock(&attributeLock);
+-    if (graph != nullptr && !graph->context.isInvalid() && updatingAttribute == OAGAttributeNil) {
+-        graph->context.notify_invalidation(attribute);
+-    }
++    // No invalidation callback here: setting an input only dirties the rules that read it. The callback asks the host
++    // for a new transaction, and GraphHost itself sets its transaction and transactionSeed attributes at the start of
++    // every transaction, so notifying from here made each transaction schedule the next one forever (100% CPU).
++    // Hosts that need an update after setValue call graphDidChange themselves (ViewGraph.setSize etc.);
++    // invalidateValue and mutateAttribute(invalidating:) still notify.
+     return true;
+ }
+ 
