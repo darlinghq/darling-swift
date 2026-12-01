@@ -23,7 +23,10 @@ extension SymbolEffect {
 	}
 }
 
-public struct AutomaticSymbolEffect: SymbolEffect {
+// The effects that can drive a content transition between two symbols (SwiftUI's ContentTransition.symbolEffect).
+public protocol ContentTransitionSymbolEffect {}
+
+public struct AutomaticSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect {
 	public init() {}
 }
 
@@ -35,7 +38,7 @@ public struct BounceSymbolEffect: SymbolEffect {
 	public var wholeSymbol: BounceSymbolEffect { BounceSymbolEffect(variant: 2) }
 }
 
-public struct ReplaceSymbolEffect: SymbolEffect {
+public struct ReplaceSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect {
 	var variant: UInt8
 	init(variant: UInt8) { self.variant = variant }
 	public init() { variant = 0 }
