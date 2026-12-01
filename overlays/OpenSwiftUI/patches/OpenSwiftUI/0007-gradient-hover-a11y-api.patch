@@ -1,0 +1,282 @@
+Subject: Expose Gradient layout, hover and accessibilityHidden, symbol-effect transition
+
+The remaining API an Apple-built app binds: the frozen Gradient and Gradient.Stop layouts, LinearGradient initializers, the legacy
+resolved colour animation data, help and onHover, accessibilityHidden, and ContentTransition.symbolEffect.
+Transition keeps the view content while a transition is applied.
+
+---
+diff --git a/Sources/OpenSwiftUI/View/LabelContent/AccessibilityLabeledContent.swift b/Sources/OpenSwiftUI/View/LabelContent/AccessibilityLabeledContent.swift
+index f5e42049..0ab29cb1 100644
+--- a/Sources/OpenSwiftUI/View/LabelContent/AccessibilityLabeledContent.swift
++++ b/Sources/OpenSwiftUI/View/LabelContent/AccessibilityLabeledContent.swift
+@@ -135,12 +135,12 @@ struct AccessibilityChildBehavior {
+ }
+ 
+ // FIXME
+-struct AccessibilityAttachmentModifier: PrimitiveViewModifier {
++public struct AccessibilityAttachmentModifier: PrimitiveViewModifier {
+     var storage: MutableBox<AccessibilityAttachment>
+ 
+     let behavior: AccessibilityChildBehavior?
+ 
+-    nonisolated static func _makeView(
++    nonisolated public static func _makeView(
+         modifier _: _GraphValue<Self>,
+         inputs: _ViewInputs,
+         body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
+@@ -148,7 +148,7 @@ struct AccessibilityAttachmentModifier: PrimitiveViewModifier {
+         body(_Graph(), inputs)
+     }
+ 
+-    nonisolated static func _makeViewList(
++    nonisolated public static func _makeViewList(
+         modifier _: _GraphValue<Self>,
+         inputs: _ViewListInputs,
+         body: @escaping (_Graph, _ViewListInputs) -> _ViewListOutputs
+@@ -158,7 +158,23 @@ struct AccessibilityAttachmentModifier: PrimitiveViewModifier {
+ }
+ 
+ // FIXME
+-struct AccessibilityAttachment {}
++struct AccessibilityAttachment {
++    var isHidden = false
++}
++
++extension View {
++    nonisolated public func accessibilityHidden(
++        _ hidden: Bool
++    ) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
++        ModifiedContent(
++            content: self,
++            modifier: AccessibilityAttachmentModifier(
++                storage: MutableBox(AccessibilityAttachment(isHidden: hidden)),
++                behavior: nil
++            )
++        )
++    }
++}
+ 
+ extension AccessibilityAttachment {
+     enum Tree {
+diff --git a/Sources/OpenSwiftUI/View/Modifier/HoverRegionModifier.swift b/Sources/OpenSwiftUI/View/Modifier/HoverRegionModifier.swift
+new file mode 100644
+index 00000000..891e57da
+--- /dev/null
++++ b/Sources/OpenSwiftUI/View/Modifier/HoverRegionModifier.swift
+@@ -0,0 +1,36 @@
++@_spi(Private)
++import OpenSwiftUICore
++
++public struct _HoverRegionModifier: PrimitiveViewModifier {
++    package var text: Text
++
++    package init(text: Text) {
++        self.text = text
++    }
++
++    nonisolated public static func _makeView(
++        modifier _: _GraphValue<Self>,
++        inputs: _ViewInputs,
++        body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
++    ) -> _ViewOutputs {
++        body(_Graph(), inputs)
++    }
++
++    nonisolated public static func _makeViewList(
++        modifier _: _GraphValue<Self>,
++        inputs: _ViewListInputs,
++        body: @escaping (_Graph, _ViewListInputs) -> _ViewListOutputs
++    ) -> _ViewListOutputs {
++        body(_Graph(), inputs)
++    }
++}
++
++extension View {
++    nonisolated public func help(_ text: LocalizedStringKey) -> some View {
++        modifier(_HoverRegionModifier(text: Text(text)))
++    }
++
++    nonisolated public func help<S>(_ text: S) -> some View where S: StringProtocol {
++        modifier(_HoverRegionModifier(text: Text(String(text))))
++    }
++}
+diff --git a/Sources/OpenSwiftUICore/Animation/Transition/ContentTransition.swift b/Sources/OpenSwiftUICore/Animation/Transition/ContentTransition.swift
+index abf4754f..23d3ef3b 100644
+--- a/Sources/OpenSwiftUICore/Animation/Transition/ContentTransition.swift
++++ b/Sources/OpenSwiftUICore/Animation/Transition/ContentTransition.swift
+@@ -6,6 +6,7 @@
+ //  Status: WIP
+ 
+ public import OpenCoreGraphicsShims
++public import Symbols
+ package import OpenRenderBoxShims
+ 
+ // MARK: - ContentTransition [WIP]
+@@ -350,6 +351,15 @@ public struct ContentTransition: Equatable, Sendable {
+     /// system uses an opacity transition instead.
+     public static let interpolate: ContentTransition = .init(storage: .named(.init())) // FIXME
+ 
++    /// Creates a content transition for changes to symbol images.
++    @available(OpenSwiftUI_v5_0, *)
++    public static func symbolEffect<T: SymbolEffect & ContentTransitionSymbolEffect>(
++        _ effect: T,
++        options: SymbolEffectOptions = .default
++    ) -> ContentTransition {
++        .init(storage: .symbolReplace(.init()))
++    }
++
+     /// Creates a content transition intended to be used with `Text`
+     /// views displaying numeric text. In certain environments changes
+     /// to the text will enable a nonstandard transition tailored to
+diff --git a/Sources/OpenSwiftUICore/Animation/Transition/Transition.swift b/Sources/OpenSwiftUICore/Animation/Transition/Transition.swift
+index 586931d8..029aeede 100644
+--- a/Sources/OpenSwiftUICore/Animation/Transition/Transition.swift
++++ b/Sources/OpenSwiftUICore/Animation/Transition/Transition.swift
+@@ -153,7 +153,7 @@ package struct ApplyTransitionModifier<TransitionType>: PrimitiveViewModifier, M
+         inputs: _ViewInputs,
+         body: @escaping (_Graph, _ViewInputs) -> _ViewOutputs
+     ) -> _ViewOutputs {
+-        .init()
++        body(_Graph(), inputs)
+     }
+ 
+     nonisolated package static func _viewListCount(
+diff --git a/Sources/OpenSwiftUICore/Graphic/Color/ConstantColor.swift b/Sources/OpenSwiftUICore/Graphic/Color/ConstantColor.swift
+index ae50d354..19f56ac6 100644
+--- a/Sources/OpenSwiftUICore/Graphic/Color/ConstantColor.swift
++++ b/Sources/OpenSwiftUICore/Graphic/Color/ConstantColor.swift
+@@ -165,8 +165,16 @@ extension Color.Resolved : Animatable {
+     public var animatableData: AnimatablePair<Float, AnimatablePair<Float, AnimatablePair<Float, Float>>> {
+         get {
+             if Self.legacyInterpolation {
+-                // ResolvedGradient.Color.Space.convertIn(self)
+-                _openSwiftUIUnimplementedFailure()
++                return AnimatablePair(
++                    red.scaled(by: .unitScale),
++                    AnimatablePair(
++                        green.scaled(by: .unitScale),
++                        AnimatablePair(
++                            blue.scaled(by: .unitScale),
++                            opacity.scaled(by: .unitScale)
++                        )
++                    )
++                )
+             } else {
+                 return AnimatablePair(
+                     linearRed.scaled(by: .unitScale),
+@@ -183,8 +191,10 @@ extension Color.Resolved : Animatable {
+ 
+         set {
+             if Self.legacyInterpolation {
+-                // ResolvedGradient.Color.Space.convertOut(self)
+-                _openSwiftUIUnimplementedFailure()
++                red = newValue.first.scaled(by: .inverseUnitScale)
++                green = newValue.second.first.scaled(by: .inverseUnitScale)
++                blue = newValue.second.second.first.scaled(by: .inverseUnitScale)
++                opacity = newValue.second.second.second.scaled(by: .inverseUnitScale)
+             } else {
+                 linearRed = newValue.first.scaled(by: .inverseUnitScale)
+                 linearGreen = newValue.second.first.scaled(by: .inverseUnitScale)
+diff --git a/Sources/OpenSwiftUICore/Graphic/Gradient/LinearGradient.swift b/Sources/OpenSwiftUICore/Graphic/Gradient/LinearGradient.swift
+new file mode 100644
+index 00000000..357b8370
+--- /dev/null
++++ b/Sources/OpenSwiftUICore/Graphic/Gradient/LinearGradient.swift
+@@ -0,0 +1,39 @@
++public import CoreGraphics
++
++public struct LinearGradient: PrimitiveShapeStyle, View {
++    public var gradient: Gradient
++    public var startPoint: UnitPoint
++    public var endPoint: UnitPoint
++
++    public init(gradient: Gradient, startPoint: UnitPoint, endPoint: UnitPoint) {
++        self.gradient = gradient
++        self.startPoint = startPoint
++        self.endPoint = endPoint
++    }
++
++    public typealias Body = _ShapeView<Rectangle, Self>
++
++    public func _apply(to shape: inout _ShapeStyle_Shape) {
++        (gradient.stops.first?.color ?? .clear)._apply(to: &shape)
++    }
++}
++
++public struct RadialGradient: PrimitiveShapeStyle, View {
++    public var gradient: Gradient
++    public var center: UnitPoint
++    public var startRadius: CGFloat
++    public var endRadius: CGFloat
++
++    public init(gradient: Gradient, center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) {
++        self.gradient = gradient
++        self.center = center
++        self.startRadius = startRadius
++        self.endRadius = endRadius
++    }
++
++    public typealias Body = _ShapeView<Rectangle, Self>
++
++    public func _apply(to shape: inout _ShapeStyle_Shape) {
++        (gradient.stops.first?.color ?? .clear)._apply(to: &shape)
++    }
++}
+diff --git a/Sources/OpenSwiftUICore/Graphic/Gradient/ResolvedGradient.swift b/Sources/OpenSwiftUICore/Graphic/Gradient/ResolvedGradient.swift
+index 5c8dda89..e6503792 100644
+--- a/Sources/OpenSwiftUICore/Graphic/Gradient/ResolvedGradient.swift
++++ b/Sources/OpenSwiftUICore/Graphic/Gradient/ResolvedGradient.swift
+@@ -2,9 +2,12 @@
+ //  ResolvedGradient.swift
+ //  OpenSwiftUICore
+ //
++
+ //  Audited for 6.0.87
+ //  Status: Empty
+ 
++public import CoreGraphics
++
+ package struct ResolvedGradient: Equatable {
+     package enum ColorSpace {
+         case device
+@@ -17,14 +20,33 @@ package struct ResolvedGradient: Equatable {
+     }
+ }
+ 
+-// FIXME
++@frozen
+ public struct Gradient {
+-    package init(_ resolved: ResolvedGradient) {
+-//        self.init(
+-//            stops: resolved.stops.map {
+-//                Stop(color: Color($0.color), location: $0.location)
+-//            }
+-//        )
++    @frozen
++    public struct Stop {
++        public var color: Color
++        public var location: CGFloat
++
++        public init(color: Color, location: CGFloat) {
++            self.color = color
++            self.location = location
++        }
+     }
+ 
++    public var stops: [Stop]
++
++    public init(stops: [Stop]) {
++        self.stops = stops
++    }
++
++    public init(colors: [Color]) {
++        let denominator = CGFloat(max(colors.count - 1, 1))
++        self.stops = colors.enumerated().map { index, color in
++            Stop(color: color, location: CGFloat(index) / denominator)
++        }
++    }
++
++    package init(_ resolved: ResolvedGradient) {
++        self.stops = []
++    }
+ }
