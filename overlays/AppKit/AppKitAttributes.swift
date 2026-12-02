@@ -22,10 +22,14 @@
 // same shape (tests/appkit_attributes.swift pins it). Darling's Foundation has no AttributedString: Codable (it is
 // FOUNDATION_FRAMEWORK-only upstream), so only the keys' encode and decode are reachable here.
 //
-// What differs: Darling's NSParagraphStyle does not support secure coding, so ParagraphStyleAttribute.encode throws
-// where a Mac archives the style; the conformance is declared anyway so that an archive made on a Mac reaches
-// decode, and the failure is loud. Not observed, in either direction: whether decoding a Mac's NSFont archive works
-// with Darling's NSFont, and whether a Mac decodes an NSFont archive that Darling made.
+// What differs: Darling's NSParagraphStyle and NSFont write and read their own keyed-archive keys, not the ones of
+// macOS (observed on macOS 26.7.3 by archiving a bold system font and a centred mutable style with the keys below on both
+// systems and decoding each file on the other): macOS writes NSAlignment, NSLineSpacing, NSLineBreakMode, NSTabStops and
+// NSAllowsTighteningForTruncation for a style and NSName, NSSize and NSfFlags for a font; Darling writes unprefixed keys
+// (Alignment, LineSpacing, ...) and no NSfFlags. So each side decodes the other's font with its name and size, and the
+// other's paragraph style as a style of the right class with default settings (a Darling font that is bold on macOS
+// decodes as the regular system font there). That is in AppKit, not in this overlay, which archives and unarchives exactly as
+// macOS does.
 //
 // The other documented attribute members of the scope (foregroundColor, kern, ...) and `accessibility` are not
 // defined: no analysed app has demanded them yet.
