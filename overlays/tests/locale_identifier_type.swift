@@ -1,6 +1,6 @@
 // Locale.identifier(_:) and Locale.IdentifierType (macOS 13) through the Foundation overlay, under Darling.
-// Only identifiers whose conversion the ICU language tag rules fix are checked; the CLDR form of a locale with
-// extensions is not (see Locale+Darling.swift).
+// The expected strings are what macOS 26.7.3 answers (probe: Locale.identifier(_:) of each identifier below, built with
+// -target x86_64-apple-macos13).
 import Foundation
 
 setvbuf(stdout, nil, _IONBF, 0)
@@ -15,17 +15,31 @@ func id(_ source: String, _ type: Locale.IdentifierType) -> String {
     Locale(identifier: source).identifier(type)
 }
 
-check(id("en_US", .icu) == "en_US", "icu of en_US")
-check(id("en_US", .bcp47) == "en-US", "bcp47 of en_US: \(id("en_US", .bcp47))")
-check(id("en_US", .cldr) == "en_US", "cldr of en_US: \(id("en_US", .cldr))")
-check(id("sr_Latn_RS", .bcp47) == "sr-Latn-RS", "bcp47 of sr_Latn_RS: \(id("sr_Latn_RS", .bcp47)) (icu: \(id("sr_Latn_RS", .icu)))")
-check(id("de", .bcp47) == "de", "bcp47 of de")
-check(id("en_US@calendar=buddhist", .icu) == "en_US@calendar=buddhist", "icu keeps the keyword")
-check(id("en_US@calendar=buddhist", .bcp47) == "en-US-u-ca-buddhist", "bcp47 of a calendar keyword: \(id("en_US@calendar=buddhist", .bcp47))")
+// (identifier, icu, bcp47, cldr)
+let table: [(String, String, String, String)] = [
+    ("en_US", "en_US", "en-US", "en_US"),
+    ("en-US", "en_US", "en-US", "en_US"),
+    ("de", "de", "de", "de"),
+    ("sr_Latn_RS", "sr_Latn_RS", "sr-Latn-RS", "sr_Latn_RS"),
+    ("zh-Hant-TW", "zh_Hant_TW", "zh-Hant-TW", "zh_Hant_TW"),
+    ("en_US@calendar=buddhist", "en_US@calendar=buddhist", "en-US-u-ca-buddhist", "en_US_u_ca_buddhist"),
+    ("en_US@calendar=buddhist;numbers=thai", "en_US@calendar=buddhist;numbers=thai", "en-US-u-ca-buddhist-nu-thai", "en_US_u_ca_buddhist_nu_thai"),
+    ("en_US_POSIX", "en_US_POSIX", "en-US-u-va-posix", "en_US_u_va_posix"),
+    ("ja_JP@currency=EUR", "ja_JP@currency=EUR", "ja-JP-u-cu-eur", "ja_JP_u_cu_eur"),
+    ("de_DE@collation=phonebook", "de_DE@collation=phonebook", "de-DE-u-co-phonebk", "de_DE_u_co_phonebk"),
+    ("en@timezone=America/New_York", "en@timezone=America/New_York", "en-u-tz-usnyc", "en_u_tz_usnyc"),
+    ("", "", "und", "root"),
+    ("und", "und", "und", "root"),
+]
+for (source, icu, bcp47, cldr) in table {
+    check(id(source, .icu) == icu, "icu of [\(source)]: [\(id(source, .icu))]")
+    check(id(source, .bcp47) == bcp47, "bcp47 of [\(source)]: [\(id(source, .bcp47))]")
+    check(id(source, .cldr) == cldr, "cldr of [\(source)]: [\(id(source, .cldr))]")
+}
 
 // the three cases are distinct values of a Sendable enum
 let types: [Locale.IdentifierType] = [.icu, .bcp47, .cldr]
-check(types.count == 3, "three identifier types")
+check(Set(types).count == 3, "three distinct identifier types")
 
 if failures > 0 { print("\(failures) FAILED"); exit(1) }
 print("PASS")

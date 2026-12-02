@@ -89,7 +89,7 @@ private func _languageDirection(_ layoutType: ULayoutType) -> Locale.LanguageDir
 extension Locale {
     /// The syntaxes of a locale identifier that `identifier(_:)` converts to.
     public enum IdentifierType : Sendable {
-        /// ICU syntax, the one `identifier` has: `en_US@calendar=buddhist`.
+        /// ICU syntax, canonicalized: `en_US@calendar=buddhist`.
         case icu
         /// BCP 47 language tag: `en-US-u-ca-buddhist`.
         case bcp47
@@ -99,19 +99,22 @@ extension Locale {
 
     /// The identifier of the locale in the syntax of `type`.
     ///
-    /// The BCP 47 form is ICU's `uloc_toLanguageTag` (non-strict), as upstream. GUESS (not stated in the
-    /// documentation text used): the CLDR form is that tag with `-` replaced by `_`; for a locale without
-    /// extensions (`en_US`, `zh_Hans_CN`) this is the plain ICU identifier.
+    /// As in swift-foundation: `.icu` is ICU's canonical form of the identifier (so `en-US` gives `en_US`), `.bcp47` is
+    /// `uloc_toLanguageTag` (non-strict), `.cldr` is that tag with `-` replaced by `_` and a lone `und` replaced by `root`
+    /// (the Unicode BCP 47 to CLDR identifier conversion). An identifier ICU cannot convert is returned as it is. The
+    /// results were compared with macOS 26 for plain, script, keyword, POSIX and empty identifiers.
     public func identifier(_ type: IdentifierType) -> String {
+        func languageTag() -> String? {
+            _icuString { uloc_toLanguageTag(identifier, $0, $1, 0, &$2) }
+        }
         switch type {
         case .icu:
-            return identifier
+            return _icuString { ualoc_canonicalForm(identifier, $0, $1, &$2) } ?? identifier
         case .bcp47:
-            return _icuString { buffer, capacity, status in
-                uloc_toLanguageTag(identifier, buffer, capacity, 0, &status)
-            } ?? identifier
+            return languageTag() ?? identifier
         case .cldr:
-            return identifier(.bcp47).replacingOccurrences(of: "-", with: "_")
+            guard let tag = languageTag() else { return identifier }
+            return tag == "und" ? "root" : tag.replacingOccurrences(of: "-", with: "_")
         }
     }
 }
