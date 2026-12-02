@@ -27,7 +27,7 @@ snapshot.appendItems([1, 2], toSection: "a")
 snapshot.appendItems([3], toSection: "b")
 
 // Collection view.
-// Darling's NSCollectionView reloads eagerly and only with a flow layout, and loads each item's view.
+// Darling's NSCollectionView works with a flow layout.
 let collectionView = NSCollectionView()
 collectionView.collectionViewLayout = NSCollectionViewFlowLayout()
 var itemRequests: [(IndexPath, Int)] = []
@@ -44,8 +44,11 @@ var completed = false
 collection.apply(snapshot, animatingDifferences: false) { completed = true }
 check(completed, "collection: apply calls its completion")
 check(collection.snapshot().numberOfItems == 3, "collection: snapshot is stored")
-// Darling's NSCollectionView reloads eagerly, so apply already asked the provider for every item, in order.
-check(itemRequests.map { $0.1 } == [1, 2, 3], "collection: apply reloads the view, which asks for each item")
+// (The counts are read with key-value coding: Darling's AppKit declares them as methods, macOS as properties.)
+// apply reloads the view, which then reports the snapshot's sections and items (macOS 26.7.3 does the same). Whether it
+// asks the item provider for every item at once depends on the view, so that is not checked.
+check((collectionView.value(forKey: "numberOfSections") as? Int) == 2 && collectionView.numberOfItems(inSection: 0) == 2 && collectionView.numberOfItems(inSection: 1) == 1,
+      "collection: apply reloads the view, which reports the sections and items of the snapshot")
 itemRequests.removeAll()
 check(reader.numberOfSections(in: collectionView) == 2, "collection: sections")
 check(reader.collectionView(collectionView, numberOfItemsInSection: 0) == 2, "collection: items in the first section")
@@ -89,6 +92,7 @@ check(table.numberOfRows(in: tableView) == 0, "table: starts empty")
 table.apply(snapshot)
 check(table.applied == 1, "table: a subclass overrides apply")
 check(table.snapshot().numberOfItems == 3 && table.numberOfRows(in: tableView) == 3, "table: one row per item")
+check((tableView.value(forKey: "numberOfRows") as? Int) == 3, "table: apply reloads the view, which reports one row per item")
 check(tableReader.numberOfRowsInTableView(tableView) == 3, "table: the view asks through numberOfRowsInTableView:")
 check(table.itemIdentifier(forRow: 2) == 3 && table.itemIdentifier(forRow: 3) == nil && table.itemIdentifier(forRow: -1) == nil,
       "table: item identifier for a row")

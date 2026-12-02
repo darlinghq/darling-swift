@@ -4,7 +4,7 @@
 // between Darling's AppKit headers and Apple's. The selector methods are internal: the view reaches them through the
 // Objective-C runtime, and no app imports them.
 //
-// Provenance. Names: Reminders, Mail and App Store import both classes' type descriptors, initializers, the dispatch
+// Provenance. Names: applications import both classes' type descriptors, initializers, the dispatch
 // thunks of apply, snapshot(), numberOfRows(in:), itemIdentifier(forRow:), row(forItemIdentifier:), indexPath(for:),
 // itemIdentifier(for:) and the supplementaryViewProvider setter, and the method descriptor of the table class's
 // initializer (rung 5, llvm-nm -u -m; the table CellProvider is `(NSTableView, NSTableColumn, Int, ItemIdentifierType)
@@ -22,7 +22,7 @@
 // method descriptor imply it); that apply stores the snapshot and reloads; that a table has one row per item (no
 // section header rows); that the table class installs itself as delegate only when the table has none (Darling's
 // NSTableView asks its delegate for cell views); that a missing item from the provider traps.
-// Left out because no named app imports them: rowViewProvider, sectionHeaderViewProvider, defaultRowAnimation,
+// Left out because no application imports them: rowViewProvider, sectionHeaderViewProvider, defaultRowAnimation,
 // sectionIdentifier(forRow:), row(forSectionIdentifier:) and the Reference classes.
 
 @_exported import Foundation
