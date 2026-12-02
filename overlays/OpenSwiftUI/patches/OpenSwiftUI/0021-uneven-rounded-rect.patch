@@ -8,7 +8,7 @@ half), which gives the same shapes as the system framework for any radii. The co
 
 ---
 diff --git a/Sources/OpenSwiftUICore/Shape/Path.swift b/Sources/OpenSwiftUICore/Shape/Path.swift
-index 97b4d46..eeb59be 100644
+index 97b4d46..454861d 100644
 --- a/Sources/OpenSwiftUICore/Shape/Path.swift
 +++ b/Sources/OpenSwiftUICore/Shape/Path.swift
 @@ -369,8 +369,7 @@ public struct Path: Equatable, LosslessStringConvertible, @unchecked Sendable {
@@ -21,7 +21,7 @@ index 97b4d46..eeb59be 100644
      }
  
      /// Creates a path as an ellipse within the given rectangle.
-@@ -829,7 +828,38 @@ extension Path {
+@@ -829,7 +828,39 @@ extension Path {
          style: RoundedCornerStyle = .continuous,
          transform: CGAffineTransform = .identity
      ) {
@@ -52,10 +52,11 @@ index 97b4d46..eeb59be 100644
 +        (topLeading, bottomLeading) = fit(topLeading, bottomLeading, rect.height)
 +        let path = CGMutablePath()
 +        path.move(to: CGPoint(x: rect.minX + topLeading, y: rect.minY))
-+        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY + topTrailing), radius: topTrailing)
-+        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.maxX - bottomTrailing, y: rect.maxY), radius: bottomTrailing)
-+        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY - bottomLeading), radius: bottomLeading)
-+        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.minX + topLeading, y: rect.minY), radius: topLeading)
++        var identity = CGAffineTransform.identity
++        CGPathAddArcToPoint(path, &identity, rect.maxX, rect.minY, rect.maxX, rect.minY + topTrailing, topTrailing)
++        CGPathAddArcToPoint(path, &identity, rect.maxX, rect.maxY, rect.maxX - bottomTrailing, rect.maxY, bottomTrailing)
++        CGPathAddArcToPoint(path, &identity, rect.minX, rect.maxY, rect.minX, rect.maxY - bottomLeading, bottomLeading)
++        CGPathAddArcToPoint(path, &identity, rect.minX, rect.minY, rect.minX + topLeading, rect.minY, topLeading)
 +        path.closeSubpath()
 +        return path
      }
