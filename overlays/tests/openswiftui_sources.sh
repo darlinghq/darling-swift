@@ -37,7 +37,7 @@ done < "$scratch/pins.txt"
 tree() { ls -d "$dest/$1"-[0-9a-f]*; }
 # Every patch is applied and changes something that the pin does not have; and no patch is missing (the counts are the
 # patches of this directory: adding or removing one means changing the number here).
-for project in OpenSwiftUI:14 OpenAttributeGraph:6 OpenRenderBox:1; do
+for project in OpenSwiftUI:15 OpenAttributeGraph:7 OpenRenderBox:1; do
 	name=${project%%:*}; want=${project##*:}
 	check "$name has $want patches" test "$(ls "$dir/patches/$name"/*.patch | wc -l)" -eq "$want"
 	check "$name: every patch is applied and changes the pin" python3 "$here/openswiftui_patch_check.py" "$dir/patches/$name" "$(tree "$name")"

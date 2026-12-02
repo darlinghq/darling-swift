@@ -1,0 +1,19 @@
+Subject: Toggle: the macOS switch sends its action to the coordinator
+
+Switch.makeNSView set the NSSwitch's target to the coordinator but never its action, so a click on the switch changed the switch and
+nothing else: the Toggle's binding was never written. The action is now PlatformSwitchCoordinator.isOnChanged, as the UIKit switch's
+.valueChanged target is. (A Darling-specific fix: upstream's macOS Toggle did not send the action either.)
+
+---
+diff --git a/Sources/OpenSwiftUI/View/Toggle/SwitchToggleStyle.swift b/Sources/OpenSwiftUI/View/Toggle/SwitchToggleStyle.swift
+index 507becd4..647188b3 100644
+--- a/Sources/OpenSwiftUI/View/Toggle/SwitchToggleStyle.swift
++++ b/Sources/OpenSwiftUI/View/Toggle/SwitchToggleStyle.swift
+@@ -172,6 +172,7 @@ private struct Switch: NSViewRepresentable {
+     func makeNSView(context: Context) -> PlatformSwitch {
+         let view = PlatformSwitch()
+         view.target = context.coordinator
++        view.action = #selector(PlatformSwitchCoordinator.isOnChanged(_:))
+         return view
+     }
+ 

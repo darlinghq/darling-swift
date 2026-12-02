@@ -27,5 +27,14 @@ if (ENABLE_TESTS)
 			"${CMAKE_CURRENT_BINARY_DIR}" "${SWIFT_COMPILER}" "${DARLING_SWIFT_SDK}" "${DARLING_OPENSWIFTUI_TEST_ROOT}"
 			"${DARLING_OPENSWIFTUI_TEST_DARLING}" "${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/ld64/src/${osui_ld_prefix}-apple-darwin20-ld"
 			"${DARLING_SWIFT_MODULE_DIR}/${osui_arch}" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
+		# The programs that host views in a window (overlays/tests/swiftui_gui_*.swift) need a compositor of your own: DISPLAY (X11)
+		# or WAYLAND_DISPLAY and XDG_RUNTIME_DIR (Wayland) in the environment of ctest.
+		set(DARLING_OPENSWIFTUI_TEST_GUI OFF CACHE BOOL "Register openswiftui_gui, which hosts views in a window on the display of the environment")
+		if (DARLING_OPENSWIFTUI_TEST_GUI)
+			add_test(NAME openswiftui_gui COMMAND sh "${osui_tests}/run_swiftui_gui.sh"
+				"${CMAKE_CURRENT_BINARY_DIR}" "${SWIFT_COMPILER}" "${DARLING_SWIFT_SDK}" "${DARLING_OPENSWIFTUI_TEST_ROOT}"
+				"${DARLING_OPENSWIFTUI_TEST_DARLING}" "${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/ld64/src/${osui_ld_prefix}-apple-darwin20-ld"
+				"${DARLING_SWIFT_MODULE_DIR}/${osui_arch}" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
+		endif()
 	endif()
 endif()
