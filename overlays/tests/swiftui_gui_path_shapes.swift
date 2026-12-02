@@ -86,5 +86,33 @@ check(Capsule().inset(by: 30).path(in: box).boundingRect.height <= 0.01 || Capsu
 check(RoundedRectangle(cornerRadius: 20).path(in: box).contains(CGPoint(x: 1, y: 1)) == false, "the corner of a rounded rectangle is cut")
 check(RoundedRectangle(cornerRadius: 20).inset(by: 2).path(in: box).contains(CGPoint(x: 50, y: 25)), "the middle of an inset rounded rectangle is inside")
 
+// A radius for each corner: the number of unit squares of a 100 x 50 rect whose centre is inside the shape, with the counts that
+// macOS 26.7.3 gives. The sets include radii that do not fit on the side two corners share (40 + 30 on a side of 50) and one corner
+// that takes the rest of the side (60 and 0).
+func inside(_ path: Path) -> Int {
+    var n = 0
+    for x in stride(from: 0.5, to: 100, by: 1.0) { for y in stride(from: 0.5, to: 50, by: 1.0) where path.contains(CGPoint(x: x, y: y)) { n += 1 } }
+    return n
+}
+let radiiSets: [(String, RectangleCornerRadii, Int, Int)] = [
+    ("radii that fit", RectangleCornerRadii(topLeading: 10, bottomLeading: 8, bottomTrailing: 6, topTrailing: 4), 4946, 4115),
+    ("radii that share a side", RectangleCornerRadii(topLeading: 40, bottomLeading: 30, bottomTrailing: 0, topTrailing: 0), 4706, 3912),
+    ("one radius takes the rest", RectangleCornerRadii(topLeading: 60, bottomLeading: 0, bottomTrailing: 60, topTrailing: 0), 3874, 3256),
+    ("all radii large", RectangleCornerRadii(topLeading: 80, bottomLeading: 80, bottomTrailing: 80, topTrailing: 80), 4412, 3688),
+]
+for (name, radii, plain, insetBy3) in radiiSets {
+    let shape = UnevenRoundedRectangle(cornerRadii: radii)
+    let area = inside(shape.path(in: box))
+    check(abs(area - plain) <= 12, "UnevenRoundedRectangle, \(name): \(area) squares inside (macOS: \(plain))")
+    let pathArea = inside(Path(roundedRect: box, cornerRadii: radii))
+    check(abs(pathArea - plain) <= 12, "Path(roundedRect:cornerRadii:), \(name): \(pathArea) squares inside (macOS: \(plain))")
+    let insetArea = inside(shape.inset(by: 3).path(in: box))
+    check(abs(insetArea - insetBy3) <= 40, "inset UnevenRoundedRectangle, \(name): \(insetArea) squares inside (macOS: \(insetBy3))")
+}
+var added = Path()
+added.addRoundedRect(in: CGRect(x: 10, y: 5, width: 60, height: 30), cornerRadii: radiiSets[1].1, transform: CGAffineTransform(translationX: 5, y: 2))
+check(nearRect(added.boundingRect, CGRect(x: 15, y: 7, width: 60, height: 30)), "addRoundedRect(in:cornerRadii:transform:) (\(added.boundingRect))")
+check(abs(inside(added) - 1694) <= 12, "the added rounded rectangle covers what macOS covers (\(inside(added)) squares, macOS 1694)")
+
 print(failures == 0 ? "PASS: swiftui_gui_path_shapes" : "FAIL: \(failures) check(s)")
 exit(failures == 0 ? 0 : 1)
