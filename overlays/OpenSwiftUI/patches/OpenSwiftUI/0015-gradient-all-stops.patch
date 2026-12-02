@@ -10,8 +10,8 @@ CGGradientCreateWithColors refuses the CGColor objects this CoreGraphics makes.
 
 This changes the behaviour of gradients beyond what the pinned upstream does: a Darling-specific stand-in that upstream does not carry.
 Not covered: angular, elliptical and mesh gradients, the perceptual colour space, stroked gradients, gradients on text and images
-(they still stop with an unimplemented failure), a gradient on a rounded rectangle (its cgPath crashes in _CGPathCreateRoundedRect,
-a defect outside this patch), and drawing a gradient through GraphicsContext (Canvas).
+(they still stop with an unimplemented failure), and drawing a gradient through GraphicsContext (Canvas). A gradient on a
+RoundedRectangle needs OpenRenderBox/0002 (without it the shape's path crashes in ORBPathRelease).
 
 ---
 diff --git a/Sources/OpenSwiftUICore/Graphic/Gradient/GradientPaint.swift b/Sources/OpenSwiftUICore/Graphic/Gradient/GradientPaint.swift

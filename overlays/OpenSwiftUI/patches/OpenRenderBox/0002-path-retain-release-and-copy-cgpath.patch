@@ -1,0 +1,50 @@
+Subject: ORBPath: retain and release the path's storage, and copy its CGPath
+
+ORBPathRetain and ORBPathRelease passed the address of their ORBPath argument, a copy on the stack, to the callbacks, which take the
+storage (the CGPath for the CGPath callbacks). ORBPathRelease of a path made by ORBPathMakeRoundedRect or ORBPathMakeEllipse therefore
+sent -release to a stack address and stopped the program ("unrecognized selector", reached from SwiftUI's _CGPathCreateRoundedRect for
+every continuous RoundedRectangle that is filled or hit tested). ORBPathCopyCGPath returned nullptr (a TODO), so that function would then
+have returned no path; it now returns the storage's CGPath, retained, through the cgPath callback (nullptr for a path without one, and for extended callbacks, whose callbacks take a second argument).
+
+The code is wrong on any platform; it is carried here until upstream OpenRenderBox has the fix.
+
+---
+diff --git a/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp b/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp
+index 1fee47f..5cdd927 100644
+--- a/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp
++++ b/Sources/OpenRenderBoxCxx/Path/ORBPath.cpp
+@@ -42,14 +42,14 @@ const ORBPath ORBPathNull = {
+ void ORBPathRetain(ORBPath path) {
+     auto retain = path.callbacks->retain;
+     if (retain != nullptr) {
+-        retain(&path);
++        retain(path.storage);
+     }
+ }
+ 
+ void ORBPathRelease(ORBPath path) {
+     auto release = path.callbacks->release;
+     if (release != nullptr) {
+-        release(&path);
++        release(path.storage);
+     }
+ }
+ 
+@@ -250,8 +250,15 @@ bool ORBPathEqualToPath(ORBPath lhs, ORBPath rhs) {
+ 
+ #if ORB_TARGET_OS_DARWIN
+ CGPathRef ORBPathCopyCGPath(ORBPath path) {
+-    // TODO: Return a retained copy of the CGPath
+-    return nullptr;
++    auto cgPath = path.callbacks->cgPath;
++    if (cgPath == nullptr || path.storage == nullptr || path.callbacks->flags.isExtended) {
++        return nullptr;
++    }
++    CGPathRef result = cgPath(path.storage);
++    if (result != nullptr) {
++        CFRetain(result);
++    }
++    return result;
+ }
+ 
+ bool ORBPathContainsPoint(ORBPath path, CGPoint point, bool eoFill) {
