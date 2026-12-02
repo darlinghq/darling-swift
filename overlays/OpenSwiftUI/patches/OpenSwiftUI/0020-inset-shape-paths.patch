@@ -1,7 +1,7 @@
 Subject: InsettableShape: the inset RoundedRectangle, UnevenRoundedRectangle, Capsule, Ellipse and Circle have a path
 
 The _Inset types of those five shapes (what inset(by:) and strokeBorder(_:lineWidth:) use) stopped the program in path(in:)
-("Unimplemented yet"): AppZapper 3000 strokes the border of a Capsule while its first window builds. Each now draws its shape in
+("Unimplemented yet"): an application strokes the border of a Capsule while its first window builds. Each now draws its shape in
 the rect inset by the amount; the corner sizes and radii shrink by the amount (not below 0) and the Capsule's amount carries its
 corner style as before. (A Darling-specific stand-in: upstream implements these on its own geometry.)
 

@@ -1,7 +1,7 @@
 Subject: Path: editing, forEach and strokedPath
 
 Path's mutating methods were stubs that stopped the program (Path.swift: "Unimplemented yet"), so any view that builds a Path in
-its path(in:) (AppZapper 3000 draws its sunburst that way) died while SwiftUI evaluated the shape. Each method now edits a
+its path(in:) (a view that draws a sunburst that way) died while SwiftUI evaluated the shape. Each method now edits a
 CGMutablePath made from the path's CGPath and stores the result, as the earlier hand-built stack did (cristim/OpenSwiftUI
 6d490627, extended here to addEllipse, addRects, addLines, the three arcs, addPath, the corner-size addRoundedRect and
 currentPoint) and forEach and strokedPath (CGPathCreateCopyByStrokingPath and ...ByDashingPath) work too, which a stroked shape needs. The corner style of addRoundedRect is not honoured (the circular corner of CoreGraphics is drawn), and the

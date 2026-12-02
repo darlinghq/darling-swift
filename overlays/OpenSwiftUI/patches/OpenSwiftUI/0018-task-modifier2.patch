@@ -1,8 +1,8 @@
-Subject: Task modifiers of the macOS 15 SDK: _TaskModifier2 and _TaskValueModifier2
+Subject: Task modifiers of the macOS 26.4 SDK: _TaskModifier2 and _TaskValueModifier2
 
 View.task(name:executorPreference:priority:_:) and task(id:name:executorPreference:priority:_:) are inlined into the application and
 construct _TaskModifier2 and _TaskValueModifier2, which upstream OpenSwiftUI does not have (it has _TaskModifier and
-_TaskValueModifier). An application that uses them (AppZapper 3000) binds the initializers, the type metadata accessors and the
+_TaskValueModifier). An application that uses them binds the initializers, the type metadata accessors and the
 ViewModifier conformances weakly, and when SwiftUI does not export them it calls a null metadata accessor while SwiftUI builds the
 first view graph (SIGSEGV at pc 0 in the application). The two types start a detached task (with the name and the executor
 preference) when the view appears, cancel it when it disappears, and for the value modifier restart it when the id changes.
@@ -19,7 +19,7 @@ index 0000000..3bf3b46
 +//  TaskModifier2.swift
 +//  OpenSwiftUI
 +//
-+//  Darling-specific: the task modifiers that apps built with the macOS 15 SDK call (`View.task(name:executorPreference:priority:_:)`
++//  Darling-specific: the task modifiers that apps built with the macOS 26.4 SDK call (`View.task(name:executorPreference:priority:_:)`
 +//  is inlined and constructs these). Upstream OpenSwiftUI has only `_TaskModifier` and `_TaskValueModifier`.
 +
 +@available(OpenSwiftUI_v3_0, *)
