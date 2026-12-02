@@ -2,7 +2,7 @@ Subject: Text: measure and draw with word wrapping, honour multilineTextAlignmen
 
 The paragraph style a Text builds carries the display truncation mode, and AppKit as Darling has it measures and draws a string whose
 line break mode is a truncating one on a single unwrapped line. A Text wider than its proposal measured as one over-wide line, was
-placed centred with a negative origin and clipped at its leading edge (AppZapper's first-run window drew "ST TIME SETUP" for "FIRST
+placed centred with a negative origin and clipped at its leading edge (a first-run window drew "ST TIME SETUP" for "FIRST
 TIME SETUP"), and a long Text proposed a width measured one line high. The measuring string and the drawn string now have word wrapping
 substituted with the existing NSAttributedString.replacingLineBreakModes (which had no caller).
 
