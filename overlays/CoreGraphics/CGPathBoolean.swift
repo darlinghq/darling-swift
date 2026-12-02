@@ -8,7 +8,7 @@
 // Swift project authors; Apache License v2.0 with Runtime Library Exception), without its documentation comments.
 // A real Mac confirms the raw type and values: Int, winding 0, evenOdd 1.
 //
-// Podcasts imports all three methods. Each calls Darling's C function (CGPathCreateCopyByUnioningPath,
+// Applications import all three methods. Each calls Darling's C function (CGPathCreateCopyByUnioningPath,
 // CGPathCreateCopyByIntersectingPath, CGPathCreateCopyBySubtractingPath), which takes the fill rule as a Bool that is
 // true for even-odd. The C function returns NULL for an argument it cannot process (a coordinate that is not
 // finite, for one); the Swift method returns a non-optional path, so it traps with a message naming the operation.
