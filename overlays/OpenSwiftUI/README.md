@@ -42,6 +42,7 @@ Upstream did not take the Darling adaptations (its maintainer asked for the SDK,
 - `OpenSwiftUI/0019`: **Darling-specific stand-in: `Path` editing, `forEach` and `strokedPath`** (upstream stops the program in them) through a `CGMutablePath`.
 - `OpenSwiftUI/0020`: **Darling-specific stand-in: the paths of the inset `RoundedRectangle`, `UnevenRoundedRectangle`, `Capsule`, `Ellipse` and `Circle`** (what `strokeBorder` uses; upstream stops the program).
 - `OpenSwiftUI/0021`: **Darling-specific stand-in: `Path(roundedRect:cornerRadii:style:)` and `Path.addRoundedRect(in:cornerRadii:style:transform:)`** (the path of `UnevenRoundedRectangle` and its inset; upstream stops the program), with circular corners and the system framework's reduction of radii that do not fit.
+- `OpenSwiftUI/0022`: **Darling-specific: `_TaskModifier2` and `_TaskValueModifier2` build their view like `_TaskModifier` and `_TaskValueModifier`**, so that the three modifier requirements (`_makeView`, `_makeViewList`, `_viewListCount`) that the system framework exports for them are exported too.
 - `OpenRenderBox/0001`: the public CoreGraphics path API instead of three private functions that Darling's CoreGraphics gets with darling-cocotron#1125; it can go once Darling's pin of cocotron has that.
 
 Two earlier patches (`std::countr_zero` and `std::optional` for an older libc++) are gone: Darling's libc++ has both now.
