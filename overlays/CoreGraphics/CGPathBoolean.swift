@@ -1,0 +1,43 @@
+// CGPathFillRule and the CGPath boolean operations union(_:using:), intersection(_:using:) and
+// subtracting(_:using:), whose Swift declarations Apple documents
+// (developer.apple.com/documentation/coregraphics/cgpath/union(_:using:) and its two siblings:
+// `func union(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath`).
+//
+// CGPathFillRule is the declaration in swiftlang/swift release/5.4, stdlib/public/Darwin/CoreGraphics/CoreGraphics.swift
+// (`public enum CGPathFillRule: Int { case winding; case evenOdd }`; Copyright (c) 2014 - 2017 Apple Inc. and the
+// Swift project authors; Apache License v2.0 with Runtime Library Exception), without its documentation comments.
+// A real Mac confirms the raw type and values: Int, winding 0, evenOdd 1.
+//
+// Applications import all three methods. Each calls Darling's C function (CGPathCreateCopyByUnioningPath,
+// CGPathCreateCopyByIntersectingPath, CGPathCreateCopyBySubtractingPath), which takes the fill rule as a Bool that is
+// true for even-odd. The C function returns NULL for an argument it cannot process (a coordinate that is not
+// finite, for one); the Swift method returns a non-optional path, so it traps with a message naming the operation.
+// Darling's result consists of line segments (curves are flattened first), where macOS keeps them.
+
+public enum CGPathFillRule : Int {
+  case winding = 0
+  case evenOdd = 1
+}
+
+extension CGPath {
+  public func union(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath {
+    guard let result = CGPathCreateCopyByUnioningPath(self, other, rule == .evenOdd) else {
+      fatalError("CGPath.union(_:using:): the paths cannot be combined")
+    }
+    return result
+  }
+
+  public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath {
+    guard let result = CGPathCreateCopyByIntersectingPath(self, other, rule == .evenOdd) else {
+      fatalError("CGPath.intersection(_:using:): the paths cannot be combined")
+    }
+    return result
+  }
+
+  public func subtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath {
+    guard let result = CGPathCreateCopyBySubtractingPath(self, other, rule == .evenOdd) else {
+      fatalError("CGPath.subtracting(_:using:): the paths cannot be combined")
+    }
+    return result
+  }
+}
