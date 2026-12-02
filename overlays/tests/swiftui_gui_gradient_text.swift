@@ -1,8 +1,9 @@
 // SwiftUI.framework built from OpenSwiftUI, hosted in a window: gradients fill with all their stops (also a gradient on a
-// continuous RoundedRectangle, which used to stop the program), and a long Text wraps and honours lineLimit. Needs a window
+// continuous RoundedRectangle, which used to stop the program), and a long Text wraps, honours lineLimit, multilineTextAlignment and the truncation modes. Needs a window
 // server (X11 or Wayland); run by run_swiftui_gui.sh (CTest: openswiftui_gui).
 //
-// patches OpenSwiftUI/0016 (gradients), OpenSwiftUI/0017 (Text), OpenRenderBox/0002 (ORBPath retain/release).
+// patches OpenSwiftUI/0016 (gradients), OpenSwiftUI/0017 (Text wraps for the truncating line break modes; the alignment and the line limit are AppKit's),
+// OpenRenderBox/0002 (ORBPath retain/release).
 import AppKit
 import CoreGraphics
 import QuartzCore
@@ -90,6 +91,70 @@ print("heights: one line \(oneLine.height), wrapped \(wrapped.height), lineLimit
 check(wrapped.height >= oneLine.height * 3.5 && wrapped.height > three.height, "a long Text wraps onto several lines (\(wrapped.height) against \(oneLine.height))")
 check(abs(two.height - oneLine.height * 2) < oneLine.height * 0.6, "lineLimit(2) is two lines high (\(two.height))")
 check(three.height > two.height && three.height < wrapped.height, "lineLimit(3) is between (\(three.height))")
+
+// multilineTextAlignment places the lines of a Text inside the Text's width: the image the Text is drawn into has its width,
+// and the ink of each of its lines is read back. The second line is shorter than the first.
+/// The alpha of every pixel of an image of any kind, row by row from the top, found by drawing it into a bitmap.
+func alphaChannel(_ image: CGImage) -> [UInt8] {
+    var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    bytes.withUnsafeMutableBytes { buffer in
+        let context = CGBitmapContextCreate(buffer.baseAddress, image.width, image.height, 8, image.width * 4,
+                                            CGColorSpaceCreateDeviceRGB()!, CGImageAlphaInfo.premultipliedLast.rawValue)!.takeRetainedValue()
+        CGContextDrawImage(context, CGRect(x: 0, y: 0, width: image.width, height: image.height), image)
+    }
+    return stride(from: 3, to: bytes.count, by: 4).map { bytes[$0] }
+}
+/// The first and last column with ink of each line of text (a run of rows with ink) in the image the Text drew.
+func lineExtents<V: View>(_ view: V) -> (width: Int, lines: [(first: Int, last: Int)]) {
+    let hosting = host(view, size: NSSize(width: 300, height: 200))
+    hosting.layer?.layoutIfNeeded()
+    // The first image layer that has ink: the window's own backing image has none of the Text's.
+    for (_, image) in imageLayers(hosting.layer!).filter({ $0.1.width < 300 }) {
+        let alpha = alphaChannel(image)
+        var lines: [(Int, Int)] = []
+        var first = Int.max, last = -1, inLine = false
+        for y in 0...image.height {
+            var rowFirst = Int.max, rowLast = -1
+            if y < image.height {
+                for x in 0..<image.width where alpha[y * image.width + x] > 64 { rowFirst = min(rowFirst, x); rowLast = max(rowLast, x) }
+            }
+            if rowLast >= 0 {
+                inLine = true; first = min(first, rowFirst); last = max(last, rowLast)
+            } else if inLine {
+                lines.append((first, last)); first = Int.max; last = -1; inLine = false
+            }
+        }
+        if !lines.isEmpty { return (image.width, lines) }
+    }
+    return (0, [])
+}
+let aligned = ["leading": TextAlignment.leading, "center": TextAlignment.center, "trailing": TextAlignment.trailing]
+for (name, alignment) in aligned {
+    let drawn = lineExtents(Text("Hello there world\nHi").multilineTextAlignment(alignment).fixedSize())
+    check(drawn.lines.count == 2, "multilineTextAlignment(.\(name)): two lines are drawn (\(drawn.lines.count))")
+    if drawn.lines.count == 2 {
+        let short = drawn.lines[1], long = drawn.lines[0]
+        let slack = max(3, drawn.width / 20)
+        switch alignment {
+        case .leading: check(short.first <= slack && long.first <= slack, "leading lines start at the leading edge (\(short.first), \(long.first))")
+        case .center: check(abs((short.first + short.last) - (long.first + long.last)) <= 2 * slack, "centred lines have one centre (\(short), \(long))")
+        case .trailing: check(drawn.width - 1 - short.last <= slack && drawn.width - 1 - long.last <= slack, "trailing lines end at the trailing edge (\(short.last), \(long.last) of \(drawn.width))")
+        }
+    }
+}
+
+// A truncation mode ends the last line of a limited Text with an ellipsis, wherever it is: the lines are the same as without one,
+// and the last one fills the width.
+let reference = lineExtents(Text(long).lineLimit(2).frame(width: 150))
+check(reference.lines.count == 2, "lineLimit(2) draws two lines (\(reference.lines.count))")
+for (name, mode) in [("head", Text.TruncationMode.head), ("middle", .middle), ("tail", .tail)] {
+    let drawn = lineExtents(Text(long).lineLimit(2).truncationMode(mode).frame(width: 150))
+    check(drawn.lines.count == 2, "truncationMode(.\(name)) with lineLimit(2) draws two lines (\(drawn.lines.count))")
+    if drawn.lines.count == 2 {
+        check(Double(drawn.lines[1].last) >= Double(drawn.width) * 0.8, "the last line of truncationMode(.\(name)) fills the width (\(drawn.lines[1]) of \(drawn.width))")
+        check(drawn.lines[0].first == reference.lines[0].first && drawn.lines[0].last == reference.lines[0].last, "the first line of truncationMode(.\(name)) is the same (\(drawn.lines[0]) against \(reference.lines[0]))")
+    }
+}
 
 print(failures == 0 ? "PASS: swiftui_gui_gradient_text" : "FAIL: \(failures) check(s)")
 exit(failures == 0 ? 0 : 1)
