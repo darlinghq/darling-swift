@@ -415,8 +415,15 @@ set(osui_combine "${CMAKE_CURRENT_BINARY_DIR}/Combine.framework/Versions/A/Combi
 # compiled after them.
 add_custom_target(OpenSwiftUIModules DEPENDS "${DARLING_SWIFT_MODULE_DIR}/${osui_arch}/OpenCoreGraphicsShims.swiftmodule"
 	"${DARLING_SWIFT_MODULE_DIR}/${osui_arch}/OpenQuartzCoreShims.swiftmodule")
+# MODULES names the modules of this build that SwiftUI imports and that have no library target of their own: the compile
+# of SwiftUI depends on their .swiftmodule files, so a change to OpenAttributeGraph (a patch, a pin) compiles SwiftUI again
+# against it. (add_dependencies below only orders the targets: SwiftUI used to be left compiled against a module that the
+# library built in the same run no longer matched.) The overlay modules are not named: they are linked by path below and a
+# MODULES entry would add their targets to the link.
 add_darling_swift_library(SwiftUI
 	FRAMEWORK
+	MODULES Logging OpenObservation OpenAttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims
+		OpenCoreGraphicsShims OpenQuartzCoreShims
 	SOURCES ${openswiftui_swift_sources}
 	FLAGS ${osui_swiftui_flags}
 	OBJECTS ${osui_shim_objects}
