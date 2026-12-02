@@ -134,14 +134,34 @@ do {
     check(false, "FontAttribute JSON round trip threw \(error)")
 }
 
-// Known gap: Darling's NSParagraphStyle does not support secure coding, so archiving one throws, where a Mac archives
-// it (classes NSMutableParagraphStyle, NSObject and NSParagraphStyle for a mutable style).
-// The conformance is declared and fails loudly instead of dropping the style.
+// NSParagraphStyle supports secure coding, so ParagraphStyleAttribute archives it as a Mac does: an NSKeyedArchiver archive that
+// lists NSParagraphStyle (and NSMutableParagraphStyle for a mutable style), written as Data by a property list encoder and as a
+// base64 string by JSON, and decodes back to a style of the same class with the same settings. (macOS 26.7.3 lists only those
+// classes and NSObject; Darling\u{2019}s archive also lists the classes of the tab stops it writes, so the check is for the classes
+// that must be there.)
 do {
-    _ = try JSONEncoder().encode([StyleBox(style)])
-    check(false, "archiving an NSParagraphStyle is expected to throw in this AppKit (known gap); if it works now, pin the Mac's archive shape")
+    let mutable = NSMutableParagraphStyle()
+    mutable.alignment = .center
+    mutable.lineSpacing = 3
+    mutable.lineBreakMode = .byTruncatingTail
+    let json = try JSONEncoder().encode([StyleBox(mutable)])
+    let strings = try JSONSerialization.jsonObject(with: json) as? [String]
+    let archive = strings?.first.flatMap { Data(base64Encoded: $0) }
+    let shape = archive.flatMap(archiveShape)
+    check(shape?.archiver == "NSKeyedArchiver" && shape?.version == 100000 && shape?.top == ["root"],
+          "the paragraph style archive is an NSKeyedArchiver archive, version 100000, top key root (\(String(describing: shape)))")
+    check(shape?.classes.isSuperset(of: ["NSMutableParagraphStyle", "NSObject", "NSParagraphStyle"]) == true,
+          "the archive lists NSMutableParagraphStyle, NSParagraphStyle and NSObject (\(shape?.classes.sorted() ?? []))")
+    let styles = try JSONDecoder().decode([StyleBox].self, from: json)
+    let back = styles.first?.style
+    check(back is NSMutableParagraphStyle && back?.alignment == .center && back?.lineSpacing == 3 && back?.lineBreakMode == .byTruncatingTail,
+          "ParagraphStyleAttribute decodes the JSON back to an NSMutableParagraphStyle with the same settings")
+    let plain = try PropertyListDecoder().decode([StyleBox].self, from: try { () throws -> Data in
+        let encoder = PropertyListEncoder(); encoder.outputFormat = .binary; return try encoder.encode([StyleBox(NSParagraphStyle.default)])
+    }())
+    check(plain.count == 1 && plain[0].style.alignment == NSParagraphStyle.default.alignment, "the default style round trips through a property list")
 } catch {
-    check(true, "archiving an NSParagraphStyle throws (known gap), it is not dropped silently")
+    check(false, "ParagraphStyleAttribute round trip threw \(error)")
 }
 
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
