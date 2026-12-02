@@ -40,6 +40,14 @@ if (NOT OPENSWIFTUI_PYTHON)
 	osui_unavailable("staging OpenSwiftUI needs python3")
 endif()
 
+# Before anything is fetched: the submodules of Darling must have what SwiftUI needs from them (prerequisites.cmake).
+include("${OPENSWIFTUI_DIR}/prerequisites.cmake")
+osui_missing_prerequisites("${DARLING_TOP_DIRECTORY}" osui_missing osui_prerequisite_files)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${osui_prerequisite_files})
+if (osui_missing)
+	osui_unavailable("Darling's submodule pointers are older than SwiftUI needs:${osui_missing}")
+endif()
+
 # --- The sources -------------------------------------------------------------------------------------------------------
 
 # The fetched sources are kept in a directory that outlives the build directory when one is given. A directory that is
