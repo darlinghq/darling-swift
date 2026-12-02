@@ -37,6 +37,11 @@ for (source, icu, bcp47, cldr) in table {
     check(id(source, .cldr) == cldr, "cldr of [\(source)]: [\(id(source, .cldr))]")
 }
 
+// the static form converts a string
+check(Locale.identifier(.bcp47, from: "en_US@calendar=buddhist") == "en-US-u-ca-buddhist", "identifier(_:from:) bcp47")
+check(Locale.identifier(.icu, from: "en-US") == "en_US", "identifier(_:from:) icu")
+check(Locale.identifier(.cldr, from: "und") == "root", "identifier(_:from:) cldr")
+
 // the three cases are distinct values of a Sendable enum
 let types: [Locale.IdentifierType] = [.icu, .bcp47, .cldr]
 check(Set(types).count == 3, "three distinct identifier types")

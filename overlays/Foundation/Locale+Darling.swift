@@ -117,6 +117,11 @@ extension Locale {
             return tag == "und" ? "root" : tag.replacingOccurrences(of: "-", with: "_")
         }
     }
+
+    /// The identifier `string` has in the syntax of `type`; the same as `Locale(identifier: string).identifier(type)`.
+    public static func identifier(_ type: IdentifierType, from string: String) -> String {
+        Locale(identifier: string).identifier(type)
+    }
 }
 
 @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
