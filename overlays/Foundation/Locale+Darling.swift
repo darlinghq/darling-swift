@@ -87,6 +87,45 @@ private func _languageDirection(_ layoutType: ULayoutType) -> Locale.LanguageDir
 
 @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
 extension Locale {
+    /// The syntaxes of a locale identifier that `identifier(_:)` converts to.
+    public enum IdentifierType : Sendable {
+        /// ICU syntax, canonicalized: `en_US@calendar=buddhist`.
+        case icu
+        /// BCP 47 language tag: `en-US-u-ca-buddhist`.
+        case bcp47
+        /// CLDR syntax, the language tag with underscores: `en_US_u_ca_buddhist`.
+        case cldr
+    }
+
+    /// The identifier of the locale in the syntax of `type`.
+    ///
+    /// As in swift-foundation: `.icu` is ICU's canonical form of the identifier (so `en-US` gives `en_US`), `.bcp47` is
+    /// `uloc_toLanguageTag` (non-strict), `.cldr` is that tag with `-` replaced by `_` and a lone `und` replaced by `root`
+    /// (the Unicode BCP 47 to CLDR identifier conversion). An identifier ICU cannot convert is returned as it is. The
+    /// results were compared with macOS 26 for plain, script, keyword, POSIX and empty identifiers.
+    public func identifier(_ type: IdentifierType) -> String {
+        func languageTag() -> String? {
+            _icuString { uloc_toLanguageTag(identifier, $0, $1, 0, &$2) }
+        }
+        switch type {
+        case .icu:
+            return _icuString { ualoc_canonicalForm(identifier, $0, $1, &$2) } ?? identifier
+        case .bcp47:
+            return languageTag() ?? identifier
+        case .cldr:
+            guard let tag = languageTag() else { return identifier }
+            return tag == "und" ? "root" : tag.replacingOccurrences(of: "-", with: "_")
+        }
+    }
+
+    /// The identifier `string` has in the syntax of `type`; the same as `Locale(identifier: string).identifier(type)`.
+    public static func identifier(_ type: IdentifierType, from string: String) -> String {
+        Locale(identifier: string).identifier(type)
+    }
+}
+
+@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+extension Locale {
     /// The numbering system of the locale: the `numbers` keyword if the identifier has one,
     /// otherwise the locale's default, `latn` if ICU cannot tell.
     public var numberingSystem: Locale.NumberingSystem {
