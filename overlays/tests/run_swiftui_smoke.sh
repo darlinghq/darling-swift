@@ -15,12 +15,15 @@ build=$1; swiftc=$2; sdk=$3; root=$4; darling=$5; ld=$6; modules=$7; resource=$8
 arch=$(basename "$modules")
 work=$(mktemp -d)
 prefix=$work/prefix
-# The guest's darlingserver stays up after the last shell and holds the overlay mount of the prefix: private/work in the prefix's
-# workdir is then root-owned and rm -rf of $work fails with "Permission denied", leaving about 40 MB (and the server) behind at every
-# run. Shutting the server down first lets the directory go.
+# The guest's darlingserver stays up after the last shell and holds the overlay mount of the prefix, which leaves the prefix (about
+# 40 MB) and the server behind at every run. Shutting the server down first lets the prefix go. What stays is the overlay's work
+# directory, <prefix>.workdir/private/work, which the kernel makes owned by root with no permissions: it is empty, rm cannot remove
+# it, and it must not turn the result of the test into a failure (the exit status is the one of the checks).
 cleanup() {
+	status=$?
 	DARLING_ROOTLESS=1 DPREFIX="$prefix" timeout 60 "$darling" shutdown >/dev/null 2>&1 || true
-	rm -rf "$work"
+	rm -rf "$work" 2>/dev/null || echo "note: $work/prefix.workdir holds the overlay work directory of the guest prefix (owned by root, empty); remove it with sudo" >&2
+	exit $status
 }
 trap cleanup EXIT
 # darlingserver binds <prefix>/.darlingserver.sock, and a socket path longer than 107 bytes is cut: two prefixes would then share a
