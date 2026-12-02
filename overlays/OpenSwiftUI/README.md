@@ -35,6 +35,7 @@ Upstream did not take the Darling adaptations (its maintainer asked for the SDK,
 - `OpenSwiftUI/0013`, `0014`: **Darling-specific stand-ins that make `Button` and `Slider` behave beyond what upstream implements** (a tap on a `Button`'s label runs its action; the system slider style is an `NSSlider`), until upstream has them.
 - `OpenSwiftUI/0018`: **Darling-specific: `_TaskModifier2` and `_TaskValueModifier2`**, the types an application built with the macOS 15 SDK constructs for `.task(name:executorPreference:priority:)`; upstream has only `_TaskModifier` and `_TaskValueModifier`. Without them such an application calls a null metadata accessor.
 - `OpenSwiftUI/0019`: **Darling-specific stand-in: `Path` editing, `forEach` and `strokedPath`** (upstream stops the program in them) through a `CGMutablePath`.
+- `OpenSwiftUI/0020`: **Darling-specific stand-in: the paths of the inset `RoundedRectangle`, `UnevenRoundedRectangle`, `Capsule`, `Ellipse` and `Circle`** (what `strokeBorder` uses; upstream stops the program).
 - `OpenRenderBox/0001`: the public CoreGraphics path API instead of three private functions that Darling's CoreGraphics gets with darling-cocotron#1125; it can go once Darling's pin of cocotron has that.
 
 Two earlier patches (`std::countr_zero` and `std::optional` for an older libc++) are gone: Darling's libc++ has both now.
