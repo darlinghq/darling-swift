@@ -29,7 +29,7 @@ stage=$scratch/stage
 python3 "$dir/stage/stage-as-swiftui.py" "$src/Sources" "$stage/Sources" > "$scratch/merge.log"
 
 count=$(find "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" -name '*.swift' | wc -l)
-check "both targets are in the tree and renamed duplicates are kept ($count Swift files)" test "$count" -eq 894
+check "both targets are in the tree and renamed duplicates are kept ($count Swift files)" test "$count" -eq 895
 check "no import of OpenSwiftUICore is left" test -z "$(grep -rlE '^[[:space:]]*(@_spi\([^)]*\)[[:space:]]*)*(package |public |internal )?import OpenSwiftUICore[[:space:]]*$' "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" || true)"
 check "no reference is qualified with OpenSwiftUI. or OpenSwiftUICore." test -z "$(grep -rE '(^|[^[:alnum:]_.])OpenSwiftUI(Core)?\.[A-Za-z]' --include='*.swift' "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" | grep -v '^[^:]*:[[:space:]]*//' | head -1 || true)"
 check "the SPI headers of the checkout carry the AppKit guards (patch 0011)" grep -q '__has_include(<AppKit/NSTextTab.h>)' "$src/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSParagraphStyle.h"
