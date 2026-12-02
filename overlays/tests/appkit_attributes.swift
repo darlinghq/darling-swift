@@ -137,7 +137,7 @@ do {
 // NSParagraphStyle supports secure coding, so ParagraphStyleAttribute archives it as a Mac does: an NSKeyedArchiver archive that
 // lists NSParagraphStyle (and NSMutableParagraphStyle for a mutable style), written as Data by a property list encoder and as a
 // base64 string by JSON, and decodes back to a style of the same class with the same settings. (macOS 26.7.3 lists only those
-// classes and NSObject; Darling\u{2019}s archive also lists the classes of the tab stops it writes, so the check is for the classes
+// classes and NSObject; Darling archive also lists the classes of the tab stops it writes, so the check is for the classes
 // that must be there.)
 do {
     let mutable = NSMutableParagraphStyle()
