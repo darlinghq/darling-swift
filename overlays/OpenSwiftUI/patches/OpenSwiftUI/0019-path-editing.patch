@@ -1,0 +1,206 @@
+Subject: Path: editing, forEach and strokedPath
+
+Path's mutating methods were stubs that stopped the program (Path.swift: "Unimplemented yet"), so any view that builds a Path in
+its path(in:) (AppZapper 3000 draws its sunburst that way) died while SwiftUI evaluated the shape. Each method now edits a
+CGMutablePath made from the path's CGPath and stores the result, as the earlier hand-built stack did (cristim/OpenSwiftUI
+6d490627, extended here to addEllipse, addRects, addLines, the three arcs, addPath, the corner-size addRoundedRect and
+currentPoint) and forEach and strokedPath (CGPathCreateCopyByStrokingPath and ...ByDashingPath) work too, which a stroked shape needs. The corner style of addRoundedRect is not honoured (the circular corner of CoreGraphics is drawn), and the
+cornerRadii variant, applying(_:) with a rotation or scale, offsetBy and the boolean path operations are still stubs.
+(A Darling-specific stand-in: upstream implements these on its own storage.)
+
+---
+diff --git a/Sources/OpenSwiftUICore/Shape/Path.swift b/Sources/OpenSwiftUICore/Shape/Path.swift
+index 742a5f1..97b4d46 100644
+--- a/Sources/OpenSwiftUICore/Shape/Path.swift
++++ b/Sources/OpenSwiftUICore/Shape/Path.swift
+@@ -613,13 +613,46 @@ public struct Path: Equatable, LosslessStringConvertible, @unchecked Sendable {
+ 
+     /// Calls `body` with each element in the path.
+     public func forEach(_ body: (Path.Element) -> Void) {
+-        _openSwiftUIUnimplementedFailure()
++        guard !isEmpty else { return }
++        cgPath.applyWithBlock { element in
++            guard let points = element.pointee.points else {
++                if element.pointee.type == .closeSubpath { body(.closeSubpath) }
++                return
++            }
++            switch element.pointee.type {
++            case .moveToPoint:
++                body(.move(to: points[0]))
++            case .addLineToPoint:
++                body(.line(to: points[0]))
++            case .addQuadCurveToPoint:
++                body(.quadCurve(to: points[1], control: points[0]))
++            case .addCurveToPoint:
++                body(.curve(to: points[2], control1: points[0], control2: points[1]))
++            case .closeSubpath:
++                body(.closeSubpath)
++            @unknown default:
++                break
++            }
++        }
+     }
+ 
+     /// Returns a stroked copy of the path using `style` to define how the
+     /// stroked outline is created.
+     public func strokedPath(_ style: StrokeStyle) -> Path {
+-        _openSwiftUIUnimplementedFailure()
++        guard !isEmpty else { return Path() }
++        var source = cgPath
++        if !style.dash.isEmpty,
++           let dashed = style.dash.withUnsafeBufferPointer({
++               CGPathCreateCopyByDashingPath(source, nil, style.dashPhase, $0.baseAddress, $0.count)
++           }) {
++            source = dashed
++        }
++        guard let stroked = CGPathCreateCopyByStrokingPath(
++            source, nil, style.lineWidth, style.lineCap, style.lineJoin, style.miterLimit
++        ) else {
++            return Path()
++        }
++        return Path(stroked)
+     }
+ 
+     /// Returns a partial copy of the path.
+@@ -735,19 +768,28 @@ extension TrimmedPath: Sendable {}
+ 
+ @available(OpenSwiftUI_v1_0, *)
+ extension Path {
++    private mutating func editCGPath(_ edit: (CGMutablePath) -> Void) {
++        let path = CGMutablePath()
++        if !isEmpty {
++            path.addPath(cgPath)
++        }
++        edit(path)
++        self = Path(path)
++    }
++
+     public mutating func move(to end: CGPoint) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { $0.move(to: end) }
+     }
+ 
+     public mutating func addLine(to end: CGPoint) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { $0.addLine(to: end) }
+     }
+ 
+     public mutating func addQuadCurve(
+         to end: CGPoint,
+         control: CGPoint
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { $0.addQuadCurve(to: end, control: control) }
+     }
+ 
+     public mutating func addCurve(
+@@ -755,18 +797,18 @@ extension Path {
+         control1: CGPoint,
+         control2: CGPoint
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { $0.addCurve(to: end, control1: control1, control2: control2) }
+     }
+ 
+     public mutating func closeSubpath() {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { $0.closeSubpath() }
+     }
+ 
+     public mutating func addRect(
+         _ rect: CGRect,
+         transform: CGAffineTransform = .identity
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { $0.addRect(rect, transform: transform) }
+     }
+ 
+     public mutating func addRoundedRect(
+@@ -775,7 +817,9 @@ extension Path {
+         style: RoundedCornerStyle = .continuous,
+         transform: CGAffineTransform = .identity
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath {
++            $0.addRoundedRect(in: rect, cornerWidth: cornerSize.width, cornerHeight: cornerSize.height, transform: transform)
++        }
+     }
+ 
+     @available(OpenSwiftUI_v4_0, *)
+@@ -792,18 +836,19 @@ extension Path {
+         in rect: CGRect,
+         transform: CGAffineTransform = .identity
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { $0.addEllipse(in: rect, transform: transform) }
+     }
+ 
+     public mutating func addRects(
+         _ rects: [CGRect],
+         transform: CGAffineTransform = .identity
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { $0.addRects(rects, transform: transform) }
+     }
+ 
+     public mutating func addLines(_ lines: [CGPoint]) {
+-        _openSwiftUIUnimplementedFailure()
++        guard !lines.isEmpty else { return }
++        editCGPath { $0.addLines(between: lines) }
+     }
+ 
+     public mutating func addRelativeArc(
+@@ -813,7 +858,10 @@ extension Path {
+         delta: Angle,
+         transform: CGAffineTransform = .identity
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { path in
++            var transform = transform
++            CGPathAddRelativeArc(path, &transform, center.x, center.y, radius, startAngle.radians, delta.radians)
++        }
+     }
+ 
+     public mutating func addArc(
+@@ -824,7 +872,10 @@ extension Path {
+         clockwise: Bool,
+         transform: CGAffineTransform = .identity
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { path in
++            var transform = transform
++            CGPathAddArc(path, &transform, center.x, center.y, radius, startAngle.radians, endAngle.radians, clockwise)
++        }
+     }
+ 
+     public mutating func addArc(
+@@ -833,18 +884,25 @@ extension Path {
+         radius: CGFloat,
+         transform: CGAffineTransform = .identity
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        editCGPath { path in
++            var transform = transform
++            CGPathAddArcToPoint(path, &transform, tangent1End.x, tangent1End.y, tangent2End.x, tangent2End.y, radius)
++        }
+     }
+ 
+     public mutating func addPath(
+-        _ path: Path,
++        _ other: Path,
+         transform: CGAffineTransform = .identity
+     ) {
+-        _openSwiftUIUnimplementedFailure()
++        guard !other.isEmpty else { return }
++        editCGPath { $0.addPath(other.cgPath, transform: transform) }
+     }
+ 
+     public var currentPoint: CGPoint? {
+-        get { _openSwiftUIUnimplementedFailure() }
++        get {
++            guard !isEmpty else { return nil }
++            return CGPathGetCurrentPoint(cgPath)
++        }
+     }
+ 
+     @available(OpenSwiftUI_v5_0, *)

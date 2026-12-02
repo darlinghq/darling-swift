@@ -1,0 +1,79 @@
+Subject: InsettableShape: the inset RoundedRectangle, UnevenRoundedRectangle, Capsule, Ellipse and Circle have a path
+
+The _Inset types of those five shapes (what inset(by:) and strokeBorder(_:lineWidth:) use) stopped the program in path(in:)
+("Unimplemented yet"): AppZapper 3000 strokes the border of a Capsule while its first window builds. Each now draws its shape in
+the rect inset by the amount; the corner sizes and radii shrink by the amount (not below 0) and the Capsule's amount carries its
+corner style as before. (A Darling-specific stand-in: upstream implements these on its own geometry.)
+
+---
+diff --git a/Sources/OpenSwiftUICore/Shape/InsettableShape.swift b/Sources/OpenSwiftUICore/Shape/InsettableShape.swift
+index 204cdd9..85b5067 100644
+--- a/Sources/OpenSwiftUICore/Shape/InsettableShape.swift
++++ b/Sources/OpenSwiftUICore/Shape/InsettableShape.swift
+@@ -140,7 +140,13 @@ extension RoundedRectangle: InsettableShape {
+ 
+         @usableFromInline
+         nonisolated func path(in rect: CGRect) -> Path {
+-            _openSwiftUIUnimplementedFailure()
++            let inner = rect.insetBy(dx: amount, dy: amount)
++            guard !inner.isNull else { return Path() }
++            let size = CGSize(
++                width: max(0, base.cornerSize.width - amount),
++                height: max(0, base.cornerSize.height - amount)
++            )
++            return RoundedRectangle(cornerSize: size, style: base.style).path(in: inner)
+         }
+ 
+         @usableFromInline
+@@ -187,7 +193,16 @@ extension UnevenRoundedRectangle: InsettableShape {
+ 
+         @usableFromInline
+         nonisolated func path(in rect: CGRect) -> Path {
+-            _openSwiftUIUnimplementedFailure()
++            let inner = rect.insetBy(dx: amount, dy: amount)
++            guard !inner.isNull else { return Path() }
++            let radii = base.cornerRadii
++            let shrunk = RectangleCornerRadii(
++                topLeading: max(0, radii.topLeading - amount),
++                bottomLeading: max(0, radii.bottomLeading - amount),
++                bottomTrailing: max(0, radii.bottomTrailing - amount),
++                topTrailing: max(0, radii.topTrailing - amount)
++            )
++            return UnevenRoundedRectangle(cornerRadii: shrunk, style: base.style).path(in: inner)
+         }
+         
+         @usableFromInline
+@@ -226,7 +241,10 @@ extension Capsule: InsettableShape {
+ 
+         @usableFromInline
+         nonisolated func path(in rect: CGRect) -> Path {
+-            _openSwiftUIUnimplementedFailure()
++            let (inset, style) = Self._extractInset(amount)
++            let inner = rect.insetBy(dx: inset, dy: inset)
++            guard !inner.isNull else { return Path() }
++            return Capsule(style: style).path(in: inner)
+         }
+ 
+         @usableFromInline
+@@ -285,7 +303,9 @@ extension Ellipse: InsettableShape {
+ 
+         @usableFromInline
+         nonisolated func path(in rect: CGRect) -> Path {
+-            _openSwiftUIUnimplementedFailure()
++            let inner = rect.insetBy(dx: amount, dy: amount)
++            guard !inner.isNull else { return Path() }
++            return Ellipse().path(in: inner)
+         }
+ 
+         @usableFromInline
+@@ -329,7 +349,9 @@ extension Circle: InsettableShape {
+ 
+         @usableFromInline
+         nonisolated func path(in rect: CGRect) -> Path {
+-            _openSwiftUIUnimplementedFailure()
++            let inner = rect.insetBy(dx: amount, dy: amount)
++            guard !inner.isNull else { return Path() }
++            return Circle().path(in: inner)
+         }
+ 
+         @usableFromInline

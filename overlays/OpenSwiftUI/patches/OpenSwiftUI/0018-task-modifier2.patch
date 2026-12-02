@@ -1,0 +1,159 @@
+Subject: Task modifiers of the macOS 15 SDK: _TaskModifier2 and _TaskValueModifier2
+
+View.task(name:executorPreference:priority:_:) and task(id:name:executorPreference:priority:_:) are inlined into the application and
+construct _TaskModifier2 and _TaskValueModifier2, which upstream OpenSwiftUI does not have (it has _TaskModifier and
+_TaskValueModifier). An application that uses them (AppZapper 3000) binds the initializers, the type metadata accessors and the
+ViewModifier conformances weakly, and when SwiftUI does not export them it calls a null metadata accessor while SwiftUI builds the
+first view graph (SIGSEGV at pc 0 in the application). The two types start a detached task (with the name and the executor
+preference) when the view appears, cancel it when it disappears, and for the value modifier restart it when the id changes.
+(A Darling-specific addition: upstream has not got them.)
+
+---
+diff --git a/Sources/OpenSwiftUI/Modifier/ViewModifier/TaskModifier2.swift b/Sources/OpenSwiftUI/Modifier/ViewModifier/TaskModifier2.swift
+new file mode 100644
+index 0000000..3bf3b46
+--- /dev/null
++++ b/Sources/OpenSwiftUI/Modifier/ViewModifier/TaskModifier2.swift
+@@ -0,0 +1,142 @@
++//
++//  TaskModifier2.swift
++//  OpenSwiftUI
++//
++//  Darling-specific: the task modifiers that apps built with the macOS 15 SDK call (`View.task(name:executorPreference:priority:_:)`
++//  is inlined and constructs these). Upstream OpenSwiftUI has only `_TaskModifier` and `_TaskValueModifier`.
++
++@available(OpenSwiftUI_v3_0, *)
++public struct _TaskModifier2: ViewModifier {
++    public var name: String
++
++    public var executorPreference: (any TaskExecutor)?
++
++    public var priority: TaskPriority
++
++    nonisolated(unsafe) public var action: @isolated(any) () async -> Void
++
++    nonisolated public init(
++        name: String,
++        executorPreference: (any TaskExecutor)?,
++        priority: TaskPriority,
++        action: sending @escaping @isolated(any) () async -> Void
++    ) {
++        self.name = name
++        self.executorPreference = executorPreference
++        self.priority = priority
++        self.action = action
++    }
++
++    public func body(content: Content) -> some View {
++        content.modifier(Inner(base: self))
++    }
++
++    private struct Inner: ViewModifier {
++        var base: _TaskModifier2
++
++        @State
++        private var task: Task<Void, Never>?
++
++        func body(content: Content) -> some View {
++            content.modifier(_AppearanceActionModifier(
++                appear: {
++                    guard task == nil else { return }
++                    let action = base.action
++                    task = Task.detached(
++                        name: base.name,
++                        executorPreference: base.executorPreference,
++                        priority: base.priority
++                    ) {
++                        await action()
++                    }
++                },
++                disappear: {
++                    if let task {
++                        task.cancel()
++                        self.task = nil
++                    }
++                }
++            ))
++        }
++    }
++}
++
++@available(OpenSwiftUI_v3_0, *)
++public struct _TaskValueModifier2<Value>: ViewModifier where Value: Equatable {
++    public var id: Value
++
++    public var name: String
++
++    public var executorPreference: (any TaskExecutor)?
++
++    public var priority: TaskPriority
++
++    nonisolated(unsafe) public var action: @isolated(any) () async -> Void
++
++    nonisolated public init(
++        id: Value,
++        name: String,
++        executorPreference: (any TaskExecutor)?,
++        priority: TaskPriority,
++        action: sending @escaping @isolated(any) () async -> Void
++    ) {
++        self.id = id
++        self.name = name
++        self.executorPreference = executorPreference
++        self.priority = priority
++        self.action = action
++    }
++
++    public func body(content: Content) -> some View {
++        content.modifier(Inner(base: self))
++    }
++
++    private struct Inner: ViewModifier {
++        var base: _TaskValueModifier2<Value>
++
++        struct TaskState {
++            var task: Task<Void, Never>
++            var id: Value
++        }
++
++        @State
++        private var taskState: TaskState?
++
++        private func start() -> TaskState {
++            let action = base.action
++            return TaskState(
++                task: .detached(
++                    name: base.name,
++                    executorPreference: base.executorPreference,
++                    priority: base.priority
++                ) {
++                    await action()
++                },
++                id: base.id
++            )
++        }
++
++        func body(content: Content) -> some View {
++            content.modifier(_AppearanceActionModifier(
++                appear: {
++                    guard taskState == nil else { return }
++                    taskState = start()
++                },
++                disappear: {
++                    if let taskState {
++                        taskState.task.cancel()
++                        self.taskState = nil
++                    }
++                }
++            ))
++            .onChange(of: base.id) {
++                guard let taskState, taskState.id != base.id else { return }
++                taskState.task.cancel()
++                self.taskState = start()
++            }
++        }
++    }
++}
++
++@available(*, unavailable)
++extension _TaskValueModifier2: Sendable {}
