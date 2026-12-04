@@ -3,7 +3,7 @@ Mark the types Apple's Combine declares @frozen as @frozen
 Apple's Combine.swiftinterface declares Subscribers.Demand, Subscribers.Completion,
 AnySubscriber and AnyPublisher @frozen. Their stored properties are the same as
 OpenCombine's, in the same order. Clients built against the SDK therefore pass them
-by value. A resilient OpenCombine type is passed indirectly instead: Word's call to
+by value. A resilient OpenCombine type is passed indirectly instead: a client's call to
 Subscription.request(.unlimited) delivered 0x8000000000000000 where the overlay
 expected a pointer, and crashed in Notification.Subscription.request(_:).
 
