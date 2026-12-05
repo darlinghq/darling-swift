@@ -206,3 +206,89 @@ extension CGMutablePath {
     withUnsafePointer(to: transform) { CGPathAddEllipseInRect(self, $0, rect) }
   }
 }
+
+// More of the CoreGraphics Swift API that applications bind, from the public CoreGraphics documentation: the
+// fill-rule overloads, and the path and context members whose C functions take a transform pointer, a count or a
+// pair of coordinates. Each is a thin wrapper over the C function it documents. CGPathFillRule is in CGPathBoolean.swift.
+extension CGContext {
+  public func setLineDash(phase: CGFloat, lengths: [CGFloat]) {
+    CGContextSetLineDash(self, phase, lengths, UInt32(lengths.count))
+  }
+
+  public var textPosition: CGPoint {
+    get { return CGContextGetTextPosition(self) }
+    set { CGContextSetTextPosition(self, newValue.x, newValue.y) }
+  }
+
+  public func clip(using rule: CGPathFillRule = .winding) {
+    switch rule {
+    case .winding: CGContextClip(self)
+    case .evenOdd: CGContextEOClip(self)
+    }
+  }
+
+  public func fillPath(using rule: CGPathFillRule = .winding) {
+    switch rule {
+    case .winding: CGContextFillPath(self)
+    case .evenOdd: CGContextEOFillPath(self)
+    }
+  }
+
+  public func addCurve(to end: CGPoint, control1: CGPoint, control2: CGPoint) {
+    CGContextAddCurveToPoint(self, control1.x, control1.y, control2.x, control2.y, end.x, end.y)
+  }
+
+  public func addLines(between points: [CGPoint]) {
+    guard !points.isEmpty else { return }
+    CGContextAddLines(self, points, UInt32(points.count))
+  }
+}
+
+extension CGPath {
+  public func contains(_ point: CGPoint, using rule: CGPathFillRule = .winding,
+                       transform: CGAffineTransform = .identity) -> Bool {
+    return withUnsafePointer(to: transform) {
+      CGPathContainsPoint(self, $0, point, rule == .evenOdd)
+    }
+  }
+}
+
+extension CGMutablePath {
+  public func addRelativeArc(center: CGPoint, radius: CGFloat, startAngle: CGFloat, delta: CGFloat,
+                             transform: CGAffineTransform = .identity) {
+    withUnsafePointer(to: transform) {
+      CGPathAddRelativeArc(self, $0, center.x, center.y, radius, startAngle, delta)
+    }
+  }
+
+  public func addArc(center: CGPoint, radius: CGFloat, startAngle: CGFloat, endAngle: CGFloat,
+                     clockwise: Bool, transform: CGAffineTransform = .identity) {
+    withUnsafePointer(to: transform) {
+      CGPathAddArc(self, $0, center.x, center.y, radius, startAngle, endAngle, clockwise)
+    }
+  }
+
+  public func addArc(tangent1End: CGPoint, tangent2End: CGPoint, radius: CGFloat,
+                     transform: CGAffineTransform = .identity) {
+    withUnsafePointer(to: transform) {
+      CGPathAddArcToPoint(self, $0, tangent1End.x, tangent1End.y, tangent2End.x, tangent2End.y, radius)
+    }
+  }
+}
+
+// `#colorLiteral(red:green:blue:alpha:)` reaches a CGColor through this protocol: the literal initializer is
+// declared once on the protocol, over the protocol's own init(red:green:blue:alpha:), which CGColor satisfies with
+// CGColor.init(red:green:blue:alpha:) (CGColorCreateGenericRGB, imported as an initializer by CoreGraphics.apinotes).
+// The protocol and both conformances are from swiftlang/swift release/5.2, stdlib/public/Darwin/CoreGraphics/CoreGraphics.swift
+// (Copyright (c) 2014 - 2017 Apple Inc. and the Swift project authors, Apache License v2.0 with Runtime Library Exception).
+public protocol _CGColorInitTrampoline {
+  init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat)
+}
+
+extension _CGColorInitTrampoline {
+  public init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) {
+    self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))
+  }
+}
+
+extension CGColor : _CGColorInitTrampoline, _ExpressibleByColorLiteral {}

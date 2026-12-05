@@ -318,7 +318,7 @@ extension CGSize : Codable {
 // swift release/5.4 stdlib/public/Darwin/CoreGraphics/CoreGraphics.swift (Copyright (c) 2014 - 2017 Apple Inc.
 // and the Swift project authors, Apache License v2.0 with Runtime Library Exception), unchanged in content:
 // CGPoint Codable at line 289 (a point is [x, y]) and CGRect Codable at line 501 (a rect is [origin, size]).
-// Not provided yet: clip(using:), fillPath(using:) and the CGVector conformances.
+// Not provided yet: the CGVector conformances.
 extension CGPoint : Codable {
     public init(from decoder: Decoder) throws {
         var container = try decoder.unkeyedContainer()
