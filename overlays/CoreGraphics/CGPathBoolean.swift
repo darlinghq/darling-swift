@@ -41,3 +41,48 @@ extension CGPath {
     return result
   }
 }
+
+// The rest of the documented CGPath boolean operations, over the C functions of the same names. As above, the Swift
+// methods return non-optional values, so a NULL from the C function traps with a message naming the operation.
+extension CGPath {
+  public func intersects(_ other: CGPath, using rule: CGPathFillRule = .winding) -> Bool {
+    return CGPathIntersectsPath(self, other, rule == .evenOdd)
+  }
+
+  public func symmetricDifference(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath {
+    guard let result = CGPathCreateCopyBySymmetricDifferenceOfPath(self, other, rule == .evenOdd) else {
+      fatalError("CGPath.symmetricDifference(_:using:): the paths cannot be combined")
+    }
+    return result
+  }
+
+  public func lineSubtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath {
+    guard let result = CGPathCreateCopyOfLineBySubtractingPath(self, other, rule == .evenOdd) else {
+      fatalError("CGPath.lineSubtracting(_:using:): the paths cannot be combined")
+    }
+    return result
+  }
+
+  public func lineIntersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath {
+    guard let result = CGPathCreateCopyOfLineByIntersectingPath(self, other, rule == .evenOdd) else {
+      fatalError("CGPath.lineIntersection(_:using:): the paths cannot be combined")
+    }
+    return result
+  }
+
+  public func normalized(using rule: CGPathFillRule = .winding) -> CGPath {
+    guard let result = CGPathCreateCopyByNormalizing(self, rule == .evenOdd) else {
+      fatalError("CGPath.normalized(using:): the path cannot be normalized")
+    }
+    return result
+  }
+
+  public func componentsSeparated(using rule: CGPathFillRule = .winding) -> [CGPath] {
+    guard let components = CGPathCreateSeparateComponents(self, rule == .evenOdd) else {
+      fatalError("CGPath.componentsSeparated(using:): the path cannot be separated")
+    }
+    return (0..<CFArrayGetCount(components)).map {
+      unsafeBitCast(CFArrayGetValueAtIndex(components, $0), to: CGPath.self)
+    }
+  }
+}
