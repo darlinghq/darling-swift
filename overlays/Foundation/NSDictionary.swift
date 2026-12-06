@@ -11,7 +11,7 @@
 //===----------------------------------------------------------------------===//
 
 // From release/5.4 (apple/swift 845205b4407c) stdlib/public/Darwin/Foundation/NSDictionary.swift: the parts not already in
-// Dictionary.swift and NSDictionary+Literal.swift of this overlay.
+// DictionaryBridging.swift and NSDictionary+Literal.swift of this overlay.
 // Darling: NSDictionary.init(dictionary:) copies through allKeys/object(forKey:) because the original uses an
 // overlay shim around -getObjects:andKeys:count:.
 
