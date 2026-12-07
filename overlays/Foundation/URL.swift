@@ -156,7 +156,17 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// Returns the host component of the URL if present, otherwise nil.
     public func host(percentEncoded: Bool = true) -> String? {
-        return _component({ $0.percentEncodedHost }, { $0.host }, percentEncoded)
+        // swift-foundation (URL_Swift.swift host): an empty host with no user, password or port is nil, and the square
+        // brackets of an IPv6 literal are dropped; URLComponents here keeps both ("" and "[::1]").
+        guard let components = URLComponents(url: self, resolvingAgainstBaseURL: true),
+              var host = percentEncoded ? components.percentEncodedHost : components.host else { return nil }
+        if host.isEmpty && components.percentEncodedUser == nil && components.percentEncodedPassword == nil && components.port == nil {
+            return nil
+        }
+        if host.hasPrefix("[") && host.hasSuffix("]") && host.count >= 2 {
+            host = String(host.dropFirst().dropLast())
+        }
+        return host
     }
 
     /// Returns the user component of the URL if present, otherwise nil.

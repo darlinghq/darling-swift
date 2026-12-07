@@ -21,6 +21,8 @@ check(url.user(percentEncoded: true) == "us%20er", "user, encoded")
 check(url.user(percentEncoded: false) == "us er", "user, decoded")
 check(url.password(percentEncoded: true) == "p%40ss", "password, encoded")
 check(url.password(percentEncoded: false) == "p@ss", "password, decoded")
+check(url.query() == "q=a%20b&c=d", "query() defaults to encoded")
+check(url.user() == "us%20er", "user() defaults to encoded")
 check(url.query(percentEncoded: true) == "q=a%20b&c=d", "query, encoded")
 check(url.query(percentEncoded: false) == "q=a b&c=d", "query, decoded")
 check(url.fragment(percentEncoded: true) == "fr%20ag", "fragment, encoded")
@@ -34,6 +36,15 @@ check(plain.fragment(percentEncoded: false) == nil, "no fragment is nil")
 
 let file = URL(fileURLWithPath: "/tmp/file.txt")
 check(file.host(percentEncoded: true) == nil, "a file URL without a host has none")
+
+let escapedHost = URL(string: "http://ex%61mple.com/")!
+check(escapedHost.host(percentEncoded: true) == "ex%61mple.com", "an escaped host, encoded")
+check(escapedHost.host(percentEncoded: false) == "example.com", "an escaped host, decoded")
+
+let ipv6 = URL(string: "http://[::1]:8080/x")!
+check(ipv6.host(percentEncoded: true) == "::1", "an IPv6 host has no brackets, as in swift-foundation")
+check(URL(string: "https:///x")!.host(percentEncoded: true) == nil, "an empty host without user, password or port is nil")
+check(URL(string: "http://u@/x")!.host(percentEncoded: true) == "", "an empty host with a user stays empty")
 
 let relative = URL(string: "next?x=1%202", relativeTo: URL(string: "https://example.net/dir/")!)!
 check(relative.host(percentEncoded: true) == "example.net", "host resolves against the base URL")
