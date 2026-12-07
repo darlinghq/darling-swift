@@ -61,6 +61,8 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/Formatting/Date/ICURelativeDateFormatter.swift"
 	"FoundationInternationalization/Formatting/Duration+Formatting.swift"
 	"FoundationInternationalization/Formatting/Duration+TimeFormatStyle.swift"
+	"FoundationInternationalization/Formatting/ICUListFormatter.swift"
+	"FoundationInternationalization/Formatting/ListFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Number/BinaryFloatingPoint+FormatStyle.swift"
 	"FoundationInternationalization/Formatting/Number/BinaryInteger+FormatStyle.swift"
 	"FoundationInternationalization/Formatting/Number/FloatingPointFormatStyle.swift"
