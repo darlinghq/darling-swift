@@ -40,11 +40,14 @@ check(file.host(percentEncoded: true) == nil, "a file URL without a host has non
 let escapedHost = URL(string: "http://ex%61mple.com/")!
 check(escapedHost.host(percentEncoded: true) == "ex%61mple.com", "an escaped host, encoded")
 check(escapedHost.host(percentEncoded: false) == "example.com", "an escaped host, decoded")
+check(escapedHost.host() == "ex%61mple.com", "host() defaults to encoded for an escaped host")
+check(URL(string: "http://:8080/x")?.host(percentEncoded: true) == "", "an empty host with a port stays empty")
+check(URL(string: "http://%5Bab%5D/")?.host(percentEncoded: false) == "[ab]", "brackets that were escaped in the URL are not stripped")
 
 let ipv6 = URL(string: "http://[::1]:8080/x")!
 check(ipv6.host(percentEncoded: true) == "::1", "an IPv6 host has no brackets, as in swift-foundation")
-check(URL(string: "https:///x")!.host(percentEncoded: true) == nil, "an empty host without user, password or port is nil")
-check(URL(string: "http://u@/x")!.host(percentEncoded: true) == "", "an empty host with a user stays empty")
+check(URL(string: "https:///x")?.host(percentEncoded: true) == nil, "an empty host without user, password or port is nil")
+check(URL(string: "http://u@/x")?.host(percentEncoded: true) == "", "an empty host with a user stays empty")
 
 let relative = URL(string: "next?x=1%202", relativeTo: URL(string: "https://example.net/dir/")!)!
 check(relative.host(percentEncoded: true) == "example.net", "host resolves against the base URL")

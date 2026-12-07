@@ -157,13 +157,15 @@ public struct URL : ReferenceConvertible, Equatable {
     /// Returns the host component of the URL if present, otherwise nil.
     public func host(percentEncoded: Bool = true) -> String? {
         // swift-foundation (URL_Swift.swift host): an empty host with no user, password or port is nil, and the square
-        // brackets of an IPv6 literal are dropped; URLComponents here keeps both ("" and "[::1]").
+        // brackets of an IPv6 literal are dropped; URLComponents here keeps both ("" and "[::1]"). Known gap: swift-foundation
+        // keeps an empty host for a bare ":" port ("http://:/x"); URLComponents here has no way to tell, so it gives nil.
         guard let components = URLComponents(url: self, resolvingAgainstBaseURL: true),
               var host = percentEncoded ? components.percentEncodedHost : components.host else { return nil }
         if host.isEmpty && components.percentEncodedUser == nil && components.percentEncodedPassword == nil && components.port == nil {
             return nil
         }
-        if host.hasPrefix("[") && host.hasSuffix("]") && host.count >= 2 {
+        // Only a literal that was bracketed in the URL as written (swift-foundation: isIPLiteral), not one that decodes to brackets.
+        if components.percentEncodedHost?.hasPrefix("[") == true && host.hasSuffix("]") {
             host = String(host.dropFirst().dropLast())
         }
         return host
