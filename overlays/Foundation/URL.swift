@@ -147,6 +147,38 @@ public struct URL : ReferenceConvertible, Equatable {
         return _url.password()
     }
 
+    // The component accessors of macOS 13+ (swift-foundation URL.swift): the component as written in the URL
+    // (`percentEncoded: true`) or with its percent-escapes decoded. They resolve against the base URL, as URLComponents does.
+    private func _component(_ encoded: (URLComponents) -> String?, _ decoded: (URLComponents) -> String?, _ percentEncoded: Bool) -> String? {
+        guard let components = URLComponents(url: self, resolvingAgainstBaseURL: true) else { return nil }
+        return percentEncoded ? encoded(components) : decoded(components)
+    }
+
+    /// Returns the host component of the URL if present, otherwise nil.
+    public func host(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedHost }, { $0.host }, percentEncoded)
+    }
+
+    /// Returns the user component of the URL if present, otherwise nil.
+    public func user(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedUser }, { $0.user }, percentEncoded)
+    }
+
+    /// Returns the password component of the URL if present, otherwise nil.
+    public func password(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedPassword }, { $0.password }, percentEncoded)
+    }
+
+    /// Returns the query component of the URL if present, otherwise nil.
+    public func query(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedQuery }, { $0.query }, percentEncoded)
+    }
+
+    /// Returns the fragment component of the URL if present, otherwise nil.
+    public func fragment(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedFragment }, { $0.fragment }, percentEncoded)
+    }
+
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the path component of the URL; otherwise it returns an empty string.
     ///
     /// If the URL contains a parameter string, it is appended to the path with a `;`.
