@@ -232,6 +232,41 @@ called `Dictionary.swift`, and upstream's `Predicate/Expressions/Dictionary.swif
 `tests/predicate.swift` evaluates the expansion of `#Predicate` written out through the `PredicateExpressions.build_*`
 builders (one and two inputs), the `Predicate<URL>` that SwiftUI binds, the literals `Predicate.true` and `.false`, `Sequence.filter(_:)` and the expression description.
 
+## Morphology
+
+swift-foundation does not include `Morphology` or `InflectionRule`; `Foundation/Morphology.swift` comes from
+[swiftlang/swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) `Sources/Foundation/Morphology.swift`
+at tag `swift-6.3.3-RELEASE` (`6da8413b9a088eb59badcf0665aa73116db51edf`), Apache License v2.0 with the Runtime Library
+Exception, with its header kept. Five places differ from that file:
+
+- the `NSAttributedString.Key` constants (`morphology`, `inflectionRule`, `inflectionAlternative`, `language`) are
+  omitted, because on macOS they come from Foundation's Objective-C headers rather than the Swift overlay;
+- the internal `CustomPronoun.keyPath(forObjectiveCKey:)` and `value(forObjectiveCKey:)` helpers are omitted (unreferenced
+  without `NSMorphology` bridging, and `value(forObjectiveCKey:)` wrapped `String?` in `Any?`);
+- `CustomPronoun.isSupported(forLanguage:)` splits on `-` and `_` instead of computing `index(_, offsetBy: 2)` up front
+  (upstream traps on `< 2` characters and accepts `"en-"` / `"en_"`), requiring a case-insensitive `"en"` primary subtag
+  and non-empty ASCII alphanumeric subtags;
+- `CustomPronoun.validate(forLanguage:)` tests the `String?` form directly (upstream assigns it to `Any?`, wrapping
+  `nil` as non-nil so incomplete pronouns never fail validation);
+- `Morphology.init(from:)` lowercases `customPronouns` keys, rejects duplicate case-folded keys, and validates each
+  decoded `(language, pronoun)` pair with `validate(forLanguage:)` (`CocoaError.coderInvalidValue`), matching
+  `setCustomPronoun` and `customPronoun(forLanguage:)`.
+
+`Morphology`, `Morphology.CustomPronoun`, `GrammaticalGender`, `PartOfSpeech`, `GrammaticalNumber` and `InflectionRule`
+stay resilient (non-`@frozen`), as in swift-corelibs-foundation, while `FoundationAttributes.swift` ungates `morphology`
+and `@frozen` `MorphologyAttribute` (with its unavailable `Sendable` extension and `name = "NSMorphology"`, matching the
+key string swift-corelibs-foundation uses while `darling-foundation` declares no `NSAttributedString.Key.morphology`).
+`Morphology` does not conform to `_ObjectiveCBridgeable` (avoiding a link dependency on `NSMorphology` across older SDK
+trees): `NSAttributedString(attributedString)` boxes `Morphology` as `__SwiftValue` under `"NSMorphology"`, which
+round-trips back to `AttributedString`, while non-`Morphology` Objective-C values under `"NSMorphology"` throw
+`CocoaError.coderInvalidValue` in scoped conversion and are dropped in unscoped conversion. Not provided: the macOS 14
+properties and `Morphology.Pronoun`, `isUnspecified`, `Morphology.user`, and the `inflect` and `inflectionAlternative`
+attributes (`canInflect` answers `false`).
+
+`tests/morphology.swift` covers `Morphology` raw values and `Codable` string forms, `CustomPronoun` BCP 47 tag
+validation, case-insensitive storage and `Codable` normalization/validation, `InflectionRule`, `AttributedString` and
+`NSAttributedString` conversions, and the `morphology` Markdown extended attribute (including `failurePolicy`).
+
 # How CryptoKit.framework differs from swift-crypto
 
 `CryptoKit.framework` is the `Crypto` module of [apple/swift-crypto](https://github.com/apple/swift-crypto) at tag
