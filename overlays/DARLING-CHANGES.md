@@ -206,6 +206,32 @@ compared against upstream line by line. Where it adopts a later upstream declara
   and `_$s10Foundation4DataV12mutableBytesSvvpMV`, which only a Mac can confirm. CryptoKit.framework needs these four
   members.
 
+## Predicate
+
+`Predicate`, `PredicateExpressions` (the expression builders and their value types), `PredicateBindings`,
+`StandardPredicateExpression` and `Expression` come from `FoundationEssentials/Predicate` of swift-foundation at
+`swift-6.3.3-RELEASE`: the 33 files below that directory are in `swift-foundation-sources.cmake` and compile as
+upstream ships them. The `#Predicate` and `#Expression` macros are declarations in those files (`#externalMacro`
+in the `FoundationMacros` module); the compiler plugin that expands them belongs to the toolchain, so the dylib
+holds only the runtime code that the expansion calls. These files were left out of the list before, so the overlay
+had no `Predicate` type: a program or framework that names `Predicate<...>` (for example SwiftUI's file import
+metadata) bound `_$s10Foundation9PredicateVMa`, which nothing exported.
+
+Parts that upstream compiles only for Apple's Foundation framework (`FOUNDATION_FRAMEWORK`) stay out, as for the other
+upstream files: the conversion to and from `NSPredicate` and `NSExpression`, the `Codable` archiving of
+`Predicate` (its conformance and the keypath allow list; the expressions stay `Codable`, but `PredicateExpressions.KeyPath`
+throws "not supported" when encoding or decoding), `PredicateEvaluate`
+(`#Predicate` calling another predicate) and `StringCaseInsensitiveCompare`. `Predicate` therefore has no `Codable`
+conformance here. `PredicateExpressions.VariableID` takes its numbers from `LockedState` (already in the list): the
+`Synchronization` branch of `PredicateExpression.swift` is compiled only off Darwin or with the framework flag.
+
+`Foundation/Dictionary.swift` (the `Dictionary` and `NSDictionary` bridging of the 5.4 overlay) is now
+`Foundation/DictionaryBridging.swift`: swiftc names private declarations by file name and refuses two inputs both
+called `Dictionary.swift`, and upstream's `Predicate/Expressions/Dictionary.swift` has to come in. The content is unchanged.
+
+`tests/predicate.swift` evaluates the expansion of `#Predicate` written out through the `PredicateExpressions.build_*`
+builders (one and two inputs), the `Predicate<URL>` that SwiftUI binds, the literals `Predicate.true` and `.false`, `Sequence.filter(_:)` and the expression description.
+
 # How CryptoKit.framework differs from swift-crypto
 
 `CryptoKit.framework` is the `Crypto` module of [apple/swift-crypto](https://github.com/apple/swift-crypto) at tag
