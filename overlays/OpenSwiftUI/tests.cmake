@@ -2,7 +2,7 @@
 # that gives a program which imports the module SwiftUI the flags it needs. Included by openswiftui.cmake, which sets
 # osui_swiftui_test_flags.
 #
-# openswiftui_sources and openswiftui_stage fetch from GitHub. openswiftui_smoke runs a program in a Darling guest: it needs
+# openswiftui_stage stages the OpenSwiftUI submodule (it needs it checked out). openswiftui_smoke runs a program in a Darling guest: it needs
 # an installed tree (libexec/darling) with the result of this build in it, and the darling executable, which are not
 # products of this build, so it is registered when they are given:
 #   -DDARLING_OPENSWIFTUI_TEST_ROOT=<libexec/darling> -DDARLING_OPENSWIFTUI_TEST_DARLING=<darling executable>
@@ -13,7 +13,6 @@ string(REPLACE ";" "\n" osui_test_flags "${osui_swiftui_test_flags}")
 file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-test-flags.rsp" CONTENT "${osui_test_flags}\n" @ONLY)
 if (ENABLE_TESTS)
 	set(osui_tests "${CMAKE_CURRENT_SOURCE_DIR}/overlays/tests")
-	add_test(NAME openswiftui_sources COMMAND sh "${osui_tests}/openswiftui_sources.sh")
 	add_test(NAME openswiftui_stage COMMAND sh "${osui_tests}/openswiftui_stage.sh")
 	add_test(NAME openswiftui_check_undefined COMMAND sh "${osui_tests}/openswiftui_check_undefined.sh")
 	add_test(NAME openswiftui_prerequisites COMMAND sh "${osui_tests}/openswiftui_prerequisites.sh")

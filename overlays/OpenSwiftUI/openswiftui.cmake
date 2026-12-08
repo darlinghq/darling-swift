@@ -15,7 +15,7 @@ set(OPENSWIFTUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/OpenSwiftUI")
 # The one 64-bit slice of this build (CMakeLists.txt checked that there is exactly one): modules and libraries are built for it.
 set(osui_arch "${DARLING_ARCHS_64BIT}")
 
-# With DARLING_BUILD_OPENSWIFTUI=AUTO a build host that cannot fetch or stage the sources gets a warning and no SwiftUI, as
+# With DARLING_BUILD_OPENSWIFTUI=AUTO a build host that cannot stage the sources gets a warning and no SwiftUI, as
 # one that has no Swift toolchain does; with ON it is an error. The warning says that this build has no SwiftUI, because
 # under AUTO the same commit builds with it on one host and without it on another.
 macro(osui_unavailable reason)
@@ -33,13 +33,13 @@ endmacro()
 if (CMAKE_VERSION VERSION_LESS 3.20)
 	osui_unavailable("it needs CMake 3.20 or newer (this is ${CMAKE_VERSION})")
 endif()
-# Before anything is fetched: python3 stages the sources.
+# python3 stages the sources.
 find_program(OPENSWIFTUI_PYTHON NAMES python3 python)
 if (NOT OPENSWIFTUI_PYTHON)
 	osui_unavailable("staging OpenSwiftUI needs python3")
 endif()
 
-# Before anything is fetched: the submodules of Darling must have what SwiftUI needs from them (prerequisites.cmake).
+# The submodules of Darling must have what SwiftUI needs from them (prerequisites.cmake).
 include("${OPENSWIFTUI_DIR}/prerequisites.cmake")
 osui_missing_prerequisites("${DARLING_TOP_DIRECTORY}" osui_missing osui_prerequisite_files)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${osui_prerequisite_files})
@@ -49,56 +49,37 @@ endif()
 
 # --- The sources -------------------------------------------------------------------------------------------------------
 
-# The fetched sources are kept in a directory that outlives the build directory when one is given. A directory that is
-# complete is not fetched again, so a host without network access uses one that was filled on another host (run
-# fetch-sources.cmake once, copy the directory). Two configures may share it.
-set(DARLING_OPENSWIFTUI_SOURCE_CACHE "" CACHE PATH
-	"Directory for the fetched OpenSwiftUI sources (empty: openswiftui-sources in the build directory)")
-option(DARLING_OPENSWIFTUI_OFFLINE
-	"Do not fetch OpenSwiftUI sources at configure time; use only already-fetched sources" OFF)
-if (DARLING_OPENSWIFTUI_SOURCE_CACHE)
-	set(openswiftui_dest "${DARLING_OPENSWIFTUI_SOURCE_CACHE}")
-else()
-	set(openswiftui_dest "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-sources")
-endif()
-if (DARLING_OPENSWIFTUI_OFFLINE)
-	execute_process(COMMAND "${CMAKE_COMMAND}" -DOPENSWIFTUI_DEST=${openswiftui_dest} -DOPENSWIFTUI_OFFLINE=1
-		-P "${OPENSWIFTUI_DIR}/fetch-sources.cmake"
-		RESULT_VARIABLE openswiftui_fetch_rc OUTPUT_QUIET ERROR_VARIABLE openswiftui_fetch_err TIMEOUT 60)
-	if (NOT openswiftui_fetch_rc EQUAL 0)
-		if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO" AND openswiftui_fetch_err MATCHES "OPENSWIFTUI_OFFLINE is set")
-			message(STATUS "SwiftUI.framework is not built: the OpenSwiftUI sources are not in ${openswiftui_dest} "
-				"(DARLING_OPENSWIFTUI_OFFLINE=ON)")
-			return()
-		endif()
-		message(STATUS "${openswiftui_fetch_err}")
-		osui_unavailable("the OpenSwiftUI sources are not ready in ${openswiftui_dest} (DARLING_OPENSWIFTUI_OFFLINE=ON).\n"
-			"Fill a directory with overlays/OpenSwiftUI/fetch-sources.cmake or unset DARLING_OPENSWIFTUI_OFFLINE.")
-	endif()
-else()
-	execute_process(COMMAND "${CMAKE_COMMAND}" -DOPENSWIFTUI_DEST=${openswiftui_dest} -P "${OPENSWIFTUI_DIR}/fetch-sources.cmake"
-		RESULT_VARIABLE openswiftui_fetch_rc TIMEOUT 1800)
-	if (NOT openswiftui_fetch_rc EQUAL 0)
-		osui_unavailable("the OpenSwiftUI sources could not be fetched or are not the pinned ones (see above; no network access? no git?).\n"
-			"Fill a directory with overlays/OpenSwiftUI/fetch-sources.cmake on a host that has network access and set "
-			"DARLING_OPENSWIFTUI_SOURCE_CACHE to it.")
-	endif()
-endif()
-include("${openswiftui_dest}/sources.cmake")
-
-set(OSUI_SRC "${OPENSWIFTUI_SRC_OPENSWIFTUI}")
-set(OAG_SRC "${OPENSWIFTUI_SRC_OPENATTRIBUTEGRAPH}")
-set(ORB_SRC "${OPENSWIFTUI_SRC_OPENRENDERBOX}")
-set(OO_SRC "${OPENSWIFTUI_SRC_OPENOBSERVATION}")
-set(OCG_SRC "${OPENSWIFTUI_SRC_OPENCOREGRAPHICS}")
-set(LOG_SRC "${OPENSWIFTUI_SRC_SWIFT_LOG}")
-set(SWIFT_SRC "${OPENSWIFTUI_SRC_SWIFT}")
-foreach(osui_source OSUI_SRC OAG_SRC ORB_SRC OO_SRC OCG_SRC LOG_SRC SWIFT_SRC)
-	if (NOT IS_DIRECTORY "${${osui_source}}")
-		osui_unavailable("${openswiftui_dest}/sources.cmake names a source that is not there (${${osui_source}}): "
-			"it is not a directory made by overlays/OpenSwiftUI/fetch-sources.cmake for these pins")
+# Every source is a git submodule of Darling under src/external (README.md lists them), with Darling's changes as commits on
+# its master branch, so nothing is fetched or patched here. A checkout that lacks one leaves SwiftUI out of an AUTO build
+# and stops an ON build.
+set(osui_external "${DARLING_TOP_DIRECTORY}/src/external")
+set(OSUI_SRC "${osui_external}/OpenSwiftUI")
+set(OAG_SRC "${osui_external}/OpenAttributeGraph")
+set(ORB_SRC "${osui_external}/OpenRenderBox")
+set(OO_SRC "${osui_external}/OpenObservation")
+set(OCG_SRC "${osui_external}/OpenCoreGraphics")
+set(LOG_SRC "${osui_external}/swift-log")
+set(SWIFT_SRC "${osui_external}/swift-runtime-headers")
+set(osui_missing_sources "")
+foreach(osui_source OSUI_SRC|Sources/OpenSwiftUI OAG_SRC|Sources/OpenAttributeGraph ORB_SRC|Sources/OpenRenderBox
+		OO_SRC|Sources/OpenObservation OCG_SRC|Sources/OpenCoreGraphicsShims LOG_SRC|Sources/Logging
+		SWIFT_SRC|include/swift/Runtime/CMakeConfig.h.in)
+	string(REPLACE "|" ";" osui_fields "${osui_source}")
+	list(GET osui_fields 0 osui_var)
+	list(GET osui_fields 1 osui_marker)
+	if (NOT EXISTS "${${osui_var}}/${osui_marker}")
+		string(APPEND osui_missing_sources " ${${osui_var}}")
 	endif()
 endforeach()
+if (osui_missing_sources)
+	if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO")
+		message(STATUS "SwiftUI.framework is not built: these submodules are not checked out:${osui_missing_sources} "
+			"(git submodule update --init --jobs 8; DARLING_BUILD_OPENSWIFTUI=AUTO)")
+		return()
+	endif()
+	message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI=ON needs the submodules that are not checked out:${osui_missing_sources}\n"
+		"Run git submodule update --init --jobs 8")
+endif()
 
 # OpenSwiftUICore and OpenSwiftUI become one tree (module SwiftUI; stage/). The tree is made again only when what it is made
 # from changes (the sources and the script): its files' times are what ninja compares, so a tree made at every configure
@@ -106,8 +87,16 @@ endforeach()
 set(OSUI_STAGE "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-stage")
 set(OSUI_STAGE_DIR "${OPENSWIFTUI_DIR}/stage")
 set(osui_stage_inputs "${OSUI_STAGE_DIR}/stage-as-swiftui.py")
-file(SHA256 "${osui_stage_inputs}" osui_script_hash)
-string(SHA256 osui_stage_key "${OSUI_SRC}\n${osui_script_hash}")
+# The key is the content of the script and of every file the tree is made from: a changed submodule commit or a local edit
+# stages again, and nothing else does.
+file(GLOB_RECURSE osui_stage_sources CONFIGURE_DEPENDS "${OSUI_SRC}/Sources/*")
+list(SORT osui_stage_sources)
+set(osui_stage_key_text "${OSUI_SRC}")
+foreach(osui_stage_file IN LISTS osui_stage_inputs osui_stage_sources)
+	file(SHA256 "${osui_stage_file}" osui_stage_file_hash)
+	string(APPEND osui_stage_key_text "\n${osui_stage_file} ${osui_stage_file_hash}")
+endforeach()
+string(SHA256 osui_stage_key "${osui_stage_key_text}")
 set(osui_stage_stamp "${OSUI_STAGE}/.key")
 set(osui_staged_key "")
 if (EXISTS "${osui_stage_stamp}")
@@ -123,10 +112,8 @@ if (NOT osui_staged_key STREQUAL osui_stage_key)
 	endif()
 	file(WRITE "${osui_stage_stamp}" "${osui_stage_key}")
 endif()
-# A change to a pin, a patch or the script has to run CMake again; a new patch file too (CONFIGURE_DEPENDS).
-file(GLOB osui_patch_files CONFIGURE_DEPENDS "${OPENSWIFTUI_DIR}/patches/*/*.patch")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-	"${OPENSWIFTUI_DIR}/pins.cmake" "${OPENSWIFTUI_DIR}/fetch-sources.cmake" ${osui_patch_files} ${osui_stage_inputs})
+# A change to the script or to a source file has to run CMake again (a new file too: CONFIGURE_DEPENDS above).
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${osui_stage_inputs} ${osui_stage_sources})
 file(GLOB_RECURSE openswiftui_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUICore/*.swift" "${OSUI_STAGE}/Sources/OpenSwiftUI/*.swift")
 list(SORT openswiftui_swift_sources)
 list(LENGTH openswiftui_swift_sources openswiftui_swift_count)

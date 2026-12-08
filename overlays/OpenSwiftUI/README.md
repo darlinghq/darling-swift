@@ -4,25 +4,25 @@ Darling has no SwiftUI. [OpenSwiftUI](https://github.com/OpenSwiftUIProject/Open
 
 ## Sources
 
-`pins.cmake` names, by commit, everything the framework is built from. All commits are on the default branches of the upstream projects; no personal fork is needed.
+Nothing is downloaded by the build. Every source is a git submodule of Darling under `src/external`, a repository of the darlinghq organisation. In each of them the branch `main` is the upstream history and the branch `master` is what Darling builds: the upstream commit named below, with Darling's changes as commits on top (what used to be patch files). The submodule pointers in Darling are the pins, so a new upstream revision is a merge of upstream `main` into `master` and a pointer bump.
 
-| Project | Commit | Licence | Used as |
-|---|---|---|---|
-| [OpenSwiftUI](https://github.com/OpenSwiftUIProject/OpenSwiftUI) | `0f791a97` | MIT | patched, `patches/OpenSwiftUI` |
-| [OpenAttributeGraph](https://github.com/OpenSwiftUIProject/OpenAttributeGraph) | `1d8e7623` | MIT | patched, `patches/OpenAttributeGraph` |
-| [OpenRenderBox](https://github.com/OpenSwiftUIProject/OpenRenderBox) | `ab24fe2b` | MIT | patched, `patches/OpenRenderBox` |
-| [OpenObservation](https://github.com/OpenSwiftUIProject/OpenObservation) | `51c52f31` | MIT | as it is |
-| [OpenCoreGraphics](https://github.com/OpenSwiftUIProject/OpenCoreGraphics) | `df5ab4c4` | MIT | as it is (two shim modules) |
-| [swift-log](https://github.com/apple/swift-log) | `9c6fb142` (1.15.1) | Apache-2.0 | as it is |
-| [swift](https://github.com/swiftlang/swift) | `064859e4` (swift-6.3.3-RELEASE) | Apache-2.0 | the runtime's C++ headers only (sparse checkout) |
+| Submodule (`src/external/...`) | Upstream | `master` is | Licence | Darling's commits |
+|---|---|---|---|---|
+| `OpenSwiftUI` | [OpenSwiftUIProject/OpenSwiftUI](https://github.com/OpenSwiftUIProject/OpenSwiftUI) | upstream `0f791a97` + 22 commits | MIT | yes |
+| `OpenAttributeGraph` | [OpenSwiftUIProject/OpenAttributeGraph](https://github.com/OpenSwiftUIProject/OpenAttributeGraph) | upstream `1d8e7623` + 7 commits | MIT | yes |
+| `OpenRenderBox` | [OpenSwiftUIProject/OpenRenderBox](https://github.com/OpenSwiftUIProject/OpenRenderBox) | upstream `ab24fe2b` + 2 commits | MIT | yes |
+| `OpenObservation` | [OpenSwiftUIProject/OpenObservation](https://github.com/OpenSwiftUIProject/OpenObservation) | upstream `51c52f31` | MIT | none |
+| `OpenCoreGraphics` | [OpenSwiftUIProject/OpenCoreGraphics](https://github.com/OpenSwiftUIProject/OpenCoreGraphics) | upstream `df5ab4c4` (two shim modules) | MIT | none |
+| `swift-log` | [apple/swift-log](https://github.com/apple/swift-log) | upstream `9c6fb142` (1.15.1) | Apache-2.0 | none |
+| `swift-runtime-headers` | [swiftlang/swift](https://github.com/swiftlang/swift), tag `swift-6.3.3-RELEASE` (`064859e4`) | a subset of the runtime's C++ headers (its README lists the paths) | Apache-2.0 with the Runtime Library Exception | none |
 
-`cmake -DOPENSWIFTUI_DEST=<directory> -P fetch-sources.cmake` checks each one out at its commit, refuses a checkout that is not that commit, and applies `patches/<project>/*.patch` in file name order. A patch that does not apply stops the fetch. Each source ends up in `<directory>/<project>-<commit>-<patch hash>`, so changing a pin or a patch gives a new directory and overwrites nothing (old directories stay until someone removes them, about 100 MB per move of the pins; an interrupted fetch leaves a `<name>.partial.<random>` that nothing removes). A directory that is complete is checked to be the pinned commit and used without git or network access; its files are not hashed, so do not keep a cache in a directory that others can write. Two fetches into one directory at once are safe.
+`swift-runtime-headers` is not a fork: the Swift toolchain on the build host is for Linux and has none of the runtime headers that OpenAttributeGraph and OpenRenderBox include, and the whole of `swiftlang/swift` is far larger than the few directories that are used.
 
-To move a pin, change the commit in `pins.cmake`, run the fetch and `tests/openswiftui_sources.sh`, and drop the patches that the new commit contains.
+A checkout that lacks any of them (`git submodule update --init --jobs 8 src/external/OpenSwiftUI ...`) leaves SwiftUI out of an `AUTO` build, with a message that names the missing paths.
 
-## Patches
+## Darling's changes
 
-Upstream did not take the Darling adaptations (its maintainer asked for the SDK, not the library, to change), so they are carried here. Each patch file starts with its reason.
+Upstream did not take the Darling adaptations (its maintainer asked for the SDK, not the library, to change), so they are carried as commits on `master` of the submodules. A commit message gives the reason. The numbers below are the order of those commits in each repository (`git log --reverse <upstream commit>..master`), which is the order the patch files had, so `OpenSwiftUI/0013` is the 13th commit after the upstream one.
 
 - `OpenSwiftUI/0001` to `0003`, `0008`, `0010`: build against Darling's SDK and overlays, and fix AppKit rendering found by running an application.
 - `OpenSwiftUI/0002`: spell hand-written mangled names with the ABI module `SwiftUI`.
@@ -45,25 +45,21 @@ Upstream did not take the Darling adaptations (its maintainer asked for the SDK,
 - `OpenSwiftUI/0022`: **Darling-specific: `_TaskModifier2` and `_TaskValueModifier2` build their view like `_TaskModifier` and `_TaskValueModifier`**, so that the three modifier requirements (`_makeView`, `_makeViewList`, `_viewListCount`) that the system framework exports for them are exported too.
 - `OpenRenderBox/0001`: the public CoreGraphics path API instead of three private functions that Darling's CoreGraphics gets with darling-cocotron#1125; it can go once Darling's pin of cocotron has that.
 
-Two earlier patches (`std::countr_zero` and `std::optional` for an older libc++) are gone: Darling's libc++ has both now.
+Two earlier changes (`std::countr_zero` and `std::optional` for an older libc++) are gone: Darling's libc++ has both now.
 
-The patched `Sources/` are what the framework was first built and run from.
-
-## Test
-
-`overlays/tests/openswiftui_sources.sh` fetches into a scratch directory and checks the commits, that every patch is applied and changes something the pin does not have (`openswiftui_patch_check.py`), that a second run fetches nothing, that a pin that is not a commit is refused, and that a complete directory is used without network access. It needs network access to GitHub (about 100 MB).
+The changed `Sources/` are what the framework was first built and run from.
 
 ## Staging
 
 OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/stage-as-swiftui.py` turns the patched checkout into the tree that is compiled as that one module: it copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, and renames the five files whose names occur in both targets. swiftc rejects two files with one base name in a module, so two files that would end up under one are an error, whatever order the file system lists them in.
 
-Every other change, the SPI headers and the source edits Darling's SDK needs (and the function that exports `Log.runtimeIssues` under the `OSLog` getter name applications bind), is a patch of the checkout (`patches/OpenSwiftUI/0010` to `0012`).
+Every other change, the SPI headers and the source edits Darling's SDK needs (and the function that exports `Log.runtimeIssues` under the `OSLog` getter name applications bind), is a Darling commit of the OpenSwiftUI checkout (`OpenSwiftUI/0010` to `0012`).
 
-`tests/openswiftui_stage.sh` runs the step on freshly fetched sources and checks the result, that a self alias is dropped, and that two files staged under one base name are refused.
+`tests/openswiftui_stage.sh` runs the step on the OpenSwiftUI submodule and checks the result, that a self alias is dropped, and that two files staged under one base name are refused.
 
 ## Building
 
-`DARLING_BUILD_OPENSWIFTUI` is `AUTO` by default: SwiftUI is built when the Swift toolchain that builds the overlays was found, the build has exactly one 64-bit slice (x86_64 or arm64) and the sources can be fetched (or are already in the source directory: the build directory's `openswiftui-sources`, or `DARLING_OPENSWIFTUI_SOURCE_CACHE`). `DARLING_OPENSWIFTUI_OFFLINE=ON` disables fetching so `AUTO` builds only when the sources are already cached. `ON` makes any failure a hard error; `OFF` restores the configuration without it. Only `AUTO`, `ON` and `OFF` are accepted (as for `DARLING_CRYPTOKIT`). Under `AUTO`, fetch or staging failures warn with "THIS BUILD HAS NO SwiftUI.framework" and the rest of Darling still configures.
+`DARLING_BUILD_OPENSWIFTUI` is `AUTO` by default: SwiftUI is built when the Swift toolchain that builds the overlays was found (a Linux Swift release of the version in `version.txt`, 6.3 or newer, from [swift.org](https://www.swift.org/install/linux/); unpack it and configure with `-DSWIFT_TOOLCHAIN=<directory>`), the build has exactly one 64-bit slice (x86_64 or arm64) and the submodules of the table above are checked out. Otherwise the configuration says in one line why SwiftUI is not built. `ON` makes any of that a hard error; `OFF` restores the configuration without it. Only `AUTO`, `ON` and `OFF` are accepted (as for `DARLING_CRYPTOKIT`). Under `AUTO`, a failed staging or an older submodule pointer warns with "THIS BUILD HAS NO SwiftUI.framework" and the rest of Darling still configures.
 
 ```
 cmake ... -DTARGET_x86_64=OFF                       # SwiftUI is built when the toolchain is found
@@ -71,9 +67,9 @@ cmake ... -DDARLING_BUILD_OPENSWIFTUI=OFF           # not built, as before
 ninja openswiftui                                   # only SwiftUI and what it binds
 ```
 
-What configuring needs when it is on: network access to GitHub for the sources (about 100 MB of git data), unless they are already in `DARLING_OPENSWIFTUI_SOURCE_CACHE` (a directory made by `cmake -DOPENSWIFTUI_DEST=<dir> -P fetch-sources.cmake`, which another host may have made; nothing is fetched for what is complete, and two configures may share it), `git` (only to fetch what is not in the cache), `python3`, and CMake 3.20 or newer (Darling itself needs 3.13). With `AUTO`, a host that lacks any of them gets a warning that says which, and no SwiftUI; with `ON` it is an error.
+What configuring needs when it is on: the submodules (no network access, no `git`), `python3`, and CMake 3.20 or newer (Darling itself needs 3.13). With `AUTO`, a host that lacks any of them gets a message that says which, and no SwiftUI; with `ON` it is an error.
 
-Configuring again changes nothing: the staged tree is made again only when the sources, the staging scripts or the SPI patches change, so ninja does not recompile SwiftUI because CMake ran.
+Configuring again changes nothing: the staged tree is made again only when the content of the OpenSwiftUI sources or the staging script changes, so ninja does not recompile SwiftUI because CMake ran.
 
 | Target | Output | Installed in |
 |---|---|---|
@@ -97,7 +93,7 @@ Frameworks that ld64 cannot read in a build tree (it reads every library a flat 
 
 ## Tests
 
-`tests/openswiftui_sources.sh` and `tests/openswiftui_stage.sh` (fetching, patching, staging; network access), `tests/openswiftui_check_undefined.sh` (the name check, with a stand-in `nm`), `tests/openswiftui_prerequisites.sh` (the submodule check, on stand-in trees). `tests/run_swiftui_smoke.sh` builds `swiftui_smoke.swift` against the module of the build, links it against an installed tree and runs it in a guest without `DYLD_INSERT_LIBRARIES`: a `View` and a `DragGesture` are made and read back, and `swiftui_load.swift` shows what `dlopen` does. With `-DENABLE_TESTS=ON` CTest has `openswiftui_sources` and `openswiftui_stage`, and `openswiftui_smoke` when `-DDARLING_OPENSWIFTUI_TEST_ROOT=<installed libexec/darling>` and `-DDARLING_OPENSWIFTUI_TEST_DARLING=<darling>` are given.
+`tests/openswiftui_stage.sh` (staging the OpenSwiftUI submodule), `tests/openswiftui_check_undefined.sh` (the name check, with a stand-in `nm`), `tests/openswiftui_prerequisites.sh` (the submodule check, on stand-in trees). `tests/run_swiftui_smoke.sh` builds `swiftui_smoke.swift` against the module of the build, links it against an installed tree and runs it in a guest without `DYLD_INSERT_LIBRARIES`: a `View` and a `DragGesture` are made and read back, and `swiftui_load.swift` shows what `dlopen` does. With `-DENABLE_TESTS=ON` CTest has `openswiftui_sources` and `openswiftui_stage`, and `openswiftui_smoke` when `-DDARLING_OPENSWIFTUI_TEST_ROOT=<installed libexec/darling>` and `-DDARLING_OPENSWIFTUI_TEST_DARLING=<darling>` are given.
 
 `tests/run_swiftui_gui.sh` does the same for the programs `tests/swiftui_gui_*.swift`, which host views in a window (`NSHostingView`) and read back what SwiftUI built: a view inside an `if` follows the `@State` it reads, and the switch of a `Toggle` writes its binding (`swiftui_gui_conditional_toggle.swift`: OpenAttributeGraph/0007 and OpenSwiftUI/0015), and a gradient is drawn with all its stops, also on a `RoundedRectangle`, and a long `Text` wraps, honours `lineLimit` and `multilineTextAlignment` (`swiftui_gui_gradient_text.swift`: OpenSwiftUI/0016, 0017 and OpenRenderBox/0002). They need a compositor of your own: run `ctest -R openswiftui_gui` (with `-DDARLING_OPENSWIFTUI_TEST_GUI=ON`) with `DISPLAY` set to your Xvfb, or `WAYLAND_DISPLAY` (absolute socket path) and `XDG_RUNTIME_DIR` set to your headless compositor. A hosted switch or slider is only measured when AppKit has `-[NSView measureMin:max:ideal:]` (darling-cocotron#1191); the program installs a stand-in for it when AppKit does not.
 
