@@ -39,5 +39,7 @@ nm_prints 0 _a _b; allow _a _b
 expect pass "allowed names pass"
 nm_prints 0 _a; allow _a _gone
 expect fail "an allowed name that is not imported fails"
+nm_prints 0 _a; allow
+expect fail "an empty allow list still rejects undefined symbols"
 
 if [ "$fail" -eq 0 ]; then echo "PASS: openswiftui_check_undefined"; else echo "FAIL: openswiftui_check_undefined"; exit 1; fi
