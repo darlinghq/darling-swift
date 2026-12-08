@@ -9,8 +9,7 @@
 #   OpenRenderBox (+ Shims)                   -> usr/lib/libOpenRenderBox.dylib
 #   OpenCoreGraphicsShims, OpenQuartzCoreShims -> modules only
 #   SwiftUI (OpenSwiftUICore + OpenSwiftUI)   -> System/Library/Frameworks/SwiftUI.framework
-# SwiftUI is linked flat, so the four libraries are not linked into it: the loader has to insert them
-# (DYLD_INSERT_LIBRARIES), as it does for an application that binds their symbols.
+# SwiftUI links these four support libraries directly so dyld loads them automatically without DYLD_INSERT_LIBRARIES.
 
 set(OPENSWIFTUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/OpenSwiftUI")
 # The one 64-bit slice of this build (CMakeLists.txt checked that there is exactly one): modules and libraries are built for it.
@@ -55,30 +54,35 @@ endif()
 # fetch-sources.cmake once, copy the directory). Two configures may share it.
 set(DARLING_OPENSWIFTUI_SOURCE_CACHE "" CACHE PATH
 	"Directory for the fetched OpenSwiftUI sources (empty: openswiftui-sources in the build directory)")
+option(DARLING_OPENSWIFTUI_OFFLINE
+	"Do not fetch OpenSwiftUI sources at configure time; use only already-fetched sources" OFF)
 if (DARLING_OPENSWIFTUI_SOURCE_CACHE)
 	set(openswiftui_dest "${DARLING_OPENSWIFTUI_SOURCE_CACHE}")
 else()
 	set(openswiftui_dest "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-sources")
 endif()
-# AUTO, the default, never fetches: it builds SwiftUI when every source is already there (and is the pinned one) and says in one
-# line that it does not otherwise, so that a default configure needs no network and no git. ON fetches what is missing.
-if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO")
+if (DARLING_OPENSWIFTUI_OFFLINE)
 	execute_process(COMMAND "${CMAKE_COMMAND}" -DOPENSWIFTUI_DEST=${openswiftui_dest} -DOPENSWIFTUI_OFFLINE=1
 		-P "${OPENSWIFTUI_DIR}/fetch-sources.cmake"
 		RESULT_VARIABLE openswiftui_fetch_rc OUTPUT_QUIET ERROR_VARIABLE openswiftui_fetch_err TIMEOUT 60)
 	if (NOT openswiftui_fetch_rc EQUAL 0)
-		message(STATUS "SwiftUI.framework is not built: the OpenSwiftUI sources are not in ${openswiftui_dest} "
-			"(DARLING_BUILD_OPENSWIFTUI=AUTO does not fetch; -DDARLING_BUILD_OPENSWIFTUI=ON does)")
-		return()
+		if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO" AND openswiftui_fetch_err MATCHES "OPENSWIFTUI_OFFLINE is set")
+			message(STATUS "SwiftUI.framework is not built: the OpenSwiftUI sources are not in ${openswiftui_dest} "
+				"(DARLING_OPENSWIFTUI_OFFLINE=ON)")
+			return()
+		endif()
+		message(STATUS "${openswiftui_fetch_err}")
+		osui_unavailable("the OpenSwiftUI sources are not ready in ${openswiftui_dest} (DARLING_OPENSWIFTUI_OFFLINE=ON).\n"
+			"Fill a directory with overlays/OpenSwiftUI/fetch-sources.cmake or unset DARLING_OPENSWIFTUI_OFFLINE.")
 	endif()
 else()
-execute_process(COMMAND "${CMAKE_COMMAND}" -DOPENSWIFTUI_DEST=${openswiftui_dest} -P "${OPENSWIFTUI_DIR}/fetch-sources.cmake"
-	RESULT_VARIABLE openswiftui_fetch_rc TIMEOUT 1800)
-endif()
-if (NOT openswiftui_fetch_rc EQUAL 0)
-	osui_unavailable("the OpenSwiftUI sources could not be fetched or are not the pinned ones (see above; no network access? no git?).\n"
-		"Fill a directory with overlays/OpenSwiftUI/fetch-sources.cmake on a host that has network access and set "
-		"DARLING_OPENSWIFTUI_SOURCE_CACHE to it.")
+	execute_process(COMMAND "${CMAKE_COMMAND}" -DOPENSWIFTUI_DEST=${openswiftui_dest} -P "${OPENSWIFTUI_DIR}/fetch-sources.cmake"
+		RESULT_VARIABLE openswiftui_fetch_rc TIMEOUT 1800)
+	if (NOT openswiftui_fetch_rc EQUAL 0)
+		osui_unavailable("the OpenSwiftUI sources could not be fetched or are not the pinned ones (see above; no network access? no git?).\n"
+			"Fill a directory with overlays/OpenSwiftUI/fetch-sources.cmake on a host that has network access and set "
+			"DARLING_OPENSWIFTUI_SOURCE_CACHE to it.")
+	endif()
 endif()
 include("${openswiftui_dest}/sources.cmake")
 
@@ -202,7 +206,7 @@ function(osui_dylib name install_name)
 	set_target_properties(${name} PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}")
 	set_property(TARGET ${name} APPEND_STRING PROPERTY LINK_FLAGS
 		" -mmacosx-version-min=${DARLING_SWIFT_DEPLOYMENT_TARGET} -Wl,-ignore_auto_link -Wl,-L,${DARLING_SWIFT_RUNTIME_DIR} -Wl,-L,${CMAKE_CURRENT_BINARY_DIR}")
-	target_link_libraries(${name} system objc cxx cxxabi
+	target_link_libraries(${name} PRIVATE system objc cxx cxxabi
 		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib" "${DARLING_SWIFT_RUNTIME_DIR}/libswift_Concurrency.dylib"
 		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftSynchronization.dylib"
 		swiftDarwin swiftDispatch swiftObjectiveC swiftCoreFoundation swiftCoreGraphics swiftFoundation swiftXPC swiftCoreText
@@ -381,9 +385,8 @@ foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include osui_combine_hel
 	list(APPEND osui_swiftui_flags -I "${include}" -Xcc -I${include})
 endforeach()
 
-# The framework is linked flat, as the hand-built one was: its imports of Open* symbols bind to the libraries the loader
-# inserts, and the few names Darling does not have yet (README.md) do not stop it from loading. -ignore_auto_link because
-# the modules' autolink entries name libraries by their macOS install names.
+# The framework is linked flat with the four Open* / Logging dylibs linked directly so dyld loads them automatically
+# without DYLD_INSERT_LIBRARIES. -ignore_auto_link because the modules' autolink entries name libraries by their macOS install names.
 #
 # ld64 reads every library that a flat link names, and every library those re-export, by install name, and the build tree is
 # not a sysroot: Darling's AppKit, QuartzCore and CoreText re-export frameworks (Security, CoreAudio, ffmpeg's libraries, ...)
@@ -416,6 +419,11 @@ foreach(overlay IN LISTS osui_linked_overlays)
 	list(APPEND osui_link_dependencies swift${overlay})
 endforeach()
 list(APPEND osui_link_libraries "${CMAKE_CURRENT_BINARY_DIR}/Symbols.framework/Versions/A/Symbols")
+list(APPEND osui_link_libraries
+	"$<TARGET_FILE:OpenSwiftUILogging>"
+	"$<TARGET_FILE:OpenSwiftUIObservation>"
+	"$<TARGET_FILE:OpenSwiftUIAttributeGraph>"
+	"$<TARGET_FILE:OpenSwiftUIRenderBox>")
 # Combine is loaded when it is there (an application that binds Combine loads it anyway), as the overlays that import it do.
 set(osui_combine "${CMAKE_CURRENT_BINARY_DIR}/Combine.framework/Versions/A/Combine")
 
@@ -450,7 +458,7 @@ add_custom_command(TARGET swiftSwiftUI POST_BUILD
 	VERBATIM)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OPENSWIFTUI_DIR}/check-undefined.py" "${OPENSWIFTUI_DIR}/undefined-allowlist.txt")
 
-# One target for everything a program that binds SwiftUI needs: the framework and the four libraries the loader inserts.
+# One target for everything a program that binds SwiftUI needs: the framework and its four support libraries.
 add_custom_target(openswiftui DEPENDS swiftSwiftUI OpenSwiftUILogging OpenSwiftUIObservation OpenSwiftUIAttributeGraph OpenSwiftUIRenderBox)
 
 # The tests (tests.cmake): the flags a program that imports the module needs are written to openswiftui-test-flags.rsp.

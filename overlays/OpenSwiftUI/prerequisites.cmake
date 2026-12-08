@@ -9,7 +9,8 @@
 function(osui_missing_prerequisites top out files_out)
 	set(requirements
 		"src/external/foundation|include/Foundation/Foundation.apinotes|SwiftName: DateIntervalFormatter\\.Style|darlinghq/darling-foundation#213 (the Swift names of DateIntervalFormatter, MassFormatter, LengthFormatter and EnergyFormatter, without which SwiftUI does not compile: cannot find type 'DateIntervalFormatter')"
-		"src/external/corefoundation|CFCalendar.c|[^_]_CFCalendarGetUnitsFromDateFormat|darlinghq/darling-corefoundation#97 (__CFCalendarGetUnitsFromDateFormat and __CFDateFormatterCreateSkeletonFromTemplate, without which SwiftUI imports two names that nothing defines)")
+		"src/external/corefoundation|CFCalendar.c|[^_]_CFCalendarGetUnitsFromDateFormat|darlinghq/darling-corefoundation#97 (__CFCalendarGetUnitsFromDateFormat and __CFDateFormatterCreateSkeletonFromTemplate, without which SwiftUI imports two names that nothing defines)"
+		"src/external/corefoundation|NSLocale.m|NSDateFormatterPatternCharacterKey|darlinghq/darling-corefoundation#128 (NSDateFormatterPatternCharacterKey, NSDateFormatterPatternLiteralKey and NSDateFormatterPatternStringKey, without which SwiftUI imports three names that nothing defines)")
 	set(message "")
 	set(files "")
 	foreach(requirement IN LISTS requirements)

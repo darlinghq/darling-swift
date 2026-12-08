@@ -11,8 +11,8 @@ set(DARLING_SWIFT_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # SwiftUI.framework, built from OpenSwiftUI as the module SwiftUI, with the libraries it binds at run time (included below,
 # with the other overlays; overlays/OpenSwiftUI/README.md). AUTO, the default, builds it when the Swift toolchain was found,
-# there is exactly one 64-bit slice (arm64 or x86_64) and the sources are already fetched (it never fetches by itself: ON does),
-# and otherwise says why it does not; ON stops the configuration when it cannot be built; OFF leaves the configuration as it is without it. Same
+# there is exactly one 64-bit slice (arm64 or x86_64) and the sources can be fetched (or are already cached),
+# and otherwise warns why it does not; ON stops the configuration when it cannot be built; OFF leaves the configuration as it is without it. Same
 # convention as DARLING_CRYPTOKIT.
 set(DARLING_BUILD_OPENSWIFTUI AUTO CACHE STRING "Build SwiftUI.framework from OpenSwiftUI: AUTO, ON or OFF (fetches sources from GitHub at configure time)")
 set_property(CACHE DARLING_BUILD_OPENSWIFTUI PROPERTY STRINGS AUTO ON OFF)
