@@ -147,6 +147,50 @@ public struct URL : ReferenceConvertible, Equatable {
         return _url.password()
     }
 
+    // The component accessors of macOS 13+ (swift-foundation URL.swift): the component as written in the URL
+    // (`percentEncoded: true`) or with its percent-escapes decoded. They resolve against the base URL, as URLComponents does.
+    private func _component(_ encoded: (URLComponents) -> String?, _ decoded: (URLComponents) -> String?, _ percentEncoded: Bool) -> String? {
+        guard let components = URLComponents(url: self, resolvingAgainstBaseURL: true) else { return nil }
+        return percentEncoded ? encoded(components) : decoded(components)
+    }
+
+    /// Returns the host component of the URL if present, otherwise nil.
+    public func host(percentEncoded: Bool = true) -> String? {
+        // swift-foundation (URL_Swift.swift host): an empty host with no user, password or port is nil, and the square
+        // brackets of an IPv6 literal are dropped; URLComponents here keeps both ("" and "[::1]"). Known gap: swift-foundation
+        // keeps an empty host for a bare ":" port ("http://:/x"); URLComponents here has no way to tell, so it gives nil.
+        guard let components = URLComponents(url: self, resolvingAgainstBaseURL: true),
+              var host = percentEncoded ? components.percentEncodedHost : components.host else { return nil }
+        if host.isEmpty && components.percentEncodedUser == nil && components.percentEncodedPassword == nil && components.port == nil {
+            return nil
+        }
+        // Only a literal that was bracketed in the URL as written (swift-foundation: isIPLiteral), not one that decodes to brackets.
+        if components.percentEncodedHost?.hasPrefix("[") == true && host.hasSuffix("]") {
+            host = String(host.dropFirst().dropLast())
+        }
+        return host
+    }
+
+    /// Returns the user component of the URL if present, otherwise nil.
+    public func user(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedUser }, { $0.user }, percentEncoded)
+    }
+
+    /// Returns the password component of the URL if present, otherwise nil.
+    public func password(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedPassword }, { $0.password }, percentEncoded)
+    }
+
+    /// Returns the query component of the URL if present, otherwise nil.
+    public func query(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedQuery }, { $0.query }, percentEncoded)
+    }
+
+    /// Returns the fragment component of the URL if present, otherwise nil.
+    public func fragment(percentEncoded: Bool = true) -> String? {
+        return _component({ $0.percentEncodedFragment }, { $0.fragment }, percentEncoded)
+    }
+
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the path component of the URL; otherwise it returns an empty string.
     ///
     /// If the URL contains a parameter string, it is appended to the path with a `;`.
