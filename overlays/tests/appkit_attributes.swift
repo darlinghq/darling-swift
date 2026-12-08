@@ -164,5 +164,130 @@ do {
     check(false, "ParagraphStyleAttribute round trip threw \(error)")
 }
 
+// The color attributes (Apple documents all five as @frozen enums conforming to AttributedStringKey and the Decodable and
+// Encodable keys). Value is NSColor and name the raw value of the NSAttributedString.Key of the same name.
+typealias Foreground = AttributeScopes.AppKitAttributes.ForegroundColorAttribute
+typealias Background = AttributeScopes.AppKitAttributes.BackgroundColorAttribute
+typealias Underline = AttributeScopes.AppKitAttributes.UnderlineColorAttribute
+typealias Strikethrough = AttributeScopes.AppKitAttributes.StrikethroughColorAttribute
+typealias Stroke = AttributeScopes.AppKitAttributes.StrokeColorAttribute
+let colorKeys: [(any AttributedStringKey.Type, NSAttributedString.Key, String, String)] = [
+    (Foreground.self, .foregroundColor, "NSColor", "foregroundColor"),
+    (Background.self, .backgroundColor, "NSBackgroundColor", "backgroundColor"),
+    (Underline.self, .underlineColor, "NSUnderlineColor", "underlineColor"),
+    (Strikethrough.self, .strikethroughColor, "NSStrikethroughColor", "strikethroughColor"),
+    (Stroke.self, .strokeColor, "NSStrokeColor", "strokeColor"),
+]
+for (key, attributeKey, expectedName, label) in colorKeys {
+    check(key.name == expectedName && key.name == attributeKey.rawValue, "\(label) name is \(expectedName)")
+    check(key is any DecodableAttributedStringKey.Type && key is any EncodableAttributedStringKey.Type, "\(label) is Decodable and Encodable")
+    check(!(key is any ObjectiveCConvertibleAttributedStringKey.Type), "\(label) is not ObjectiveCConvertible")
+}
+check(Foreground.Value.self == NSColor.self && Background.Value.self == NSColor.self && Underline.Value.self == NSColor.self
+      && Strikethrough.Value.self == NSColor.self && Stroke.Value.self == NSColor.self, "the color keys have Value NSColor")
+check(MemoryLayout<Foreground>.size == 0 && MemoryLayout<Background>.size == 0 && MemoryLayout<Underline>.size == 0
+      && MemoryLayout<Strikethrough>.size == 0 && MemoryLayout<Stroke>.size == 0, "the color keys are zero-size")
+
+// Darling's headers import the NSColor initializers and class properties as optionals, a Mac's do not; the helper takes either.
+func some(_ color: NSColor?) -> NSColor { color! }
+let red = some(NSColor.red)
+let blue = some(NSColor.blue)
+let green = some(NSColor.green)
+let yellow = some(NSColor.yellow)
+let translucentSRGB = some(NSColor(srgbRed: 0.25, green: 0.5, blue: 0.75, alpha: 0.5))
+var colored = AttributedString("color")
+colored.foregroundColor = red
+colored.backgroundColor = blue
+check(colored.foregroundColor === red && colored.backgroundColor === blue, "AttributedString.foregroundColor and backgroundColor round trip")
+check(colored[Foreground.self] === red && colored.runs.first?.foregroundColor === red, "foreground color by key type and by run")
+check(colored.underlineColor == nil && colored.strikethroughColor == nil && colored.strokeColor == nil, "unset color attributes read nil")
+colored.underlineColor = blue
+colored.strikethroughColor = red
+colored.strokeColor = blue
+check(colored.underlineColor === blue && colored.strikethroughColor === red && colored.strokeColor === blue, "underline, strikethrough and stroke colors round trip")
+colored.foregroundColor = nil
+check(colored.foregroundColor == nil && colored.backgroundColor === blue, "foreground color removed alone")
+let colorDict: [NSAttributedString.Key: Any] = [
+    .foregroundColor: red,
+    .backgroundColor: blue,
+    .underlineColor: green,
+    .strikethroughColor: yellow,
+    .strokeColor: translucentSRGB,
+]
+do {
+    let scopedColors = try AttributeContainer(colorDict, including: \.appKit)
+    check(scopedColors.foregroundColor === red && scopedColors.backgroundColor === blue
+          && scopedColors.underlineColor === green && scopedColors.strikethroughColor === yellow
+          && scopedColors.strokeColor === translucentSRGB,
+          "scoped container converts all five color attributes")
+    let backColors = try [NSAttributedString.Key: Any](scopedColors, including: \.appKit)
+    check(backColors[.foregroundColor] as? NSColor === red && backColors[.backgroundColor] as? NSColor === blue
+          && backColors[.underlineColor] as? NSColor === green && backColors[.strikethroughColor] as? NSColor === yellow
+          && backColors[.strokeColor] as? NSColor === translucentSRGB,
+          "all five color attributes convert back to the dictionary")
+} catch {
+    check(false, "scoped color initializer threw \(error)")
+}
+let unscopedColors = AttributeContainer(colorDict)
+check(unscopedColors.foregroundColor === red && unscopedColors.backgroundColor === blue
+      && unscopedColors.underlineColor === green && unscopedColors.strikethroughColor === yellow
+      && unscopedColors.strokeColor === translucentSRGB,
+      "default table converts all five color attributes")
+
+struct ColorBox<Key: EncodableAttributedStringKey & DecodableAttributedStringKey>: Codable where Key.Value == NSColor {
+    let color: NSColor
+    init(_ color: NSColor) { self.color = color }
+    func encode(to encoder: Encoder) throws { try Key.encode(color, to: encoder) }
+    init(from decoder: Decoder) throws { color = try Key.decode(from: decoder) }
+}
+func sameSRGB(_ lhs: NSColor?, _ rhs: NSColor?) -> Bool {
+    guard let a = lhs?.usingColorSpace(.sRGB), let b = rhs?.usingColorSpace(.sRGB) else { return false }
+    let tolerance: CGFloat = 1e-4
+    return abs(a.redComponent - b.redComponent) <= tolerance
+        && abs(a.greenComponent - b.greenComponent) <= tolerance
+        && abs(a.blueComponent - b.blueComponent) <= tolerance
+        && abs(a.alphaComponent - b.alphaComponent) <= tolerance
+}
+func checkColorJSONRoundTrip<Key: EncodableAttributedStringKey & DecodableAttributedStringKey>(
+    _ key: Key.Type, _ sample: NSColor, _ label: String
+) where Key.Value == NSColor {
+    do {
+        let json = try JSONEncoder().encode([ColorBox<Key>(sample)])
+        let strings = try JSONSerialization.jsonObject(with: json) as? [String]
+        let archive = strings?.first.flatMap { Data(base64Encoded: $0) }
+        check(archive.flatMap(archiveShape)?.top == ["root"], "\(label) JSON writes the color as a base64 NSKeyedArchiver archive")
+        let back = try JSONDecoder().decode([ColorBox<Key>].self, from: json).first?.color
+        check(sameSRGB(back, sample), "\(label) decodes the JSON back to the same sRGB color and alpha")
+    } catch {
+        check(false, "\(label) JSON round trip threw \(error)")
+    }
+}
+func checkColorRejectsInvalidArchive<Key: EncodableAttributedStringKey & DecodableAttributedStringKey>(
+    _ key: Key.Type, _ wrongArchiveJSON: Data, _ label: String
+) where Key.Value == NSColor {
+    do {
+        _ = try JSONDecoder().decode([ColorBox<Key>].self, from: wrongArchiveJSON)
+        check(false, "\(label) rejects a non-NSColor archive")
+    } catch {
+        check(true, "\(label) rejects a non-NSColor archive")
+    }
+}
+checkColorJSONRoundTrip(Foreground.self, red, "ForegroundColorAttribute")
+checkColorJSONRoundTrip(Foreground.self, translucentSRGB, "ForegroundColorAttribute translucent sRGB")
+checkColorJSONRoundTrip(Background.self, blue, "BackgroundColorAttribute")
+checkColorJSONRoundTrip(Underline.self, translucentSRGB, "UnderlineColorAttribute")
+checkColorJSONRoundTrip(Strikethrough.self, green, "StrikethroughColorAttribute")
+checkColorJSONRoundTrip(Stroke.self, translucentSRGB, "StrokeColorAttribute")
+do {
+    let fontArchiveJSON = try JSONEncoder().encode([FontBox(bold)])
+    checkColorRejectsInvalidArchive(Foreground.self, fontArchiveJSON, "ForegroundColorAttribute")
+    checkColorRejectsInvalidArchive(Background.self, fontArchiveJSON, "BackgroundColorAttribute")
+    checkColorRejectsInvalidArchive(Underline.self, fontArchiveJSON, "UnderlineColorAttribute")
+    checkColorRejectsInvalidArchive(Strikethrough.self, fontArchiveJSON, "StrikethroughColorAttribute")
+    checkColorRejectsInvalidArchive(Stroke.self, fontArchiveJSON, "StrokeColorAttribute")
+} catch {
+    check(false, "encoding non-NSColor archive fixture threw \(error)")
+}
+
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
