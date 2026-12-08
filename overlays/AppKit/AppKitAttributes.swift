@@ -1,4 +1,4 @@
-// AttributeScopes.AppKitAttributes with its font and paragraph style attributes, for AttributedString.
+// AttributeScopes.AppKitAttributes with its font, color and paragraph style attributes, for AttributedString.
 //
 // Provenance. Apple's public documentation (developer.apple.com/documentation/foundation/attributescopes/appkitattributes
 // and .../fontattribute) gives: AppKitAttributes is a struct conforming to AttributeScope with instance properties such
@@ -31,8 +31,15 @@
 // decodes as the regular system font there). That is in AppKit, not in this overlay, which archives and unarchives exactly as
 // macOS does.
 //
-// The other documented attribute members of the scope (foregroundColor, kern, ...) and `accessibility` are not
-// defined: no analysed app has demanded them yet.
+// Colors: Apple's documentation lists ForegroundColorAttribute, BackgroundColorAttribute, UnderlineColorAttribute,
+// StrikethroughColorAttribute and StrokeColorAttribute as @frozen enums conforming to AttributedStringKey,
+// DecodableAttributedStringKey, EncodableAttributedStringKey and Sendable (macOS 12). It states no Value type or name,
+// so both come from the public NSAttributedString.Key of the same name: Value is NSColor and name is that key's raw
+// value. The keys encode and decode like the font and paragraph style keys (NSKeyedArchiver archive of the value,
+// INFERRED from those two siblings, not observed for NSColor).
+//
+// The other documented attribute members of the scope (kern, ...) and `accessibility` are not defined: no analysed
+// app has demanded them yet.
 
 @_exported import Foundation
 import AppKit
@@ -43,6 +50,11 @@ extension AttributeScopes {
 
     public struct AppKitAttributes : AttributeScope {
         public let font: FontAttribute
+        public let backgroundColor: BackgroundColorAttribute
+        public let foregroundColor: ForegroundColorAttribute
+        public let strikethroughColor: StrikethroughColorAttribute
+        public let strokeColor: StrokeColorAttribute
+        public let underlineColor: UnderlineColorAttribute
         public let paragraphStyle: ParagraphStyleAttribute
         public let foundation: AttributeScopes.FoundationAttributes
     }
@@ -92,7 +104,112 @@ extension AttributeScopes.AppKitAttributes {
 }
 
 @available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes {
+    @frozen
+    public enum ForegroundColorAttribute : EncodableAttributedStringKey, DecodableAttributedStringKey {
+        public typealias Value = NSColor
+
+        public static var name: String { NSAttributedString.Key.foregroundColor.rawValue }
+
+        public static func encode(_ value: NSColor, to encoder: Encoder) throws {
+            try encodeArchived(value, to: encoder)
+        }
+
+        public static func decode(from decoder: Decoder) throws -> NSColor {
+            return try decodeArchived(NSColor.self, from: decoder)
+        }
+    }
+}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes {
+    @frozen
+    public enum BackgroundColorAttribute : EncodableAttributedStringKey, DecodableAttributedStringKey {
+        public typealias Value = NSColor
+
+        public static var name: String { NSAttributedString.Key.backgroundColor.rawValue }
+
+        public static func encode(_ value: NSColor, to encoder: Encoder) throws {
+            try encodeArchived(value, to: encoder)
+        }
+
+        public static func decode(from decoder: Decoder) throws -> NSColor {
+            return try decodeArchived(NSColor.self, from: decoder)
+        }
+    }
+}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes {
+    @frozen
+    public enum StrikethroughColorAttribute : EncodableAttributedStringKey, DecodableAttributedStringKey {
+        public typealias Value = NSColor
+
+        public static var name: String { NSAttributedString.Key.strikethroughColor.rawValue }
+
+        public static func encode(_ value: NSColor, to encoder: Encoder) throws {
+            try encodeArchived(value, to: encoder)
+        }
+
+        public static func decode(from decoder: Decoder) throws -> NSColor {
+            return try decodeArchived(NSColor.self, from: decoder)
+        }
+    }
+}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes {
+    @frozen
+    public enum StrokeColorAttribute : EncodableAttributedStringKey, DecodableAttributedStringKey {
+        public typealias Value = NSColor
+
+        public static var name: String { NSAttributedString.Key.strokeColor.rawValue }
+
+        public static func encode(_ value: NSColor, to encoder: Encoder) throws {
+            try encodeArchived(value, to: encoder)
+        }
+
+        public static func decode(from decoder: Decoder) throws -> NSColor {
+            return try decodeArchived(NSColor.self, from: decoder)
+        }
+    }
+}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes {
+    @frozen
+    public enum UnderlineColorAttribute : EncodableAttributedStringKey, DecodableAttributedStringKey {
+        public typealias Value = NSColor
+
+        public static var name: String { NSAttributedString.Key.underlineColor.rawValue }
+
+        public static func encode(_ value: NSColor, to encoder: Encoder) throws {
+            try encodeArchived(value, to: encoder)
+        }
+
+        public static func decode(from decoder: Decoder) throws -> NSColor {
+            return try decodeArchived(NSColor.self, from: decoder)
+        }
+    }
+}
+
+@available(macOS 12, *)
 extension AttributeScopes.AppKitAttributes.FontAttribute : Sendable {}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes.ForegroundColorAttribute : Sendable {}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes.BackgroundColorAttribute : Sendable {}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes.StrikethroughColorAttribute : Sendable {}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes.StrokeColorAttribute : Sendable {}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes.UnderlineColorAttribute : Sendable {}
 
 @available(macOS 12, *)
 extension AttributeScopes.AppKitAttributes.ParagraphStyleAttribute : Sendable {}
