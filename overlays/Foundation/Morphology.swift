@@ -92,20 +92,9 @@ extension Morphology: Codable {
         self.grammaticalGender = try container.decodeIfPresent(GrammaticalGender.self, forKey: .grammaticalGender)
         self.partOfSpeech = try container.decodeIfPresent(PartOfSpeech.self, forKey: .partOfSpeech)
         self.number = try container.decodeIfPresent(GrammaticalNumber.self, forKey: .number)
-        if let decodedPronouns = try container.decodeIfPresent([String: CustomPronoun].self, forKey: .customPronouns) {
-            // Darling: setCustomPronoun stores lowercased validated keys, so normalize and validate on decode too.
-            var normalized: [String: CustomPronoun] = [:]
-            for (language, pronoun) in decodedPronouns {
-                let key = language.lowercased()
-                guard pronoun.validate(forLanguage: language), normalized[key] == nil else {
-                    throw CocoaError(.coderInvalidValue)
-                }
-                normalized[key] = pronoun
-            }
-            self.customPronouns = normalized
-        } else {
-            self.customPronouns = [:]
-        }
+        // Darling: the decoded dictionary is kept as it is, with its keys as written (macOS neither validates nor
+        // lowercases them on decode; customPronoun(forLanguage:) looks up the lowercased language).
+        self.customPronouns = try container.decodeIfPresent([String: CustomPronoun].self, forKey: .customPronouns) ?? [:]
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -281,11 +270,11 @@ extension Morphology {
         public init() {}
 
         public static func isSupported(forLanguage language: String) -> Bool {
-            // Darling: upstream traps on <2 characters and accepts "en-"; require non-empty ASCII alphanumeric BCP 47 subtags.
-            let subtags = language.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "-" || $0 == "_" })
-            return !subtags.isEmpty &&
-                subtags[0].lowercased() == "en" &&
-                subtags.dropFirst().allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } }
+            // Darling: upstream computes index(_, offsetBy: 2) before checking the length and traps on a language shorter
+            // than 2 characters. English is the language whose primary subtag, up to the first "-" or "_", is "en" in any
+            // case; the rest of the tag is not looked at (macOS 26.7.3 also answers true for "en-", "en_" and "en--US").
+            let primary = String(String.UnicodeScalarView(language.unicodeScalars.prefix(while: { $0 != "-" && $0 != "_" })))
+            return primary.lowercased() == "en"
         }
 
         public static func requiredKeys(forLanguage language: String) -> [PartialKeyPath<Self>] {
