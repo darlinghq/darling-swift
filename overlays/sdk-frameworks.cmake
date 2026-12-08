@@ -17,16 +17,6 @@ add_darling_swift_library(CoreAudio
 	FLAGS ${overlay_shims}
 	LIBRARIES CoreAudio)
 
-# AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
-# NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
-# Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions).
-file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
-add_darling_swift_library(AppKit
-	SOURCES ${APPKIT_OVERLAY_SOURCES}
-	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	LIBRARIES AppKit Foundation)
-
 add_darling_swift_library(Compression
 	SOURCES "${OVERLAYS}/Compression/Compression.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
@@ -44,6 +34,18 @@ add_darling_swift_library(CoreText
 	FLAGS ${overlay_shims} -package-name swift-coretext
 		-Xcc -fmodule-map-file=${OVERLAYS}/CoreText/shims/module.modulemap
 	LIBRARIES CoreText Foundation)
+
+# AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
+# NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
+# Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
+# import CoreText, so its objects autolink libswiftCoreText: declared, and after the CoreText overlay, so that it is
+# linked and a parallel clean build links it after CoreText.
+file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
+add_darling_swift_library(AppKit
+	SOURCES ${APPKIT_OVERLAY_SOURCES}
+	MODULES Foundation CoreGraphics CoreText Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES AppKit Foundation)
 
 # UniformTypeIdentifiers: UTType and UTTagClass over the framework's Objective-C UTType
 # (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
