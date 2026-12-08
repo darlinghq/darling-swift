@@ -3,9 +3,7 @@
 // hosted, so this does not show that anything is drawn.
 //
 // Run by overlays/tests/run_swiftui_smoke.sh (CTest: openswiftui_smoke), which compiles it against the module of the
-// build and runs it in a Darling guest with the libraries the framework binds inserted (the framework is linked flat) and
-// DARLING_DYLD_COLLECT_MISSING set, because eight names the framework imports do not exist in Darling yet
-// (OpenSwiftUI/undefined-allowlist.txt). Without the inserted libraries it dies at load: they are what it binds.
+// build and runs it in a Darling guest without DYLD_INSERT_LIBRARIES or DARLING_DYLD_COLLECT_MISSING.
 import SwiftUI
 
 var failures = 0

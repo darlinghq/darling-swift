@@ -1,8 +1,9 @@
 #!/bin/sh
-# Stages the patched OpenSwiftUI sources as the one module SwiftUI (overlays/OpenSwiftUI/stage) and checks the result: one
+# Stages the OpenSwiftUI sources of Darling as the one module SwiftUI (overlays/OpenSwiftUI/stage) and checks the result: one
 # tree with both targets, no import of OpenSwiftUICore left, no reference qualified with the old module names, the SPI
-# headers and the sources patched for Darling (patches of the checkout), a self alias dropped, and that two files that would
-# be staged under one base name are refused. Needs git, cmake, python3 and network access to GitHub (about 100 MB).
+# headers and the sources changed for Darling (commits of the checkout), a self alias dropped, and that two files that would
+# be staged under one base name are refused. Needs python3 and the OpenSwiftUI submodule (src/external/OpenSwiftUI) checked out;
+# OPENSWIFTUI_SOURCE names another checkout.
 #
 #   overlays/tests/openswiftui_stage.sh [<scratch directory>]
 set -eu
@@ -22,17 +23,17 @@ check() { # check <label> <command...>
 	if "$@" >/dev/null 2>&1; then echo "ok: $label"; else echo "FAIL: $label"; fail=1; fi
 }
 
-cmake -DOPENSWIFTUI_DEST="$scratch/sources" -P "$dir/fetch-sources.cmake" > "$scratch/fetch.log" 2>&1 || { cat "$scratch/fetch.log"; echo "FAIL: fetch"; exit 1; }
-src=$(ls -d "$scratch"/sources/OpenSwiftUI-[0-9a-f]*)
+src=${OPENSWIFTUI_SOURCE:-$here/../../../OpenSwiftUI}
+[ -d "$src/Sources/OpenSwiftUICore" ] || { echo "FAIL: $src is not a checkout of OpenSwiftUI (git submodule update --init src/external/OpenSwiftUI)"; exit 1; }
 stage=$scratch/stage
 
 python3 "$dir/stage/stage-as-swiftui.py" "$src/Sources" "$stage/Sources" > "$scratch/merge.log"
 
 count=$(find "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" -name '*.swift' | wc -l)
-check "both targets are in the tree and renamed duplicates are kept ($count Swift files)" test "$count" -eq 895
+check "both targets are in the tree and renamed duplicates are kept ($count Swift files)" test "$count" -eq 896
 check "no import of OpenSwiftUICore is left" test -z "$(grep -rlE '^[[:space:]]*(@_spi\([^)]*\)[[:space:]]*)*(package |public |internal )?import OpenSwiftUICore[[:space:]]*$' "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" || true)"
 check "no reference is qualified with OpenSwiftUI. or OpenSwiftUICore." test -z "$(grep -rE '(^|[^[:alnum:]_.])OpenSwiftUI(Core)?\.[A-Za-z]' --include='*.swift' "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" | grep -v '^[^:]*:[[:space:]]*//' | head -1 || true)"
-check "the SPI headers of the checkout carry the AppKit guards (patch 0011)" grep -q '__has_include(<AppKit/NSTextTab.h>)' "$src/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSParagraphStyle.h"
+check "the SPI headers of the checkout carry the AppKit guards (a Darling commit of OpenSwiftUI)" grep -q '__has_include(<AppKit/NSTextTab.h>)' "$src/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSParagraphStyle.h"
 check "Log.runtimeIssues is exported under the OSLog name" grep -q 'runtimeIssuesC0So9OS_os_logCvgZ' "$stage/Sources/OpenSwiftUICore/Log/DarlingRuntimeIssuesABI.swift"
 check "the morphology adaptation is in place" grep -q 'openSwiftUIHasMorphology' "$stage/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift"
 

@@ -30,7 +30,6 @@ fail=0
 common="-target $arch-apple-macosx26.0 -sdk $sdk -resource-dir $resource -I $stdlib -I $modules -module-cache-path $work/cache
 	-Xcc -iframework -Xcc $sdk/System/Library/Frameworks/CoreServices.framework/Frameworks -swift-version 5"
 framework=$root/System/Library/Frameworks
-libs=/usr/lib/libLogging.dylib:/usr/lib/libOpenObservation.dylib:/usr/lib/libOpenRenderBox.dylib:/usr/lib/libOpenAttributeGraph.dylib
 # The AppKit, CoreGraphics and QuartzCore the programs use are bound by name when they load: the stubs of the build only carry
 # the install names that the framework links, so the programs resolve their own references at run time.
 for src in "$here"/swiftui_gui_*.swift; do
@@ -43,10 +42,9 @@ for src in "$here"/swiftui_gui_*.swift; do
 	envs="DARLING_NOTHING=1"
 	[ -z "${DISPLAY:-}" ] || envs="$envs DISPLAY=$DISPLAY DARLING_APPKIT_BACKEND=x11"
 	[ -z "${WAYLAND_DISPLAY:-}" ] || envs="DARLING_NOTHING=1 DARLING_APPKIT_BACKEND=wayland WAYLAND_DISPLAY=$WAYLAND_DISPLAY"
-	# The names the framework imports that Darling does not have yet are collected (OpenSwiftUI/undefined-allowlist.txt).
 	# shellcheck disable=SC2086
 	DARLING_ROOTLESS=1 DPREFIX="$prefix" DARLING_DISABLE_PTRAUTH=1 timeout 300 "$darling" shell env $envs \
-		DARLING_DYLD_COLLECT_MISSING="/Volumes/SystemRoot$work/$name.missing" DYLD_INSERT_LIBRARIES="$libs" "/Volumes/SystemRoot$work/$name" \
+		"/Volumes/SystemRoot$work/$name" \
 		> "$work/$name.out" 2>&1 && rc=0 || rc=$?
 	grep -a "^ok:\|^FAIL:\|^PASS:" "$work/$name.out" | tail -40
 	if [ "$rc" -eq 0 ] && [ "$(grep -ac "^PASS: $name" "$work/$name.out")" -eq 1 ]; then echo "ok: $name"; else echo "FAIL: $name (exit $rc)"; fail=1; fi
