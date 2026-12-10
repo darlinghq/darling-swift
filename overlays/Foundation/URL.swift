@@ -12,9 +12,9 @@
 
 // URL, from release/5.4 stdlib/public/Darwin/Foundation/URL.swift.
 // Darling: NSURL's accessors are methods returning implicitly unwrapped values, resource values, bookmarks and
-// promised items are omitted (Darling's NSURL doesn't implement them), and the path-appending API from newer SDKs
-// (DirectoryHint, appending(path:directoryHint:), appending(component:directoryHint:), path(percentEncoded:)) is
-// written on top of the NSURL methods and CFURL functions.
+// promised items are omitted (Darling's NSURL doesn't implement them), and the path API from newer SDKs (DirectoryHint,
+// init(filePath:directoryHint:relativeTo:), appending(path:directoryHint:), appending(component:directoryHint:),
+// path(percentEncoded:)) is written on top of the NSURL methods and CFURL functions.
 
 @_exported import Foundation // Clang module
 
@@ -455,6 +455,20 @@ extension URL {
             return appendingPathComponent(component, isDirectory: false)
         case .inferFromPath, .checkFileSystem:
             return appendingPathComponent(component, isDirectory: component.hasSuffix("/"))
+        }
+    }
+
+    /// Initializes a file URL with a file path, relative to `base` when the path is relative.
+    public init(filePath path: String, directoryHint: DirectoryHint = .inferFromPath, relativeTo base: URL? = nil) {
+        switch directoryHint {
+        case .isDirectory:
+            self.init(fileURLWithPath: path, isDirectory: true, relativeTo: base)
+        case .notDirectory:
+            self.init(fileURLWithPath: path, isDirectory: false, relativeTo: base)
+        case .inferFromPath:
+            self.init(fileURLWithPath: path, isDirectory: path.hasSuffix("/"), relativeTo: base)
+        case .checkFileSystem:
+            self.init(fileURLWithPath: path, relativeTo: base)
         }
     }
 
