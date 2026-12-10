@@ -18,6 +18,8 @@ A few small libraries are built from the sources in this directory (`CMakeLists.
 - `libswift_DarwinFoundation1/2/3`, `libswift_math`, `libswift_signal`, `libswift_stdio`, `libswift_time`, `libswiftsys_time` and `libswiftunistd` contain no code. Recent macOS SDKs split the Darwin overlay across these libraries and binaries bind Darwin symbols to them by library ordinal. Here the whole overlay lives in `libswiftDarwin.dylib`, so each of these libraries only re-exports it, and they are built only together with the overlays (when a Swift toolchain was found).
 - `libswiftWebKit` only defines the `__swift_FORCE_LOAD_$_swiftWebKit` marker, so that binaries that link the WebKit overlay load. It exports nothing else.
 
+- `libswiftDemangle` builds the [Swift 6.3.3 demangler](https://github.com/swiftlang/swift/tree/swift-6.3.3-RELEASE/lib/SwiftDemangle) and its demangling support for Darwin. It uses LLVM development headers and links Darling's libSystem and libc++. Set `FETCHCONTENT_SOURCE_DIR_DARLING_SWIFT_DEMANGLE` to an extracted Swift source tree for an offline build.
+
 ## License and provenance
 
 - **Runtime libraries:** unmodified binaries from `usr/lib/swift/macosx` in `swift-6.3.3-RELEASE-osx.pkg` from download.swift.org (SHA-256 `ee82e57774d6650f94aa06302435d6f44a055b9411698db8ecb85d9a3bcc91d0`). `libswiftCompatibilitySpan.dylib` is a symlink to `libswiftCore.dylib`, as in the pkg.
