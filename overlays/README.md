@@ -5,6 +5,7 @@ Swift.org toolchains stopped shipping the Darwin SDK overlays, so the copies in 
 | Overlay | Sources | Notes |
 |---|---|---|
 | `libswiftDarwin` | `swiftlang/swift` `release/6.1`, `stdlib/public/Platform` (`Darwin.swift` and `tgmath.swift` pre-expanded with gyb) | Needed at build time by the other overlays: the Clang importer maps C `Boolean` to `Darwin.DarwinBoolean` |
+| `libswiftSystem` | [apple/swift-system 1.4.0](https://github.com/apple/swift-system/tree/c8a44d836fe7913603e246acab7c528c2e780168), built as module `System` with library evolution | Uses Darling's Darwin overlay and libSystem for file descriptor and Mach port operations. The source checkout is `src/external/swift-system` (`SWIFT_SYSTEM_SOURCE_DIR`). The build adapts the Mach import to Darling's Darwin umbrella. |
 | `libswiftObjectiveC` | `release/5.4`, `stdlib/public/Darwin/ObjectiveC` | Unmodified |
 | `libswiftCoreFoundation` | `release/5.4` `CoreFoundation.swift`, plus `CGFloat.swift` from the 5.4 CoreGraphics overlay | Newer SDKs moved `CGFloat` into this overlay; it's declared `@_originallyDefinedIn(module: "CoreGraphics", ...)` so its symbols keep their `CoreGraphics` mangling |
 | `libswiftDispatch` | `release/5.4`, `stdlib/public/Darwin/Dispatch` | `Schedulers+DispatchQueue.swift` (Combine's `Scheduler` for `DispatchQueue`) is included without its `DispatchTime.distance(to:)`/`advanced(by:)`, which `Darling+NewerSDK.swift` declares; Combine is linked weakly. `Darling+NewerSDK.swift` and a designated `DispatchWorkItem.init(flags:block:)` add APIs from newer SDKs. The `OS_dispatch_queue_serial_executor` class that `Darling+NewerSDK.swift` extends is defined by Darling's libdispatch |
@@ -46,6 +47,8 @@ The toolchain is the Linux Swift release matching `version.txt` (for example `sw
 Not included: the CoreData additions of newer SDKs (`NSPersistentStore.StoreType` and the `addPersistentStore(type:...)` and `migrateStore(from:...)` methods, the non-generic `fetch(_:)` returning `[Any]`, the `ObservableObject` conformance and subscript of `NSManagedObject`, the staged-migration initializers and `NSManagedObject.fetchRequest()`). `tests/coredata_fetch.swift` (with `coredata_fetch_helper.m`, which makes the model, store and requests in Objective-C) covers the generic fetch and count, the NSError of a failing fetch, the CocoaError codes and the conformances.
 
 ## Tests
+
+`tests/system.swift` checks `FilePath` normalization and components, a `FileDescriptor` pipe round trip, and the error from a read on an invalid descriptor. Build it against the overlay module and link `libswiftSystem.dylib` before running it in Darling.
 
 `tests/os_xpc.swift` covers `Logger`, `os_log` with arguments, signpost IDs and intervals, `OSAllocatedUnfairLock` across threads, `XPCDictionary`/`XPCArray` and `XPCSession`. `tests/objc_only.swift` and `tests/objc_cf.swift` cover an NSObject subclass with `@objc` methods and selectors, NSObject `Equatable`/`Hashable`, `autoreleasepool`, `ObjCBool`, CF types as `Hashable` (`_CFObject`), CFString round trips, and CGFloat. Build them for `<arch>-apple-macosx26.0` against these overlays, link with Darling's ld64 (plus `-Xfrontend -disable-objc-attr-requires-foundation-module`, since there is no Foundation Swift overlay), and run them with `darling shell`.
 

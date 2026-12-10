@@ -46,6 +46,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		SOURCES ${DARWIN_SOURCES}
 		FLAGS ${overlay_shims})
 
+	include(overlays/System/system.cmake)
+
 	add_darling_swift_library(ObjectiveC
 		SOURCES "${OVERLAYS}/ObjectiveC/ObjectiveC.swift"
 		MODULES Darwin
