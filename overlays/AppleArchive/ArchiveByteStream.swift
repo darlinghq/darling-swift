@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Lubos Dolezel
+
+import Darwin
+import DarlingAppleArchive
+import System
+
+@available(macOS 11.0, *)
+public enum ArchiveError: Hashable, Error {
+    case ioError
+    case invalidValue
+}
+
+@available(macOS 11.0, *)
+public struct ArchiveFlags: OptionSet {
+    public static let ignoreOperationNotPermitted = ArchiveFlags(rawValue: 1 << 0)
+    public static let archiveDeduplicateData = ArchiveFlags(rawValue: 1 << 1)
+    public static let replaceAttributes = ArchiveFlags(rawValue: 1 << 3)
+    public static let extractNoAutoDeduplicate = ArchiveFlags(rawValue: 1 << 4)
+    public static let extractNoAutoSparse = ArchiveFlags(rawValue: 1 << 5)
+
+    public var rawValue: UInt64
+
+    public init() {
+        rawValue = 0
+    }
+
+    public init(rawValue: UInt64) {
+        self.rawValue = rawValue
+    }
+}
+
+@available(macOS 11.0, *)
+public class ArchiveByteStream {
+    private var handle: AAByteStream?
+    private var source: ArchiveByteStream?
+
+    private init(_ handle: AAByteStream, source: ArchiveByteStream? = nil) {
+        self.handle = handle
+        self.source = source
+    }
+
+    deinit {
+        if let handle {
+            _ = AAByteStreamClose(handle)
+        }
+    }
+
+    public static func fileStream(
+        path: FilePath,
+        mode: FileDescriptor.AccessMode,
+        options: FileDescriptor.OpenOptions,
+        permissions: FilePermissions
+    ) -> ArchiveByteStream? {
+        let flags = mode.rawValue | options.rawValue
+        return path.withPlatformString { path in
+            AAFileStreamOpenWithPath(path, flags, permissions.rawValue).map { ArchiveByteStream($0) }
+        }
+    }
+
+    public static func fileStream(
+        fd: FileDescriptor,
+        automaticClose: Bool = true
+    ) -> ArchiveByteStream? {
+        AAFileStreamOpenWithFD(fd.rawValue, automaticClose ? 1 : 0).map { ArchiveByteStream($0) }
+    }
+
+    public static func decompressionStream(
+        readingFrom compressedStream: ArchiveByteStream,
+        flags: ArchiveFlags = [],
+        threadCount: Int = 0
+    ) -> ArchiveByteStream? {
+        guard let source = compressedStream.openHandle,
+              let threads = CInt(exactly: threadCount),
+              let stream = AADecompressionInputStreamOpen(source, flags.rawValue, threads) else {
+            return nil
+        }
+        return ArchiveByteStream(stream, source: compressedStream)
+    }
+
+    var openHandle: AAByteStream? {
+        if let source, source.openHandle == nil { return nil }
+        return handle
+    }
+
+    private func withHandle<Result>(_ body: (AAByteStream) throws -> Result) throws -> Result {
+        guard let handle = openHandle else { throw ArchiveError.invalidValue }
+        return try body(handle)
+    }
+
+    public func read(into buffer: UnsafeMutableRawBufferPointer) throws -> Int {
+        try withHandle { stream in
+            let count = AAByteStreamRead(stream, buffer.baseAddress, buffer.count)
+            guard count >= 0 else { throw ArchiveError.ioError }
+            return count
+        }
+    }
+
+    public func read(into buffer: UnsafeMutableRawBufferPointer, atOffset offset: Int64) throws -> Int {
+        try withHandle { stream in
+            let count = AAByteStreamPRead(stream, buffer.baseAddress, buffer.count, offset)
+            guard count >= 0 else { throw ArchiveError.ioError }
+            return count
+        }
+    }
+
+    public func write(from buffer: UnsafeRawBufferPointer) throws -> Int {
+        try withHandle { stream in
+            let count = AAByteStreamWrite(stream, buffer.baseAddress, buffer.count)
+            guard count >= 0 else { throw ArchiveError.ioError }
+            return count
+        }
+    }
+
+    public func write(from buffer: UnsafeRawBufferPointer, atOffset offset: Int64) throws -> Int {
+        try withHandle { stream in
+            let count = AAByteStreamPWrite(stream, buffer.baseAddress, buffer.count, offset)
+            guard count >= 0 else { throw ArchiveError.ioError }
+            return count
+        }
+    }
+
+    public func seek(toOffset offset: Int64, relativeTo origin: FileDescriptor.SeekOrigin) throws -> Int64 {
+        try withHandle { stream in
+            let position = AAByteStreamSeek(stream, offset, origin.rawValue)
+            guard position >= 0 else { throw ArchiveError.ioError }
+            return position
+        }
+    }
+
+    public func cancel() {
+        if let handle {
+            AAByteStreamCancel(handle)
+        }
+    }
+
+    public func close() throws {
+        guard let handle else { return }
+        self.handle = nil
+        let result = AAByteStreamClose(handle)
+        source = nil
+        guard result == 0 else { throw ArchiveError.ioError }
+    }
+}
