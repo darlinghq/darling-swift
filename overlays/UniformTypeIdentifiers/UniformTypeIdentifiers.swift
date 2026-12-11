@@ -3,7 +3,8 @@
 // Darling's Objective-C UTType, which holds the type table, conformances and tag lookups; every member here
 // forwards to it. Built with library evolution, so apps reach UTType only through these symbols.
 //
-// Not included: the URL, String and NSItemProvider extensions, macOS 26's referenceAccessoryURL
+// Not included: the String and NSItemProvider extensions and the other URL extensions (only
+// appendingPathComponent(_:conformingTo:) is here), macOS 26's referenceAccessoryURL
 // and setDefaultHandler(to:completionHandler:), and the static types whose Objective-C constants Darling does not
 // export yet (css, heics, exr, dng, jpegxl, tarArchive, ahap, geoJSON, linkPresentationMetadata).
 
@@ -277,6 +278,40 @@ extension UTType {
 	public static var x509Certificate: UTType { UTType(_reference: UTTypeX509Certificate) }
 	public static var epub: UTType { UTType(_reference: UTTypeEPUB) }
 	public static var log: UTType { UTType(_reference: UTTypeLog) }
+}
+
+// UTHardwareColor is bound by CoreDevice (type metadata, nominal type descriptor, hashValue and the Equatable,
+// Encodable and Decodable conformances). The cases of Apple's enum are not public, so values here are opaque: the
+// only case is `unknown`. Encoding writes the string "unknown"; decoding accepts any string as `unknown`, so that
+// a string value never fails the decoding of the struct that holds it. `swiftc` emits the manglings with library evolution.
+public enum UTHardwareColor: Sendable, Hashable, Codable {
+	case unknown
+
+	public func encode(to encoder: any Encoder) throws {
+		var container = encoder.singleValueContainer()
+		try container.encode("unknown")
+	}
+
+	public init(from decoder: any Decoder) throws {
+		_ = try decoder.singleValueContainer().decode(String.self)
+		self = .unknown
+	}
+}
+
+extension URL {
+	/// Appends `partialName`, then the preferred filename extension of `contentType` unless the name already ends in an
+	/// extension of a type that conforms to it (or the type has no preferred extension). An empty `partialName` and the
+	/// directory flag for types that conform to `.directory` are not specially handled.
+	public func appendingPathComponent(_ partialName: String, conformingTo contentType: UTType) -> URL {
+		let existing = (partialName as NSString).pathExtension
+		// A lookup with a supertype can return a dynamic type that only claims to conform, so require a declared one.
+		if !existing.isEmpty, let current = UTType(filenameExtension: existing, conformingTo: contentType),
+			current.isDeclared, current.conforms(to: contentType) {
+			return appendingPathComponent(partialName)
+		}
+		guard let preferred = contentType.preferredFilenameExtension else { return appendingPathComponent(partialName) }
+		return appendingPathComponent(partialName).appendingPathExtension(preferred)
+	}
 }
 
 public struct UTTagClass: RawRepresentable {
