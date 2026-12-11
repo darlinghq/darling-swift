@@ -269,6 +269,25 @@ attributes (`canInflect` answers `false`).
 checks, case-insensitive storage and decoding as written, `InflectionRule`, `AttributedString` and
 `NSAttributedString` conversions, and the `morphology` Markdown extended attribute (including `failurePolicy`).
 
+## ListFormatStyle and PersonNameComponents.FormatStyle
+
+`ListFormatStyle`, `StringStyle`, `ICUListFormatter` and the `Sequence.formatted` members come from swift-foundation
+(`FoundationInternationalization/Formatting/ListFormatStyle.swift` and `ICUListFormatter.swift`, tag
+`swift-6.3.3-RELEASE`), compiled as they are; the ICU list formatter is already in the shim. `Range<Date>.formatted(_:)`
+(only the generic overload, in `FormattingSupport.swift`) is from `Date+IntervalFormatStyle.swift`; the other two
+overloads need `Date.IntervalFormatStyle`, which the overlay does not have.
+
+swift-foundation has no `PersonNameComponents.FormatStyle`: on macOS it sits on `NSPersonNameComponentsFormatter`, which
+Darling's Foundation lacks. `Foundation/PersonNameComponents+FormatStyle.swift` is written for Darling from the public
+documentation (the four styles and their examples): `.short` is the nickname or given name, `.medium` nickname or given
+name and family name, `.long` prefix, given, middle, family and suffix, `.abbreviated` the initials of given and family
+name. The name order follows the locale's language only (family name first with no separator for `zh`, `ja` and `ko`),
+and the phonetic representation is ignored. `PersonNameComponents.init(_ string: String) throws` splits a full name on white
+space (leading words ending in a period are the prefix, known suffixes such as "Jr." the suffix) and throws
+`CocoaError.formatting` for an empty string; its macOS behavior was not observed.
+
+`tests/list_format_style.swift` and `tests/person_name_format_style.swift` cover them.
+
 # How CryptoKit.framework differs from swift-crypto
 
 `CryptoKit.framework` is the `Crypto` module of [apple/swift-crypto](https://github.com/apple/swift-crypto) at tag
