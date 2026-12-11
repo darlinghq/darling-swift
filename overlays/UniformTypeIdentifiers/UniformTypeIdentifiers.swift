@@ -300,17 +300,30 @@ public enum UTHardwareColor: Sendable, Hashable, Codable {
 
 extension URL {
 	/// Appends `partialName`, then the preferred filename extension of `contentType` unless the name already ends in an
-	/// extension of a type that conforms to it (or the type has no preferred extension). An empty `partialName` and the
-	/// directory flag for types that conform to `.directory` are not specially handled.
+	/// extension of a type that conforms to it (or the type has no preferred extension). The result is a directory URL
+	/// (`hasDirectoryPath`) for a type that conforms to `.directory`, as on macOS. An empty `partialName` is not
+	/// specially handled.
 	public func appendingPathComponent(_ partialName: String, conformingTo contentType: UTType) -> URL {
+		// QUIRK: the result is a directory URL for a type that conforms to .directory ("Foo" with .folder, "Foo.app" with
+		// .applicationBundle); observed on macOS 26.7.3 (black-box, evidence tier 2). Test: tests/uti_hardware_color.swift
+		let isDirectory = contentType.conforms(to: .directory)
 		let existing = (partialName as NSString).pathExtension
 		// A lookup with a supertype can return a dynamic type that only claims to conform, so require a declared one.
 		if !existing.isEmpty, let current = UTType(filenameExtension: existing, conformingTo: contentType),
 			current.isDeclared, current.conforms(to: contentType) {
-			return appendingPathComponent(partialName)
+			return appendingPathComponent(partialName, isDirectory: isDirectory)
 		}
-		guard let preferred = contentType.preferredFilenameExtension else { return appendingPathComponent(partialName) }
+		guard let preferred = contentType.preferredFilenameExtension else {
+			return appendingPathComponent(partialName, isDirectory: isDirectory)
+		}
 		return appendingPathComponent(partialName).appendingPathExtension(preferred)
+			.appendingDirectoryFlag(isDirectory)
+	}
+}
+
+private extension URL {
+	func appendingDirectoryFlag(_ isDirectory: Bool) -> URL {
+		isDirectory && !hasDirectoryPath ? URL(fileURLWithPath: path, isDirectory: true) : self
 	}
 }
 

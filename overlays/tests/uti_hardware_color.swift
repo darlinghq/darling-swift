@@ -57,6 +57,14 @@ check(base.appendingPathComponent("notes.txt", conformingTo: .plainText).lastPat
 check(base.appendingPathComponent("a.png", conformingTo: .plainText).lastPathComponent == "a.png.txt", "adds the extension after a non-conforming one")
 check(base.appendingPathComponent("Foo.app", conformingTo: .applicationBundle).lastPathComponent == "Foo.app", "keeps .app for a bundle type")
 check(base.appendingPathComponent("blob", conformingTo: .data).lastPathComponent == "blob", "a type without a preferred extension adds none")
+// QUIRK: macOS 26.7.3 marks the result as a directory URL for a type that conforms to .directory (black-box observation).
+check(base.appendingPathComponent("Foo", conformingTo: .applicationBundle).lastPathComponent == "Foo.app", "adds .app to a bundle name")
+check(base.appendingPathComponent("Foo", conformingTo: .applicationBundle).hasDirectoryPath, "a bundle type gives a directory URL (extension added)")
+check(base.appendingPathComponent("Foo.app", conformingTo: .applicationBundle).hasDirectoryPath, "a bundle type gives a directory URL (extension kept)")
+check(base.appendingPathComponent("Foo", conformingTo: .folder).hasDirectoryPath, "a folder gives a directory URL")
+check(!base.appendingPathComponent("Foo", conformingTo: .data).hasDirectoryPath, "a data file does not")
+check(!base.appendingPathComponent("notes", conformingTo: .plainText).hasDirectoryPath, "neither does a text file")
+check(base.appendingPathComponent("x.JPG", conformingTo: .jpeg).lastPathComponent == "x.JPG", "the extension match ignores case")
 #endif
 
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
