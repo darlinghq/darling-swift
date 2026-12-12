@@ -20,14 +20,33 @@
 
 public struct URL : ReferenceConvertible, Equatable {
     public typealias ReferenceType = NSURL
-    private var _url: NSURL
+    // A single reference also allows URLs created from file paths to carry their original bytes.
+    // The Objective-C bridge continues to return the underlying NSURL.
+    private var storage: NSObject
+
+    private final class FilePathReference: NSObject {
+        let url: NSURL
+        let originalData: Data
+
+        init(url: NSURL, originalData: Data) {
+            self.url = url
+            self.originalData = originalData
+        }
+    }
+
+    private var _url: NSURL {
+        if let filePath = storage as? FilePathReference {
+            return filePath.url
+        }
+        return storage as! NSURL
+    }
 
     /// Initialize with string.
     ///
     /// Returns `nil` if a `URL` cannot be formed with the string (for example, if the string contains characters that are illegal in a URL, or is an empty string).
     public init?(string: __shared String) {
         guard !string.isEmpty, let inner = NSURL(string: string) else { return nil }
-        _url = URL._converted(from: inner)
+        storage = URL._converted(from: inner)
     }
 
     /// Initialize with string, relative to another URL.
@@ -35,7 +54,7 @@ public struct URL : ReferenceConvertible, Equatable {
     /// Returns `nil` if a `URL` cannot be formed with the string (for example, if the string contains characters that are illegal in a URL, or is an empty string).
     public init?(string: __shared String, relativeTo url: __shared URL?) {
         guard !string.isEmpty, let inner = NSURL(string: string, relativeTo: url) else { return nil }
-        _url = URL._converted(from: inner)
+        storage = URL._converted(from: inner)
     }
 
     /// Initializes a newly created file URL referencing the local file or directory at path.
@@ -43,14 +62,14 @@ public struct URL : ReferenceConvertible, Equatable {
     /// If an empty string is used for the path, then the path is assumed to be ".".
     /// - note: This function avoids an extra file system access to check if the file URL is a directory. You should use it if you know the answer already.
     public init(fileURLWithPath path: __shared String, isDirectory: Bool) {
-        _url = URL._converted(from: NSURL(fileURLWithPath: path.isEmpty ? "." : path, isDirectory: isDirectory))
+        storage = URL.filePathStorage(for: NSURL(fileURLWithPath: path.isEmpty ? "." : path, isDirectory: isDirectory))
     }
 
     /// Initializes a newly created file URL referencing the local file or directory at path.
     ///
     /// If an empty string is used for the path, then the path is assumed to be ".".
     public init(fileURLWithPath path: __shared String) {
-        _url = URL._converted(from: NSURL(fileURLWithPath: path.isEmpty ? "." : path))
+        storage = URL.filePathStorage(for: NSURL(fileURLWithPath: path.isEmpty ? "." : path))
     }
 
     /// Initializes a newly created file URL referencing the local file or directory at path, relative to a base URL.
@@ -71,9 +90,9 @@ public struct URL : ReferenceConvertible, Equatable {
             if !p.hasSuffix("/"), stat(relative.fileSystemRepresentation(), &info) == 0, info.st_mode & S_IFMT == S_IFDIR {
                 relative = fileURL(isDirectory: true)
             }
-            _url = URL._converted(from: relative)
+            storage = URL.filePathStorage(for: relative)
         } else {
-            _url = URL._converted(from: NSURL(fileURLWithPath: p))
+            storage = URL.filePathStorage(for: NSURL(fileURLWithPath: p))
         }
     }
 
@@ -96,6 +115,31 @@ public struct URL : ReferenceConvertible, Equatable {
     /// If `baseURL` is nil, or if the receiver is itself absolute, this is the same as `absoluteString`.
     public var relativeString: String {
         return _url.relativeString() ?? ""
+    }
+
+    private static func filePathStorage(for reference: NSURL) -> NSObject {
+        let url = _converted(from: reference)
+        if let escaped = url.relativeString(), let path = escaped.removingPercentEncoding, path != escaped {
+            return FilePathReference(url: url, originalData: Data(path.utf8))
+        }
+        return url
+    }
+
+    /// Returns the byte representation of the relative URL, preserving its original encoding.
+    @available(macOS 10.11, iOS 9.0, tvOS 9.0, watchOS 2.0, *)
+    public var dataRepresentation: Data {
+        if let filePath = storage as? FilePathReference {
+            return filePath.originalData
+        }
+        let url = unsafeBitCast(_url, to: CFURL.self)
+        let count = CFURLGetBytes(url, nil, 0)
+        guard count > 0 else { return Data(relativeString.utf8) }
+        var result = Data(count: count)
+        let copied = result.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+            CFURLGetBytes(url, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
+        }
+        guard copied == count else { return Data(relativeString.utf8) }
+        return result
     }
 
     /// Returns the base URL.
@@ -381,7 +425,10 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// Standardizes the path of a file URL. Non-file URLs are unchanged.
     public var standardizedFileURL: URL {
-        guard isFileURL, let result = _url.standardizingPath() else { return self }
+        guard isFileURL, var result = _url.standardizingPath() else { return self }
+        if storage is FilePathReference {
+            result.storage = URL.filePathStorage(for: result._url)
+        }
         return result
     }
 
@@ -420,7 +467,7 @@ public struct URL : ReferenceConvertible, Equatable {
     }
 
     fileprivate init(reference: __shared NSURL) {
-        _url = URL._converted(from: reference).copy() as! NSURL
+        storage = URL._converted(from: reference).copy() as! NSURL
     }
 
     private var reference: NSURL {
@@ -577,7 +624,7 @@ extension URL {
     /// - note: This function avoids an extra file system access to check if the file URL is a directory. You should use it if you know the answer already.
     @available(macOS 10.11, iOS 9.0, *)
     public init(fileURLWithPath path: __shared String, isDirectory: Bool, relativeTo base: __shared URL?) {
-        _url = URL._converted(from: NSURL(fileURLWithPath: path.isEmpty ? "." : path, isDirectory: isDirectory, relativeTo: base))
+        storage = URL.filePathStorage(for: NSURL(fileURLWithPath: path.isEmpty ? "." : path, isDirectory: isDirectory, relativeTo: base))
     }
 
     /// Initializes a newly created URL using the contents of the given data, relative to a base URL.
@@ -590,7 +637,7 @@ extension URL {
     @available(swift, obsoleted: 4.2)
     public init?(resolvingBookmarkData data: __shared Data, options: BookmarkResolutionOptions = [], relativeTo url: __shared URL? = nil, bookmarkDataIsStale: inout Bool) throws {
         var stale : ObjCBool = false
-        _url = URL._converted(from: try NSURL(byResolvingBookmarkData: data, options: options, relativeTo: url, bookmarkDataIsStale: &stale))
+        storage = URL._converted(from: try NSURL(byResolvingBookmarkData: data, options: options, relativeTo: url, bookmarkDataIsStale: &stale))
         bookmarkDataIsStale = stale.boolValue
     }
 
@@ -598,7 +645,7 @@ extension URL {
     @available(swift, introduced: 4.2)
     public init(resolvingBookmarkData data: __shared Data, options: BookmarkResolutionOptions = [], relativeTo url: __shared URL? = nil, bookmarkDataIsStale: inout Bool) throws {
         var stale : ObjCBool = false
-        _url = URL._converted(from: try NSURL(byResolvingBookmarkData: data, options: options, relativeTo: url, bookmarkDataIsStale: &stale))
+        storage = URL._converted(from: try NSURL(byResolvingBookmarkData: data, options: options, relativeTo: url, bookmarkDataIsStale: &stale))
         bookmarkDataIsStale = stale.boolValue
     }
 
@@ -608,7 +655,7 @@ extension URL {
 
     /// Initializes a newly created URL referencing the local file or directory at the file system representation of the path. File system representation is a null-terminated C string with canonical UTF-8 encoding.
     public init(fileURLWithFileSystemRepresentation path: UnsafePointer<Int8>, isDirectory: Bool, relativeTo baseURL: __shared URL?) {
-        _url = URL._converted(from: NSURL.fileURL(withFileSystemRepresentation: path, isDirectory: isDirectory, relativeTo: baseURL) as! NSURL)
+        storage = URL.filePathStorage(for: NSURL.fileURL(withFileSystemRepresentation: path, isDirectory: isDirectory, relativeTo: baseURL) as! NSURL)
     }
 
     /// Returns the data representation of the URL's relativeString. 
