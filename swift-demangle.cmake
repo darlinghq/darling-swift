@@ -43,6 +43,10 @@ set(swift_demangle "${swift_source}/lib/SwiftDemangle")
 set(header_root "${CMAKE_CURRENT_BINARY_DIR}/demangle-headers")
 file(MAKE_DIRECTORY "${header_root}")
 create_symlink("${DARLING_SWIFT_DEMANGLE_LLVM_INCLUDE_DIR}/llvm" "${header_root}/llvm")
+# LLVM headers can include public C headers such as llvm-c/DataTypes.h.
+if (IS_DIRECTORY "${DARLING_SWIFT_DEMANGLE_LLVM_INCLUDE_DIR}/llvm-c")
+    create_symlink("${DARLING_SWIFT_DEMANGLE_LLVM_INCLUDE_DIR}/llvm-c" "${header_root}/llvm-c")
+endif()
 
 set(DYLIB_INSTALL_NAME "/usr/lib/swift/libswiftDemangle.dylib")
 add_darling_library(swiftDemangle SHARED
