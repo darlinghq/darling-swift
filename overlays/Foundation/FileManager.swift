@@ -19,6 +19,17 @@
 extension FileManager {
     @available(macOS 10.6, iOS 4.0, *)
     @nonobjc
+    public func replaceItemAt(_ originalItemURL: URL, withItemAt newItemURL: URL,
+                              backupItemName: String? = nil,
+                              options: NSFileManagerItemReplacementOptions = []) throws -> URL? {
+        var result: NSURL?
+        try replaceItem(at: originalItemURL, withItemAt: newItemURL, backupItemName: backupItemName,
+                        options: options, resultingItemURL: &result)
+        return result.map { $0 as URL }
+    }
+
+    @available(macOS 10.6, iOS 4.0, *)
+    @nonobjc
     public func enumerator(at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?,
                            options mask: NSDirectoryEnumerationOptions = NSDirectoryEnumerationOptions(rawValue: 0),
                            errorHandler handler: ((URL, Error) -> Bool)? = nil) -> NSDirectoryEnumerator? {
