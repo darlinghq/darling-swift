@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """Fails when an image imports a name that no library of the build defines, except the allowed ones.
 
-usage: check-undefined.py <llvm-nm> <allow list> <image> <directory>...
+usage: check-undefined.py [--arch=<arch>] <llvm-nm> <allow list> <image> <directory>...
 
 The image is linked flat with -undefined suppress, so the linker accepts any missing name. The names it imports are
 `nm -u`; the names that are defined are those exported by every Mach-O dylib below the directories (the build tree and the
-Swift runtime). Prints what is missing and exits 1, or exits 0."""
+Swift runtime). Prints what is missing and exits 1, or exits 0. With --arch only that slice of the (fat) image and of the
+libraries is read, so a name has to be defined for the slice that imports it; a library without the slice defines nothing."""
 import os, struct, subprocess, sys
 
-nm, allow_file, image = sys.argv[1:4]
-roots = sys.argv[4:]
+args = sys.argv[1:]
+arch = None
+if args and args[0].startswith('--arch='):
+    arch = args.pop(0)[len('--arch='):]
+nm, allow_file, image = args[0:3]
+roots = args[3:]
 MAGICS = {0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca}
 
 def names(*args, strict=True):
+    if arch:
+        args = (*args, f'--arch={arch}')
     run = subprocess.run([nm, *args], capture_output=True, text=True)
     if run.returncode != 0 and not strict:
         return set()           # a library nm cannot read defines nothing for this check
@@ -20,14 +27,16 @@ def names(*args, strict=True):
         # An nm that fails would read as "nothing imported": the check must not pass then.
         sys.exit(f'error: {nm} {" ".join(args)} failed ({run.returncode}): {run.stderr.strip()[:300]}')
     out = run.stdout
-    return {line.split()[-1] for line in out.splitlines() if line.strip()}
+    # A fat file's slices are headed "<file> (for architecture <arch>):"; that line names nothing.
+    return {line.split()[-1] for line in out.splitlines() if line.strip() and not line.endswith(':')}
 
 objdump = os.path.join(os.path.dirname(nm), 'llvm-objdump')
 
 def reexports(path):
     # nm -gU does not list a name that a dylib re-exports from another library (libsystem_c's _memcpy is libsystem_platform's
     # __platform_memmove); the export trie does.
-    out = subprocess.run([objdump, '--macho', '--exports-trie', path], capture_output=True, text=True).stdout
+    slice_args = [f'--arch-name={arch}'] if arch else []
+    out = subprocess.run([objdump, '--macho', '--exports-trie', *slice_args, path], capture_output=True, text=True).stdout
     return {line.split()[1] for line in out.splitlines() if line.startswith('[re-export] ')}
 
 allowed = set()
@@ -70,4 +79,4 @@ if unexpected:
     for n in unexpected[:40]:
         print('  ', n)
     sys.exit(1)
-print(f'ok: {len(imported)} imported names, {len(missing)} undefined, all of them on the allow list ({len(seen)} libraries read)')
+print(f'ok{" (" + arch + ")" if arch else ""}: {len(imported)} imported names, {len(missing)} undefined, all of them on the allow list ({len(seen)} libraries read)')

@@ -11,7 +11,7 @@ set(DARLING_SWIFT_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # SwiftUI.framework, built from OpenSwiftUI as the module SwiftUI, with the libraries it binds at run time (included below,
 # with the other overlays; overlays/OpenSwiftUI/README.md). AUTO, the default, builds it when the Swift toolchain was found,
-# there is exactly one 64-bit slice (arm64 or x86_64) and the OpenSwiftUI submodules of src/external are checked out
+# there is a 64-bit slice (arm64, x86_64 or both) and the OpenSwiftUI submodules of src/external are checked out
 # (nothing is ever downloaded), and otherwise says why it does not; ON stops the configuration when it cannot be built; OFF
 # leaves the configuration as it is without it. Same convention as DARLING_CRYPTOKIT.
 set(DARLING_BUILD_OPENSWIFTUI AUTO CACHE STRING "Build SwiftUI.framework from OpenSwiftUI: AUTO, ON or OFF (the sources are the submodules in src/external)")
@@ -23,16 +23,16 @@ set(DARLING_OPENSWIFTUI_ENABLED FALSE)
 if (DARLING_BUILD_OPENSWIFTUI STREQUAL "AUTO")
 	if (NOT SWIFT_TOOLCHAIN_FOUND)
 		message(STATUS "SwiftUI.framework is not built: no Swift toolchain (DARLING_BUILD_OPENSWIFTUI=AUTO)")
-	elseif (NOT DARLING_ARCHS_64BIT MATCHES "^[a-z0-9_]+$")
-		message(STATUS "SwiftUI.framework is not built: it needs exactly one 64-bit slice, not '${DARLING_ARCHS_64BIT}' (DARLING_BUILD_OPENSWIFTUI=AUTO)")
+	elseif (NOT DARLING_ARCHS_64BIT)
+		message(STATUS "SwiftUI.framework is not built: it needs a 64-bit slice (DARLING_BUILD_OPENSWIFTUI=AUTO)")
 	else()
 		set(DARLING_OPENSWIFTUI_ENABLED TRUE)
 	endif()
 elseif (DARLING_BUILD_OPENSWIFTUI STREQUAL "ON")
 	if (NOT SWIFT_TOOLCHAIN_FOUND)
 		message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI=ON needs the Swift toolchain that builds the overlays (SWIFT_TOOLCHAIN)")
-	elseif (NOT DARLING_ARCHS_64BIT MATCHES "^[a-z0-9_]+$")
-		message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI=ON builds exactly one 64-bit slice (DARLING_ARCHS_64BIT is '${DARLING_ARCHS_64BIT}')")
+	elseif (NOT DARLING_ARCHS_64BIT)
+		message(FATAL_ERROR "DARLING_BUILD_OPENSWIFTUI=ON needs a 64-bit slice (DARLING_ARCHS_64BIT is empty)")
 	endif()
 	set(DARLING_OPENSWIFTUI_ENABLED TRUE)
 endif()

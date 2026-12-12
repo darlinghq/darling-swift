@@ -19,14 +19,21 @@ if (ENABLE_TESTS)
 	set(DARLING_OPENSWIFTUI_TEST_ROOT "" CACHE PATH "Installed libexec/darling that holds this build's SwiftUI, for the openswiftui_smoke test")
 	set(DARLING_OPENSWIFTUI_TEST_DARLING "" CACHE FILEPATH "The darling executable that runs the openswiftui_smoke test")
 	if (DARLING_OPENSWIFTUI_TEST_ROOT AND DARLING_OPENSWIFTUI_TEST_DARLING)
-		set(osui_ld_prefix ${osui_arch})
-		if (osui_arch STREQUAL "arm64")
+		# The test programs are built for one slice: the host's, when this build has it.
+		list(GET osui_archs 0 osui_test_arch)
+		if (CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$" AND "arm64" IN_LIST osui_archs)
+			set(osui_test_arch arm64)
+		elseif (CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND "x86_64" IN_LIST osui_archs)
+			set(osui_test_arch x86_64)
+		endif()
+		set(osui_ld_prefix ${osui_test_arch})
+		if (osui_test_arch STREQUAL "arm64")
 			set(osui_ld_prefix aarch64)
 		endif()
 		add_test(NAME openswiftui_smoke COMMAND sh "${osui_tests}/run_swiftui_smoke.sh"
 			"${CMAKE_CURRENT_BINARY_DIR}" "${SWIFT_COMPILER}" "${DARLING_SWIFT_SDK}" "${DARLING_OPENSWIFTUI_TEST_ROOT}"
 			"${DARLING_OPENSWIFTUI_TEST_DARLING}" "${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/ld64/src/${osui_ld_prefix}-apple-darwin20-ld"
-			"${DARLING_SWIFT_MODULE_DIR}/${osui_arch}" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
+			"${DARLING_SWIFT_MODULE_DIR}/${osui_test_arch}" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
 		# The programs that host views in a window (overlays/tests/swiftui_gui_*.swift) need a compositor of your own: DISPLAY (X11)
 		# or WAYLAND_DISPLAY and XDG_RUNTIME_DIR (Wayland) in the environment of ctest.
 		set(DARLING_OPENSWIFTUI_TEST_GUI OFF CACHE BOOL "Register openswiftui_gui, which hosts views in a window on the display of the environment")
@@ -34,7 +41,7 @@ if (ENABLE_TESTS)
 			add_test(NAME openswiftui_gui COMMAND sh "${osui_tests}/run_swiftui_gui.sh"
 				"${CMAKE_CURRENT_BINARY_DIR}" "${SWIFT_COMPILER}" "${DARLING_SWIFT_SDK}" "${DARLING_OPENSWIFTUI_TEST_ROOT}"
 				"${DARLING_OPENSWIFTUI_TEST_DARLING}" "${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/ld64/src/${osui_ld_prefix}-apple-darwin20-ld"
-				"${DARLING_SWIFT_MODULE_DIR}/${osui_arch}" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
+				"${DARLING_SWIFT_MODULE_DIR}/${osui_test_arch}" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
 		endif()
 	endif()
 endif()
