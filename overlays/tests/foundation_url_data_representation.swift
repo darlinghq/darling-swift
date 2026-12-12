@@ -24,4 +24,19 @@ let cf = latinBytes.withUnsafeBufferPointer {
     CFURLCreateWithBytes(nil, $0.baseAddress, $0.count, CFStringBuiltInEncodings.isoLatin1.rawValue, nil)!
 }
 check(unsafeBitCast(cf, to: NSURL.self) as URL, latinBytes, "original Latin-1 bytes")
+let filePath = "/tmp/café+?#% name"
+let filePathData = Array("file:///tmp/cafe\u{301}+?#% name".utf8)
+let filePathURL = URL(fileURLWithPath: filePath, isDirectory: false)
+check(filePathURL, filePathData, "original file path bytes")
+check(filePathURL.standardizedFileURL, filePathData, "standardized file path bytes")
+let relativeFilePath = URL(fileURLWithPath: "literal%20 name", isDirectory: false,
+                           relativeTo: URL(fileURLWithPath: "/tmp", isDirectory: true))
+check(relativeFilePath, Array("literal%20 name".utf8), "original relative file path bytes")
+let bridgedFilePath = filePathURL._bridgeToObjectiveC()
+check(bridgedFilePath as URL, Array(bridgedFilePath.dataRepresentation), "Objective-C URL round trip")
+check(URL(string: filePathURL.relativeString)!, Array(filePathURL.relativeString.utf8), "escaped URL string")
+filePath.withCString {
+    check(URL(fileURLWithFileSystemRepresentation: $0, isDirectory: false, relativeTo: nil),
+          Array(("file://" + filePath).utf8), "file-system path bytes")
+}
 print("URL data representation passed")
