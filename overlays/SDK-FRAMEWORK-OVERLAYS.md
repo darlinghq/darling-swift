@@ -18,3 +18,10 @@ Network (`overlays/Network`, 12 files) is the same tag's `stdlib/public/Darwin/N
 the shim module `_SwiftNetworkOverlayShims` (`overlays/shims/NetworkOverlayShims.h`, see DARLING-CHANGES.md), and it needs
 libnetwork's prototypes for the `nw_*` functions and the Network and Security Clang module maps in the SDK. The C side
 is still largely stubs in libnetwork, so the Swift types construct and compile but most operations do nothing yet.
+
+## CoreMedia
+
+The source overlay uses the Apache-2.0 Swift Runtime Library Exception sources from
+[Swift 5.0 CoreMedia](https://github.com/swiftlang/swift/tree/swift-5.0-RELEASE/stdlib/public/SDK/CoreMedia).
+The imported call labels and Boolean conversions match Darling's CoreMedia headers.
+The prebuilt library remains the fallback for installations built without Swift.
