@@ -47,6 +47,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims})
 
 	include(overlays/System/system.cmake)
+	include(overlays/AppleArchive/archive.cmake)
 
 	add_darling_swift_library(ObjectiveC
 		SOURCES "${OVERLAYS}/ObjectiveC/ObjectiveC.swift"
