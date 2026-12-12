@@ -1,0 +1,476 @@
+diff --git a/Sources/AssetKit/CAR/FacetKeys.swift b/Sources/AssetKit/CAR/FacetKeys.swift
+index 58a9fb1..c34cfb6 100644
+--- a/Sources/AssetKit/CAR/FacetKeys.swift
++++ b/Sources/AssetKit/CAR/FacetKeys.swift
+@@ -89,3 +89 @@ enum FacetKeys {
+-    nonisolated(unsafe) private static var identifiers: [String: UInt16] = [:]
+-    nonisolated(unsafe) private static var taken = Set<UInt16>()
+-    private static let identifiersLock = NSLock()
++    @TaskLocal static var allocation = Allocation()
+@@ -93,7 +91,4 @@ enum FacetKeys {
+-    /// Forgets the identifiers of the previous compile (XCAssetCompiler.compile)
+-    static func resetIdentifiers() {
+-        identifiersLock.withLock {
+-            identifiers = [:]
+-            taken = []
+-        }
+-    }
++    final class Allocation: @unchecked Sendable {
++        private var identifiers: [String: UInt16] = [:]
++        private var taken = Set<UInt16>()
++        private let lock = NSLock()
+@@ -101,5 +96,3 @@ enum FacetKeys {
+-    /// The asset's NameIdentifier: the low 16 bits of its name's CRC32, the next free value when another name of
+-    /// the car already has them. Identifiers must be unique in a car: Signal's 759 names had two CRC16 clashes,
+-    /// and an icon color then answered for the image "phone".
+-    static func identifier(_ name: String) -> UInt16 {
+-        identifiersLock.withLock {
++        func identifier(_ name: String) -> UInt16 {
++            lock.lock()
++            defer { lock.unlock() }
+@@ -107 +100 @@ enum FacetKeys {
+-            var id = UInt16(nameHash(name) & 0xFFFF)
++            var id = UInt16(FacetKeys.nameHash(name) & 0xFFFF)
+@@ -114,0 +108,4 @@ enum FacetKeys {
++    static func identifier(_ name: String) -> UInt16 {
++        allocation.identifier(name)
++    }
++
+diff --git a/Sources/AssetKit/Catalog/CatalogLoader.swift b/Sources/AssetKit/Catalog/CatalogLoader.swift
+index fc22da9..66f19aa 100644
+--- a/Sources/AssetKit/Catalog/CatalogLoader.swift
++++ b/Sources/AssetKit/Catalog/CatalogLoader.swift
+@@ -168,5 +168,5 @@ struct CatalogLoader: Sendable {
+-        let children = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])
+-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+-        for child in children {
+-            let values = try child.resourceValues(forKeys: [.isDirectoryKey])
+-            guard values.isDirectory == true else { continue }
++        let names = try fm.contentsOfDirectory(atPath: root.path) as? [String] ?? []
++        for name in names.sorted() {
++            let child = root.appendingPathComponent(name)
++            var directory: ObjCBool = false
++            guard fm.fileExists(atPath: child.path, isDirectory: &directory), directory.boolValue else { continue }
+diff --git a/Sources/AssetKit/IconComposer/IconComposerCompiler.swift b/Sources/AssetKit/IconComposer/IconComposerCompiler.swift
+index 1442c80..b86372a 100644
+--- a/Sources/AssetKit/IconComposer/IconComposerCompiler.swift
++++ b/Sources/AssetKit/IconComposer/IconComposerCompiler.swift
+@@ -390 +390 @@ public enum IconComposerCompiler {
+-    static func compile(input: Input) throws -> Result {
++    static func compile(input: Input, svgRasterizer: any SVGRasterizer) throws -> Result {
+@@ -409,2 +409 @@ public enum IconComposerCompiler {
+-                    let png = try RsvgConvertRasterizer()
+-                        .rasterize(svgData: data, pixelWidth: UInt32(w), pixelHeight: UInt32(h))
++                    let png = try svgRasterizer.rasterize(svgData: data, pixelWidth: UInt32(w), pixelHeight: UInt32(h))
+diff --git a/Sources/AssetKit/Rendition/HEICSource.swift b/Sources/AssetKit/Rendition/HEICSource.swift
+index b286736..bc3bfeb 100644
+--- a/Sources/AssetKit/Rendition/HEICSource.swift
++++ b/Sources/AssetKit/Rendition/HEICSource.swift
+@@ -6,6 +6 @@ import Foundation
+-/// xcasset-compiler does not ship its own HEIF decoder: the container is
+-/// ISO-BMFF over HEVC (or AV1) bitstreams, and any vendored decoder would
+-/// re-implement a substantial chunk of it. The default implementation shells
+-/// out to `heif-convert` from libheif (Arch: `pacman -S libheif`), mirroring
+-/// how SVG and PDF sources shell out to `rsvg-convert` and `pdftocairo`.
+-/// Replace it by passing a different `HEICDecoder` to `XCAssetCompiler.init`.
++/// The caller supplies the decoder.
+@@ -20,66 +14,0 @@ public protocol HEICDecoder: Sendable {
+-/// Default `HEICDecoder`: writes the source to a temp file, runs
+-/// `heif-convert`, and reads the PNG it writes next to it. libheif applies
+-/// the container's irot/imir transforms, so the PNG is orientation-corrected.
+-public struct HeifConvertDecoder: HEICDecoder {
+-    /// Absolute path to the `heif-convert` binary. Defaults to letting
+-    /// `/usr/bin/env` resolve it from `PATH`.
+-    public var executablePath: String
+-
+-    public init(executablePath: String = "/usr/bin/env") {
+-        self.executablePath = executablePath
+-    }
+-
+-    public func decodeToPNG(heicData: Data) throws -> Data {
+-        let temp = FileManager.default.temporaryDirectory
+-            .appendingPathComponent("assetkit-heic-\(UUID().uuidString)")
+-        let input = temp.appendingPathExtension("heic")
+-        let output = temp.appendingPathExtension("png")
+-        let fm = FileManager.default
+-        defer {
+-            try? fm.removeItem(at: input)
+-            try? fm.removeItem(at: output)
+-        }
+-        try heicData.write(to: input)
+-
+-        let process = Process()
+-        process.executableURL = URL(fileURLWithPath: executablePath)
+-        // heif-convert takes input and output paths; the output format
+-        // follows the output file extension.
+-        var arguments: [String] = []
+-        if (executablePath as NSString).lastPathComponent == "env" {
+-            arguments.append("heif-convert")
+-        }
+-        arguments.append(contentsOf: [input.path, output.path])
+-        process.arguments = arguments
+-        let stderrPipe = Pipe()
+-        process.standardError = stderrPipe
+-        process.standardInput = FileHandle.nullDevice
+-        process.standardOutput = FileHandle.nullDevice
+-
+-        do {
+-            try process.run()
+-        } catch {
+-            throw DecodeError(
+-                "Could not launch heif-convert via \(executablePath); "
+-                + "install libheif (`pacman -S libheif`), or supply an "
+-                + "alternative HEICDecoder. Underlying error: \(error)")
+-        }
+-        process.waitUntilExit()
+-        guard process.terminationStatus == 0 else {
+-            let stderr = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+-            throw DecodeError("heif-convert exited \(process.terminationStatus): "
+-                + String(decoding: stderr, as: UTF8.self))
+-        }
+-        return try Data(contentsOf: output)
+-    }
+-
+-    /// Internal error type thrown by decoder steps. The catalog compiler
+-    /// catches anything thrown by a `HEICDecoder.decodeToPNG` call and wraps
+-    /// the description into `XCAssetCompilerError.heicDecodeFailed`, so the
+-    /// specific shape of this type is implementation detail.
+-    private struct DecodeError: Error, CustomStringConvertible {
+-        var description: String
+-        init(_ description: String) { self.description = description }
+-    }
+-}
+-
+diff --git a/Sources/AssetKit/Rendition/PDFRasterizer.swift b/Sources/AssetKit/Rendition/PDFRasterizer.swift
+index b7ded4e..834985c 100644
+--- a/Sources/AssetKit/Rendition/PDFRasterizer.swift
++++ b/Sources/AssetKit/Rendition/PDFRasterizer.swift
+@@ -6,5 +6 @@ import Foundation
+-/// Like `SVGRasterizer` this is caller-injectable so the library stays
+-/// dependency-light. The default implementation `PdftoCairoRasterizer`
+-/// shells out to `pdfinfo` and `pdftocairo` from poppler (Arch package
+-/// `poppler`, Debian/Ubuntu `poppler-utils`, Fedora `poppler-utils`,
+-/// macOS `brew install poppler`).
++/// The caller supplies the PDF renderer.
+@@ -24,121 +19,0 @@ public protocol PDFRasterizer: Sendable {
+-
+-/// Default `PDFRasterizer` implementation on top of poppler's CLI tools.
+-public struct PdftoCairoRasterizer: PDFRasterizer {
+-    /// Directory for the temporary input file. Both poppler tools want a
+-    /// real file path (`pdfinfo -` is not dependable across versions).
+-    private let temporaryDirectory: URL
+-
+-    /// Absolute path of the `env`-style launcher, mirroring
+-    /// `RsvgConvertRasterizer.executablePath`.
+-    private let executablePath: String
+-
+-    public init(executablePath: String = "/usr/bin/env", temporaryDirectory: URL? = nil) {
+-        self.executablePath = executablePath
+-        self.temporaryDirectory = temporaryDirectory
+-            ?? URL(fileURLWithPath: FileManager.default.temporaryDirectory.path)
+-    }
+-
+-    public func dimensions(pdfData: Data) throws -> (width: Double, height: Double) {
+-        try withTemporaryPDF(pdfData) { path in
+-            let output = String(decoding: try run(["pdfinfo", path]), as: UTF8.self)
+-            // Single-page PDFs print a "Page size:" summary; multi-page
+-            // ones print per-page "Page N size:" lines instead. Prefer
+-            // page 1's entry.
+-            let lines = output.split(separator: "\n").map(String.init)
+-            let candidates = lines.filter { $0.hasPrefix("Page 1 size:") }
+-                .last.map { [$0] } ?? lines.filter { $0.hasPrefix("Page size:") }
+-            for line in candidates {
+-                let numbers = line.split(whereSeparator: { !$0.isNumber && $0 != "." })
+-                    .compactMap { Double($0) }
+-                if numbers.count >= 2 {
+-                    return (numbers[0], numbers[1])
+-                }
+-            }
+-            throw RasterizationError("pdfinfo output has no 'Page size' line:\n\(output)")
+-        }
+-    }
+-
+-    public func rasterize(pdfData: Data, pixelWidth: UInt32, pixelHeight: UInt32) throws -> Data {
+-        try withTemporaryPDF(pdfData) { path in
+-            // -transp keeps the page background transparent (RGBA PNG);
+-            // -scale-to-x/-y request the exact pixel grid. poppler rounds
+-            // page pixels up (ceil) for fractional page boxes, so the
+-            // decoded image can come back one pixel larger per axis;
+-            // PDFSource crops the overflow down to the requested grid.
+-            // pdftocairo has no stdout mode; it takes the output root and
+-            // appends ".png", so give it one in the temporary directory.
+-            let root = temporaryDirectory
+-                .appendingPathComponent("assetkit-\(UUID().uuidString)").path
+-            defer { try? FileManager.default.removeItem(atPath: root + ".png") }
+-            _ = try run([
+-                "pdftocairo", "-png", "-singlefile", "-transp",
+-                "-f", "1", "-l", "1",
+-                "-scale-to-x", "\(pixelWidth)",
+-                "-scale-to-y", "\(pixelHeight)",
+-                path, root,
+-            ])
+-            return try Data(contentsOf: URL(fileURLWithPath: root + ".png"))
+-        }
+-    }
+-
+-    private func withTemporaryPDF<T>(
+-        _ pdfData: Data, _ body: (String) throws -> T
+-    ) throws -> T {
+-        let input = temporaryDirectory
+-            .appendingPathComponent("assetkit-\(UUID().uuidString).pdf")
+-        try pdfData.write(to: input)
+-        defer { try? FileManager.default.removeItem(at: input) }
+-        do {
+-            return try body(input.path)
+-        } catch let error as RasterizationError {
+-            throw error
+-        } catch {
+-            throw RasterizationError("\(error)")
+-        }
+-    }
+-
+-    private func run(_ toolArguments: [String]) throws -> Data {
+-        let process = Process()
+-        process.executableURL = URL(fileURLWithPath: executablePath)
+-        var arguments: [String] = []
+-        if (executablePath as NSString).lastPathComponent == "env" {
+-            arguments.append(toolArguments[0])
+-        }
+-        arguments.append(contentsOf: toolArguments.dropFirst())
+-        process.arguments = arguments
+-
+-        let stdoutPipe = Pipe()
+-        let stderrPipe = Pipe()
+-        process.standardOutput = stdoutPipe
+-        process.standardError = stderrPipe
+-        process.standardInput = FileHandle.nullDevice
+-
+-        do {
+-            try process.run()
+-        } catch {
+-            throw RasterizationError(
+-                "Could not launch \(toolArguments[0]) via \(executablePath); "
+-                + "install poppler (Arch: `pacman -S poppler`, Debian/Ubuntu: "
+-                + "`apt install poppler-utils`, macOS: `brew install poppler`), "
+-                + "or supply an alternative PDFRasterizer. Underlying error: \(error)"
+-            )
+-        }
+-        let stdout = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+-        let stderr = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+-        process.waitUntilExit()
+-        guard process.terminationStatus == 0 else {
+-            throw RasterizationError(
+-                "\(toolArguments[0]) exited \(process.terminationStatus): "
+-                + String(decoding: stderr, as: UTF8.self)
+-            )
+-        }
+-        return stdout
+-    }
+-
+-    /// Internal error type; the compiler wraps these into
+-    /// `XCAssetCompilerError.pdfRasterizationFailed`.
+-    private struct RasterizationError: Error, CustomStringConvertible {
+-        var description: String
+-        init(_ description: String) { self.description = description }
+-    }
+-}
+diff --git a/Sources/AssetKit/Rendition/SVGRasterizer.swift b/Sources/AssetKit/Rendition/SVGRasterizer.swift
+index 1b8d404..de26871 100644
+--- a/Sources/AssetKit/Rendition/SVGRasterizer.swift
++++ b/Sources/AssetKit/Rendition/SVGRasterizer.swift
+@@ -13,5 +13 @@ import Foundation
+-/// The default implementation is `RsvgConvertRasterizer`, which shells out
+-/// to `rsvg-convert` from the `librsvg2-tools` package. It works on every
+-/// host that ships librsvg (essentially every Linux distro and macOS via
+-/// Homebrew). Replace it by passing a different `SVGRasterizer` to
+-/// `XCAssetCompiler.init`.
++/// The caller supplies the SVG renderer.
+@@ -25,115 +20,0 @@ public protocol SVGRasterizer: Sendable {
+-
+-/// Default `SVGRasterizer` implementation: shells out to `rsvg-convert`.
+-///
+-/// `rsvg-convert` ships with librsvg, which is available on essentially
+-/// every mainstream platform (`apt install librsvg2-tools`, `dnf install
+-/// librsvg2-tools`, `brew install librsvg`). librsvg has full SVG support
+-/// including gradients, masks, filters, and CSS, so the rasterised output
+-/// is faithful to what designers produce in tools like Sketch or Figma.
+-///
+-/// Output bytes are deterministic per librsvg version on a given host. The
+-/// resulting compiled `Assets.car` is NOT byte-equal across hosts running
+-/// different librsvg versions for SVG-bearing catalogs; the vector
+-/// rendition (DWAR-wrapped XML) remains byte-equal regardless.
+-public struct RsvgConvertRasterizer: SVGRasterizer {
+-    /// Absolute path to the `rsvg-convert` binary. Defaults to letting
+-    /// `/usr/bin/env` resolve it from `PATH`; override if your install
+-    /// puts the binary somewhere `PATH` does not cover.
+-    public var executablePath: String
+-
+-    public init(executablePath: String = "/usr/bin/env") {
+-        self.executablePath = executablePath
+-    }
+-
+-    public func rasterize(svgData: Data, pixelWidth: UInt32, pixelHeight: UInt32) throws -> Data {
+-        let process = Process()
+-        process.executableURL = URL(fileURLWithPath: executablePath)
+-        // When executablePath is /usr/bin/env, prepend "rsvg-convert" so env
+-        // resolves it from PATH; otherwise the caller has already given us
+-        // the full path and we just pass the format/size flags.
+-        var arguments: [String] = []
+-        if (executablePath as NSString).lastPathComponent == "env" {
+-            arguments.append("rsvg-convert")
+-        }
+-        arguments.append(contentsOf: [
+-            "--format=png",
+-            "--width=\(pixelWidth)",
+-            "--height=\(pixelHeight)",
+-        ])
+-        // We always pass both --width and --height matching the SVG's
+-        // intrinsic aspect ratio (pixel dims = intrinsic × scale factor),
+-        // so rsvg-convert produces exactly the requested pixel grid. No
+-        // aspect-ratio flag is needed; passing one would also be version-
+-        // sensitive across librsvg releases.
+-        process.arguments = arguments
+-
+-        let stdinPipe = Pipe()
+-        let stdoutPipe = Pipe()
+-        let stderrPipe = Pipe()
+-        process.standardInput = stdinPipe
+-        process.standardOutput = stdoutPipe
+-        process.standardError = stderrPipe
+-
+-        do {
+-            try process.run()
+-        } catch {
+-            throw RasterizationError(
+-                "Could not launch rsvg-convert via \(executablePath); "
+-                + "install librsvg2-tools (Linux) or `brew install librsvg` (macOS), "
+-                + "or supply an alternative SVGRasterizer. Underlying error: \(error)"
+-            )
+-        }
+-
+-        // Stream the SVG bytes into stdin on a background queue so we can
+-        // drain stdout concurrently. Sequential write-then-read deadlocks
+-        // once the SVG exceeds the OS pipe buffer (~64 KiB on Linux,
+-        // smaller on macOS): rsvg-convert blocks writing PNG bytes into a
+-        // full stdout pipe nobody is reading, while we block writing the
+-        // tail of the SVG into a full stdin pipe nobody is draining.
+-        let stdinHandle = stdinPipe.fileHandleForWriting
+-        let writeErrorBox = ErrorBox()
+-        let writeSemaphore = DispatchSemaphore(value: 0)
+-        DispatchQueue.global(qos: .userInitiated).async {
+-            defer { writeSemaphore.signal() }
+-            do {
+-                try stdinHandle.write(contentsOf: svgData)
+-                try stdinHandle.close()
+-            } catch {
+-                writeErrorBox.set(error)
+-                try? stdinHandle.close()
+-            }
+-        }
+-
+-        let stdout = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+-        let stderr = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+-        writeSemaphore.wait()
+-        process.waitUntilExit()
+-
+-        if let writeError = writeErrorBox.get() {
+-            throw RasterizationError("Failed to stream SVG to rsvg-convert: \(writeError)")
+-        }
+-
+-        guard process.terminationStatus == 0 else {
+-            throw RasterizationError("rsvg-convert exited \(process.terminationStatus): \(String(decoding: stderr, as: UTF8.self))")
+-        }
+-        return stdout
+-    }
+-
+-    /// Internal error type thrown by rasteriser steps. The catalog compiler
+-    /// catches anything thrown by a `SVGRasterizer.rasterize` call and wraps
+-    /// the description into `XCAssetCompilerError.svgRasterizationFailed`,
+-    /// so the specific shape of this type is implementation detail.
+-    private struct RasterizationError: Error, CustomStringConvertible {
+-        var description: String
+-        init(_ description: String) { self.description = description }
+-    }
+-
+-    /// Lock-protected box for passing an Error across the stdin-writer
+-    /// thread boundary without tripping Swift 6's sendability checks.
+-    private final class ErrorBox: @unchecked Sendable {
+-        private let lock = NSLock()
+-        private var error: Error?
+-        func set(_ error: Error) { lock.lock(); defer { lock.unlock() }; self.error = error }
+-        func get() -> Error? { lock.lock(); defer { lock.unlock() }; return error }
+-    }
+-}
+diff --git a/Sources/AssetKit/Symbol/SymbolTemplate.swift b/Sources/AssetKit/Symbol/SymbolTemplate.swift
+index e38e4e4..0c3d257 100644
+--- a/Sources/AssetKit/Symbol/SymbolTemplate.swift
++++ b/Sources/AssetKit/Symbol/SymbolTemplate.swift
+@@ -87,2 +87,4 @@ public enum SymbolTemplate {
+-        let parser = XMLParser(data: data)
+-        parser.delegate = delegate
++        guard let parser = NSXMLParser(data: data) else {
++            throw SymbolError.noSymbolsGroup(asset: asset)
++        }
++        parser.setDelegate(delegate)
+@@ -135 +137 @@ public enum SymbolTemplate {
+-    private final class ParserDelegate: NSObject, XMLParserDelegate {
++    private final class ParserDelegate: NSObject, NSXMLParserDelegate {
+@@ -154 +156,2 @@ public enum SymbolTemplate {
+-        func parser(_ parser: XMLParser, foundCharacters string: String) {
++        @objc(parser:foundCharacters:)
++        func parser(_ parser: NSXMLParser, foundCharacters string: String) {
+@@ -175,0 +179 @@ public enum SymbolTemplate {
++        @objc(parser:didStartElement:namespaceURI:qualifiedName:attributes:)
+@@ -177 +181 @@ public enum SymbolTemplate {
+-            _ parser: XMLParser,
++            _ parser: NSXMLParser,
+@@ -227 +231,2 @@ public enum SymbolTemplate {
+-        func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
++        @objc(parser:didEndElement:namespaceURI:qualifiedName:)
++        func parser(_ parser: NSXMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+diff --git a/Sources/AssetKit/XCAssetCompiler.swift b/Sources/AssetKit/XCAssetCompiler.swift
+index 5d9051e..2b080e3 100644
+--- a/Sources/AssetKit/XCAssetCompiler.swift
++++ b/Sources/AssetKit/XCAssetCompiler.swift
+@@ -108,4 +107,0 @@ public struct XCAssetCompiler: Sendable {
+-    /// Strategy used to rasterise `.svg` sources to PNG bytes. Defaults to
+-    /// `RsvgConvertRasterizer`, which shells out to `rsvg-convert`. Replace
+-    /// when you need a different rasteriser (no PATH dep, different
+-    /// performance profile, sandbox restrictions, etc).
+@@ -113,3 +108,0 @@ public struct XCAssetCompiler: Sendable {
+-    /// Strategy used to measure and rasterise `.pdf` sources. Defaults to
+-    /// `PdftoCairoRasterizer`, which shells out to poppler's `pdfinfo` and
+-    /// `pdftocairo`. Replace when you need a different rasteriser.
+@@ -117,3 +109,0 @@ public struct XCAssetCompiler: Sendable {
+-    /// Strategy used to decode `.heic`/`.heif` sources. Defaults to
+-    /// `HeifConvertDecoder`, which shells out to libheif's `heif-convert`.
+-    /// Replace when you need a different decoder.
+@@ -130,3 +120,3 @@ public struct XCAssetCompiler: Sendable {
+-        svgRasterizer: any SVGRasterizer = RsvgConvertRasterizer(),
+-        pdfRasterizer: any PDFRasterizer = PdftoCairoRasterizer(),
+-        heicDecoder: any HEICDecoder = HeifConvertDecoder()
++        svgRasterizer: any SVGRasterizer,
++        pdfRasterizer: any PDFRasterizer,
++        heicDecoder: any HEICDecoder
+@@ -160 +150,14 @@ public struct XCAssetCompiler: Sendable {
+-        FacetKeys.resetIdentifiers()
++        try await FacetKeys.$allocation.withValue(FacetKeys.Allocation()) {
++            try await compileWithAllocation(
++                catalog: catalogURL, appIconName: appIconName, iconComposer: iconComposer,
++                alternateIconComposers: alternateIconComposers
++            )
++        }
++    }
++
++    private func compileWithAllocation(
++        catalog catalogURL: URL,
++        appIconName: String?,
++        iconComposer: IconComposerCompiler.Input?,
++        alternateIconComposers: [IconComposerCompiler.Input]
++    ) async throws -> CompileResult {
+@@ -206 +209 @@ public struct XCAssetCompiler: Sendable {
+-            let compiled = try IconComposerCompiler.compile(input: iconComposer)
++            let compiled = try IconComposerCompiler.compile(input: iconComposer, svgRasterizer: svgRasterizer)
+@@ -293 +296 @@ public struct XCAssetCompiler: Sendable {
+-            let compiled = try IconComposerCompiler.compile(input: alternate)
++            let compiled = try IconComposerCompiler.compile(input: alternate, svgRasterizer: svgRasterizer)
