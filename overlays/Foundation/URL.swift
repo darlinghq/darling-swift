@@ -98,6 +98,19 @@ public struct URL : ReferenceConvertible, Equatable {
         return _url.relativeString() ?? ""
     }
 
+    /// Returns the byte representation of the relative URL, preserving its original encoding.
+    public var dataRepresentation: Data {
+        let url = unsafeBitCast(_url, to: CFURL.self)
+        let count = CFURLGetBytes(url, nil, 0)
+        guard count > 0 else { return Data(relativeString.utf8) }
+        var result = Data(count: count)
+        let copied = result.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+            CFURLGetBytes(url, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
+        }
+        guard copied == count else { return Data(relativeString.utf8) }
+        return result
+    }
+
     /// Returns the base URL.
     ///
     /// If the URL is itself absolute, then this value is nil.
