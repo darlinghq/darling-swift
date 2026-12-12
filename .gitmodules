@@ -1,0 +1,9 @@
+[submodule "overlays/AssetKit/vendor/AssetKit"]
+	path = overlays/AssetKit/vendor/AssetKit
+	url = https://github.com/x86sim/AssetKit.git
+[submodule "overlays/AssetKit/vendor/swift-png"]
+	path = overlays/AssetKit/vendor/swift-png
+	url = https://github.com/tayloraswift/swift-png.git
+[submodule "overlays/AssetKit/vendor/h"]
+	path = overlays/AssetKit/vendor/h
+	url = https://github.com/rarestype/h.git
