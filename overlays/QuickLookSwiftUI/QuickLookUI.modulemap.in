@@ -1,0 +1,4 @@
+module QuickLookUI {
+    umbrella header "@quicklook_ui_header@"
+    export *
+}
