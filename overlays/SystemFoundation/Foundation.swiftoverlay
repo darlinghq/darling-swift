@@ -1,0 +1,4 @@
+# Copyright (C) 2026 Lubos Dolezel
+version: 1
+modules:
+  - name: _System_Foundation

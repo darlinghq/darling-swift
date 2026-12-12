@@ -46,6 +46,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		SOURCES ${DARWIN_SOURCES}
 		FLAGS ${overlay_shims})
 
+	include(overlays/System/system.cmake)
+
 	add_darling_swift_library(ObjectiveC
 		SOURCES "${OVERLAYS}/ObjectiveC/ObjectiveC.swift"
 		MODULES Darwin
@@ -153,6 +155,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation CoreFoundation icucore)
 	set_property(TARGET swiftFoundation APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt")
 
+	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
 
 	include(overlays/sdk-frameworks.cmake)
