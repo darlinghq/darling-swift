@@ -503,3 +503,13 @@ add_darling_swift_library(_QuickLook_SwiftUI
     FLAGS ${osui_swiftui_test_flags} -Xcc "-fmodule-map-file=${quicklook_ui_modulemap}" -Xcc "-I${quicklook_ui_include}"
     LIBRARIES QuickLookUI AppKit Foundation)
 add_dependencies(openswiftui swift_QuickLook_SwiftUI)
+
+add_darling_swift_library(TipKit
+    FRAMEWORK
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Tips.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Store.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipNSPopover.swift"
+    MODULES SwiftUI AppKit Foundation Combine
+    FLAGS ${osui_swiftui_test_flags}
+    LIBRARIES AppKit Foundation)
+add_dependencies(openswiftui swiftTipKit)
