@@ -59,10 +59,10 @@ Every other change, the SPI headers and the source edits Darling's SDK needs (an
 
 ## Building
 
-`DARLING_BUILD_OPENSWIFTUI` is `AUTO` by default: SwiftUI is built when the Swift toolchain that builds the overlays was found (a Linux Swift release of the version in `version.txt`, 6.3 or newer, from [swift.org](https://www.swift.org/install/linux/); unpack it and configure with `-DSWIFT_TOOLCHAIN=<directory>`), the build has exactly one 64-bit slice (x86_64 or arm64) and the submodules of the table above are checked out. Otherwise the configuration says in one line why SwiftUI is not built. `ON` makes any of that a hard error; `OFF` restores the configuration without it. Only `AUTO`, `ON` and `OFF` are accepted (as for `DARLING_CRYPTOKIT`). Under `AUTO`, a failed staging or an older submodule pointer warns with "THIS BUILD HAS NO SwiftUI.framework" and the rest of Darling still configures.
+`DARLING_BUILD_OPENSWIFTUI` is `AUTO` by default: SwiftUI is built when the Swift toolchain that builds the overlays was found (a Linux Swift release of the version in `version.txt`, 6.3 or newer, from [swift.org](https://www.swift.org/install/linux/); unpack it and configure with `-DSWIFT_TOOLCHAIN=<directory>`), the build has a 64-bit slice (x86_64, arm64 or both: the libraries are fat, like the overlays) and the submodules of the table above are checked out. Otherwise the configuration says in one line why SwiftUI is not built. `ON` makes any of that a hard error; `OFF` restores the configuration without it. Only `AUTO`, `ON` and `OFF` are accepted (as for `DARLING_CRYPTOKIT`). Under `AUTO`, a failed staging or an older submodule pointer warns with "THIS BUILD HAS NO SwiftUI.framework" and the rest of Darling still configures.
 
 ```
-cmake ... -DTARGET_x86_64=OFF                       # SwiftUI is built when the toolchain is found
+cmake ... -DSWIFT_TOOLCHAIN=<directory>             # SwiftUI is built for every 64-bit slice
 cmake ... -DDARLING_BUILD_OPENSWIFTUI=OFF           # not built, as before
 ninja openswiftui                                   # only SwiftUI and what it binds
 ```

@@ -12,8 +12,10 @@
 # SwiftUI links these four support libraries directly so dyld loads them automatically without DYLD_INSERT_LIBRARIES.
 
 set(OPENSWIFTUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/OpenSwiftUI")
-# The one 64-bit slice of this build (CMakeLists.txt checked that there is exactly one): modules and libraries are built for it.
-set(osui_arch "${DARLING_ARCHS_64BIT}")
+# The 64-bit slices of this build. The Swift modules are compiled for each of them by darling_swift.cmake, the C-family sources
+# by osui_native_objects below, and the objects of the slices are joined with lipo, so the libraries are fat like the
+# overlays.
+set(osui_archs ${DARLING_ARCHS_64BIT})
 
 # With DARLING_BUILD_OPENSWIFTUI=AUTO a build host that cannot stage the sources gets a warning and no SwiftUI, as
 # one that has no Swift toolchain does; with ON it is an error. The warning says that this build has no SwiftUI, because
@@ -129,7 +131,7 @@ file(CONFIGURE OUTPUT "${OSUI_MODMAPS}/COpenSwiftUI.modulemap" CONTENT "module C
 file(CONFIGURE OUTPUT "${OSUI_MODMAPS}/OpenObservationCxx.modulemap" CONTENT "module OpenObservationCxx {\n export *\n}\n" @ONLY)
 
 set(osui_clang "${SWIFT_TOOLCHAIN_USR}/bin/clang")
-set(osui_target -target ${osui_arch}-apple-macosx${DARLING_SWIFT_DEPLOYMENT_TARGET} -isysroot "${DARLING_SWIFT_SDK}")
+set(osui_sysroot -isysroot "${DARLING_SWIFT_SDK}")
 set(osui_bridged "-DCF_BRIDGED_TYPE(...)=" "-DCG_BRIDGED_TYPE(...)=")
 set(osui_subframeworks -F "${DARLING_SWIFT_SDK}/System/Library/Frameworks/CoreServices.framework/Frameworks")
 set(osui_oag_includes "${OAG_SRC}/Sources/OpenAttributeGraphCxx/include" "${OAG_SRC}/Sources/Utilities/include"
@@ -145,13 +147,37 @@ set(osui_swift_runtime_includes "${SWIFT_SRC}/include" "${SWIFT_SRC}/stdlib/incl
 set(osui_libcxx "${DARLING_TOP_DIRECTORY}/src/external/libcxx/include")
 set(osui_clang_modules "${DARLING_SWIFT_MODULE_CACHE}/openswiftui-clang")
 
-# osui_native_objects(<out var> <group> <flags...> SOURCES <files...>): one object per source, compiled by the toolchain's
-# clang against Darling's SDK, which is what the Swift modules are compiled against too. The extension picks the language:
-# .c, .cpp (C++20 against Darling's libc++), .m and .mm (Objective-C with ARC).
+# osui_native_objects(<out var> <group> [SWIFT_MODULES] FLAGS <flags...> SOURCES <files...>): one object per source, compiled
+# by the toolchain's clang against Darling's SDK, which is what the Swift modules are compiled against too. The extension
+# picks the language: .c, .cpp (C++20 against Darling's libc++), .m and .mm (Objective-C with ARC). Each source is compiled
+# for every slice and the slices are joined with lipo (_darling_swift_fat_objects), in the order of the sources. With
+# SWIFT_MODULES the slice's directory of Swift modules is searched too (the shims that import the modules of this build).
+# <group> names the objects' directory and has to be unique.
 function(osui_native_objects out group)
 	# The depfile is written where the object is, relative to the build directory (CMake 3.20 and newer).
 	cmake_policy(SET CMP0116 NEW)
-	cmake_parse_arguments(N "" "" "FLAGS;SOURCES" ${ARGN})
+	cmake_parse_arguments(N "SWIFT_MODULES" "" "FLAGS;SOURCES" ${ARGN})
+	foreach(arch IN LISTS osui_archs)
+		set(arch_flags -target ${arch}-apple-macosx${DARLING_SWIFT_DEPLOYMENT_TARGET})
+		# The arm64 baseline of Darling's own code (src/CMakeLists.txt)
+		if (arch STREQUAL "arm64" AND DARLING_ARM64_CPU)
+			list(APPEND arch_flags -mcpu=${DARLING_ARM64_CPU})
+		endif()
+		if (N_SWIFT_MODULES)
+			list(APPEND arch_flags "-I${DARLING_SWIFT_MODULE_DIR}/${arch}")
+		endif()
+		osui_native_slice(objects_${arch} "${group}/${arch}" ${arch_flags} ${N_FLAGS} SOURCES ${N_SOURCES})
+	endforeach()
+	_darling_swift_fat_objects("openswiftui-${group}" objects objects ${osui_archs})
+	set_source_files_properties(${objects} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+	set(${out} ${objects} PARENT_SCOPE)
+endfunction()
+
+# osui_native_slice(<out var> <directory> <flags...> SOURCES <files...>): the objects of one slice, for osui_native_objects.
+function(osui_native_slice out dir)
+	cmake_policy(SET CMP0116 NEW)
+	cmake_parse_arguments(N "" "" "SOURCES" ${ARGN})
+	set(N_FLAGS ${N_UNPARSED_ARGUMENTS})
 	set(objects)
 	foreach(src IN LISTS N_SOURCES)
 		get_filename_component(ext "${src}" LAST_EXT)
@@ -169,14 +195,14 @@ function(osui_native_objects out group)
 		string(SHA1 name "${src}")
 		string(SUBSTRING "${name}" 0 12 name)
 		get_filename_component(base "${src}" NAME)
-		set(object "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-objects/${group}/${base}.${name}.o")
+		set(object "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-objects/${dir}/${base}.${name}.o")
 		add_custom_command(
 			OUTPUT "${object}"
-			COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-objects/${group}"
-			COMMAND "${osui_clang}" ${osui_target} ${N_FLAGS} ${lang} -MMD -MF "${object}.d" -c "${src}" -o "${object}"
+			COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-objects/${dir}"
+			COMMAND "${osui_clang}" ${osui_sysroot} ${N_FLAGS} ${lang} -MMD -MF "${object}.d" -c "${src}" -o "${object}"
 			DEPENDS "${src}"
 			DEPFILE "${object}.d"
-			COMMENT "Compiling ${base} for ${group}"
+			COMMENT "Compiling ${base} for ${dir}"
 			VERBATIM)
 		list(APPEND objects "${object}")
 	endforeach()
@@ -188,7 +214,7 @@ endfunction()
 # usr/lib. Undefined symbols are an error: every symbol the library needs resolves in the overlays or the frameworks.
 function(osui_dylib name install_name)
 	set(DYLIB_INSTALL_NAME "${install_name}")
-	set(DARLING_LIB_ARCHS ${osui_arch})
+	set(DARLING_LIB_ARCHS ${osui_archs})
 	add_darling_library(${name} SHARED ${ARGN})
 	set_target_properties(${name} PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}")
 	set_property(TARGET ${name} APPEND_STRING PROPERTY LINK_FLAGS
@@ -308,7 +334,7 @@ set(osui_shim_modulemaps
 foreach(include IN LISTS osui_oag_includes)
 	list(APPEND osui_shim_modulemaps "${include}/module.modulemap")
 endforeach()
-set(osui_shim_flags "-I${DARLING_SWIFT_MODULE_DIR}/${osui_arch}" ${osui_subframeworks}
+set(osui_shim_flags ${osui_subframeworks}
 	-DOPENSWIFTUI_SWIFTUI_ABI=1 -DOPENSWIFTUI_CF_CGTYPES=1 -DOPENRENDERBOX_CF_CGTYPES=1 -DOPENSWIFTUI_LINK_COREUI=0
 	-DOPENSWIFTUI_LINK_CORESVG=0 -DOPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH -DOPENSWIFTUI_DARLING=1 -Wno-undef-prefix
 	${osui_bridged} -fblocks -fmodules-cache-path=${osui_clang_modules})
@@ -325,8 +351,8 @@ set(osui_modular_shims ${osui_shim_sources})
 list(FILTER osui_modular_shims INCLUDE REGEX "/Overlay/CoreGraphics/[^/]*\\.m$|/CUIDefaultDisplayGamut\\.m$")
 set(osui_plain_shims ${osui_shim_sources})
 list(REMOVE_ITEM osui_plain_shims ${osui_modular_shims})
-osui_native_objects(osui_plain_objects SwiftUI FLAGS ${osui_shim_flags} SOURCES ${osui_plain_shims})
-osui_native_objects(osui_modular_objects SwiftUI FLAGS ${osui_shim_flags} -fmodules SOURCES ${osui_modular_shims})
+osui_native_objects(osui_plain_objects SwiftUI SWIFT_MODULES FLAGS ${osui_shim_flags} SOURCES ${osui_plain_shims})
+osui_native_objects(osui_modular_objects SwiftUIModular SWIFT_MODULES FLAGS ${osui_shim_flags} -fmodules SOURCES ${osui_modular_shims})
 set(osui_shim_objects ${osui_plain_objects} ${osui_modular_objects})
 list(LENGTH osui_shim_sources osui_shim_count)
 message(STATUS "OpenSwiftUI: ${osui_shim_count} C and Objective-C shim sources")
@@ -386,7 +412,7 @@ file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-stub.c" CONTENT "
 # function, so that the variables add_darling_library reads do not leak into the rest of the directory.
 function(osui_stub framework version)
 	set(DYLIB_INSTALL_NAME "/System/Library/Frameworks/${framework}.framework/Versions/${version}/${framework}")
-	set(DARLING_LIB_ARCHS ${osui_arch})
+	set(DARLING_LIB_ARCHS ${osui_archs})
 	add_darling_library(OpenSwiftUIStub${framework} SHARED "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-stub.c")
 	set_target_properties(OpenSwiftUIStub${framework} PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "openswiftui-stub-${framework}")
 endfunction()
@@ -416,8 +442,12 @@ set(osui_combine "${CMAKE_CURRENT_BINARY_DIR}/Combine.framework/Versions/A/Combi
 
 # The two modules that only re-export an SDK framework have no library: a target stands for them, so that SwiftUI is
 # compiled after them.
-add_custom_target(OpenSwiftUIModules DEPENDS "${DARLING_SWIFT_MODULE_DIR}/${osui_arch}/OpenCoreGraphicsShims.swiftmodule"
-	"${DARLING_SWIFT_MODULE_DIR}/${osui_arch}/OpenQuartzCoreShims.swiftmodule")
+set(osui_reexport_modules)
+foreach(arch IN LISTS osui_archs)
+	list(APPEND osui_reexport_modules "${DARLING_SWIFT_MODULE_DIR}/${arch}/OpenCoreGraphicsShims.swiftmodule"
+		"${DARLING_SWIFT_MODULE_DIR}/${arch}/OpenQuartzCoreShims.swiftmodule")
+endforeach()
+add_custom_target(OpenSwiftUIModules DEPENDS ${osui_reexport_modules})
 # MODULES names the modules of this build that SwiftUI imports and that have no library target of their own: the compile
 # of SwiftUI depends on their .swiftmodule files, so a change to OpenAttributeGraph (a patch, a pin) compiles SwiftUI again
 # against it. (add_dependencies below only orders the targets: SwiftUI used to be left compiled against a module that the
@@ -438,9 +468,15 @@ add_dependencies(swiftSwiftUI ${osui_link_dependencies} OpenSwiftUIModules OpenS
 # -undefined suppress lets the link succeed whatever is missing, so the build says what is: every name the framework imports
 # has to be defined by some library of this build tree or the Swift runtime, except the names of undefined-allowlist.txt
 # (what Darling does not have yet). A new name, or a library that is not built, fails the build here and not in a guest.
+# Every slice is checked on its own: a name has to be defined for the slice that imports it.
+set(osui_check_commands)
+foreach(arch IN LISTS osui_archs)
+	list(APPEND osui_check_commands COMMAND "${OPENSWIFTUI_PYTHON}" "${OPENSWIFTUI_DIR}/check-undefined.py" --arch=${arch}
+		"${SWIFT_TOOLCHAIN_USR}/bin/llvm-nm" "${OPENSWIFTUI_DIR}/undefined-allowlist.txt" "$<TARGET_FILE:swiftSwiftUI>"
+		"${CMAKE_BINARY_DIR}" "${DARLING_SWIFT_RUNTIME_DIR}")
+endforeach()
 add_custom_command(TARGET swiftSwiftUI POST_BUILD
-	COMMAND "${OPENSWIFTUI_PYTHON}" "${OPENSWIFTUI_DIR}/check-undefined.py" "${SWIFT_TOOLCHAIN_USR}/bin/llvm-nm"
-		"${OPENSWIFTUI_DIR}/undefined-allowlist.txt" "$<TARGET_FILE:swiftSwiftUI>" "${CMAKE_BINARY_DIR}" "${DARLING_SWIFT_RUNTIME_DIR}"
+	${osui_check_commands}
 	COMMENT "Checking the names SwiftUI.framework imports"
 	VERBATIM)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OPENSWIFTUI_DIR}/check-undefined.py" "${OPENSWIFTUI_DIR}/undefined-allowlist.txt")
