@@ -18,6 +18,14 @@ A few small libraries are built from the sources in this directory (`CMakeLists.
 - `libswift_DarwinFoundation1/2/3`, `libswift_math`, `libswift_signal`, `libswift_stdio`, `libswift_time`, `libswiftsys_time` and `libswiftunistd` contain no code. Recent macOS SDKs split the Darwin overlay across these libraries and binaries bind Darwin symbols to them by library ordinal. Here the whole overlay lives in `libswiftDarwin.dylib`, so each of these libraries only re-exports it, and they are built only together with the overlays (when a Swift toolchain was found).
 - `libswiftWebKit` only defines the `__swift_FORCE_LOAD_$_swiftWebKit` marker, so that binaries that link the WebKit overlay load. It exports nothing else.
 
+## AssetKit
+
+The Swift build includes [x86sim's AssetKit](https://github.com/x86sim/AssetKit) as a private in-process catalog writer. Callers supply any SVG rasterization, PDF rasterization and HEIC decoding required by their inputs. Initialize the nested source submodules from a Darling checkout with `git submodule update --init --recursive src/external/swift`. The library builds on 64-bit targets with the Swift toolchain available. Set `DARLING_ASSETKIT=OFF` to skip it.
+
+- AssetKit at `171ecb22b222cc4efb151e925a9dfd1539813808` is MIT-licensed, copyright 2026 the AssetKit contributors.
+- [Swift PNG](https://github.com/tayloraswift/swift-png) 4.5.2 and [h](https://github.com/rarestype/h) 1.0.1 are Apache-2.0-licensed projects created by Diana Ma. The build installs their license and notice files alongside AssetKit's license.
+- AssetKit uses Darling's existing LZFSE library.
+
 ## License and provenance
 
 - **Runtime libraries:** unmodified binaries from `usr/lib/swift/macosx` in `swift-6.3.3-RELEASE-osx.pkg` from download.swift.org (SHA-256 `ee82e57774d6650f94aa06302435d6f44a055b9411698db8ecb85d9a3bcc91d0`). `libswiftCompatibilitySpan.dylib` is a symlink to `libswiftCore.dylib`, as in the pkg.
