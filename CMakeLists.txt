@@ -160,6 +160,13 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
 
+	add_darling_swift_library(DeveloperToolsSupport
+		FRAMEWORK
+		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift"
+		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES Foundation)
+
 	include(overlays/sdk-frameworks.cmake)
 
 	# CryptoKit.framework, built from apple/swift-crypto as the module CryptoKit (DARLING_CRYPTOKIT, see
