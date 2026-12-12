@@ -115,6 +115,9 @@ endif()
 # A change to the script or to a source file has to run CMake again (a new file too: CONFIGURE_DEPENDS above).
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${osui_stage_inputs} ${osui_stage_sources})
 file(GLOB_RECURSE openswiftui_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUICore/*.swift" "${OSUI_STAGE}/Sources/OpenSwiftUI/*.swift")
+# Darling builds the runtime framework without OpenSwiftUIMacros, its compiler plugin.
+# Finding DeveloperToolsSupport is insufficient to provide the Preview macro.
+list(REMOVE_ITEM openswiftui_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUI/Macro/PreviewMacro.swift")
 list(SORT openswiftui_swift_sources)
 list(LENGTH openswiftui_swift_sources openswiftui_swift_count)
 message(STATUS "OpenSwiftUI: ${openswiftui_swift_count} Swift files staged as the module SwiftUI")
