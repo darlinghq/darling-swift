@@ -38,6 +38,8 @@ elseif (DARLING_BUILD_OPENSWIFTUI STREQUAL "ON")
 endif()
 
 if (SWIFT_TOOLCHAIN_FOUND)
+	include(swift-demangle.cmake)
+
 	set(OVERLAYS "${CMAKE_CURRENT_SOURCE_DIR}/overlays")
 	set(overlay_shims -Xcc -fmodule-map-file=${OVERLAYS}/shims/overlay-shims.modulemap)
 
