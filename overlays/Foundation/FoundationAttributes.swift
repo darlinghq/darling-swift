@@ -426,10 +426,6 @@ extension AttributeScopes.FoundationAttributes {
             }
         }
     }
-    
-#endif // FOUNDATION_FRAMEWORK
-    
-#if FOUNDATION_FRAMEWORK
 
     @frozen
     @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
