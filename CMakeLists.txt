@@ -79,15 +79,17 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 		LIBRARIES CoreFoundation)
 
-	add_darling_swift_library(os
-		SOURCES "${OVERLAYS}/os/os.swift"
-		MODULES Dispatch ObjectiveC Darwin
-		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/os/shims/module.modulemap)
-
 	add_darling_swift_library(XPC
 		SOURCES "${OVERLAYS}/XPC/XPC.swift"
 		MODULES Dispatch ObjectiveC Darwin
 		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/XPC/shims/module.modulemap)
+
+	# Its objects autolink libswiftXPC (the os clang module imports XPC): declared, so a parallel clean
+	# build links it after XPC.
+	add_darling_swift_library(os
+		SOURCES "${OVERLAYS}/os/os.swift"
+		MODULES XPC Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/os/shims/module.modulemap)
 
 	# CGFloat and the CoreGraphics Swift API. The module re-exports libswiftCoreFoundation, which defines CGFloat
 	# as the SDK's CoreGraphics does, so binaries that look it up through libswiftCoreGraphics still find it.
