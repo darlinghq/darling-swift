@@ -134,7 +134,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	set(cmark_includes_0 "${SWIFT_CMARK_SOURCE_DIR}/src/include")
 	set(cmark_includes_1 "${SWIFT_CMARK_SOURCE_DIR}/extensions/include")
 
-	file(GLOB FOUNDATION_SOURCES "${OVERLAYS}/Foundation/*.swift")
+	file(GLOB FOUNDATION_SOURCES CONFIGURE_DEPENDS "${OVERLAYS}/Foundation/*.swift")
 	add_darling_swift_library(Foundation
 		SOURCES ${FOUNDATION_SOURCES} ${FOUNDATION_UPSTREAM_SOURCES}
 		MODULES _RopeModule InternalCollectionsUtilities CoreGraphics os XPC CoreFoundation Dispatch ObjectiveC Darwin
