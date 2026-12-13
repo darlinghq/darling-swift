@@ -63,12 +63,12 @@ extension AttributeScopes {
         @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
         public let localizedStringArgumentAttributes: LocalizedStringArgumentAttributes
         
-        public let inflectionAlternative: InflectionAlternativeAttribute
 #endif // FOUNDATION_FRAMEWORK
+        public let inflectionAlternative: InflectionAlternativeAttribute
         // Darling: exposed over overlays/Foundation/Morphology.swift.
         public let morphology: MorphologyAttribute
-#if FOUNDATION_FRAMEWORK
         public let inflect: InflectionRuleAttribute
+#if FOUNDATION_FRAMEWORK
         @_spi(AutomaticGrammaticalAgreement)
         @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
         public let assumedFallbackInflection: AssumedFallbackInflectionAttribute
@@ -110,6 +110,18 @@ extension AttributeDynamicLookup {
 
 @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
 extension AttributeScopes.FoundationAttributes {
+    @frozen
+    @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+    public enum InflectionRuleAttribute : CodableAttributedStringKey, MarkdownDecodableAttributedStringKey {
+        public typealias Value = InflectionRule
+#if FOUNDATION_FRAMEWORK
+        public static let name = NSAttributedString.Key.inflectionRule.rawValue
+#else
+        public static let name = "NSInflect"
+#endif
+        public static let markdownName = "inflect"
+    }
+
     @frozen
     @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
     public enum LinkAttribute : CodableAttributedStringKey {
@@ -161,13 +173,6 @@ extension AttributeScopes.FoundationAttributes {
 
 #if FOUNDATION_FRAMEWORK
 
-    @frozen
-    @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
-    public enum InflectionRuleAttribute : CodableAttributedStringKey, MarkdownDecodableAttributedStringKey {
-        public typealias Value = InflectionRule
-        public static let name = NSAttributedString.Key.inflectionRule.rawValue
-        public static let markdownName = "inflect"
-    }
     
     @frozen
     @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
@@ -391,14 +396,16 @@ extension AttributeScopes.FoundationAttributes {
         public typealias Value = Field
     }
     
-#if FOUNDATION_FRAMEWORK
-    
     @frozen
     @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
     public enum InflectionAlternativeAttribute : CodableAttributedStringKey, MarkdownDecodableAttributedStringKey, ObjectiveCConvertibleAttributedStringKey {
         public typealias Value = AttributedString
         public typealias ObjectiveCValue = NSObject
+#if FOUNDATION_FRAMEWORK
         public static let name = NSAttributedString.Key.inflectionAlternative.rawValue
+#else
+        public static let name = "NSInflectionAlternative"
+#endif
         public static let markdownName = "inflectionAlternative"
         
         public static func decodeMarkdown(from decoder: Decoder) throws -> AttributedString {
@@ -422,6 +429,8 @@ extension AttributeScopes.FoundationAttributes {
     
 #endif // FOUNDATION_FRAMEWORK
     
+#if FOUNDATION_FRAMEWORK
+
     @frozen
     @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
     public enum PresentationIntentAttribute : CodableAttributedStringKey {
