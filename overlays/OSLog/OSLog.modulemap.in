@@ -3,5 +3,6 @@
 
 module OSLog {
     header "@oslog_header@"
+    link framework "OSLog"
     export *
 }
