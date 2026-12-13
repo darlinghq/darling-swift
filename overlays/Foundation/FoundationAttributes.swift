@@ -398,7 +398,7 @@ extension AttributeScopes.FoundationAttributes {
     
     @frozen
     @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
-    public enum InflectionAlternativeAttribute : CodableAttributedStringKey, MarkdownDecodableAttributedStringKey, ObjectiveCConvertibleAttributedStringKey {
+    public enum InflectionAlternativeAttribute : MarkdownDecodableAttributedStringKey, ObjectiveCConvertibleAttributedStringKey {
         public typealias Value = AttributedString
         public typealias ObjectiveCValue = NSObject
 #if FOUNDATION_FRAMEWORK
@@ -407,17 +407,17 @@ extension AttributeScopes.FoundationAttributes {
         public static let name = "NSInflectionAlternative"
 #endif
         public static let markdownName = "inflectionAlternative"
-        
+
         public static func decodeMarkdown(from decoder: Decoder) throws -> AttributedString {
             let container = try decoder.singleValueContainer()
             let stringContent = try container.decode(String.self)
             return try AttributedString(markdown: stringContent, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
         }
-        
+
         public static func objectiveCValue(for value: AttributedString) throws -> NSObject {
             try NSAttributedString(value, including: \.foundation)
         }
-        
+
         public static func value(for object: NSObject) throws -> AttributedString {
             if let attrString = object as? NSAttributedString {
                 return try AttributedString(attrString, including: \.foundation)
@@ -429,7 +429,7 @@ extension AttributeScopes.FoundationAttributes {
 
     @frozen
     @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
-    public enum PresentationIntentAttribute : CodableAttributedStringKey {
+public enum PresentationIntentAttribute : CodableAttributedStringKey {
         public typealias Value = PresentationIntent
         public static let name = "NSPresentationIntent"
     }
@@ -840,6 +840,9 @@ extension AttributeScopes.FoundationAttributes.LocalizedNumberFormatAttribute : 
 @available(watchOS, unavailable, introduced: 8.0)
 @available(*, unavailable)
 extension AttributeScopes.FoundationAttributes.InflectionAlternativeAttribute : Sendable {}
+
+@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+extension AttributeScopes.FoundationAttributes.InflectionAlternativeAttribute : CodableAttributedStringKey {}
 
 #endif // FOUNDATION_FRAMEWORK
 
