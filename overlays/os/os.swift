@@ -28,11 +28,34 @@ extension OSLog {
 		self.init(__subsystem: subsystem, category: category)
 	}
 
+	/// Mirrors the OS_LOG_CATEGORY_* constants of the macOS SDK's <os/signpost.h>.
+	@available(macOS 10.14, *)
+	public struct Category: Sendable {
+		public let rawValue: String
+
+		internal init(_ rawValue: String) {
+			self.rawValue = rawValue
+		}
+
+		public static let pointsOfInterest = Category("PointsOfInterest")
+	}
+
+	@available(macOS 10.14, *)
+	public convenience init(subsystem: String, category: Category) {
+		self.init(subsystem: subsystem, category: category.rawValue)
+	}
+
 	// Darling's libsystem_trace has no signpost backend (its signpost entry points abort), so
 	// signposts are reported as disabled and never reach it.
 	public var signpostsEnabled: Bool {
 		return false
 	}
+}
+
+@available(macOS 10.15, *)
+extension OSLog.Category {
+	public static let dynamicTracing = OSLog.Category("DynamicTracing")
+	public static let dynamicStackTracing = OSLog.Category("DynamicStackTracing")
 }
 
 extension OSLogType {
@@ -295,6 +318,11 @@ public struct OSSignposter {
 		logHandle = OSLog(subsystem: subsystem, category: category)
 	}
 
+	@available(macOS 10.14, *)
+	public init(subsystem: String, category: OSLog.Category) {
+		logHandle = OSLog(subsystem: subsystem, category: category)
+	}
+
 	public init(logger: Logger) {
 		logHandle = logger.logObject
 	}
@@ -305,6 +333,10 @@ public struct OSSignposter {
 
 	public init() {
 		logHandle = .disabled
+	}
+
+	public static var disabled: OSSignposter {
+		return OSSignposter(logHandle: .disabled)
 	}
 
 	public var isEnabled: Bool {
