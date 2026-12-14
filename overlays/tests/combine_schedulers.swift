@@ -135,5 +135,22 @@ Result<Int, Never>.success(5).publisher.sink { justResults.append($0) }.store(in
 Optional(6).publisher.sink { justResults.append($0) }.store(in: &cancellables)
 check(justResults == [2, 3, 4, 5, 6], "Just operators and Result/Optional publishers deliver (\(justResults))")
 
+// Dispatch members of the macOS 14 SDK that other images bind.
+var waited = 0
+queue.asyncAndWait { waited += 1 }
+let waitedValue: Int = queue.asyncAndWait(flags: .barrier) { waited + 1 }
+check(waited == 1 && waitedValue == 2, "asyncAndWait runs the work and returns its value")
+let unsafeDone = DispatchSemaphore(value: 0)
+if #available(macOS 14.0, *) {
+    queue.asyncUnsafe { unsafeDone.signal() }
+    check(unsafeDone.wait(timeout: .now() + 5) == .success, "asyncUnsafe runs the block")
+    queue.asyncAfterUnsafe(deadline: .now() + .milliseconds(20)) { unsafeDone.signal() }
+    check(unsafeDone.wait(timeout: .now() + 5) == .success, "asyncAfterUnsafe runs the block")
+    check((queue as Any) is any TaskExecutor, "DispatchQueue is a TaskExecutor")
+}
+if #available(macOS 15.0, *) {
+    check(DispatchSource.MemoryPressureEvent.all.description.contains("critical"), "MemoryPressureEvent.description")
+}
+
 print(failures == 0 ? "PASS" : "FAILURES: \(failures)")
 exit(failures == 0 ? 0 : 1)
