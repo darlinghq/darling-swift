@@ -115,7 +115,8 @@ extension DispatchQueue {
 		}
 	}
 
-	public class func concurrentPerform(iterations: Int, execute work: (Int) -> Void) {
+	@preconcurrency
+	public class func concurrentPerform(iterations: Int, execute work: @Sendable (Int) -> Void) {
 		_swift_dispatch_apply_current(iterations, work)
 	}
 
@@ -260,11 +261,12 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchQoS`
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	///
+	@preconcurrency
 	public func async(
 		group: DispatchGroup? = nil,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if group == nil && qos == .unspecified {
 			// Fast-path route for the most common API usage
@@ -449,11 +451,12 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	/// - SeeAlso: `DispatchTime`
 	///
+	@preconcurrency
 	public func asyncAfter(
 		deadline: DispatchTime,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if #available(macOS 10.10, iOS 8.0, *), qos != .unspecified || !flags.isEmpty {
 			let item = DispatchWorkItem(qos: qos, flags: flags, block: work)
@@ -480,11 +483,12 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	/// - SeeAlso: `DispatchWallTime`
 	///
+	@preconcurrency
 	public func asyncAfter(
 		wallDeadline: DispatchWallTime,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if #available(macOS 10.10, iOS 8.0, *), qos != .unspecified || !flags.isEmpty {
 			let item = DispatchWorkItem(qos: qos, flags: flags, block: work)
