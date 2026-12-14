@@ -59,7 +59,7 @@ extension OS_dispatch_queue_serial {
 		label: String,
 		qos: DispatchQoS = .unspecified,
 		attributes: Attributes = [],
-		autoreleaseFrequency: DispatchQueue.AutoreleaseFrequency = .inherit,
+		autoreleaseFrequency: DispatchQueue.AutoreleaseFrequency = .workItem,
 		target: DispatchQueue? = nil)
 	{
 		var attr = attributes._attr()
@@ -149,4 +149,66 @@ extension DispatchSource.MemoryPressureEvent: CustomStringConvertible {
 		if contains(.critical) { names.append("critical") }
 		return "[" + names.joined(separator: ", ") + "]"
 	}
+}
+
+// DispatchConcurrentQueue (macOS 14 SDK).
+@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+extension OS_dispatch_queue_concurrent {
+	public struct Attributes : OptionSet, Sendable {
+		public let rawValue: UInt64
+		public init(rawValue: UInt64) { self.rawValue = rawValue }
+
+		public static let initiallyInactive = Attributes(rawValue: 1<<2)
+	}
+
+	public convenience init(
+		label: String,
+		qos: DispatchQoS = .unspecified,
+		attributes: Attributes = [],
+		autoreleaseFrequency: DispatchQueue.AutoreleaseFrequency = .workItem,
+		target: DispatchQueue? = nil)
+	{
+		var attr: __OS_dispatch_queue_attr? = _swift_dispatch_queue_concurrent()
+		if attributes.contains(.initiallyInactive) {
+			attr = __dispatch_queue_attr_make_initially_inactive(attr)
+		}
+		if autoreleaseFrequency != .inherit {
+			attr = autoreleaseFrequency._attr(attr: attr)
+		}
+		if qos != .unspecified {
+			attr = __dispatch_queue_attr_make_with_qos_class(attr, qos.qosClass.rawValue, Int32(qos.relativePriority))
+		}
+		self.init(__label: label, attr: attr, queue: target)
+	}
+}
+
+// DispatchWorkloop (macOS 14 SDK). The SDK's Attributes has no members.
+@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+extension OS_dispatch_workloop {
+	public struct Attributes : OptionSet, Sendable {
+		public let rawValue: UInt64
+		public init(rawValue: UInt64) { self.rawValue = rawValue }
+	}
+
+	public convenience init(
+		label: String,
+		attributes: Attributes = [],
+		autoreleaseFrequency: DispatchQueue.AutoreleaseFrequency = .workItem,
+		osWorkgroup: WorkGroup? = nil)
+	{
+		self.init(__label: label)
+		if autoreleaseFrequency != .inherit {
+			dispatch_workloop_set_autorelease_frequency(self, autoreleaseFrequency._rawValue)
+		}
+		if let workgroup = osWorkgroup {
+			dispatch_workloop_set_os_workgroup(self, workgroup)
+		}
+	}
+}
+
+// Inference: the values of the per-process-limit memory pressure events are not in Darling's dispatch headers. 0x08 is
+// taken by the private low-swap event, so the next two bits are used.
+extension DispatchSource.MemoryPressureEvent {
+	public static let procLimitWarn = DispatchSource.MemoryPressureEvent(rawValue: 0x10)
+	public static let procLimitCritical = DispatchSource.MemoryPressureEvent(rawValue: 0x20)
 }
