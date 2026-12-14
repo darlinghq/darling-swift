@@ -88,3 +88,65 @@ extension OS_dispatch_queue_serial_executor: @unchecked Sendable, SerialExecutor
 		return UnownedSerialExecutor(ordinary: self)
 	}
 }
+
+// The non-Sendable submission entry points of the macOS 14 SDK. Same behaviour as async/asyncAfter; the block is not
+// required to be @Sendable.
+extension DispatchQueue {
+	@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+	public func asyncUnsafe(
+		group: DispatchGroup? = nil,
+		qos: DispatchQoS = .unspecified,
+		flags: DispatchWorkItemFlags = [],
+		execute work: @escaping @convention(block) () -> Void)
+	{
+		async(group: group, qos: qos, flags: flags, execute: work)
+	}
+
+	@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+	public func asyncAfterUnsafe(
+		deadline: DispatchTime,
+		qos: DispatchQoS = .unspecified,
+		flags: DispatchWorkItemFlags = [],
+		execute work: @escaping @convention(block) () -> Void)
+	{
+		asyncAfter(deadline: deadline, qos: qos, flags: flags, execute: work)
+	}
+
+	@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+	public func asyncAfterUnsafe(
+		wallDeadline: DispatchWallTime,
+		qos: DispatchQoS = .unspecified,
+		flags: DispatchWorkItemFlags = [],
+		execute work: @escaping @convention(block) () -> Void)
+	{
+		asyncAfter(wallDeadline: wallDeadline, qos: qos, flags: flags, execute: work)
+	}
+}
+
+// DispatchQueue as a Swift concurrency task executor (macOS 14 SDK).
+@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+extension DispatchQueue: TaskExecutor {
+	public func enqueue(_ job: UnownedJob) {
+		let executor = asUnownedTaskExecutor()
+		self.async {
+			job.runSynchronously(on: executor)
+		}
+	}
+
+	public func asUnownedTaskExecutor() -> UnownedTaskExecutor {
+		return UnownedTaskExecutor(ordinary: self)
+	}
+}
+
+// Inference: the SDK declares description (macOS 15) with no public documentation of the text. The names of the
+// events that are set, in declaration order, joined as in an array.
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension DispatchSource.MemoryPressureEvent: CustomStringConvertible {
+	public var description: String {
+		var names: [String] = []
+		if contains(.normal) { names.append("normal") }
+		if contains(.warning) { names.append("warning") }
+		if contains(.critical) { names.append("critical") }
+		return "[" + names.joined(separator: ", ") + "]"
+	}
+}
