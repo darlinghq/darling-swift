@@ -57,6 +57,14 @@ extension Locale.Language {
     public var languageCode: Locale.LanguageCode? {
         return components.languageCode
     }
+
+    /// The script of the language, inferred from its identifier if the script was omitted.
+    public var script: Locale.Script? {
+        if let script = components.script {
+            return script
+        }
+        return _icuString { uloc_getScript(maximalIdentifier, $0, $1, &$2) }.map { Locale.Script($0) }
+    }
 }
 
 // The accessors below are ported from swift-foundation's
