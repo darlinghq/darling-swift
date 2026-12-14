@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Lubos Dolezel
 
+import Darwin
 import Dispatch
 import Foundation
 import XPC
@@ -39,7 +40,7 @@ public final class XPCPeerEndpoint {
     }
 }
 
-public final class SystemXPCConnection {
+open class SystemXPCConnection: XPCConnection {
     public static func unsafePeer(from connection: xpc_object_t) -> any XPCPeerConnection {
         #if DARLING_MERCURY
         let type = _swift_xpc_type_CONNECTION()
@@ -55,9 +56,40 @@ public final class SystemXPCConnection {
         guard let connection else { preconditionFailure("Could not allocate an anonymous XPC listener") }
         return SystemXPCListenerConnection(connection: connection, targetQueue: targetQueue)
     }
+
+    public static func connectionToMachService(
+        name: String, privilegedService: Bool, targetQueue: DispatchQueue?
+    ) -> any XPCPeerConnection {
+        #if DARLING_MERCURY
+        let flags = privilegedService ? _swift_xpc_mach_service_privileged() : 0
+        #else
+        let flags = privilegedService ? UInt64(XPC_CONNECTION_MACH_SERVICE_PRIVILEGED) : 0
+        #endif
+        let connection: xpc_connection_t? = name.withCString {
+            xpc_connection_create_mach_service($0, targetQueue, flags)
+        }
+        guard let connection else { preconditionFailure("Could not allocate a Mach service connection") }
+        return SystemXPCPeerConnection(connection: connection, targetQueue: targetQueue)
+    }
+
+    open func sendSync<Value: Codable>(value: Value) throws -> XPCDictionary {
+        let message = try XPCObjectEncoder().encode(TypedMessage(value: value), connection: self)
+        let reply = xpc_connection_send_message_with_reply_sync(connection, message)
+        switch Self.dictionary(from: reply) {
+        case .success(let dictionary):
+            return dictionary
+        case .failure(let error):
+            let description: UnsafeMutablePointer<CChar>? = xpc_copy_description(connection)
+            guard let description else { throw error }
+            defer { free(description) }
+            var userInfo = error.errorUserInfo
+            userInfo["XPCConnectionDescription"] = String(cString: description)
+            throw XPCError(code: Int32(error.errorCode), userInfo: userInfo)
+        }
+    }
 }
 
-open class SystemXPCPeerConnection: XPCConnection, XPCPeerConnection {
+open class SystemXPCPeerConnection: SystemXPCConnection, XPCPeerConnection {
     private let handlerLock = NSLock()
     private var handler: ((Result<XPCDictionary, XPCError>) -> Void)?
 
@@ -84,7 +116,7 @@ open class SystemXPCPeerConnection: XPCConnection, XPCPeerConnection {
     }
 }
 
-open class SystemXPCListenerConnection: XPCConnection, XPCListenerConnection {
+open class SystemXPCListenerConnection: SystemXPCConnection, XPCListenerConnection {
     private let handlerLock = NSLock()
     private var handler: ((Result<any XPCPeerConnection, XPCError>) -> Void)?
 

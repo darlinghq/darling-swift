@@ -121,7 +121,7 @@ open class XPCConnection: Hashable {
     }
 }
 
-private struct TypedMessage<Value: Codable>: Codable {
+struct TypedMessage<Value: Codable>: Codable {
     let mangledTypeName: String
     let value: Value
 
