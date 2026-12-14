@@ -8,6 +8,17 @@ public struct XPCDictionary {
     internal let object: xpc_object_t
     internal let sideChannelKey: String
 
+    public init() {
+        let object: xpc_object_t? = xpc_dictionary_create(nil, nil, 0)
+        guard let object else { preconditionFailure("Could not allocate an XPC dictionary") }
+        self.init(object: object)
+    }
+
+    /// Wraps an existing dictionary without copying the underlying XPC object.
+    public init(_ object: xpc_object_t) {
+        self.init(object: object)
+    }
+
     public init(nsDictionary: NSDictionary) {
         self.init(object: Self.convert(nsDictionary))
     }
@@ -30,10 +41,25 @@ public struct XPCDictionary {
     }
 
     public subscript(_ key: String) -> String? {
-        guard let value = xpc_dictionary_get_value(object, key),
-              xpc_get_type(value) == ObjectType.string,
-              let string = xpc_string_get_string_ptr(value) else { return nil }
-        return String(cString: string)
+        get {
+            guard let value = xpc_dictionary_get_value(object, key),
+                  xpc_get_type(value) == ObjectType.string,
+                  let string = xpc_string_get_string_ptr(value) else { return nil }
+            return String(cString: string)
+        }
+        nonmutating set {
+            if let newValue {
+                xpc_dictionary_set_string(object, key, newValue)
+            } else {
+                xpc_dictionary_set_value(object, key, nil)
+            }
+        }
+    }
+
+    @_disfavoredOverload
+    public subscript(_ key: String) -> xpc_object_t? {
+        get { xpc_dictionary_get_value(object, key) }
+        nonmutating set { xpc_dictionary_set_value(object, key, newValue) }
     }
 
     public func forEach(_ body: ((key: String, value: xpc_object_t)) throws -> Void) rethrows {
@@ -50,8 +76,7 @@ public struct XPCDictionary {
     }
 
     private static func convert(_ dictionary: NSDictionary) -> xpc_object_t {
-        let object: xpc_object_t? = xpc_dictionary_create(nil, nil, 0)
-        guard let object else { preconditionFailure("Could not allocate an XPC dictionary") }
+        let object = XPCDictionary().object
         for (key, value) in dictionary {
             guard let key = key as? String else { continue }
             xpc_dictionary_set_value(object, key, convert(value))
