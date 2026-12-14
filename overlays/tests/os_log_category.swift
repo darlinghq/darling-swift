@@ -18,6 +18,7 @@ for symbol in [
     "$sSo9OS_os_logC0B0E8CategoryV8rawValueSSvg",
     "$sSo9OS_os_logC0B0E9subsystem8categoryABSS_AbCE8CategoryVtcfC",
     "$s2os12OSSignposterV8disabledACvgZ",
+    "$s2os22OSLogIntegerFormattingV7decimalACvgZ",
 ] {
     check(dlsym(handle, symbol) != nil, "exports \(symbol)")
 }
@@ -27,9 +28,12 @@ check(OSLog.Category.dynamicTracing.rawValue == "DynamicTracing", "dynamicTracin
 check(OSLog.Category.dynamicStackTracing.rawValue == "DynamicStackTracing", "dynamicStackTracing raw value")
 let log = OSLog(subsystem: "org.darlinghq.swift-overlay-test", category: .pointsOfInterest)
 check(log.isEnabled(type: .default), "OSLog(subsystem:category: Category) is usable")
-check(OSSignposter(subsystem: "org.darlinghq.swift-overlay-test", category: .dynamicTracing).makeSignpostID() != .invalid,
-      "OSSignposter(subsystem:category: Category)")
-check(!OSSignposter.disabled.isEnabled, "OSSignposter.disabled")
+check(OSSignposter.disabled.logHandle === OSLog.disabled, "OSSignposter.disabled wraps OSLog.disabled")
+check(OSSignposter(subsystem: "org.darlinghq.swift-overlay-test", category: .dynamicTracing).logHandle !== OSLog.disabled,
+      "OSSignposter(subsystem:category: Category) creates its own log")
+let decimal = OSLogIntegerFormatting.decimal
+check(MemoryLayout<OSLogIntegerFormatting>.size == 8 + 3 + 5 + 16, "OSLogIntegerFormatting frozen layout size")
+_ = decimal
 
 print(failures == 0 ? "all os Category tests passed" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

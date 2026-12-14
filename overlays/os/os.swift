@@ -58,6 +58,34 @@ extension OSLog.Category {
 	public static let dynamicStackTracing = OSLog.Category("DynamicStackTracing")
 }
 
+// Layout and `decimal` follow the macOS SDK's os.swiftinterface (OSLogIntegerFormatting, lines 454-489):
+// @frozen, with the stored properties below in this order. Only the `decimal` getter that clients import is
+// provided; the interpolation machinery that consumes the struct is emitted into the client.
+@available(macOS 11.0, *)
+@frozen public struct OSLogIntegerFormatting {
+	@usableFromInline internal var radix: Int
+	@usableFromInline internal var explicitPositiveSign: Bool
+	@usableFromInline internal var includePrefix: Bool
+	@usableFromInline internal var uppercase: Bool
+	@usableFromInline internal var minDigits: (() -> Int)?
+
+	@usableFromInline
+	internal init(radix: Int, explicitPositiveSign: Bool, includePrefix: Bool, uppercase: Bool, minDigits: (() -> Int)?) {
+		self.radix = radix
+		self.explicitPositiveSign = explicitPositiveSign
+		self.includePrefix = includePrefix
+		self.uppercase = uppercase
+		self.minDigits = minDigits
+	}
+
+	@inlinable
+	public static var decimal: OSLogIntegerFormatting {
+		get {
+			return OSLogIntegerFormatting(radix: 10, explicitPositiveSign: false, includePrefix: false, uppercase: false, minDigits: nil)
+		}
+	}
+}
+
 extension OSLogType {
 	public static var `default`: OSLogType { return OSLogType(rawValue: 0x00) }
 	public static var info: OSLogType { return OSLogType(rawValue: 0x01) }
@@ -318,7 +346,6 @@ public struct OSSignposter {
 		logHandle = OSLog(subsystem: subsystem, category: category)
 	}
 
-	@available(macOS 10.14, *)
 	public init(subsystem: String, category: OSLog.Category) {
 		logHandle = OSLog(subsystem: subsystem, category: category)
 	}
