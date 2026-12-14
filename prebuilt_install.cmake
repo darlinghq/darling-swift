@@ -24,6 +24,9 @@ foreach(dylib IN LISTS DYLIBS)
 	list(APPEND SWIFT_REWRITE_NAMES "${name}")
 endforeach()
 list(REMOVE_DUPLICATES SWIFT_REWRITE_NAMES)
+if (TARGET swiftObservation)
+	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftObservation.dylib")
+endif()
 
 # "@rpath/libswift" as hex, for finding images that need rewriting without running a tool at configure time.
 set(_rpath_marker "4072706174682f6c69627377696674")
