@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Lubos Dolezel
 
+import Darwin
 import Dispatch
 import Foundation
 import Mercury
@@ -64,4 +65,18 @@ precondition((Mercury.XPCError.connectionInvalid as NSError).code() == 1001)
 #else
 precondition((Mercury.XPCError.connectionInvalid as NSError).code == 1001)
 #endif
-print("PASS Mercury local XPC peer and typed reply")
+precondition(connection.type == connectionType)
+var token = audit_token_t()
+token.val.5 = UInt32(getpid())
+precondition(token.processIdentifier == getpid())
+
+enum LockProbeError: Error { case expected }
+let lock = NSLock()
+precondition(lock.withLock(perform: { 17 }) == 17)
+do {
+    try lock.withLock(perform: { throw LockProbeError.expected })
+    fatalError("The lock helper did not propagate its error")
+} catch LockProbeError.expected {}
+precondition(lock.try())
+lock.unlock()
+print("PASS Mercury local XPC peer, typed reply and C interoperability")
