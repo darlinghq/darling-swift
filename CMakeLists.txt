@@ -198,6 +198,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			"${OVERLAYS}/Mercury/XPCObjectDecoder.swift"
 			"${OVERLAYS}/Mercury/XPCObjectEncoder.swift"
 			"${OVERLAYS}/Mercury/XPCSideChannel.swift"
+			"${OVERLAYS}/Mercury/DispatcherResponse.swift"
 		MODULES Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
 		FLAGS ${overlay_shims} -D DARLING_MERCURY ${mercury_remote_flags}
 		LIBRARIES Foundation ${mercury_remote_libraries})
