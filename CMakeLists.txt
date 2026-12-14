@@ -170,6 +170,15 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	include(overlays/sdk-frameworks.cmake)
 
 	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
+	set(mercury_remote_flags)
+	set(mercury_remote_libraries)
+	if (COMPONENT_dev_gui_common)
+		set(mercury_remote_flags
+			-DDARLING_MERCURY_REMOTEXPC
+			-Xcc -fmodule-map-file=${OVERLAYS}/Mercury/shims/module.modulemap
+			-Xcc -I${DARLING_TOP_DIRECTORY}/src/private-frameworks/RemoteXPC/include)
+		set(mercury_remote_libraries RemoteXPC)
+	endif()
 	add_darling_swift_library(Mercury
 		FRAMEWORK
 		INSTALL_NAME "/Library/Apple/System/Library/PrivateFrameworks/Mercury.framework/Versions/A/Mercury"
@@ -177,6 +186,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			"${OVERLAYS}/Mercury/DynamicCodable.swift"
 			"${OVERLAYS}/Mercury/Interop.swift"
 			"${OVERLAYS}/Mercury/NSErrorContainer.swift"
+			"${OVERLAYS}/Mercury/RemoteXPCConnection.swift"
 			"${OVERLAYS}/Mercury/XPCDictionary.swift"
 			"${OVERLAYS}/Mercury/SystemXPCConnection.swift"
 			"${OVERLAYS}/Mercury/XPCConnection.swift"
@@ -188,8 +198,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			"${OVERLAYS}/Mercury/XPCObjectEncoder.swift"
 			"${OVERLAYS}/Mercury/XPCSideChannel.swift"
 		MODULES Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
-		FLAGS ${overlay_shims} -D DARLING_MERCURY
-		LIBRARIES Foundation)
+		FLAGS ${overlay_shims} -D DARLING_MERCURY ${mercury_remote_flags}
+		LIBRARIES Foundation ${mercury_remote_libraries})
 
 	# CryptoKit.framework, built from apple/swift-crypto as the module CryptoKit (DARLING_CRYPTOKIT, see
 	# overlays/CryptoKit/cryptokit.cmake). It is skipped when SWIFT_CRYPTO_SOURCE_DIR is not a checkout.

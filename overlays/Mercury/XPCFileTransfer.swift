@@ -46,11 +46,16 @@ open class XPCFileTransfer: Codable {
     }
 
     public final func encode(to encoder: Encoder) throws {
-        guard (encoder as? ObjectEncoder)?.connection != nil else {
+        guard let connection = (encoder as? ObjectEncoder)?.connection else {
             throw XPCError(code: 1005, userInfo: [
                 NSLocalizedDescriptionKey: "When encoding an XPCFileTransfer, you must specify an underlying XPC connection for the encoder.",
             ])
         }
+        #if DARLING_MERCURY_REMOTEXPC
+        if connection is RemoteXPCPeerConnection {
+            throw fileError(ENOTSUP)
+        }
+        #endif
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(file, forKey: .xpcFileDescriptor)
         try container.encodeIfPresent(expectedLength, forKey: .expectedLength)
