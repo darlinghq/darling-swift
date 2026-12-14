@@ -142,7 +142,8 @@ private struct KeyedObjectDecoder<Key: CodingKey>: KeyedDecodingContainerProtoco
     var allKeys: [Key] {
         var result: [Key] = []
         xpc_dictionary_apply(decoder.object) { key, _ in
-            if let key = Key(stringValue: String(cString: key)) {
+            let name: UnsafePointer<CChar>? = key
+            if let name, let key = Key(stringValue: String(cString: name)) {
                 result.append(key)
             }
             return true
