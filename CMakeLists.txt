@@ -80,7 +80,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES CoreFoundation)
 
 	add_darling_swift_library(os
-		SOURCES "${OVERLAYS}/os/os.swift"
+		SOURCES "${OVERLAYS}/os/os.swift" "${OVERLAYS}/os/OSLogIntegerFormatting.swift"
 		MODULES Dispatch ObjectiveC Darwin
 		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/os/shims/module.modulemap)
 
