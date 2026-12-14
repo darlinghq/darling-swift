@@ -141,19 +141,77 @@ check(justResults == [2, 3, 4, 5, 6], "Just operators and Result/Optional publis
 
 // Dispatch members of the macOS 14 SDK that other images bind.
 var waited = 0
-queue.asyncAndWait { waited += 1 }
+var waitedOnQueue = false
+queue.asyncAndWait { waited += 1; waitedOnQueue = DispatchQueue.getSpecific(key: queueKey) == true }
 let waitedValue: Int = queue.asyncAndWait(flags: .barrier) { waited + 1 }
 check(waited == 1 && waitedValue == 2, "asyncAndWait runs the work and returns its value")
-let unsafeDone = DispatchSemaphore(value: 0)
+check(waitedOnQueue, "asyncAndWait work observes the queue (its specific value is visible)")
+
 if #available(macOS 14.0, *) {
-    queue.asyncUnsafe { unsafeDone.signal() }
-    check(unsafeDone.wait(timeout: .now() + 5) == .success, "asyncUnsafe runs the block")
-    queue.asyncAfterUnsafe(deadline: .now() + .milliseconds(20)) { unsafeDone.signal() }
-    check(unsafeDone.wait(timeout: .now() + 5) == .success, "asyncAfterUnsafe runs the block")
-    check((queue as Any) is any TaskExecutor, "DispatchQueue is a TaskExecutor")
+    // asyncUnsafe forwards the group and the flags: a barrier on a concurrent queue runs alone and in order.
+    let concurrent = DispatchQueue(label: "combine-schedulers-concurrent", attributes: .concurrent)
+    let group = DispatchGroup()
+    let lock = NSLock()
+    var order: [Int] = []
+    concurrent.asyncUnsafe(group: group) { usleep(50_000); lock.lock(); order.append(1); lock.unlock() }
+    concurrent.asyncUnsafe(group: group, flags: .barrier) { lock.lock(); order.append(2); lock.unlock() }
+    concurrent.asyncUnsafe(group: group) { lock.lock(); order.append(3); lock.unlock() }
+    check(group.wait(timeout: .now() + 5) == .success, "asyncUnsafe forwards the group")
+    check(order == [1, 2, 3], "asyncUnsafe forwards the barrier flag (\(order))")
+
+    let afterDone = DispatchSemaphore(value: 0)
+    let afterStart = DispatchTime.now()
+    var afterElapsed: UInt64 = 0
+    queue.asyncAfterUnsafe(deadline: .now() + .milliseconds(100)) {
+        afterElapsed = DispatchTime.now().uptimeNanoseconds &- afterStart.uptimeNanoseconds
+        afterDone.signal()
+    }
+    check(afterDone.wait(timeout: .now() + 5) == .success && afterElapsed >= 90_000_000,
+          "asyncAfterUnsafe(deadline:) waits (\(afterElapsed) ns)")
+    queue.asyncAfterUnsafe(wallDeadline: .now() + .milliseconds(20)) { afterDone.signal() }
+    check(afterDone.wait(timeout: .now() + 5) == .success, "asyncAfterUnsafe(wallDeadline:) runs")
+
+    // OS_dispatch_queue_concurrent: initially inactive until activated, and its blocks overlap.
+    let inactive = OS_dispatch_queue_concurrent(label: "combine-schedulers-inactive", attributes: OS_dispatch_queue_concurrent.Attributes.initiallyInactive)
+    let inactiveRan = DispatchSemaphore(value: 0)
+    inactive.async { inactiveRan.signal() }
+    check(inactiveRan.wait(timeout: .now() + 0.1) == .timedOut, "an initially inactive concurrent queue does not run")
+    inactive.activate()
+    check(inactiveRan.wait(timeout: .now() + 5) == .success, "the concurrent queue runs after activate")
+    let overlap = OS_dispatch_queue_concurrent(label: "combine-schedulers-overlap", attributes: OS_dispatch_queue_concurrent.Attributes([]))
+    let a = DispatchSemaphore(value: 0), b = DispatchSemaphore(value: 0)
+    var overlapped = false
+    overlap.async { a.signal(); overlapped = b.wait(timeout: .now() + 5) == .success }
+    overlap.async { b.signal(); _ = a.wait(timeout: .now() + 5) }
+    overlap.sync(flags: DispatchWorkItemFlags.barrier) {}
+    check(overlapped, "two blocks on a concurrent queue run at once")
+
+    // OS_dispatch_workloop: created inactive, configured, then activated; runs its work serially.
+    let workloop = OS_dispatch_workloop(label: "combine-schedulers-workloop")
+    let neverLoop = OS_dispatch_workloop(label: "combine-schedulers-workloop-never", autoreleaseFrequency: .never)
+    var workloopOrder: [Int] = []
+    let workloopDone = DispatchSemaphore(value: 0)
+    workloop.async { workloopOrder.append(1) }
+    workloop.async { workloopOrder.append(2); workloopDone.signal() }
+    neverLoop.async { workloopDone.signal() }
+    check(workloopDone.wait(timeout: .now() + 5) == .success && workloopDone.wait(timeout: .now() + 5) == .success,
+          "a workloop runs its work after creation")
+    check(workloopOrder == [1, 2], "a workloop runs its work in order (\(workloopOrder))")
+}
+
+// DispatchQueue as a task executor: a task with this executor preference runs on the queue.
+if #available(macOS 15.4, *) {
+    let taskDone = DispatchSemaphore(value: 0)
+    var taskOnQueue = false
+    Task(executorPreference: queue) {
+        taskOnQueue = DispatchQueue.getSpecific(key: queueKey) == true
+        taskDone.signal()
+    }
+    check(taskDone.wait(timeout: .now() + 5) == .success, "a Task with the queue as executor preference runs")
+    check(taskOnQueue, "the task runs on the queue (enqueue)")
 }
 if #available(macOS 15.0, *) {
-    check(DispatchSource.MemoryPressureEvent.all.description.contains("critical"), "MemoryPressureEvent.description")
+    check(DispatchSource.MemoryPressureEvent.procLimitCritical.rawValue == 0x20, "procLimitCritical value")
 }
 
 print(failures == 0 ? "PASS" : "FAILURES: \(failures)")
