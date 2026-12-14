@@ -182,4 +182,27 @@ extension Locale.Language {
         guard let likely = _icuString({ uloc_addLikelySubtags(id, $0, $1, &$2) }) else { return id }
         return _icuString({ uloc_toLanguageTag(likely, $0, $1, UBool(0), &$2) }) ?? id
     }
+
+    /// Returns the BCP-47 identifier with redundant language subtags omitted.
+    public var minimalIdentifier: String {
+        let id = components.identifier
+        guard !id.isEmpty,
+              let reduced = _icuString({ uloc_minimizeSubtags(id, $0, $1, &$2) }) else {
+            return id
+        }
+        return _icuString({ uloc_toLanguageTag(reduced, $0, $1, UBool(0), &$2) }) ?? id
+    }
+
+    /// The next language in ICU's Apple localization fallback chain, if available.
+    public var parent: Locale.Language? {
+        let id = components.identifier
+        return _icuString { ualoc_getAppleParent(id, $0, $1, &$2) }.map {
+            Locale.Language(identifier: $0)
+        }
+    }
+
+    /// Compares the languages after expanding missing components.
+    public func isEquivalent(to language: Locale.Language) -> Bool {
+        maximalIdentifier == language.maximalIdentifier
+    }
 }
