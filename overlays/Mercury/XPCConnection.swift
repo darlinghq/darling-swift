@@ -15,6 +15,12 @@ open class XPCConnection: Hashable {
 
     private struct WeakSideChannel {
         weak var value: XPCSideChannel?
+        let identity: ObjectIdentifier
+
+        init(_ value: XPCSideChannel) {
+            self.value = value
+            identity = ObjectIdentifier(value)
+        }
     }
 
     init(connection: xpc_connection_t, targetQueue: DispatchQueue?) {
@@ -85,31 +91,43 @@ open class XPCConnection: Hashable {
         }
     }
 
-    func registerSideChannel(_ channel: XPCSideChannel) {
-        sideChannelLock.withLock(perform: {
-            sideChannels[channel.identifier] = WeakSideChannel(value: channel)
+    func registerSideChannel(_ channel: XPCSideChannel) -> Bool {
+        let conflictingChannel: XPCSideChannel? = sideChannelLock.withLock(perform: {
+            let identifier = channel.identifier
+            let currentEntry = sideChannels[identifier]
+            if let current = currentEntry?.value, current !== channel {
+                return current
+            }
+            sideChannels[identifier] = WeakSideChannel(channel)
+            return nil
         })
+        return conflictingChannel == nil
     }
 
     func unregisterSideChannel(_ channel: XPCSideChannel) {
         sideChannelLock.withLock(perform: {
-            if let registered = sideChannels[channel.identifier]?.value, registered !== channel { return }
+            guard sideChannels[channel.identifier]?.identity == ObjectIdentifier(channel) else { return }
             sideChannels.removeValue(forKey: channel.identifier)
         })
     }
 
     func dispatchSideChannelEvent(_ result: Result<XPCDictionary, XPCError>) -> Bool {
+        guard let peer = self as? any XPCPeerConnection else { return false }
         switch result {
         case let .success(message):
-            guard let tag = message[XPCSideChannel.routingKey], let identifier = UUID(uuidString: tag),
-                  let channel = sideChannelLock.withLock(perform: { sideChannels[identifier]?.value }) else {
+            guard let tag = message[XPCSideChannel.routingKey], let identifier = UUID(uuidString: tag) else {
                 return false
             }
-            channel.receive(result)
+            let channel = sideChannelLock.withLock(perform: {
+                let entry = sideChannels[identifier]
+                return entry?.value
+            })
+            guard let channel else { return false }
+            channel.receive(result, on: peer)
             return true
         case .failure:
             let channels = sideChannelLock.withLock(perform: { sideChannels.values.compactMap(\.value) })
-            for channel in channels { channel.receive(result) }
+            for channel in channels { channel.receive(result, on: peer) }
             return false
         }
     }
