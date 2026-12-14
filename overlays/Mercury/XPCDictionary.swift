@@ -39,7 +39,11 @@ public struct XPCDictionary {
     public func forEach(_ body: ((key: String, value: xpc_object_t)) throws -> Void) rethrows {
         var entries: [(key: String, value: xpc_object_t)] = []
         xpc_dictionary_apply(object) { key, value in
-            entries.append((String(cString: key), value))
+            let name: UnsafePointer<CChar>? = key
+            let object: xpc_object_t? = value
+            if let name, let object {
+                entries.append((String(cString: name), object))
+            }
             return true
         }
         try entries.forEach(body)
@@ -61,15 +65,22 @@ public struct XPCDictionary {
             return xpc_string_create(value as String)
         case let value as NSNumber:
             if CFGetTypeID(value) == CFBooleanGetTypeID() {
-                return xpc_uint64_create(value.uint64Value)
+                return xpc_uint64_create(value.boolValue ? 1 : 0)
             }
+            #if DARLING_MERCURY
+            let unsigned = value.unsignedLongLongValue
+            let signed = value.longLongValue
+            #else
+            let unsigned = value.uint64Value
+            let signed = value.int64Value
+            #endif
             switch UnicodeScalar(UInt8(bitPattern: value.objCType.pointee)) {
             case "f", "d":
                 return xpc_double_create(value.doubleValue)
             case "C", "S", "I", "L", "Q":
-                return xpc_uint64_create(value.uint64Value)
+                return xpc_uint64_create(unsigned)
             default:
-                return xpc_int64_create(value.int64Value)
+                return xpc_int64_create(signed)
             }
         case let value as NSDictionary:
             return convert(value)
