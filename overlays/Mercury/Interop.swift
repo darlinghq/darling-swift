@@ -46,7 +46,8 @@ extension CustomNSError {
             userInfo[multipleKey] = causes.map { $0 as NSError }
         }
 
-        let wrapped = NSError(domain: Self.errorDomain, code: errorCode, userInfo: userInfo)
+        let wrapped: NSError? = NSError(domain: Self.errorDomain, code: errorCode, userInfo: userInfo)
+        guard let wrapped else { return self }
         return storedType.init(_nsError: wrapped) as? Self ?? self
     }
 }
