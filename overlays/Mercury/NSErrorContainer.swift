@@ -39,9 +39,20 @@ public struct NSErrorContainer: RawRepresentable, Codable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(rawValue.code, forKey: .code)
-        try container.encode(rawValue.domain, forKey: .domain)
+        #if DARLING_MERCURY
+        let code = rawValue.code()
+        let domain = rawValue.domain() ?? ""
+        let pairs = (rawValue.userInfo() ?? [:]).compactMap { key, value in
+            (key as? String).map { ($0, value) }
+        }
+        let info = Dictionary(uniqueKeysWithValues: pairs)
+        #else
+        let code = rawValue.code
+        let domain = rawValue.domain
         let info = rawValue.userInfo
+        #endif
+        try container.encode(code, forKey: .code)
+        try container.encode(domain, forKey: .domain)
         guard !info.isEmpty else { return }
         try container.encode(info.mapValues(ErrorProperty.init), forKey: .userInfo)
         if let archive = try? NSKeyedArchiver.archivedData(withRootObject: info, requiringSecureCoding: true) {
