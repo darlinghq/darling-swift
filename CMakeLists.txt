@@ -189,6 +189,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			"${OVERLAYS}/Mercury/NSErrorContainer.swift"
 			"${OVERLAYS}/Mercury/RemoteXPCConnection.swift"
 			"${OVERLAYS}/Mercury/XPCDictionary.swift"
+			"${OVERLAYS}/Mercury/XPCDictionary+Reply.swift"
 			"${OVERLAYS}/Mercury/SystemXPCConnection.swift"
 			"${OVERLAYS}/Mercury/XPCConnection.swift"
 			"${OVERLAYS}/Mercury/XPCError.swift"
