@@ -10,7 +10,13 @@ open class XPCObjectDecoder {
     public init() {}
 
     public final func decode<T: Decodable>(_ type: T.Type, from object: xpc_object_t) throws -> T {
-        try ObjectDecoder(object: object, codingPath: []).decode(type)
+        try decode(type, from: object, peer: nil)
+    }
+
+    final func decode<T: Decodable>(
+        _ type: T.Type, from object: xpc_object_t, peer: (any XPCPeerConnection)?
+    ) throws -> T {
+        try ObjectDecoder(object: object, codingPath: [], peer: peer).decode(type)
     }
 }
 
@@ -47,6 +53,7 @@ enum ObjectType {
 struct ObjectDecoder: Decoder, SingleValueDecodingContainer {
     let object: xpc_object_t
     let codingPath: [CodingKey]
+    let peer: (any XPCPeerConnection)?
     var userInfo: [CodingUserInfoKey: Any] { [:] }
 
     func container<Key: CodingKey>(keyedBy type: Key.Type) throws -> KeyedDecodingContainer<Key> {
@@ -120,7 +127,7 @@ struct ObjectDecoder: Decoder, SingleValueDecodingContainer {
     }
 
     func appending(_ key: CodingKey, object: xpc_object_t) -> Self {
-        Self(object: object, codingPath: codingPath + [key])
+        Self(object: object, codingPath: codingPath + [key], peer: peer)
     }
 
     private func require(_ xpcType: xpc_type_t?, for type: Any.Type) throws {

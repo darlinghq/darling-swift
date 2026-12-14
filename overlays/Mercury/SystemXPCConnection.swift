@@ -13,10 +13,10 @@ public protocol XPCPeerConnection: AnyObject {
 
 extension XPCPeerConnection {
     public func setEventHandler<Value: Codable>(_ handler: @escaping (Result<Value, Error>) -> Void) {
-        setEventHandler { (result: Result<XPCDictionary, XPCError>) in
+        setEventHandler { [weak self] (result: Result<XPCDictionary, XPCError>) in
             let decoded = Result<Value, Error> {
                 let message = try result.get()
-                return try XPCObjectDecoder().decode(ReceivedValue<Value>.self, from: message.object).value
+                return try XPCObjectDecoder().decode(ReceivedValue<Value>.self, from: message.object, peer: self).value
             }
             handler(decoded)
         }
@@ -65,10 +65,10 @@ open class SystemXPCPeerConnection: XPCConnection, XPCPeerConnection {
         super.init(connection: connection, targetQueue: targetQueue)
         xpc_connection_set_event_handler(connection) { [weak self] event in
             guard let self else { return }
-            self.handlerLock.lock()
-            let callback = self.handler
-            self.handlerLock.unlock()
-            callback?(Self.dictionary(from: event))
+            let result = Self.dictionary(from: event)
+            if self.dispatchSideChannelEvent(result) { return }
+            let callback = self.handlerLock.withLock(perform: { self.handler })
+            callback?(result)
         }
     }
 

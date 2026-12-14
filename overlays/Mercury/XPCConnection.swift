@@ -10,6 +10,12 @@ import XPC
 open class XPCConnection: Hashable {
     let connection: xpc_connection_t
     private let targetQueue: DispatchQueue?
+    private let sideChannelLock = NSLock()
+    private var sideChannels: [UUID: WeakSideChannel] = [:]
+
+    private struct WeakSideChannel {
+        weak var value: XPCSideChannel?
+    }
 
     init(connection: xpc_connection_t, targetQueue: DispatchQueue?) {
         self.connection = connection
@@ -48,7 +54,7 @@ open class XPCConnection: Hashable {
     }
 
     public final func send<Value: Codable>(value: Value) throws {
-        let message = try XPCObjectEncoder().encode(TypedMessage(value: value), connection: connection)
+        let message = try XPCObjectEncoder().encode(TypedMessage(value: value), connection: self)
         send(message: XPCDictionary(object: message))
     }
 
@@ -62,18 +68,49 @@ open class XPCConnection: Hashable {
         value: Value, replyQueue: DispatchQueue?, errorWrapperType: ErrorWrapper.Type,
         replyHandler: @escaping (Result<Reply, Error>) -> Void
     ) throws where ErrorWrapper.Wrapped == any Error {
-        let message = try XPCObjectEncoder().encode(TypedMessage(value: value), connection: connection)
+        let message = try XPCObjectEncoder().encode(TypedMessage(value: value), connection: self)
         send(message: XPCDictionary(object: message), replyQueue: replyQueue) { result in
             switch result {
             case let .failure(error): replyHandler(.failure(error))
             case let .success(dictionary):
                 do {
-                    let reply = try XPCObjectDecoder().decode(TypedReply<Reply, ErrorWrapper>.self, from: dictionary.object)
+                    let reply = try XPCObjectDecoder().decode(
+                        TypedReply<Reply, ErrorWrapper>.self, from: dictionary.object, peer: self as? any XPCPeerConnection
+                    )
                     replyHandler(reply.result)
                 } catch {
                     replyHandler(.failure(XPCError.unexpected("Decode error: \(error)")))
                 }
             }
+        }
+    }
+
+    func registerSideChannel(_ channel: XPCSideChannel) {
+        sideChannelLock.withLock(perform: {
+            sideChannels[channel.identifier] = WeakSideChannel(value: channel)
+        })
+    }
+
+    func unregisterSideChannel(_ channel: XPCSideChannel) {
+        sideChannelLock.withLock(perform: {
+            if let registered = sideChannels[channel.identifier]?.value, registered !== channel { return }
+            sideChannels.removeValue(forKey: channel.identifier)
+        })
+    }
+
+    func dispatchSideChannelEvent(_ result: Result<XPCDictionary, XPCError>) -> Bool {
+        switch result {
+        case let .success(message):
+            guard let tag = message[XPCSideChannel.routingKey], let identifier = UUID(uuidString: tag),
+                  let channel = sideChannelLock.withLock(perform: { sideChannels[identifier]?.value }) else {
+                return false
+            }
+            channel.receive(result)
+            return true
+        case .failure:
+            let channels = sideChannelLock.withLock(perform: { sideChannels.values.compactMap(\.value) })
+            for channel in channels { channel.receive(result) }
+            return false
         }
     }
 
