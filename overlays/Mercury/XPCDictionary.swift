@@ -41,13 +41,14 @@ public struct XPCDictionary {
         #else
         xpc_dictionary_get_audit_token(object, &token)
         #endif
-        // libxpc initializes a local dictionary with no sender information.
-        // Native XPC uses PID zero in this sentinel, while Darling uses -1.
-        let isAbsent = (token.val.5 == 0 || token.val.5 == absent) &&
+        // Local dictionaries have no sender. Providers can zero the whole token
+        // or use the audit sentinel with a PID of zero or -1.
+        let isZero = withUnsafeBytes(of: token) { $0.allSatisfy { $0 == 0 } }
+        let isSentinel = (token.val.5 == 0 || token.val.5 == absent) &&
             token.val.0 == absent && token.val.1 == absent && token.val.2 == absent &&
             token.val.3 == absent && token.val.4 == absent && token.val.6 == absent &&
             token.val.7 == absent
-        return isAbsent ? nil : token
+        return isZero || isSentinel ? nil : token
     }
 
     public var keys: [String] {
