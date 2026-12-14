@@ -7,11 +7,11 @@
 // Two sources for the declarations. The P256 types, `isAvailable` and the initializers with defaults follow the public
 // CryptoKit.swiftinterface of the macOS SDK. The rest (the P384 and Curve25519 types, the `parameters:` and
 // `from: SecKey` initializers, `signature(for:)` of those types) is not in any public interface: it is INFERRED from the
-// mangled names that a census of the dyld shared cache's clients lists, as overlays/Symbols does, so only what the
+// mangled names that a dyld run of Xcode recorded (exports the loaded images expected that no Darling image defined), as overlays/Symbols does, so only what the
 // names show is declared, with the property types the protocol conformances need. Mangled names equal Apple's;
 // argument labels and result types come from the demangled names.
 //
-// Behaviour: `isAvailable` is false, as on a Mac without a Secure Enclave, and both initializers throw, so no key
+// Behaviour: `isAvailable` is false, as on a Mac without a Secure Enclave, and every initializer throws, so no key
 // exists and the members that need one are unreachable. The error is INFERRED, not observed: Apple documents no
 // error for this case, so it is `underlyingCoreCryptoError` carrying errSecUnimplemented (-4).
 //
