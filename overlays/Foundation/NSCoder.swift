@@ -41,7 +41,7 @@ extension NSCoder {
   @nonobjc
   @available(macOS 10.11, iOS 9.0, *)
   public func decodeTopLevelObject(of classes: [AnyClass]?, forKey key: String) throws -> Any? {
-    let allowedClasses = classes.map { NSSet(array: $0.map { $0 as AnyObject }) }
+    let allowedClasses: NSSet? = classes.flatMap { NSSet(array: $0.map { $0 as AnyObject }) }
     // Keep class objects in an Objective-C set and preserve the original error out parameter.
     typealias DecodeTopLevelObject = @convention(c) (
       NSCoder, Selector, NSSet?, NSString, AutoreleasingUnsafeMutablePointer<NSError?>
