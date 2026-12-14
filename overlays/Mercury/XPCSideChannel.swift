@@ -35,11 +35,8 @@ public final class XPCSideChannel: Codable {
     }
 
     public func send(message: XPCDictionary) {
-        let object: xpc_object_t? = xpc_dictionary_create(nil, nil, 0)
-        guard let object else { preconditionFailure("Could not allocate a side channel message") }
-        message.forEach { xpc_dictionary_set_value(object, $0.key, $0.value) }
-        xpc_dictionary_set_string(object, Self.routingKey, identifier.uuidString)
-        connection.send(message: XPCDictionary(object: object))
+        xpc_dictionary_set_string(message.object, Self.routingKey, identifier.uuidString)
+        connection.send(message: message)
     }
 
     func receive(_ result: Result<XPCDictionary, XPCError>) {
