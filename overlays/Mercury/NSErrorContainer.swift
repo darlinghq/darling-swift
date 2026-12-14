@@ -18,9 +18,14 @@ public struct NSErrorContainer: RawRepresentable, Codable {
     }
 
     public init(from decoder: Decoder) throws {
+        let fields = try Self.decodeFields(from: decoder)
+        rawValue = NSError(domain: fields.domain, code: fields.code, userInfo: fields.userInfo)
+    }
+
+    fileprivate static func decodeFields(from decoder: Decoder) throws -> (domain: String, code: Int, userInfo: [String: Any]) {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let code = try container.decode(Int.self, forKey: .code)
         let domain = try container.decode(String.self, forKey: .domain)
+        let code = try container.decode(Int.self, forKey: .code)
         let allowedClasses: [AnyClass] = [
             NSDictionary.self, NSArray.self, NSString.self, NSNumber.self, NSData.self, NSDate.self,
             NSError.self, NSURL.self, NSUUID.self, NSNull.self,
@@ -31,10 +36,10 @@ public struct NSErrorContainer: RawRepresentable, Codable {
            let dictionary = unarchived as? [String: Any] {
             decodedInfo = dictionary
         } else {
-            let properties = try container.decodeIfPresent([String: ErrorProperty].self, forKey: .userInfo) ?? [:]
+            let properties = (try? container.decode([String: ErrorProperty].self, forKey: .userInfo)) ?? [:]
             decodedInfo = properties.mapValues { $0.value }
         }
-        rawValue = NSError(domain: domain, code: code, userInfo: decodedInfo)
+        return (domain, code, decodedInfo)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -58,6 +63,21 @@ public struct NSErrorContainer: RawRepresentable, Codable {
         if let archive = try? NSKeyedArchiver.archivedData(withRootObject: info, requiringSecureCoding: true) {
             try container.encode(archive, forKey: .userInfoWithNSSecureCoding)
         }
+    }
+}
+
+public extension NSError {
+    convenience init(from decoder: Decoder) throws {
+        let fields = try NSErrorContainer.decodeFields(from: decoder)
+        #if DARLING_MERCURY
+        self.init(domain: fields.domain, code: fields.code, userInfo: fields.userInfo)!
+        #else
+        self.init(domain: fields.domain, code: fields.code, userInfo: fields.userInfo)
+        #endif
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try NSErrorContainer(rawValue: self).encode(to: encoder)
     }
 }
 
