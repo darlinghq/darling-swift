@@ -54,4 +54,7 @@ open class RemoteXPCPeerConnection: XPCConnection, XPCPeerConnection {
         }
     }
 }
+extension remote_device_state_t {
+    public static var connected: Self { .init(rawValue: 2) }
+}
 #endif

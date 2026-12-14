@@ -10,6 +10,8 @@ import XPC
 struct Request: Codable { let command: String }
 struct Reply: Codable { let accepted: Bool }
 
+precondition(remote_device_state_t.connected.rawValue == 2)
+
 var sockets: [Int32] = [-1, -1]
 precondition(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets) == 0)
 let queue = DispatchQueue(label: "org.darling.mercury.remote")

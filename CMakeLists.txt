@@ -176,7 +176,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		set(mercury_remote_flags
 			-DDARLING_MERCURY_REMOTEXPC
 			-Xcc -fmodule-map-file=${OVERLAYS}/Mercury/shims/module.modulemap
-			-Xcc -I${DARLING_TOP_DIRECTORY}/src/private-frameworks/RemoteXPC/include)
+			-Xcc -I${DARLING_TOP_DIRECTORY}/src/private-frameworks/RemoteXPC/include
+			-Xcc -I${DARLING_TOP_DIRECTORY}/src/private-frameworks/RemoteServiceDiscovery/include)
 		set(mercury_remote_libraries RemoteXPC)
 	endif()
 	add_darling_swift_library(Mercury
