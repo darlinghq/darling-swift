@@ -48,7 +48,7 @@ open class XPCConnection: Hashable {
     }
 
     public final func send<Value: Codable>(value: Value) throws {
-        let message = try XPCObjectEncoder().encode(TypedMessage(value: value))
+        let message = try XPCObjectEncoder().encode(TypedMessage(value: value), connection: connection)
         send(message: XPCDictionary(object: message))
     }
 
@@ -62,7 +62,7 @@ open class XPCConnection: Hashable {
         value: Value, replyQueue: DispatchQueue?, errorWrapperType: ErrorWrapper.Type,
         replyHandler: @escaping (Result<Reply, Error>) -> Void
     ) throws where ErrorWrapper.Wrapped == any Error {
-        let message = try XPCObjectEncoder().encode(TypedMessage(value: value))
+        let message = try XPCObjectEncoder().encode(TypedMessage(value: value), connection: connection)
         send(message: XPCDictionary(object: message), replyQueue: replyQueue) { result in
             switch result {
             case let .failure(error): replyHandler(.failure(error))

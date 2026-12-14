@@ -182,6 +182,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			"${OVERLAYS}/Mercury/XPCConnection.swift"
 			"${OVERLAYS}/Mercury/XPCError.swift"
 			"${OVERLAYS}/Mercury/XPCFileDescriptor.swift"
+			"${OVERLAYS}/Mercury/XPCFileTransfer.swift"
 			"${OVERLAYS}/Mercury/XPCObjectContainer.swift"
 			"${OVERLAYS}/Mercury/XPCObjectDecoder.swift"
 			"${OVERLAYS}/Mercury/XPCObjectEncoder.swift"
