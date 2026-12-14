@@ -169,6 +169,14 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	include(overlays/sdk-frameworks.cmake)
 
+	add_darling_swift_library(Feedback
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/Feedback/Feedback.swift"
+		MODULES AppKit Foundation
+		LIBRARIES AppKit Foundation
+	)
+
+
 	# CryptoKit.framework, built from apple/swift-crypto as the module CryptoKit (DARLING_CRYPTOKIT, see
 	# overlays/CryptoKit/cryptokit.cmake). It is skipped when SWIFT_CRYPTO_SOURCE_DIR is not a checkout.
 	include(overlays/CryptoKit/cryptokit.cmake)
