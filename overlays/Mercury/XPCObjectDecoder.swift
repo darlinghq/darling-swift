@@ -27,6 +27,7 @@ enum ObjectType {
     static let data = _swift_xpc_type_DATA()
     static let date = _swift_xpc_type_DATE()
     static let uuid = _swift_xpc_type_UUID()
+    static let fileDescriptor = _swift_xpc_type_FD()
     #else
     static let dictionary = XPC_TYPE_DICTIONARY
     static let array = XPC_TYPE_ARRAY
@@ -39,6 +40,7 @@ enum ObjectType {
     static let data = XPC_TYPE_DATA
     static let date = XPC_TYPE_DATE
     static let uuid = XPC_TYPE_UUID
+    static let fileDescriptor = XPC_TYPE_FD
     #endif
 }
 
