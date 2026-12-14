@@ -679,6 +679,12 @@ extension String {
 }
 
 extension NSString {
+  @available(macOS 10.10, iOS 8.0, watchOS 2.0, tvOS 9.0, *)
+  @nonobjc
+  public convenience init(string aString: __shared NSString) {
+    self.init(string: aString as String)
+  }
+
   public convenience init(format: __shared NSString, _ args: CVarArg...) {
     let va_args = getVaList(args)
     self.init(format: format as String, arguments: va_args)
@@ -701,5 +707,28 @@ extension NSMutableString {
     return withVaList(args) {
       self.append(NSString(format: format as String, arguments: $0) as String)
     }
+  }
+}
+
+@available(macOS 10.10, iOS 8.0, watchOS 2.0, tvOS 9.0, *)
+extension Substring : _ObjectiveCBridgeable {
+  @_semantics("convertToObjectiveC")
+  public func _bridgeToObjectiveC() -> NSString {
+    return NSString(string: String(self))
+  }
+
+  public static func _forceBridgeFromObjectiveC(_ x: NSString, result: inout Substring?) {
+    result = Substring(String(x))
+  }
+
+  public static func _conditionallyBridgeFromObjectiveC(_ x: NSString, result: inout Substring?) -> Bool {
+    self._forceBridgeFromObjectiveC(x, result: &result)
+    return result != nil
+  }
+
+  @_effects(readonly)
+  public static func _unconditionallyBridgeFromObjectiveC(_ source: NSString?) -> Substring {
+    guard let source = source else { return Substring() }
+    return Substring(String(source))
   }
 }

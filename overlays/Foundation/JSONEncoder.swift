@@ -1179,6 +1179,11 @@ open class JSONDecoder {
     /// Contextual user-provided information for use during decoding.
     open var userInfo: [CodingUserInfoKey : Any] = [:]
 
+    /// Whether the decoder is allowed to accept JSON5. Darling's parser is the strict 5.4 one: the flag is stored
+    /// so that clients can set it, and input that needs JSON5 still fails to parse.
+    @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
+    open var allowsJSON5: Bool = false
+
     /// Options set on the top-level encoder to pass down the decoding hierarchy.
     fileprivate struct _Options {
         let dateDecodingStrategy: DateDecodingStrategy

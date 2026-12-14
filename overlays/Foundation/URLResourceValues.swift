@@ -117,6 +117,19 @@ public struct URLResourceValues {
     }
     
     
+    /// The quarantine properties of the file, or nil when it is not quarantined.
+    @available(macOS 10.10, *)
+    public var quarantineProperties: [String : Any]? {
+        get { return _get(.quarantinePropertiesKey) }
+        set { _set(.quarantinePropertiesKey, newValue: newValue) }
+    }
+
+    /// Available capacity in bytes for storing important resources.
+    @available(macOS 10.13, iOS 11.0, *)
+    public var volumeAvailableCapacityForImportantUsage: Int64? {
+        return (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
+    }
+
 #if os(macOS)
 #endif
     
