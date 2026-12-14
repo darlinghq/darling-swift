@@ -86,9 +86,13 @@ let throttled = PassthroughSubject<Int, Never>()
 var throttledValues: [Int] = []
 throttled.throttle(for: .milliseconds(50), scheduler: RunLoop.main, latest: true).sink { throttledValues.append($0) }
     .store(in: &cancellables)
-throttled.send(1); throttled.send(2)
+// The first value is scheduled on the run loop, so it is delivered when the loop runs; values that arrive within the
+// interval after that are held and the latest one is delivered when the interval ends.
+throttled.send(1)
+spin { throttledValues.count >= 1 }
+throttled.send(2); throttled.send(3)
 spin { throttledValues.count >= 2 }
-check(throttledValues.first == 1 && throttledValues.last == 2, "throttle on a RunLoop (\(throttledValues))")
+check(throttledValues == [1, 3], "throttle(latest: true) on a RunLoop (\(throttledValues))")
 
 var subscribedOnQueue = false
 let subscribeDone = DispatchSemaphore(value: 0)
