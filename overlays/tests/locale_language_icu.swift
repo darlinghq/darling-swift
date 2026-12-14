@@ -12,6 +12,12 @@ check(taiwan.languageCode == "zh", "Language(identifier:) parses the language co
 check(taiwan.maximalIdentifier == "zh-Hant-TW", "maximalIdentifier adds the likely script (\(taiwan.maximalIdentifier))")
 check(Locale.Language(identifier: "en").maximalIdentifier == "en-Latn-US", "maximalIdentifier adds script and region")
 check(Locale.Language(identifier: "").maximalIdentifier == "", "maximalIdentifier of an empty identifier")
+check(Locale.Language(identifier: "sr-Latn-RS").script == Locale.Script("Latn"), "explicit script overrides the likely script")
+check(Locale.Language(identifier: "sr").script == Locale.Script("Cyrl"), "script infers the language default")
+check(taiwan.script == Locale.Script("Hant"), "script uses the language region to infer the likely script")
+check(Locale(identifier: "zh_CN").language.script == Locale.Script("Hans"), "Locale.language supplies the region for script inference")
+check(Locale.Language(identifier: "").script == nil, "script is absent for an empty language identifier")
+check(Locale.Language(identifier: "qaa").script == nil, "script is absent when likely subtags do not supply one")
 let components = Locale.Language.Components(identifier: "sr-Cyrl-RS")
 check(components.languageCode == "sr" && components.script == Locale.Script("Cyrl") && components.region == Locale.Region("RS"),
       "Language.Components(identifier:)")
