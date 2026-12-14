@@ -10,10 +10,11 @@ add_darling_swift_library(IOKit
 	FLAGS ${overlay_shims}
 	LIBRARIES IOKit)
 
-# its objects autolink libswiftCoreGraphics: declared, so a parallel clean build links it after CoreGraphics
+# its objects autolink libswiftCoreGraphics and libswiftFoundation: declared, so a parallel clean build links it
+# after both
 add_darling_swift_library(CoreAudio
 	SOURCES "${OVERLAYS}/CoreAudio/CoreAudio.swift" "${OVERLAYS}/CoreAudio/AudioChannelLayout.swift"
-	MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES CoreAudio)
 
