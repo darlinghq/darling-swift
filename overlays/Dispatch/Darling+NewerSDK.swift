@@ -123,8 +123,8 @@ extension DispatchQueue {
 	}
 }
 
-// DispatchQueue as a Swift concurrency task executor (macOS 14 SDK).
-@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+// DispatchQueue as a Swift concurrency task executor (macOS 15.4 SDK).
+@available(macOS 15.4, iOS 18.4, tvOS 18.4, watchOS 11.4, *)
 extension DispatchQueue: TaskExecutor {
 	public func enqueue(_ job: UnownedJob) {
 		let executor = asUnownedTaskExecutor()
@@ -196,18 +196,19 @@ extension OS_dispatch_workloop {
 		autoreleaseFrequency: DispatchQueue.AutoreleaseFrequency = .workItem,
 		osWorkgroup: WorkGroup? = nil)
 	{
-		self.init(__label: label)
+		// The setters below abort on an active workloop, so it is created inactive and activated at the end.
+		self.init(__inactiveLabel: label)
 		if autoreleaseFrequency != .inherit {
 			dispatch_workloop_set_autorelease_frequency(self, autoreleaseFrequency._rawValue)
 		}
 		if let workgroup = osWorkgroup {
 			dispatch_workloop_set_os_workgroup(self, workgroup)
 		}
+		activate()
 	}
 }
 
-// Inference: the values of the per-process-limit memory pressure events are not in Darling's dispatch headers. 0x08 is
-// taken by the private low-swap event, so the next two bits are used.
+// DISPATCH_MEMORYPRESSURE_PROC_LIMIT_WARN and _CRITICAL (libdispatch private/source_private.h; xnu bsd/sys/event.h).
 extension DispatchSource.MemoryPressureEvent {
 	public static let procLimitWarn = DispatchSource.MemoryPressureEvent(rawValue: 0x10)
 	public static let procLimitCritical = DispatchSource.MemoryPressureEvent(rawValue: 0x20)
