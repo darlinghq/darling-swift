@@ -47,7 +47,8 @@ precondition(Set(fields.keys) == ["domain", "code", "userInfo", "userInfoWithNSS
 fields["userInfoWithNSSecureCoding"] = "bm90IGFuIGFyY2hpdmU="
 let corruptArchive = try JSONSerialization.data(withJSONObject: fields)
 let fallback = try decoder.decode(DirectError.self, from: corruptArchive).value
-precondition(info(fallback)["data"] as? String == "2 bytes")
+let fallbackData = info(fallback)["data"]
+precondition(fallbackData as? String == "2 bytes", "Unexpected keyed Data description: \(String(reflecting: fallbackData))")
 precondition((info(fallback)[NSUnderlyingErrorKey] as? NSError)?._domain == "child")
 
 let malformedInfo = Data(#"{"domain":"fixture","code":7,"userInfo":9}"#.utf8)

@@ -118,6 +118,7 @@ private enum ErrorProperty: Codable {
         case let object as [Any]: self = .array(object.map(ErrorProperty.init))
         case let object as [String: Any]: self = .dictionary(object.mapValues(ErrorProperty.init))
         case is NSNull: self = .null
+        case let object as Data: self = .string(object.description)
         default: self = .string(String(describing: object))
         }
     }
