@@ -4,10 +4,22 @@ import Foundation
 import XPC
 
 open class XPCObjectEncoder {
-    public init() {}
+    private let underlyingConnection: XPCConnection?
+
+    public init() {
+        underlyingConnection = nil
+    }
+
+    public init(underlyingConnection: xpc_object_t) {
+        self.underlyingConnection = SystemXPCPeerConnection(borrowing: underlyingConnection)
+    }
+
+    public init(underlyingConnection: XPCConnection) {
+        self.underlyingConnection = underlyingConnection
+    }
 
     public final func encode<T: Encodable>(_ value: T) throws -> xpc_object_t {
-        try encode(value, connection: nil)
+        try encode(value, connection: underlyingConnection)
     }
 
     final func encode<T: Encodable>(_ value: T, connection: XPCConnection?) throws -> xpc_object_t {
