@@ -7,6 +7,13 @@ if (NOT EXISTS "${observation_runtime_headers}/include/swift/Threading/ThreadLoc
     return()
 endif()
 
+# The runtime headers include the configured Swift version and platform flags.
+set(SWIFT_VERSION_MAJOR 6)
+set(SWIFT_VERSION_MINOR 3)
+set(observation_generated "${CMAKE_CURRENT_BINARY_DIR}/observation-generated")
+configure_file("${observation_runtime_headers}/include/swift/Runtime/CMakeConfig.h.in"
+    "${observation_generated}/swift/Runtime/CMakeConfig.h" @ONLY)
+
 add_darling_swift_library(Observation
     SOURCES
         "${observation_directory}/Locking.swift"
@@ -30,4 +37,5 @@ add_darling_swift_library(Observation
         "-I${observation_runtime_headers}/include"
         "-I${observation_runtime_headers}/stdlib/include"
         "-I${observation_runtime_headers}/stdlib/public/SwiftShims"
+        "-I${observation_generated}"
     LIBRARIES "${DARLING_SWIFT_RUNTIME_DIR}/libswift_Concurrency.dylib")
