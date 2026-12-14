@@ -43,8 +43,42 @@ public enum SecureEnclave: Sendable {
                 }
             }
         }
+
+        public enum KeyAgreement: Sendable {
+            public struct PrivateKey: Sendable {
+                public let publicKey: CryptoKit.P256.KeyAgreement.PublicKey
+                public let dataRepresentation: Data
+
+                public init(dataRepresentation: Data, authenticationContext: LAContext? = nil) throws {
+                    throw SecureEnclave.unavailableError
+                }
+
+                public init(
+                    compactRepresentable: Bool = true,
+                    accessControl: SecAccessControl = SecAccessControlCreateWithFlags(
+                        nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, [], nil)!,
+                    authenticationContext: LAContext? = nil
+                ) throws {
+                    throw SecureEnclave.unavailableError
+                }
+            }
+        }
     }
 }
+
+@available(macOS 10.15, *)
+extension SecureEnclave.P256.KeyAgreement.PrivateKey: DiffieHellmanKeyAgreement {
+    public typealias PublicKey = CryptoKit.P256.KeyAgreement.PublicKey
+
+    public func sharedSecretFromKeyAgreement(with publicKeyShare: CryptoKit.P256.KeyAgreement.PublicKey) throws
+        -> SharedSecret
+    {
+        throw SecureEnclave.unavailableError
+    }
+}
+
+@available(macOS 14.0, *)
+extension SecureEnclave.P256.KeyAgreement.PrivateKey: HPKEDiffieHellmanPrivateKey {}
 
 @available(macOS 10.15, *)
 extension SecureEnclave.P256.Signing.PrivateKey {
