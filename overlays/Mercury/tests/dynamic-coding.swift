@@ -26,21 +26,35 @@ do {
     precondition(name == "Swift.Array<Swift.Int>")
 }
 
-let sample = NSError(domain: "sample", code: -10, userInfo: [
-    NSLocalizedDescriptionKey: "text",
-    NSUnderlyingErrorKey: NSError(domain: "child", code: 17),
-    "data": Data([1, 2]),
-])
+guard let child = NSError(domain: "child", code: 17, userInfo: nil) as NSError?,
+      let sample = NSError(domain: "sample", code: -10, userInfo: [
+        NSLocalizedDescriptionKey: "text",
+        NSUnderlyingErrorKey: child,
+        "data": Data([1, 2]),
+      ]) as NSError? else {
+    fatalError("Could not construct NSError fixtures")
+}
 let nsError = try decoder.decode(NSErrorContainer.self, from: encoder.encode(NSErrorContainer(rawValue: sample))).rawValue
+#if DARLING_MERCURY
+precondition(nsError.domain() == sample.domain() && nsError.code() == sample.code())
+let info = nsError.userInfo() ?? [:]
+precondition((info[NSUnderlyingErrorKey] as? NSError)?.domain() == "child")
+#else
 precondition(nsError.domain == sample.domain && nsError.code == sample.code)
-precondition(nsError.userInfo[NSLocalizedDescriptionKey] as? String == "text")
-precondition((nsError.userInfo[NSUnderlyingErrorKey] as? NSError)?.domain == "child")
-precondition(nsError.userInfo["data"] as? Data == Data([1, 2]))
+let info = nsError.userInfo
+precondition((info[NSUnderlyingErrorKey] as? NSError)?.domain == "child")
+#endif
+precondition(info[NSLocalizedDescriptionKey] as? String == "text")
+precondition(info["data"] as? Data == Data([1, 2]))
 
 let fallbackError = Data("""
     {"domain":"outer","code":7,"userInfo":{"NSUnderlyingError":{"domain":"inner","code":8}},
      "userInfoWithNSSecureCoding":"ZXJyb3Jz"}
     """.utf8)
 let recovered = try JSONDecoder().decode(NSErrorContainer.self, from: fallbackError).rawValue
+#if DARLING_MERCURY
+precondition((recovered.userInfo()?[NSUnderlyingErrorKey] as? NSError)?.domain() == "inner")
+#else
 precondition((recovered.userInfo[NSUnderlyingErrorKey] as? NSError)?.domain == "inner")
+#endif
 print("PASS Mercury dynamic Codable and NSError transport")

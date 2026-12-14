@@ -20,9 +20,15 @@ open class XPCFileDescriptor: Codable {
         self.init(fileDescriptor: copy, closeWhenDone: true)
     }
 
+    #if DARLING_MERCURY
+    public convenience init(duplicating handle: NSFileHandle) throws {
+        try self.init(duplicatingFileDescriptor: handle.fileDescriptor())
+    }
+    #else
     public convenience init(duplicating handle: FileHandle) throws {
         try self.init(duplicatingFileDescriptor: handle.fileDescriptor)
     }
+    #endif
 
     deinit {
         if closeWhenDone { close(descriptor) }
