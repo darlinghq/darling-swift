@@ -25,6 +25,10 @@ func adaptiveImageGlyph(convertingFrom glyph: CTAdaptiveImageGlyph) -> Attribute
 func adaptiveImageGlyphMetadata(_ request: Int) -> (UnsafeRawPointer?, Int)
 check(adaptiveImageGlyphMetadata(0).0 == unsafeBitCast(AttributedString.AdaptiveImageGlyph.self as Any.Type, to: UnsafeRawPointer.self), "AdaptiveImageGlyph metadata accessor is exported")
 
+check(AttributedString.AdaptiveImageGlyph(imageContent: Data([0, 0, 0, 0])).contentIdentifier == "", "garbage data does not trap, identifier is empty")
+check(AttributedString.AdaptiveImageGlyph(imageContent: Data()).contentDescription == "", "description is empty")
+check(AttributedString.AdaptiveImageGlyph.contentType.identifier == "public.heic", "content type is public.heic")
+
 let content = Data([0, 0, 0, 0x18] + Array("ftypheic".utf8))
 let glyph = AttributedString.AdaptiveImageGlyph(imageContent: content)
 check(glyph.imageContent == content, "image content round trip")
@@ -35,7 +39,10 @@ check(Set([glyph, glyph, AttributedString.AdaptiveImageGlyph(imageContent: Data(
 
 do {
 	let encoded = try JSONEncoder().encode(glyph)
-	check(String(decoding: encoded, as: UTF8.self) == "\"\(content.base64EncodedString(options: []))\"", "Codable writes the image content as one Data value")
+	check(String(decoding: encoded, as: UTF8.self).contains("\"imageContent\":\"\(content.base64EncodedString(options: []))\""), "Codable writes the image content under imageContent")
+	let text = String(decoding: encoded, as: UTF8.self)
+	let order = ["imageContent", "contentIdentifier", "contentDescription"].map { text.range(of: "\"\($0)\"")?.lowerBound }
+	check(order.allSatisfy { $0 != nil } && order[0]! < order[1]! && order[1]! < order[2]!, "Codable keys are imageContent, contentIdentifier, contentDescription in that order")
 	check(try JSONDecoder().decode(AttributedString.AdaptiveImageGlyph.self, from: encoded) == glyph, "Codable round trip")
 	let list = try PropertyListEncoder().encode([glyph])
 	check(try PropertyListDecoder().decode([AttributedString.AdaptiveImageGlyph].self, from: list) == [glyph], "property list round trip")
