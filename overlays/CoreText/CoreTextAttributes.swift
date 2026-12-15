@@ -7,40 +7,43 @@
 // ($s10Foundation16AttributedStringV8CoreTextE0E9AlignmentOMa, TextAlignment with word substitution) through
 // CoreText, so both types are defined in the module named CoreText, as macOS has them.
 //
-// INFERRED, not observed (no public source gives them): the attribute names, the run boundaries (.paragraph, the
-// paragraph-level attributes of the interface's neighbours), what each LineHeight value measures beyond its documented
-// name, and the Codable representation of both types. LineHeight stores its kind and the one CGFloat that .multiple,
-// .leading and .exact take. The scope has no properties and no AttributeScope conformance, as in the interface; the keys
-// are reached by their types (SwiftUI's own scope carries the lineHeight and alignment properties).
+// Observed on macOS 26.1 (probe X27, cl-xcode-mac-requests.md): LineHeightAttribute.name is "CoreText.LineHeight" and
+// TextAlignmentAttribute.name is "CoreText.TextAlignment"; both runBoundaries are .paragraph (an attribute set on the first
+// character covers "a\n", not "b"); LineHeight encodes as {"baselineInterval":{"exact":{"points":20}}}, .multiple(factor: 1.5) as
+// {"baselineInterval":{"multiple":{"factor":1.5}}} and .tight as {"baselineInterval":{"multiple":{"factor":1}}}, so .tight is
+// stored as multiple(factor: 1) and equals it; TextAlignment encodes as the standard enum form {"center":{}}; the scope is not
+// EncodingConfigurationProviding and has no properties (as in the interface); a default AttributedString encoding omits both.
+//
+// INFERRED, not observed: the stored form and encoding of .variable, .normal, .loose and .leading(increase:) (same enum-style
+// keyed form as the observed cases, with these names), and what each value measures beyond its documented name.
 
 @_exported import CoreText
 @preconcurrency import Foundation
 
 extension AttributedString {
 	public struct LineHeight: Codable, Hashable, Sendable {
-		private enum Kind: Codable, Hashable, Sendable {
+		private enum BaselineInterval: Codable, Hashable, Sendable {
 			case variable
 			case normal
-			case tight
 			case loose
-			case multiple(CGFloat)
-			case leading(CGFloat)
-			case exact(CGFloat)
+			case multiple(factor: CGFloat)
+			case leading(increase: CGFloat)
+			case exact(points: CGFloat)
 		}
 
-		private let kind: Kind
+		private let baselineInterval: BaselineInterval
 
-		private init(_ kind: Kind) {
-			self.kind = kind
+		private init(_ baselineInterval: BaselineInterval) {
+			self.baselineInterval = baselineInterval
 		}
 
 		public static var variable: LineHeight { LineHeight(.variable) }
 		public static var normal: LineHeight { LineHeight(.normal) }
-		public static var tight: LineHeight { LineHeight(.tight) }
+		public static var tight: LineHeight { LineHeight(.multiple(factor: 1)) }
 		public static var loose: LineHeight { LineHeight(.loose) }
-		public static func multiple(factor: CGFloat) -> LineHeight { LineHeight(.multiple(factor)) }
-		public static func leading(increase: CGFloat) -> LineHeight { LineHeight(.leading(increase)) }
-		public static func exact(points: CGFloat) -> LineHeight { LineHeight(.exact(points)) }
+		public static func multiple(factor: CGFloat) -> LineHeight { LineHeight(.multiple(factor: factor)) }
+		public static func leading(increase: CGFloat) -> LineHeight { LineHeight(.leading(increase: increase)) }
+		public static func exact(points: CGFloat) -> LineHeight { LineHeight(.exact(points: points)) }
 	}
 
 	public enum TextAlignment: CaseIterable, Codable, Hashable, Sendable {
@@ -62,14 +65,14 @@ extension AttributeScopes.CoreTextAttributes {
 	@frozen
 	public enum LineHeightAttribute: AttributedStringKey {
 		public typealias Value = AttributedString.LineHeight
-		public static let name = "LineHeight"
+		public static let name = "CoreText.LineHeight"
 		public static let runBoundaries: AttributedString.AttributeRunBoundaries? = .paragraph
 	}
 
 	@frozen
 	public enum TextAlignmentAttribute: CodableAttributedStringKey {
 		public typealias Value = AttributedString.TextAlignment
-		public static let name = "TextAlignment"
+		public static let name = "CoreText.TextAlignment"
 		public static let runBoundaries: AttributedString.AttributeRunBoundaries? = .paragraph
 	}
 }

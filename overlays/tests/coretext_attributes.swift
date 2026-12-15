@@ -68,4 +68,17 @@ let secondStart = two.index(afterCharacter: firstEnd)
 check(two[two.startIndex..<secondStart].runs.allSatisfy { $0[TA.self] == .right }, "first paragraph is entirely set")
 check(two[secondStart..<two.endIndex].runs.allSatisfy { $0[TA.self] == nil }, "second paragraph is untouched")
 
+check(LH.name == "CoreText.LineHeight" && TA.name == "CoreText.TextAlignment", "attribute names")
+check(LineHeight.tight == LineHeight.multiple(factor: 1), "tight is multiple(factor: 1)")
+do {
+	let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys
+	func json<T: Encodable>(_ v: T) throws -> String { String(decoding: try enc.encode(v), as: UTF8.self) }
+	check(try json(LineHeight.exact(points: 20)) == #"{"baselineInterval":{"exact":{"points":20}}}"#, "exact encoding")
+	check(try json(LineHeight.multiple(factor: 1.5)) == #"{"baselineInterval":{"multiple":{"factor":1.5}}}"#, "multiple encoding")
+	check(try json(LineHeight.tight) == #"{"baselineInterval":{"multiple":{"factor":1}}}"#, "tight encoding")
+	check(try json([AttributedString.TextAlignment.center]) == #"[{"center":{}}]"#, "TextAlignment encoding")
+} catch {
+	check(false, "encoding threw \(error)")
+}
+
 exit(failures == 0 ? 0 : 1)
