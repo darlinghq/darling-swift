@@ -21,6 +21,10 @@ func expect(_ ok: Bool, _ what: String = "", line: Int = #line) {
     if !ok { print("FAIL line \(line) \(what)"); failures += 1 }
 }
 
+func expectEqual(_ actual: Date?, _ expected: Date, line: Int = #line) {
+    if actual != expected { print("FAIL line \(line) actual \(actual.map { "\($0.timeIntervalSince1970)" } ?? "nil") expected \(expected.timeIntervalSince1970)"); failures += 1 }
+}
+
 var gregorian: Calendar = {
     var gregorian = Calendar(identifier: .gregorian)
     gregorian.timeZone = .gmt
@@ -206,16 +210,16 @@ var gregorian: Calendar = {
         var birthdays = rule.recurrences(of: rangeStart, in: rangeStart..<rangeEnd).makeIterator()
         //                               ^ Since the rule will change the month and day, we only borrow the time of day from the initial date
 
-        expect(birthdays.next() == Date(timeIntervalSince1970: 951782400.0)) // 2000-02-29T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 983404800.0)) // 2001-03-01T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 1014940800.0)) // 2002-03-01T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 1046476800.0)) // 2003-03-01T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 1078012800.0)) // 2004-02-29T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 1109635200.0)) // 2005-03-01T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 1141171200.0)) // 2006-03-01T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 1172707200.0)) // 2007-03-01T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 1204243200.0)) // 2008-02-29T00:00:00-0000
-        expect(birthdays.next() == Date(timeIntervalSince1970: 1235865600.0)) // 2009-03-01T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 951782400.0)) // 2000-02-29T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 983404800.0)) // 2001-03-01T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 1014940800.0)) // 2002-03-01T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 1046476800.0)) // 2003-03-01T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 1078012800.0)) // 2004-02-29T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 1109635200.0)) // 2005-03-01T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 1141171200.0)) // 2006-03-01T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 1172707200.0)) // 2007-03-01T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 1204243200.0)) // 2008-02-29T00:00:00-0000
+        expectEqual(birthdays.next(), Date(timeIntervalSince1970: 1235865600.0)) // 2009-03-01T00:00:00-0000
     }
 
     func hourlyRecurrenceWithWeekdayFilter() {
@@ -323,10 +327,10 @@ var gregorian: Calendar = {
         rule.weekdays = [.nth(1, .monday)]
         
         var dates = rule.recurrences(of: startDate).makeIterator()
-        expect(dates.next() == Date(timeIntervalSince1970: 1707091200.0)) // 2024-02-05T00:00:00-0000
-        expect(dates.next() == Date(timeIntervalSince1970: 1709510400.0)) // 2024-03-04T00:00:00-0000
-        expect(dates.next() == Date(timeIntervalSince1970: 1711929600.0)) // 2024-04-01T00:00:00-0000
-        expect(dates.next() == Date(timeIntervalSince1970: 1714953600.0)) // 2024-05-06T00:00:00-0000
+        expectEqual(dates.next(), Date(timeIntervalSince1970: 1707091200.0)) // 2024-02-05T00:00:00-0000
+        expectEqual(dates.next(), Date(timeIntervalSince1970: 1709510400.0)) // 2024-03-04T00:00:00-0000
+        expectEqual(dates.next(), Date(timeIntervalSince1970: 1711929600.0)) // 2024-04-01T00:00:00-0000
+        expectEqual(dates.next(), Date(timeIntervalSince1970: 1714953600.0)) // 2024-05-06T00:00:00-0000
     }
 
     func fifthFridaysStrictMatching() {
@@ -336,10 +340,10 @@ var gregorian: Calendar = {
         rule.weekdays = [.nth(5, .friday)]
         
         var dates = rule.recurrences(of: startDate).makeIterator()
-        expect(dates.next() == Date(timeIntervalSince1970: 1711670400.0)) // 2024-03-29T00:00:00-0000
-        expect(dates.next() == Date(timeIntervalSince1970: 1717113600.0)) // 2024-05-31T00:00:00-0000
-        expect(dates.next() == Date(timeIntervalSince1970: 1724976000.0)) // 2024-08-30T00:00:00-0000
-        expect(dates.next() == Date(timeIntervalSince1970: 1732838400.0)) // 2024-11-29T00:00:00-0000
+        expectEqual(dates.next(), Date(timeIntervalSince1970: 1711670400.0)) // 2024-03-29T00:00:00-0000
+        expectEqual(dates.next(), Date(timeIntervalSince1970: 1717113600.0)) // 2024-05-31T00:00:00-0000
+        expectEqual(dates.next(), Date(timeIntervalSince1970: 1724976000.0)) // 2024-08-30T00:00:00-0000
+        expectEqual(dates.next(), Date(timeIntervalSince1970: 1732838400.0)) // 2024-11-29T00:00:00-0000
     }
 
 let cases: [(String, () -> Void)] = [

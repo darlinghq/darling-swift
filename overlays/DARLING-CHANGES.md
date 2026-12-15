@@ -395,6 +395,9 @@ NSCalendar, not swift-foundation's Calendar) lacked, and was added instead of ed
 - `Calendar.ComponentSet` completed from upstream (isLeapMonth, isRepeatedDay, `count`, `highestSetUnit`, the `Set` and
   variadic initializers), `Calendar.hasRepeatingMonths`, `Date.isValidForEnumeration`, `DateComponents.scaled(by:)` and
   `ComparisonResult.init(_:_:)`, all copied from upstream; Darling's own `nextHigherUnit` was dropped for upstream's.
+- `DateComponents` has upstream's `==` (`isLeapMonth` nil equals false) and a matching hash: upstream's
+  `date(_:containsMatchingComponents:)` compares the components of a date, which report `isLeapMonth == false`, with the
+  caller's, which do not mention it; the synthesized `==` called every such match inexact.
 - `Calendar+Recurrence.swift` keeps only the `Codable` conformances, the ICU keyword keys and the other pieces
   `RecurrenceRule` and `Locale.Components` need.
 

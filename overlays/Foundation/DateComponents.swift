@@ -455,3 +455,42 @@ extension DateComponents {
         return dc
     }
 }
+
+extension DateComponents {
+    // From FoundationEssentials/Calendar/DateComponents.swift. isLeapMonth nil and false are equal, as upstream's
+    // enumeration relies on it: Calendar.dateComponents reports false for a requested month, and a component set that
+    // never mentions isLeapMonth must still compare equal to it. The hash treats nil as false so it agrees with ==.
+    public static func == (lhs: DateComponents, rhs: DateComponents) -> Bool {
+        return lhs.calendar == rhs.calendar && lhs.timeZone == rhs.timeZone
+            && lhs.era == rhs.era && lhs.year == rhs.year && lhs.month == rhs.month && lhs.day == rhs.day
+            && lhs.hour == rhs.hour && lhs.minute == rhs.minute && lhs.second == rhs.second
+            && lhs.nanosecond == rhs.nanosecond && lhs.weekday == rhs.weekday
+            && lhs.weekdayOrdinal == rhs.weekdayOrdinal && lhs.quarter == rhs.quarter
+            && lhs.weekOfMonth == rhs.weekOfMonth && lhs.weekOfYear == rhs.weekOfYear
+            && lhs.yearForWeekOfYear == rhs.yearForWeekOfYear && lhs.dayOfYear == rhs.dayOfYear
+            && (lhs.isLeapMonth ?? false) == (rhs.isLeapMonth ?? false)
+            && lhs.isRepeatedDay == rhs.isRepeatedDay
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(calendar)
+        hasher.combine(timeZone)
+        hasher.combine(era)
+        hasher.combine(year)
+        hasher.combine(month)
+        hasher.combine(day)
+        hasher.combine(hour)
+        hasher.combine(minute)
+        hasher.combine(second)
+        hasher.combine(nanosecond)
+        hasher.combine(weekday)
+        hasher.combine(weekdayOrdinal)
+        hasher.combine(quarter)
+        hasher.combine(weekOfMonth)
+        hasher.combine(weekOfYear)
+        hasher.combine(yearForWeekOfYear)
+        hasher.combine(isLeapMonth ?? false)
+        hasher.combine(isRepeatedDay)
+        hasher.combine(dayOfYear)
+    }
+}

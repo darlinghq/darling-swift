@@ -65,4 +65,11 @@ check(chinese.dateComponents([.month, .isLeapMonth], from: leapDate).isLeapMonth
 check(chinese.dateComponents([.month, .isLeapMonth], from: Date(timeIntervalSince1970: 1672531200)).isLeapMonth == false, "Chinese non-leap month")
 check(utc.dateComponents([.month, .isLeapMonth], from: leapDate).isLeapMonth == false, "Gregorian is never a leap month")
 
+// DateComponents compares isLeapMonth nil and false as equal (swift-foundation's ==), and hashes them alike.
+var withLeap = DateComponents(month: 1)
+withLeap.isLeapMonth = false
+check(withLeap == DateComponents(month: 1) && withLeap.hashValue == DateComponents(month: 1).hashValue, "DateComponents isLeapMonth nil == false")
+withLeap.isLeapMonth = true
+check(withLeap != DateComponents(month: 1), "DateComponents isLeapMonth true differs")
+
 exit(failures == 0 ? 0 : 1)
