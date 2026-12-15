@@ -56,4 +56,12 @@ check(utc.component(.weekday, from: start) == 3, "start is a Tuesday")
 check(weeklyDates.count == 5 && weeklyDates[0] == utc.date(byAdding: .day, value: 1, to: start), "weekly Mon/Wed first result \(weeklyDates.first.map { "\($0)" } ?? "none")")
 check(weeklyDates.allSatisfy { [2, 4].contains(utc.component(.weekday, from: $0)) }, "weekly Mon/Wed weekdays")
 
+// Leap months come from ICU: the Chinese calendar had a leap second month from 2023-03-22 to 2023-04-19.
+var chinese = Calendar(identifier: .chinese)
+chinese.timeZone = TimeZone(identifier: "UTC")!
+let leapDate = Date(timeIntervalSince1970: 1680307200) // 2023-04-01T00:00:00Z
+check(chinese.dateComponents([.month, .isLeapMonth], from: leapDate).isLeapMonth == true, "Chinese leap month")
+check(chinese.dateComponents([.month, .isLeapMonth], from: Date(timeIntervalSince1970: 1672531200)).isLeapMonth == false, "Chinese non-leap month")
+check(utc.dateComponents([.month, .isLeapMonth], from: leapDate).isLeapMonth == false, "Gregorian is never a leap month")
+
 exit(failures == 0 ? 0 : 1)

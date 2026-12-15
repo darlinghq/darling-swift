@@ -354,3 +354,18 @@ extension ComparisonResult {
         }
     }
 }
+
+extension Calendar {
+    /// Whether `date` is in a leap month of this calendar, from ICU (NSCalendar does not report it). Always false for
+    /// calendars without leap months.
+    func _isLeapMonth(_ date: Date) -> Bool {
+        var status = U_ZERO_ERROR
+        let locale = "en_US@calendar=\(identifier.cldrIdentifier)"
+        let zone = Array(timeZone.identifier.utf16)
+        guard let ucalendar = ucal_open(zone, Int32(zone.count), locale, UCAL_TRADITIONAL, &status), status.isSuccess else { return false }
+        defer { ucal_close(ucalendar) }
+        ucal_setMillis(ucalendar, date.timeIntervalSince1970 * 1000, &status)
+        let value = ucal_get(ucalendar, UCAL_IS_LEAP_MONTH, &status)
+        return status.isSuccess && value != 0
+    }
+}
