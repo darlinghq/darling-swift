@@ -72,4 +72,13 @@ check(withLeap == DateComponents(month: 1) && withLeap.hashValue == DateComponen
 withLeap.isLeapMonth = true
 check(withLeap != DateComponents(month: 1), "DateComponents isLeapMonth true differs")
 
+if #available(macOS 26.0, *) {
+    var repeated = DateComponents(month: 1)
+    repeated.isRepeatedDay = true
+    check(repeated != DateComponents(month: 1), "DateComponents isRepeatedDay true differs from nil")
+    var notRepeated = DateComponents(month: 1)
+    notRepeated.isRepeatedDay = false
+    check(repeated != notRepeated && notRepeated != DateComponents(month: 1), "DateComponents isRepeatedDay differs when only it differs")
+}
+
 exit(failures == 0 ? 0 : 1)

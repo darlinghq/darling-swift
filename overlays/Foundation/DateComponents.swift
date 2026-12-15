@@ -489,6 +489,7 @@ extension DateComponents {
         hasher.combine(weekOfMonth)
         hasher.combine(weekOfYear)
         hasher.combine(yearForWeekOfYear)
+        // Deliberately `?? false`, not the raw optional upstream hashes, so the hash agrees with == (nil equals false).
         hasher.combine(isLeapMonth ?? false)
         hasher.combine(isRepeatedDay)
         hasher.combine(dayOfYear)
