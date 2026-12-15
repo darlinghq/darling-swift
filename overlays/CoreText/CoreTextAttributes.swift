@@ -10,8 +10,8 @@
 // INFERRED, not observed (no public source gives them): the attribute names, the run boundaries (.paragraph, the
 // paragraph-level attributes of the interface's neighbours), what each LineHeight value measures beyond its documented
 // name, and the Codable representation of both types. LineHeight stores its kind and the one CGFloat that .multiple,
-// .leading and .exact take. The scope's two properties and the dynamic member lookup are added so that the keys are
-// reachable as attributes; the interface shows none.
+// .leading and .exact take. The scope has no properties and no AttributeScope conformance, as in the interface; the keys
+// are reached by their types (SwiftUI's own scope carries the lineHeight and alignment properties).
 
 @_exported import CoreText
 @preconcurrency import Foundation
@@ -51,17 +51,12 @@ extension AttributedString {
 }
 
 extension AttributeScopes {
-	public struct CoreTextAttributes: AttributeScope {
-		public let lineHeight: LineHeightAttribute
-		public let textAlignment: TextAlignmentAttribute
+	public struct CoreTextAttributes {
 	}
 }
 
-extension AttributeDynamicLookup {
-	public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.CoreTextAttributes, T>) -> T {
-		return self[T.self]
-	}
-}
+@available(*, unavailable)
+extension AttributeScopes.CoreTextAttributes: Sendable {}
 
 extension AttributeScopes.CoreTextAttributes {
 	@frozen
@@ -78,3 +73,9 @@ extension AttributeScopes.CoreTextAttributes {
 		public static let runBoundaries: AttributedString.AttributeRunBoundaries? = .paragraph
 	}
 }
+
+@available(*, unavailable)
+extension AttributeScopes.CoreTextAttributes.LineHeightAttribute: Sendable {}
+
+@available(*, unavailable)
+extension AttributeScopes.CoreTextAttributes.TextAlignmentAttribute: Sendable {}

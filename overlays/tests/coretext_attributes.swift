@@ -48,12 +48,24 @@ do {
 	check(false, "Codable threw \(error)")
 }
 
+typealias LH = AttributeScopes.CoreTextAttributes.LineHeightAttribute
+typealias TA = AttributeScopes.CoreTextAttributes.TextAlignmentAttribute
+
 var text = AttributedString("Hello")
-check(text.lineHeight == nil && text.textAlignment == nil, "no attributes are set at first")
-text.lineHeight = .exact(points: 24)
-text.textAlignment = .center
-check(text.lineHeight == .exact(points: 24), "lineHeight attribute is stored")
-check(text.textAlignment == .center, "textAlignment attribute is stored")
-check(text.runs.first?[AttributeScopes.CoreTextAttributes.TextAlignmentAttribute.self] == .center, "attribute is read through its key")
+check(text[LH.self] == nil && text[TA.self] == nil, "no attributes are set at first")
+text[LH.self] = .exact(points: 24)
+text[TA.self] = .center
+check(text[LH.self] == .exact(points: 24), "line height attribute is stored")
+check(text[TA.self] == .center, "text alignment attribute is stored")
+
+// runBoundaries is .paragraph: a partial-range set covers the whole paragraph and stops at its end. (Inferred boundary.)
+check(LH.runBoundaries == .paragraph && TA.runBoundaries == .paragraph, "both keys have paragraph run boundaries")
+var two = AttributedString("first paragraph\nsecond paragraph")
+let mid = two.index(two.startIndex, offsetByCharacters: 5)
+two[mid..<two.index(mid, offsetByCharacters: 3)][TA.self] = .right
+let firstEnd = two.characters.firstIndex(of: "\n")!
+let secondStart = two.index(afterCharacter: firstEnd)
+check(two[two.startIndex..<secondStart].runs.allSatisfy { $0[TA.self] == .right }, "first paragraph is entirely set")
+check(two[secondStart..<two.endIndex].runs.allSatisfy { $0[TA.self] == nil }, "second paragraph is untouched")
 
 exit(failures == 0 ? 0 : 1)
