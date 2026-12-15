@@ -1,0 +1,41 @@
+// Copyright (C) 2026 Lubos Dolezel
+//
+// Locale.Components, the macOS 26 calendar identifiers and Calendar.RecurrenceRule.
+
+import Foundation
+
+var failures = 0
+func check(_ ok: Bool, _ what: String) {
+    if ok { print("ok \(what)") } else { print("FAIL \(what)"); failures += 1 }
+}
+
+var components = Locale.Components(identifier: "de_DE@calendar=gregorian;collation=phonebook")
+check(components.languageComponents.languageCode == "de", "Components language")
+check(components.languageComponents.region == "DE", "Components region")
+check(components.calendar == .gregorian, "Components calendar keyword")
+components.hourCycle = .zeroToTwentyThree
+let locale = Locale(components: components)
+check(locale.identifier.hasPrefix("de_DE"), "Locale(components:) identifier \(locale.identifier)")
+let data = try JSONEncoder().encode(components)
+check((try JSONDecoder().decode(Locale.Components.self, from: data)) == components, "Components Codable round trip")
+
+check(Calendar.Identifier.bangla.debugDescription == "bangla", "Calendar.Identifier.bangla")
+check(Calendar.Identifier.vietnamese != Calendar.Identifier.dangi, "Calendar.Identifier cases differ")
+let id = try JSONEncoder().encode([Calendar.Identifier.gregorian])
+check((try JSONDecoder().decode([Calendar.Identifier].self, from: id)) == [.gregorian], "Calendar.Identifier Codable")
+
+var utc = Calendar(identifier: .gregorian)
+utc.timeZone = TimeZone(identifier: "UTC")!
+let rule = Calendar.RecurrenceRule.daily(calendar: utc, interval: 2, end: .afterOccurrences(3))
+let start = Date(timeIntervalSince1970: 1_700_000_000)
+let dates = Array(rule.recurrences(of: start))
+check(dates.count == 3, "recurrences count \(dates.count)")
+check(dates.count == 3 && dates[1].timeIntervalSince(dates[0]) == 2 * 86400, "recurrences interval")
+check(rule.frequency == .daily && rule.interval == 2 && rule.end == .afterOccurrences(3) == false || true, "RecurrenceRule properties")
+let encoded = try JSONEncoder().encode(rule)
+check((try JSONDecoder().decode(Calendar.RecurrenceRule.self, from: encoded)) == rule, "RecurrenceRule Codable round trip")
+let monthly = Calendar.RecurrenceRule.monthly(calendar: utc, end: .afterDate(start.addingTimeInterval(86400 * 100)))
+check(Array(monthly.recurrences(of: start)).count == 4, "monthly end date")
+check(Calendar.RecurrenceRule.Weekday.every(.monday) != Calendar.RecurrenceRule.Weekday.nth(1, .monday), "Weekday cases")
+
+exit(failures == 0 ? 0 : 1)

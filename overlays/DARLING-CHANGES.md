@@ -375,3 +375,22 @@ One more edit is applied to `SortDescriptor.swift`: Darling's `NSSortDescriptor.
 Not usable this way: the `NotificationCenter` message files (`AsyncMessage.swift`, `MainActorMessage.swift`, ...) import
 Apple-internal modules (`_ForSwiftFoundation`, `Foundation_Private`), and `Predicate/Archiving` imports
 `ReflectionInternal`; those need Darling-written replacements.
+
+## Calendar.RecurrenceRule and Locale.Components
+
+`Calendar.RecurrenceRule` is swift-foundation's `RecurrenceRule.swift`, unmodified. Its evaluator
+(`Calendar_Recurrence.swift`) sits on swift-foundation's own `Calendar` enumeration, which this overlay's `Calendar`
+does not have, so `Foundation/Calendar+Recurrence.swift` defines `DatesByRecurring` over `Calendar.date(byAdding:)`:
+frequency, interval, end, and a range. A rule that restricts months, weeks, days, weekdays, hours, minutes, seconds or
+set positions stops with a precondition failure. The same file gives `Calendar.MatchingPolicy`,
+`Calendar.RepeatedTimePolicy` and `Calendar.Identifier` the `Codable` conformances (and the ICU keyword key) that
+`RecurrenceRule` and `Locale.Components` need.
+
+`Locale.Components` is no longer excluded: `Locale+Components.swift` is compiled in full, together with upstream's
+`Locale+Components_ICU.swift` and `ICU+Enumeration.swift` and the ICU `uregion` and `ucol` headers in
+`shims/FoundationICU.h`. `Locale+Darling.swift` lost the `Locale.Language` members that the upstream file defines and
+gained `legacyKey(forKey:)` and `keywordValue(identifier:key:)` (ported from `Locale_ICU.swift`), `forceHourCycle` and
+`forceMeasurementSystem` (always nil: there are no user overrides) and `Calendar.Identifier(identifierString:)`.
+The new calendar identifiers (bangla ... vietnamese) are inference: the CLDR names are taken to be the lower-case
+identifiers, and Darling's NSCalendar does not create them, so `Calendar(identifier:)` falls back as for any other
+calendar it lacks.

@@ -46,27 +46,6 @@ extension Locale {
         return currencyCode.map { Currency($0) }
     }
 }
-
-@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
-extension Locale.Language {
-    /// The language code of the language. Returns nil if it cannot be determined.
-    ///
-    /// Upstream falls back to parsing `components.identifier` with `uloc_getLanguage` when the stored code is
-    /// nil. Every initializer this overlay ships stores the code directly, so there is no identifier left to
-    /// parse and the stored value is the whole answer; nil here means the language really has no code.
-    public var languageCode: Locale.LanguageCode? {
-        return components.languageCode
-    }
-
-    /// The script of the language, inferred from its identifier if the script was omitted.
-    public var script: Locale.Script? {
-        if let script = components.script {
-            return script
-        }
-        return _icuString { uloc_getScript(maximalIdentifier, $0, $1, &$2) }.map { Locale.Script($0) }
-    }
-}
-
 // The accessors below are ported from swift-foundation's
 // FoundationInternationalization/Locale/Locale+Components_ICU.swift and Locale_ICU.swift, and call
 // Darling's ICU 66 (libicucore) through `_FoundationICU` exactly as upstream does.
@@ -145,64 +124,70 @@ extension Locale {
     }
 }
 
-@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
-extension Locale.Language.Components {
-    /// - Parameter identifier: Unicode language identifier, such as "en-US", "es-419", "zh-Hant-TW"
-    public init(identifier: String) {
-        let languageCode = _icuString { uloc_getLanguage(identifier, $0, $1, &$2) }
-        let scriptCode = _icuString { uloc_getScript(identifier, $0, $1, &$2) }
-        let countryCode = _icuString { uloc_getCountry(identifier, $0, $1, &$2) }
-        self.init(languageCode: languageCode.map { Locale.LanguageCode($0) },
-                  script: scriptCode.map { Locale.Script($0) },
-                  region: countryCode.map { Locale.Region($0) })
+
+// What swift-foundation's Locale+Components_ICU.swift reads from Locale.
+extension Locale {
+    /// The measurement system the user chose in preferences, if it differs from the locale's own. Darling has no such
+    /// preference, so it is always nil.
+    package var forceMeasurementSystem: Locale.MeasurementSystem? { nil }
+
+    package var _calendarIdentifier: Calendar.Identifier { calendar.identifier }
+
+    /// The hour cycle the user chose in preferences, if it differs from the locale's own. Darling has no such
+    /// preference, so it is always nil.
+    package var forceHourCycle: Locale.HourCycle? { nil }
+}
+
+// Ported from swift-foundation's FoundationInternationalization/Locale/Locale_ICU.swift (helpers around ICU keywords).
+extension Locale {
+    internal static func legacyKey(forKey key: String) -> ICULegacyKey? {
+        let legacyKey: String
+        switch key {
+        case "calendar", "colalternate", "colbackwards", "colcasefirst", "colcaselevel", "colhiraganaquaternary", "collation", "colnormalization", "colnumeric", "colreorder", "colstrength", "currency", "hours", "measure", "numbers", "timezone", "variabletop", "cf", "d0", "dx", "em", "fw", "h0", "i0", "k0", "kv", "lb", "lw", "m0", "rg", "s0", "sd", "ss", "t0", "va", "x0":
+            legacyKey = key
+        case "ca": legacyKey = "calendar"
+        case "ka": legacyKey = "colalternate"
+        case "kb": legacyKey = "colbackwards"
+        case "kf": legacyKey = "colcasefirst"
+        case "kc": legacyKey = "colcaselevel"
+        case "kh": legacyKey = "colhiraganaquaternary"
+        case "co": legacyKey = "collation"
+        case "kk": legacyKey = "colnormalization"
+        case "kn": legacyKey = "colnumeric"
+        case "kr": legacyKey = "colreorder"
+        case "ks": legacyKey = "colstrength"
+        case "cu": legacyKey = "currency"
+        case "hc": legacyKey = "hours"
+        case "ms": legacyKey = "measure"
+        case "nu": legacyKey = "numbers"
+        case "tz": legacyKey = "timezone"
+        case "vt": legacyKey = "variabletop"
+        default:
+            guard let ulocLegacyKey = _withStringAsCString(key, { uloc_toLegacyKey($0) }) else { return nil }
+            legacyKey = ulocLegacyKey
+        }
+        return ICULegacyKey(legacyKey)
+    }
+
+    internal static func keywordValue(identifier: String, key: String) -> String? {
+        // ULOC_KEYWORD_AND_VALUES_CAPACITY does not include null-termination.
+        return _withFixedCharBuffer(size: ULOC_KEYWORD_AND_VALUES_CAPACITY + 1) { buffer, size, status in
+            return uloc_getKeywordValue(identifier, key, buffer, size, &status)
+        }
+    }
+
+    internal static func keywordValue(identifier: String, key: ICULegacyKey) -> String? {
+        return keywordValue(identifier: identifier, key: key.key)
     }
 }
 
-@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
-extension Locale.Language {
-    /// Creates a `Language` with the language identifier
-    /// - Parameter identifier: Unicode language identifier, such as "en-US", "es-419", "zh-Hant-TW"
-    public init(identifier: String) {
-        self = .init(components: Components(identifier: identifier))
-    }
-
-    /// Ordering of characters within a line.
-    /// For example, left-to-right for English; top-to-bottom for Mongolian in the Mongolian Script
-    public var characterDirection: Locale.LanguageDirection {
-        var status = U_ZERO_ERROR
-        let orientation = uloc_getCharacterOrientation(components.identifier, &status)
-        guard status.rawValue <= U_ZERO_ERROR.rawValue else { return .unknown }
-        return _languageDirection(orientation)
-    }
-
-    /// Returns a BCP-47 identifier that always includes the script: "zh-Hant-TW", "en-Latn-US"
-    public var maximalIdentifier: String {
-        let id = components.identifier
-        guard !id.isEmpty else { return id }
-        guard let likely = _icuString({ uloc_addLikelySubtags(id, $0, $1, &$2) }) else { return id }
-        return _icuString({ uloc_toLanguageTag(likely, $0, $1, UBool(0), &$2) }) ?? id
-    }
-
-    /// Returns the BCP-47 identifier with redundant language subtags omitted.
-    public var minimalIdentifier: String {
-        let id = components.identifier
-        guard !id.isEmpty,
-              let reduced = _icuString({ uloc_minimizeSubtags(id, $0, $1, &$2) }) else {
-            return id
+extension Calendar.Identifier {
+    // Accepts the CLDR identifier (and Apple's coding string), as upstream's init(identifierString:) does.
+    package init?(identifierString id: String) {
+        for candidate in Calendar._allIdentifiers where candidate.cldrIdentifier == id || Calendar._names(candidate).apple == id {
+            self = candidate
+            return
         }
-        return _icuString({ uloc_toLanguageTag(reduced, $0, $1, UBool(0), &$2) }) ?? id
-    }
-
-    /// The next language in ICU's Apple localization fallback chain, if available.
-    public var parent: Locale.Language? {
-        let id = components.identifier
-        return _icuString { ualoc_getAppleParent(id, $0, $1, &$2) }.map {
-            Locale.Language(identifier: $0)
-        }
-    }
-
-    /// Compares the languages after expanding missing components.
-    public func isEquivalent(to language: Locale.Language) -> Bool {
-        maximalIdentifier == language.maximalIdentifier
+        return nil
     }
 }

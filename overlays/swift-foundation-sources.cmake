@@ -4,6 +4,7 @@
 # relative to the checkout's Sources directory. The files the overlay has to change are in overlays/Foundation
 # instead, and DARLING-CHANGES.md says why; every other file of the checkout is not used.
 set(SWIFT_FOUNDATION_ESSENTIALS_FILES
+	"FoundationEssentials/Calendar/RecurrenceRule.swift"
 	"FoundationEssentials/AttributedString/AttributeContainer.swift"
 	"FoundationEssentials/AttributedString/AttributedString+AttributeTransformation.swift"
 	"FoundationEssentials/AttributedString/AttributedString+CharacterView.swift"
@@ -105,8 +106,10 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/Formatting/Number/IntegerParseStrategy.swift"
 	"FoundationInternationalization/Formatting/Number/NumberAttributedFormat.swift"
 	"FoundationInternationalization/Formatting/Number/NumberFormatStyleConfiguration.swift"
+	"FoundationInternationalization/ICU/ICU+Enumeration.swift"
 	"FoundationInternationalization/ICU/ICU+FieldPositer.swift"
 	"FoundationInternationalization/ICU/ICU+Foundation.swift"
+	"FoundationInternationalization/Locale/Locale+Components_ICU.swift"
 	"FoundationInternationalization/RangeExpression.swift"
 	"FoundationInternationalization/TimeInterval+Utils.swift"
 )
