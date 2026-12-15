@@ -25,4 +25,8 @@ public struct ImageResource: Hashable, @unchecked Sendable {
         self.name = name
         self.bundle = bundle
     }
+
+    // For the AppKit overlay (NSImage(resource:)): macOS exposes neither member.
+    @_spi(Darling) public var _darlingName: String { name }
+    @_spi(Darling) public var _darlingBundle: Bundle { bundle }
 }

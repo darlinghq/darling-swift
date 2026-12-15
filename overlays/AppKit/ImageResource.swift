@@ -1,25 +1,25 @@
 // NSImage.init(resource:) (macOS 14), as the AppKit.swiftinterface of the macOS 26.2 SDK declares it:
 // `convenience public init(resource: DeveloperToolsSupport.ImageResource)`.
 //
-// Provenance. The interface gives the declaration only. ImageResource (the DeveloperToolsSupport overlay) exposes no members, so the
-// name and bundle are read by reflection. INFERRED, not observed: the image is the bundle's image resource of that name, loaded from
-// the file the bundle finds; a missing image traps (the initialiser is not failable in the interface; what macOS does is unobserved).
+// Provenance. The interface gives the declaration only. Observed on macOS 26.1 (probe X33): a missing image traps (SIGTRAP, empty
+// stderr), also for NSApplicationIcon in a bundle without an asset catalog, so only the bundle's own resources and catalog are
+// searched, with no system-image fallback. INFERRED, not observed: that loose image files are searched at all (probe X34 asks);
+// here the lookup is -[NSBundle imageForResource:], a loose file and then the asset catalog. The trap message is Darling's.
 
-import DeveloperToolsSupport
+@_spi(Darling) import DeveloperToolsSupport
 @_exported import Foundation
 
 @available(macOS 14.0, *)
 extension NSImage {
     public convenience init(resource: ImageResource) {
-        let fields = Dictionary(uniqueKeysWithValues: Mirror(reflecting: resource).children.compactMap { child in
-            child.label.map { ($0, child.value) }
-        })
-        guard let name = fields["name"] as? String, let bundle = fields["bundle"] as? Bundle else {
-            fatalError("NSImage(resource:): ImageResource has no name and bundle")
+        let bundle = resource._darlingBundle
+        guard let image = bundle.image(forResource: resource._darlingName) else {
+            fatalError("NSImage(resource:): no image resource named \(resource._darlingName) in \(bundle.bundlePath)")
         }
-        guard let path = bundle.pathForImageResource(name) else {
-            fatalError("NSImage(resource:): no image resource named \(name) in \(bundle.bundlePath)")
+        // A convenience initialiser delegates to a designated one: take over the found image's size and representations.
+        self.init(size: image.size)
+        for representation in image.representations {
+            addRepresentation(representation)
         }
-        self.init(contentsOfFile: path)!
     }
 }

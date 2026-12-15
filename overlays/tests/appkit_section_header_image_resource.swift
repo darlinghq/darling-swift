@@ -1,7 +1,8 @@
 // NSMenuItem.sectionHeader(title:), its deprecated sectionHeader(withTitle:), and NSImage(resource:), through the AppKit overlay under
 // Darling. Link-and-call: a missing overlay symbol fails to bind. Exits non-zero on failure.
 import AppKit
-import DeveloperToolsSupport
+@_spi(Darling) import DeveloperToolsSupport
+import Darwin
 
 var failures = 0
 func check(_ ok: Bool, _ what: String) {
@@ -13,12 +14,13 @@ let item = NSMenuItem.sectionHeader(title: "Recents")
 check(item.title == "Recents", "sectionHeader(title:) keeps the title")
 check(!item.isEnabled || item.action == nil, "a section header is not interactive")
 
+// The call alone would resolve to the Objective-C +sectionHeaderWithTitle:, so look the Swift symbol up by its mangled name.
+check(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$sSo10NSMenuItemC6AppKitE13sectionHeader9withTitleABSS_tFZ") != nil, "Swift sectionHeader(withTitle:) symbol exists")
+
 @available(*, deprecated)
 func oldSpelling() -> NSMenuItem { NSMenuItem.sectionHeader(withTitle: "Old") }
 check(oldSpelling().title == "Old", "sectionHeader(withTitle:) keeps the title")
 
-let direct: (ImageResource) -> NSImage = NSImage.init(resource:)
-check(type(of: direct) == ((ImageResource) -> NSImage).self, "NSImage.init(resource:) links")
 
 // A 1x1 PNG in a temporary bundle directory.
 let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")!
@@ -27,7 +29,7 @@ try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectorie
 try? png.write(to: URL(fileURLWithPath: dir + "/pix.png"))
 if let bundle = Bundle(path: dir) {
 	let image = NSImage(resource: ImageResource(name: "pix", bundle: bundle))
-	check(image.size.width == 1 && image.size.height == 1, "NSImage(resource:) loads the bundle's image")
+	check(image.size.width == 1 && image.size.height == 1, "loose-file lookup (Darling; macOS behaviour pending X34): NSImage(resource:) loads the bundle's image")
 } else {
 	check(false, "temporary bundle could not be made")
 }
