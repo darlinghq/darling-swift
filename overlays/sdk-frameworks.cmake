@@ -29,7 +29,7 @@ add_darling_swift_library(Compression
 # overlays/CoreText/shims. The conversion has package access (exported under its macOS mangled name), hence
 # -package-name.
 add_darling_swift_library(CoreText
-	SOURCES "${OVERLAYS}/CoreText/CoreText.swift"
+	SOURCES "${OVERLAYS}/CoreText/CoreText.swift" "${OVERLAYS}/CoreText/CoreTextAttributes.swift"
 	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 	WEAK_MODULES Combine
 	FLAGS ${overlay_shims} -package-name swift-coretext
