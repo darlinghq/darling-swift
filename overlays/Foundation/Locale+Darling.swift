@@ -191,3 +191,52 @@ extension Calendar.Identifier {
         return nil
     }
 }
+
+// Locale members of swift-foundation's Locale.swift that this overlay's NSLocale-backed Locale lacks. They read the
+// identifier's keywords as upstream does, or the calendar of the locale.
+extension Locale {
+    /// Creates a `Locale` with the specified locale components.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public init(components: Locale.Components) {
+        self.init(identifier: components.icuIdentifier)
+    }
+
+    /// Creates a `Locale` with the specified language components.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public init(languageComponents: Locale.Language.Components) {
+        self.init(identifier: languageComponents.identifier)
+    }
+
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public init(languageCode: LanguageCode? = nil, script: Script? = nil, languageRegion: Region? = nil) {
+        self.init(components: Components(languageCode: languageCode, script: script, languageRegion: languageRegion))
+    }
+
+    /// The first day of the week of the locale's calendar.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public var firstDayOfWeek: Weekday {
+        if let value = Locale.keywordValue(identifier: identifier, key: Locale.Weekday.legacyKeywordKey),
+           let weekday = Weekday(rawValue: value) {
+            return weekday
+        }
+        return Weekday.weekdays[(calendar.firstWeekday - 1) % 7]
+    }
+
+    /// The time zone specified in the identifier, if any.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public var timeZone: TimeZone? {
+        Locale.keywordValue(identifier: identifier, key: TimeZone.legacyKeywordKey).flatMap { TimeZone(identifier: $0) }
+    }
+
+    /// The subdivision specified in the identifier, if any.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public var subdivision: Subdivision? {
+        Locale.keywordValue(identifier: identifier, key: Locale.Subdivision.legacyKeywordKey).map { Subdivision($0) }
+    }
+
+    /// The locales for the user's preferred languages, in preference order.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public static var preferredLocales: [Locale] {
+        Locale.preferredLanguages.map { Locale(identifier: $0) }
+    }
+}
