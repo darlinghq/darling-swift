@@ -17,7 +17,7 @@ extension NSMenuItem {
     public static func sectionHeader(title: String) -> NSMenuItem {
         // Sent by selector: a direct call would resolve to this module's own withTitle declaration below.
         let result = (NSMenuItem.self as AnyObject).perform(NSSelectorFromString("sectionHeaderWithTitle:"), with: title)
-        return result!.takeUnretainedValue() as! NSMenuItem
+        return result.takeUnretainedValue() as! NSMenuItem
     }
 
     @available(*, deprecated, renamed: "sectionHeader(title:)", message: "Use sectionHeader(title:) instead.")
