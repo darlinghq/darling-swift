@@ -356,9 +356,10 @@ extension ComparisonResult {
 }
 
 extension Calendar {
-    /// Whether `date` is in a leap month of this calendar, from ICU (NSCalendar does not report it). Always false for
-    /// calendars without leap months.
+    /// Whether `date` is in a leap month of this calendar, from ICU (NSCalendar does not report it). False without asking
+    /// ICU for the calendars that do not repeat a month number for a leap month.
     func _isLeapMonth(_ date: Date) -> Bool {
+        guard hasRepeatingMonths else { return false }
         var status = U_ZERO_ERROR
         let locale = "en_US@calendar=\(identifier.cldrIdentifier)"
         let zone = Array(timeZone.identifier.utf16)

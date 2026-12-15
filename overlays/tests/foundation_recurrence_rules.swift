@@ -48,7 +48,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1287410400.0), // 2010-10-18T14:00:00-0000
         ]
         
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
     }
 
     func weeklyRecurrenceWithDaysOfWeekAndMonth() {
@@ -67,7 +67,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1285596000.0), // 2010-09-27T14:00:00-0000
         ]
         
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
     }
 
     func weeklyRecurrenceWithDaysOfWeekAndSetPositions() {
@@ -88,7 +88,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1287151200.0), // 2010-10-15T14:00:00-0000
         ]
         
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
     }
 
     func monthlyRecurrenceWithWeekdays() {
@@ -133,7 +133,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1677247200.0), // 2023-02-24T14:00:00-0000
         ]
         
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
     }
 
     func yearlyRecurrenceOnLeapDay() {
@@ -156,7 +156,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1898589600.0), // 2030-03-01T10:00:00-0000
             Date(timeIntervalSince1970: 1930125600.0), // 2031-03-01T10:00:00-0000
         ]
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
         
         rule.matchingPolicy = .nextTime
         results = Array(rule.recurrences(of: leapDay, in: start..<end))
@@ -170,7 +170,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1898553600.0), // 2030-03-01T00:00:00-0000
             Date(timeIntervalSince1970: 1930089600.0), // 2031-03-01T00:00:00-0000
         ]
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
         
         rule.matchingPolicy = .previousTimePreservingSmallerComponents
         results = Array(rule.recurrences(of: leapDay, in: start..<end))
@@ -184,7 +184,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1898503200.0), // 2030-02-28T10:00:00-0000
             Date(timeIntervalSince1970: 1930039200.0), // 2031-02-28T10:00:00-0000
         ]
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
         
         rule.matchingPolicy = .strict
         results = Array(rule.recurrences(of: leapDay, in: start..<end))
@@ -192,7 +192,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1709200800.0), // 2024-02-29T10:00:00-0000
             Date(timeIntervalSince1970: 1835431200.0), // 2028-02-29T10:00:00-0000
         ]
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
     }
 
     func yearlyRecurrenceMovingToFeb29() {
@@ -244,7 +244,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1590886800.0), // 2020-05-31T01:00:00-0000
         ]
 
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
     }
 
     func hourlyRecurrenceWithHourAndWeekdayFilter() {
@@ -262,7 +262,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1598785200.0), // 2020-08-30T11:00:00-0000
         ]
 
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
     }
 
     func dailyRecurrenceWithHourlyExpansions() {
@@ -286,7 +286,7 @@ var gregorian: Calendar = {
             Date(timeIntervalSince1970: 1590397200.0), // 2020-05-25T09:00:00-0000
             Date(timeIntervalSince1970: 1590397230.0), // 2020-05-25T09:00:30-0000
         ]
-        expect(results == expectedResults)
+        expect(results == expectedResults, "results \(results) expected \(expectedResults)")
     }
 
     func emptySequence() {

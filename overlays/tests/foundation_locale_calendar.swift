@@ -44,7 +44,8 @@ check(rule.frequency == .daily && rule.interval == 2 && rule.end.occurrences == 
 let encoded = try JSONEncoder().encode(rule)
 check((try JSONDecoder().decode(Calendar.RecurrenceRule.self, from: encoded)) == rule, "RecurrenceRule Codable round trip")
 let monthly = Calendar.RecurrenceRule.monthly(calendar: utc, end: .afterDate(start.addingTimeInterval(86400 * 100)))
-check(Array(monthly.recurrences(of: start)).count == 4, "monthly end date")
+let monthlyDates = Array(monthly.recurrences(of: start))
+check(monthlyDates.count == 4, "monthly end date \(monthlyDates)")
 check(Calendar.RecurrenceRule.Weekday.every(.monday) != Calendar.RecurrenceRule.Weekday.nth(1, .monday), "Weekday cases")
 
 // Weekly on Monday and Wednesday from a Tuesday: the start is not a match, so the first result is the Wednesday after

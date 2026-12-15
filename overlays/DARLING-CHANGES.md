@@ -386,8 +386,9 @@ NSCalendar, not swift-foundation's Calendar) lacked, and was added instead of ed
 
 - `Calendar.Component.isRepeatedDay` and `.dayOfYear` (cases in the SDK's order), `DateComponents.dayOfYear` (now public)
   and `.isRepeatedDay`, and their `setValue`/`value` handling.
-- `Calendar.dateComponents(_:from:)` computes `.dayOfYear` as the ordinality of the day in the year, `.isLeapMonth` from
-  ICU (`UCAL_IS_LEAP_MONTH` on a `UCalendar` for the calendar's identifier and time zone) and returns `false` for
+- `Calendar.dateComponents(_:from:)` computes `.dayOfYear` as the ordinality of the day in the year, `.isLeapMonth` (also whenever
+  `.month` is requested, as upstream) from ICU for the calendars that repeat a month number (`UCAL_IS_LEAP_MONTH` on a
+  `UCalendar` for the calendar's identifier and time zone) and `false` for the rest and returns `false` for
   `.isRepeatedDay`. Known gap: Darling's ICU 66 has no `UCAL_IS_REPEATED_DAY` (swift-foundation-icu issue 62: upstream
   only reads it in the Apple-framework build), so the repeated wall-clock day of a DST change is never reported;
   `range`, `dateInterval` and `ordinality` treat `.dayOfYear` as `.day`.

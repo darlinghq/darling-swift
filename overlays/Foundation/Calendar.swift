@@ -550,7 +550,8 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         // NSCalendar has no day of year, leap month or repeated day: the day of year is the ordinality of the day in the
         // year, the leap month comes from ICU and the repeated day is always false (Darling's ICU 66 cannot report it).
         let wantsDayOfYear = units.remove(.dayOfYear) != nil
-        let wantsLeapMonth = units.remove(.isLeapMonth) != nil
+        // As upstream, asking for the month also reports isLeapMonth: the recurrence code compares it with false.
+        let wantsLeapMonth = units.remove(.isLeapMonth) != nil || units.contains(.month)
         let wantsRepeatedDay = units.remove(.isRepeatedDay) != nil
         let flags = Int(bitPattern: Calendar._toCalendarUnit(units).rawValue)
         var result = DateComponents._unconditionallyBridgeFromObjectiveC(_ns.components(flags, from: date))
