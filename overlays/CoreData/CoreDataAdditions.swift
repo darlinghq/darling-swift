@@ -69,7 +69,7 @@ extension NSManagedObjectContext {
     // The raw values are the keys of the userInfo of the notifications. INFERRED for queryGeneration and the
     // refreshed/invalidated cases (the NS...Key constants' documented values); the others are the documented ones.
     public enum NotificationKey: String {
-        case queryGeneration = "NSManagedObjectContextQueryGenerationKey"
+        case queryGeneration = "NSManagedObjectContextQueryGenerationKey"  // INFERRED raw value
         case invalidatedAllObjects = "invalidatedAll"
         case insertedObjects = "inserted"
         case updatedObjects = "updated"
