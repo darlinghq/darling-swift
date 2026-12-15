@@ -61,11 +61,9 @@ set(SWIFT_FOUNDATION_ESSENTIALS_FILES
 	"FoundationEssentials/Predicate/Expressions/Inequality.swift"
 	"FoundationEssentials/Predicate/Expressions/Negation.swift"
 	"FoundationEssentials/Predicate/Expressions/Optional.swift"
-	"FoundationEssentials/Predicate/Expressions/PredicateEvaluation.swift"
 	"FoundationEssentials/Predicate/Expressions/Range.swift"
 	"FoundationEssentials/Predicate/Expressions/Regex.swift"
 	"FoundationEssentials/Predicate/Expressions/Sequence.swift"
-	"FoundationEssentials/Predicate/Expressions/StringComparison.swift"
 	"FoundationEssentials/Predicate/Expressions/Types.swift"
 	"FoundationEssentials/Predicate/Expressions/UnaryMinus.swift"
 	"FoundationEssentials/Predicate/KeyPath+Inspection.swift"
@@ -109,4 +107,16 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/ICU/ICU+Foundation.swift"
 	"FoundationInternationalization/RangeExpression.swift"
 	"FoundationInternationalization/TimeInterval+Utils.swift"
+)
+
+# Files compiled with `#if FOUNDATION_FRAMEWORK` taken as true: the variant Apple ships in Foundation.framework, which
+# defines the NSObject-based and localized API (CMakeLists.txt writes the copies to the build directory; the only
+# change is that condition).
+set(SWIFT_FOUNDATION_FRAMEWORK_FILES
+	"FoundationEssentials/Predicate/Expressions/PredicateEvaluation.swift"
+	"FoundationEssentials/Predicate/Expressions/StringComparison.swift"
+	"FoundationInternationalization/Predicate/LocalizedString.swift"
+	"FoundationInternationalization/String/KeyPathComparator.swift"
+	"FoundationInternationalization/String/SortDescriptor.swift"
+	"FoundationInternationalization/String/String+SortComparator.swift"
 )

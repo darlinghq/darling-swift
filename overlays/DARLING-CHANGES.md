@@ -336,3 +336,23 @@ the differences below are made on a copy in the build directory, so there are no
   without them. The arm64 slice therefore assumes the AES and SHA extensions at run time (SIGILL on a CPU without
   them).
 - **Not in the framework:** `SecureEnclave` and `CorecryptoCurveType`, which swift-crypto does not have.
+
+## Files compiled with FOUNDATION_FRAMEWORK
+
+`SWIFT_FOUNDATION_FRAMEWORK_FILES` in `swift-foundation-sources.cmake` lists upstream files whose Apple-framework
+variant the overlay needs: `SortDescriptor.swift`, `KeyPathComparator.swift`, `String+SortComparator.swift`,
+`Predicate/LocalizedString.swift`, and `PredicateEvaluation.swift` and `StringComparison.swift` (which used to be
+compiled as they are). At configure time `CMakeLists.txt` writes a copy of each into the build directory with
+`#if FOUNDATION_FRAMEWORK` replaced by `#if true` and `#if !FOUNDATION_FRAMEWORK` by `#if false`, and compiles that
+copy. This is the configuration Apple builds, so it defines the names that Apple's clients import: the `NSObject` key
+path initializers of `SortDescriptor`, `NSSortDescriptor(_: SortDescriptor)` and `SortDescriptor(_: NSSortDescriptor,
+comparing:)`, the `String.StandardComparator` selectors, `StringLocalizedStandardContains`, `StringLocalizedCompare`,
+`StringCaseInsensitiveCompare` and `PredicateEvaluate`.
+
+One more edit is applied to `SortDescriptor.swift`: Darling's `NSSortDescriptor.h` declares `key`, `selector` and
+`ascending` as methods where Apple's header has properties, so the copy calls `descriptor.key()`, `.selector()` and
+`.ascending()`. Declaring them as properties in the header makes that edit unnecessary.
+
+Not usable this way: the `NotificationCenter` message files (`AsyncMessage.swift`, `MainActorMessage.swift`, ...) import
+Apple-internal modules (`_ForSwiftFoundation`, `Foundation_Private`), and `Predicate/Archiving` imports
+`ReflectionInternal`; those need Darling-written replacements.
