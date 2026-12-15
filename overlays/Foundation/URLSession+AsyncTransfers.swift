@@ -25,9 +25,7 @@ extension URLSession {
 
     public func download(for request: URLRequest, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {
         try await _transfer(delegate: delegate) { completion in
-            self.downloadTask(with: request) { url, response, error in
-                if let url { completion((url, response), error) } else { completion((URL(fileURLWithPath: "/"), response), error ?? URLError(.unknown)) }
-            }
+            self.downloadTask(with: request) { url, response, error in _keepDownload(url, response, error, completion) }
         }
     }
 
@@ -37,9 +35,7 @@ extension URLSession {
 
     public func download(resumeFrom resumeData: Data, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {
         try await _transfer(delegate: delegate) { completion in
-            self.downloadTask(withResumeData: resumeData) { url, response, error in
-                if let url { completion((url, response), error) } else { completion((URL(fileURLWithPath: "/"), response), error ?? URLError(.unknown)) }
-            }
+            self.downloadTask(withResumeData: resumeData) { url, response, error in _keepDownload(url, response, error, completion) }
         }
     }
 
@@ -84,5 +80,18 @@ private final class _TaskBox: @unchecked Sendable {
         let task = self.task
         lock.unlock()
         task?.cancel()
+    }
+}
+
+/// The session deletes its temporary file when the completion handler returns, so move it where the caller can use it.
+private func _keepDownload(_ url: URL?, _ response: URLResponse?, _ error: Error?,
+                           _ completion: ((URL, URLResponse?), Error?) -> Void) {
+    guard let url else { completion((URL(fileURLWithPath: "/"), response), error ?? URLError(.unknown)); return }
+    let kept = URL.temporaryDirectory.appendingPathComponent("CFNetworkDownload_\(UUID().uuidString).tmp")
+    do {
+        try FileManager.default.moveItem(at: url, to: kept)
+        completion((kept, response), error)
+    } catch {
+        completion((url, response), error)
     }
 }

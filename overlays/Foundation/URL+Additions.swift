@@ -52,8 +52,8 @@ extension URL {
 
     /// Resolves a Finder alias file to the item it points at.
     public init(resolvingAliasFileAt url: __shared URL, options: URL.BookmarkResolutionOptions = []) throws {
-        // Darling's NSURL has no alias file support, so a path that is not an alias cannot be resolved.
-        throw CocoaError(.fileReadUnsupportedScheme, userInfo: [NSURLErrorKey: url])
+        // Darling has no alias files, so every URL is a non-alias and is returned unchanged (as Apple does for one).
+        self = url
     }
 }
 
@@ -126,7 +126,11 @@ extension URLComponents {
     /// The host in its encoded form. Darling has no IDNA encoder, so non-ASCII hosts are percent-encoded, not
     /// punycode-encoded (inference: macOS returns punycode).
     @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
-    public var encodedHost: String? { percentEncodedHost }
+    public var encodedHost: String? {
+        get { percentEncodedHost }
+        // Inference: without an IDNA encoder the value is stored as given, as percentEncodedHost.
+        set { percentEncodedHost = newValue }
+    }
 }
 
 extension URLComponents: _ObjectiveCBridgeable {
@@ -135,13 +139,13 @@ extension URLComponents: _ObjectiveCBridgeable {
     public func _bridgeToObjectiveC() -> NSURLComponents {
         let components = NSURLComponents()!
         components.scheme = scheme
-        components.user = user
-        components.password = password
-        components.host = host
+        components.percentEncodedUser = percentEncodedUser
+        components.percentEncodedPassword = percentEncodedPassword
+        components.percentEncodedHost = percentEncodedHost
         components.port = port.map { NSNumber(value: $0) }
-        components.path = path
-        components.query = query
-        components.fragment = fragment
+        components.percentEncodedPath = percentEncodedPath
+        components.percentEncodedQuery = percentEncodedQuery
+        components.percentEncodedFragment = percentEncodedFragment
         return components
     }
 
@@ -158,13 +162,13 @@ extension URLComponents: _ObjectiveCBridgeable {
         var components = URLComponents()
         guard let source else { return components }
         components.scheme = source.scheme
-        components.user = source.user
-        components.password = source.password
-        components.host = source.host
+        components.percentEncodedUser = source.percentEncodedUser
+        components.percentEncodedPassword = source.percentEncodedPassword
+        components.percentEncodedHost = source.percentEncodedHost
         components.port = source.port?.integerValue
-        components.path = source.path ?? ""
-        components.query = source.query
-        components.fragment = source.fragment
+        components.percentEncodedPath = source.percentEncodedPath ?? ""
+        components.percentEncodedQuery = source.percentEncodedQuery
+        components.percentEncodedFragment = source.percentEncodedFragment
         return components
     }
 }
@@ -176,17 +180,21 @@ extension URLRequest {
     /// stack has no HTTP/3, so the value is kept and has no effect.
     @available(macOS 11.3, iOS 14.5, tvOS 14.5, watchOS 7.4, *)
     public var assumesHTTP3Capable: Bool {
-        get { _handle.map { _assumesHTTP3($0) } }
+        get { _assumesHTTP3(_handle._uncopiedReference()) }
         set { _applyMutation { _setAssumesHTTP3($0, newValue) } }
     }
 }
 
 private nonisolated(unsafe) var _assumesHTTP3Key: UInt8 = 0
-private func _assumesHTTP3(_ request: NSMutableURLRequest) -> Bool {
+private func _assumesHTTP3(_ request: NSURLRequest) -> Bool {
     (objc_getAssociatedObject(request, &_assumesHTTP3Key) as? NSNumber)?.boolValue ?? false
 }
-private func _setAssumesHTTP3(_ request: NSMutableURLRequest, _ value: Bool) {
+private func _setAssumesHTTP3(_ request: NSURLRequest, _ value: Bool) {
     objc_setAssociatedObject(request, &_assumesHTTP3Key, NSNumber(value: value), .OBJC_ASSOCIATION_RETAIN)
+}
+/// Associated objects are not copied by `copy`/`mutableCopy`, so URLRequest's own copies carry the value across.
+internal func _carryAssumesHTTP3(from source: NSURLRequest, to destination: NSURLRequest) {
+    if _assumesHTTP3(source) { _setAssumesHTTP3(destination, true) }
 }
 
 extension URLError {
