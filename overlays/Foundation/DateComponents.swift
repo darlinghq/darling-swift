@@ -134,9 +134,13 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable {
     /// Set to true if these components represent a leap month.
     public var isLeapMonth: Bool?
 
-    // Internal until Calendar.Component has a dayOfYear case; the ISO 8601 styles read and write it,
-    // and Calendar.date(from:) honours it.
-    internal var dayOfYear: Int?
+    /// A day of the year (1-based). Calendar.date(from:) honours it when no day is set.
+    @available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
+    public var dayOfYear: Int?
+
+    /// Set to true if these components represent a repeated day.
+    @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+    public var isRepeatedDay: Bool?
 
     /// Returns a `Date` calculated from the current components using the `calendar` property.
     public var date: Date? {
@@ -169,7 +173,8 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable {
         case .weekOfYear: weekOfYear = value
         case .yearForWeekOfYear: yearForWeekOfYear = value
         case .nanosecond: nanosecond = value
-        case .calendar, .timeZone, .isLeapMonth: break
+        case .dayOfYear: dayOfYear = value
+        case .calendar, .timeZone, .isLeapMonth, .isRepeatedDay: break
         }
     }
 
@@ -193,7 +198,8 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable {
         case .weekOfYear: return weekOfYear
         case .yearForWeekOfYear: return yearForWeekOfYear
         case .nanosecond: return nanosecond
-        case .calendar, .timeZone, .isLeapMonth: return nil
+        case .dayOfYear: return dayOfYear
+        case .calendar, .timeZone, .isLeapMonth, .isRepeatedDay: return nil
         }
     }
 
@@ -270,6 +276,7 @@ extension DateComponents : CustomStringConvertible, CustomDebugStringConvertible
         if let r = weekOfYear { c.append((label: "weekOfYear", value: r)) }
         if let r = yearForWeekOfYear { c.append((label: "yearForWeekOfYear", value: r)) }
         if let r = isLeapMonth { c.append((label: "isLeapMonth", value: r)) }
+        if let r = isRepeatedDay { c.append((label: "isRepeatedDay", value: r)) }
         return Mirror(self, children: c, displayStyle: Mirror.DisplayStyle.struct)
     }
 }
@@ -425,5 +432,26 @@ extension DateComponents : Codable {
         try container.encodeIfPresent(self.weekOfMonth, forKey: .weekOfMonth)
         try container.encodeIfPresent(self.weekOfYear, forKey: .weekOfYear)
         try container.encodeIfPresent(self.yearForWeekOfYear, forKey: .yearForWeekOfYear)
+    }
+}
+
+extension DateComponents {
+    // From FoundationEssentials/Calendar/DateComponents.swift.
+    /// A copy with the fields that can be scaled multiplied by `value`.
+    internal func scaled(by value: Int) -> DateComponents {
+        var dc = self
+        if let era = era { dc.era = era * value }
+        if let year = year { dc.year = year * value }
+        if let month = month { dc.month = month * value }
+        if let day = day { dc.day = day * value }
+        if let hour = hour { dc.hour = hour * value }
+        if let minute = minute { dc.minute = minute * value }
+        if let second = second { dc.second = second * value }
+        if let nanosecond = nanosecond { dc.nanosecond = nanosecond * value }
+        if let quarter = quarter { dc.quarter = quarter * value }
+        if let weekOfMonth = weekOfMonth { dc.weekOfMonth = weekOfMonth * value }
+        if let weekOfYear = weekOfYear { dc.weekOfYear = weekOfYear * value }
+        if let yearForWeekOfYear = yearForWeekOfYear { dc.yearForWeekOfYear = yearForWeekOfYear * value }
+        return dc
     }
 }

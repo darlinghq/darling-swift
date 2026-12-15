@@ -84,11 +84,22 @@ extension Calendar.Identifier {
 }
 
 extension Calendar {
-    // From FoundationEssentials/Calendar/Calendar.swift, less isLeapMonth and isRepeatedDay, which
-    // nothing here uses. Darling's Component has no dayOfYear, so `set` drops it, as upstream's reduce does.
+    // From FoundationEssentials/Calendar/Calendar.swift.
     struct ComponentSet: OptionSet {
         let rawValue: UInt
         init(rawValue: UInt) { self.rawValue = rawValue }
+
+        init(_ components: Set<Component>) {
+            self.rawValue = components.reduce(ComponentSet.RawValue(), { partialResult, c in
+                return partialResult | c.componentSetValue
+            })
+        }
+
+        init(_ components: Component...) {
+            self.rawValue = components.reduce(ComponentSet.RawValue(), { partialResult, c in
+                return partialResult | c.componentSetValue
+            })
+        }
 
         init(single component: Component) {
             self.rawValue = component.componentSetValue
@@ -110,7 +121,11 @@ extension Calendar {
         static let nanosecond = ComponentSet(rawValue: 1 << 13)
         static let calendar = ComponentSet(rawValue: 1 << 14)
         static let timeZone = ComponentSet(rawValue: 1 << 15)
+        static let isLeapMonth = ComponentSet(rawValue: 1 << 16)
         static let dayOfYear = ComponentSet(rawValue: 1 << 18)
+        static let isRepeatedDay = ComponentSet(rawValue: 1 << 19)
+
+        var count: Int { rawValue.nonzeroBitCount }
 
         var set: Set<Component> {
             var result: Set<Component> = Set()
@@ -130,7 +145,31 @@ extension Calendar {
             if contains(.nanosecond) { result.insert(.nanosecond) }
             if contains(.calendar) { result.insert(.calendar) }
             if contains(.timeZone) { result.insert(.timeZone) }
+            if contains(.isLeapMonth) { result.insert(.isLeapMonth) }
+            if contains(.isRepeatedDay) { result.insert(.isRepeatedDay) }
+            if contains(.dayOfYear) { result.insert(.dayOfYear) }
             return result
+        }
+
+        var highestSetUnit: Calendar.Component? {
+            if self.contains(.era) { return .era }
+            if self.contains(.year) { return .year }
+            if self.contains(.dayOfYear) { return .dayOfYear }
+            if self.contains(.quarter) { return .quarter }
+            if self.contains(.month) { return .month }
+            if self.contains(.day) { return .day }
+            if self.contains(.hour) { return .hour }
+            if self.contains(.minute) { return .minute }
+            if self.contains(.second) { return .second }
+            if self.contains(.weekday) { return .weekday }
+            if self.contains(.weekdayOrdinal) { return .weekdayOrdinal }
+            if self.contains(.weekOfMonth) { return .weekOfMonth }
+            if self.contains(.weekOfYear) { return .weekOfYear }
+            if self.contains(.yearForWeekOfYear) { return .yearForWeekOfYear }
+            if self.contains(.nanosecond) { return .nanosecond }
+            if self.contains(.isLeapMonth) { return .isLeapMonth }
+            if self.contains(.isRepeatedDay) { return .isRepeatedDay }
+            return nil
         }
     }
 }
@@ -138,11 +177,21 @@ extension Calendar {
 extension Calendar {
     // Calendar.dateComponents(_:from:) with a ComponentSet, which is how swift-foundation carries dayOfYear.
     func _dateComponents(_ components: ComponentSet, from date: Date) -> DateComponents {
-        var result = dateComponents(components.set, from: date)
-        if components.contains(.dayOfYear) {
-            result.dayOfYear = ordinality(of: .day, in: .year, for: date)
-        }
-        return result
+        dateComponents(components.set, from: date)
+    }
+
+    /// True if this is a lunisolar calendar that repeats the month number for a leap month, false otherwise.
+    var hasRepeatingMonths: Bool {
+        return identifier == .chinese || identifier == .dangi || identifier == .gujarati || identifier == .kannada || identifier == .marathi || identifier == .telugu || identifier == .vietnamese || identifier == .vikram
+    }
+}
+
+extension Date {
+    // From FoundationEssentials/Date.swift.
+    package static let validCalendarRange = Date(timeIntervalSinceReferenceDate: TimeInterval(-211845067200.0))...Date(timeIntervalSinceReferenceDate: TimeInterval(15927175497600.0))
+
+    package var isValidForEnumeration: Bool {
+        Date.validCalendarRange.contains(self)
     }
 }
 
@@ -182,14 +231,16 @@ extension Calendar.Component {
         case .nanosecond: return Calendar.ComponentSet.nanosecond.rawValue
         case .calendar: return Calendar.ComponentSet.calendar.rawValue
         case .timeZone: return Calendar.ComponentSet.timeZone.rawValue
-        case .isLeapMonth: return 0
+        case .isLeapMonth: return Calendar.ComponentSet.isLeapMonth.rawValue
+        case .isRepeatedDay: return Calendar.ComponentSet.isRepeatedDay.rawValue
+        case .dayOfYear: return Calendar.ComponentSet.dayOfYear.rawValue
         }
     }
 
     // From FoundationEssentials/Calendar/Calendar_Enumerate.swift.
     var nextHigherUnit: Self? {
         switch self {
-        case .timeZone, .calendar, .isLeapMonth:
+        case .timeZone, .calendar, .isLeapMonth, .isRepeatedDay:
             return nil
         case .era:
             return nil
@@ -197,7 +248,7 @@ extension Calendar.Component {
             return .era
         case .weekOfYear:
             return .yearForWeekOfYear
-        case .quarter, .month:
+        case .quarter, .month, .dayOfYear:
             return .year
         case .day, .weekOfMonth, .weekdayOrdinal:
             return .month
@@ -214,37 +265,25 @@ extension Calendar.Component {
         }
     }
 
-    // From Calendar_ICU.swift, less the cases Darling's Component lacks.
+    // From Calendar_ICU.swift, less UCAL_IS_REPEATED_DAY (which upstream also excludes outside the Apple framework).
     init?(_ icuFieldCode: UCalendarDateFields) {
         switch icuFieldCode {
-        case UCAL_ERA:
-            self = .era
-        case UCAL_YEAR, UCAL_EXTENDED_YEAR:
-            self = .year
-        case UCAL_MONTH:
-            self = .month
-        case UCAL_WEEK_OF_YEAR:
-            self = .weekOfYear
-        case UCAL_WEEK_OF_MONTH:
-            self = .weekOfMonth
-        case UCAL_DATE, UCAL_DAY_OF_MONTH:
-            self = .day
-        case UCAL_DAY_OF_WEEK:
-            self = .weekday
-        case UCAL_DAY_OF_WEEK_IN_MONTH:
-            self = .weekdayOrdinal
-        case UCAL_HOUR, UCAL_HOUR_OF_DAY:
-            self = .hour
-        case UCAL_MINUTE:
-            self = .minute
-        case UCAL_SECOND:
-            self = .second
-        case UCAL_ZONE_OFFSET:
-            self = .timeZone
-        case UCAL_YEAR_WOY:
-            self = .yearForWeekOfYear
-        default:
-            return nil
+        case UCAL_ERA: self = .era
+        case UCAL_YEAR, UCAL_EXTENDED_YEAR: self = .year
+        case UCAL_MONTH: self = .month
+        case UCAL_WEEK_OF_YEAR: self = .weekOfYear
+        case UCAL_WEEK_OF_MONTH: self = .weekOfMonth
+        case UCAL_DATE, UCAL_DAY_OF_MONTH: self = .day
+        case UCAL_DAY_OF_YEAR: self = .dayOfYear
+        case UCAL_DAY_OF_WEEK: self = .weekday
+        case UCAL_DAY_OF_WEEK_IN_MONTH: self = .weekdayOrdinal
+        case UCAL_HOUR, UCAL_HOUR_OF_DAY: self = .hour
+        case UCAL_MINUTE: self = .minute
+        case UCAL_SECOND: self = .second
+        case UCAL_ZONE_OFFSET: self = .timeZone
+        case UCAL_YEAR_WOY: self = .yearForWeekOfYear
+        case UCAL_IS_LEAP_MONTH: self = .isLeapMonth
+        default: return nil
         }
     }
 }
@@ -328,5 +367,18 @@ extension Date {
     @_disfavoredOverload
     public init<T: Foundation.ParseStrategy, Value: StringProtocol>(_ value: Value, strategy: T) throws where T.ParseOutput == Self, T.ParseInput == String {
         self = try strategy.parse(String(value))
+    }
+}
+
+extension ComparisonResult {
+    // From FoundationEssentials/String/String+Comparison.swift, which this overlay does not compile.
+    init<T: Comparable>(_ t1: T, _ t2: T) {
+        if t1 < t2 {
+            self = .orderedAscending
+        } else if t1 > t2 {
+            self = .orderedDescending
+        } else {
+            self = .orderedSame
+        }
     }
 }

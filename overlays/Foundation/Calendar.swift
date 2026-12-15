@@ -123,6 +123,10 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         case timeZone
         @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
         case isLeapMonth
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case isRepeatedDay
+        @available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
+        case dayOfYear
     }
 
     /// Returns the user's current calendar.
@@ -367,6 +371,8 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     /// - parameter date: The absolute time for which the calculation is performed.
     /// - returns: The range of absolute time values smaller can take on in larger at the time specified by date. Returns `nil` if larger is not logically bigger than smaller in the calendar, or the given combination of components does not make sense (or is a computation which is undefined).
     public func range(of smaller: Component, in larger: Component, for date: Date) -> Range<Int>? {
+        let smaller = smaller == .dayOfYear ? Component.day : smaller
+        let larger = larger == .dayOfYear ? Component.day : larger
         // Darling's CoreFoundation has no ICU field for these units and crashes on them.
         if Calendar._unitsWithoutICUField.contains(smaller) || Calendar._unitsWithoutICUField.contains(larger) {
             switch (smaller, larger) {
@@ -407,6 +413,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     /// - parameter date: The specified date.
     /// - returns: `true` if the starting time and duration of a component could be calculated, otherwise `false`.
     public func dateInterval(of component: Component, start: inout Date, interval: inout TimeInterval, for date: Date) -> Bool {
+        let component = component == .dayOfYear ? Component.day : component
         if component == .nanosecond || component == .calendar || component == .timeZone {
             // Darling's CoreFoundation has no ICU field for these units and crashes on them.
             return false
@@ -455,6 +462,8 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     /// - parameter date: The absolute time for which the calculation is performed.
     /// - returns: The ordinal number of smaller within larger at the time specified by date. Returns `nil` if larger is not logically bigger than smaller in the calendar, or the given combination of components does not make sense (or is a computation which is undefined).
     public func ordinality(of smaller: Component, in larger: Component, for date: Date) -> Int? {
+        let smaller = smaller == .dayOfYear ? Component.day : smaller
+        let larger = larger == .dayOfYear ? Component.day : larger
         if Calendar._unitsWithoutICUField.contains(smaller) || Calendar._unitsWithoutICUField.contains(larger) {
             // Darling's CoreFoundation has no ICU field for these units and crashes on them.
             guard let month = dateComponents([.month], from: date).month else { return nil }
@@ -538,8 +547,16 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
             units.remove(.quarter)
             units.insert(.month)
         }
+        // NSCalendar has no day of year, leap month or repeated day: the day of year is the ordinality of the day in the
+        // year, and the two flags are false (Darling's NSCalendar cannot report a leap month; inference).
+        let wantsDayOfYear = units.remove(.dayOfYear) != nil
+        let wantsLeapMonth = units.remove(.isLeapMonth) != nil
+        let wantsRepeatedDay = units.remove(.isRepeatedDay) != nil
         let flags = Int(bitPattern: Calendar._toCalendarUnit(units).rawValue)
         var result = DateComponents._unconditionallyBridgeFromObjectiveC(_ns.components(flags, from: date))
+        if wantsDayOfYear { result.dayOfYear = ordinality(of: .day, in: .year, for: date) }
+        if wantsLeapMonth { result.isLeapMonth = false }
+        if wantsRepeatedDay { result.isRepeatedDay = false }
         if components.contains(.quarter) {
             result.quarter = result.month.map { ($0 - 1) / 3 + 1 }
             if !components.contains(.month) {
@@ -1008,7 +1025,8 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
             case .nanosecond: result |= NSCalendar.Unit.nanosecond.rawValue
             case .calendar: result |= NSCalendar.Unit.calendar.rawValue
             case .timeZone: result |= NSCalendar.Unit.timeZone.rawValue
-            case .isLeapMonth: break // no NSCalendar unit
+            case .isLeapMonth, .isRepeatedDay: break // no NSCalendar unit
+            case .dayOfYear: result |= NSCalendar.Unit.day.rawValue // the day unit, in the year
             }
         }
         return NSCalendar.Unit(rawValue: result)
