@@ -24,13 +24,22 @@ add_darling_swift_library(Compression
 	FLAGS ${overlay_shims}
 	LIBRARIES compression)
 
+# UniformTypeIdentifiers: UTType and UTTagClass over the framework's Objective-C UTType
+# (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
+add_darling_swift_library(UniformTypeIdentifiers
+	SOURCES "${OVERLAYS}/UniformTypeIdentifiers/UniformTypeIdentifiers.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	WEAK_MODULES Combine
+	FLAGS ${overlay_shims}
+	LIBRARIES UniformTypeIdentifiers Foundation)
+
 # CoreText: AttributedString.AdaptiveImageGlyph and the CTAdaptiveImageGlyph conversions, written for Darling from the
 # documented API. The CoreText Clang module comes from the SDK; the private CTAdaptiveImageGlyph class is declared by
 # overlays/CoreText/shims. The conversion has package access (exported under its macOS mangled name), hence
-# -package-name.
+# -package-name. AdaptiveImageGlyph.contentType is a UTType, so it imports the UniformTypeIdentifiers overlay (defined above it).
 add_darling_swift_library(CoreText
 	SOURCES "${OVERLAYS}/CoreText/CoreText.swift" "${OVERLAYS}/CoreText/CoreTextAttributes.swift"
-	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES Foundation CoreGraphics UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
 	WEAK_MODULES Combine
 	FLAGS ${overlay_shims} -package-name swift-coretext
 		-Xcc -fmodule-map-file=${OVERLAYS}/CoreText/shims/module.modulemap
@@ -47,15 +56,6 @@ add_darling_swift_library(AppKit
 	MODULES Foundation CoreGraphics CoreText Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES AppKit Foundation)
-
-# UniformTypeIdentifiers: UTType and UTTagClass over the framework's Objective-C UTType
-# (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
-add_darling_swift_library(UniformTypeIdentifiers
-	SOURCES "${OVERLAYS}/UniformTypeIdentifiers/UniformTypeIdentifiers.swift"
-	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
-	WEAK_MODULES Combine
-	FLAGS ${overlay_shims}
-	LIBRARIES UniformTypeIdentifiers Foundation)
 
 # Network: NWConnection, NWListener, NWPath and the other Swift types over the nw_* C API of libnetwork. It imports the
 # shim module _SwiftNetworkOverlayShims (overlays/shims/NetworkOverlayShims.h, part of ${overlay_shims}) and needs the
