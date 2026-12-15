@@ -28,6 +28,12 @@ plain[objectChar..<afterObject][Key.self] = glyph
 let carriers = plain.characters.indices.filter { plain[$0..<plain.index(afterCharacter: $0)][Key.self] != nil }
 check(carriers == [objectChar], "only the U+FFFC carries the attribute")
 
+check(Key.inheritedByAddedText == false, "added text does not inherit the attribute")
+var grown = AttributedString("a\u{FFFC}")
+grown[grown.index(afterCharacter: grown.startIndex)..<grown.endIndex][Key.self] = glyph
+grown.characters.append(contentsOf: "bc")
+check(grown.runs.filter { $0[Key.self] != nil }.count == 1 && grown.characters.count == 4, "characters appended after the glyph do not carry it")
+
 let ns = NSAdaptiveImageGlyph(glyph)
 check(ns.imageContent == glyph.imageContent, "conversion to NSAdaptiveImageGlyph keeps the content")
 check(Glyph(ns) == glyph, "conversion back keeps the content")

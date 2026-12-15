@@ -3,10 +3,10 @@
 // CodableAttributedStringKey and ObjectiveCConvertibleAttributedStringKey whose Value is AttributedString.AdaptiveImageGlyph and
 // whose ObjectiveCValue is NSAdaptiveImageGlyph, plus `name`, `inheritedByAddedText` and `runBoundaries`.
 //
-// Observed on macOS 26.1 (probe X28): name is "CTAdaptiveImageProvider" and runBoundaries is .character("\u{FFFC}") (an attribute
-// set on any other character is dropped). INFERRED, not observed: inheritedByAddedText is false (the interface declares it
-// explicitly, which the default, true, would not need; probe X29), and the conversions carry only the image content, because
-// Darling's glyph has no identifier or description to carry.
+// Observed on macOS 26.1: name is "CTAdaptiveImageProvider" and runBoundaries is .character("\u{FFFC}") (an attribute set on any
+// other character is dropped) (probe X28); inheritedByAddedText is false: text appended through the character view after a
+// U+FFFC that carries the attribute does not get it (probe X29). INFERRED, not observed: the conversions carry only the image
+// content, because Darling's glyph has no identifier or description to carry.
 //
 // Needs from darling-cocotron's AppKit headers: the class NSAdaptiveImageGlyph (NSObject, NSCopying, NSSecureCoding,
 // CTAdaptiveImageProviding) with -initWithImageContent: and the readonly property imageContent, as in the macOS SDK's
