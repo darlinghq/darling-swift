@@ -1,6 +1,6 @@
 // NSMenuItem.sectionHeader(title:), its deprecated sectionHeader(withTitle:), and NSImage(resource:), through the AppKit overlay under
 // Darling. Link-and-call: a missing overlay symbol fails to bind. Exits non-zero on failure.
-import AppKit
+@_spi(Darling) import AppKit
 @_spi(Darling) import DeveloperToolsSupport
 import Darwin
 
@@ -21,6 +21,19 @@ check(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$sSo10NSMenuItemC6AppKitE1
 func oldSpelling() -> NSMenuItem { NSMenuItem.sectionHeader(withTitle: "Old") }
 check(oldSpelling().title == "Old", "sectionHeader(withTitle:) keeps the title")
 
+// What a catalog lookup sets must survive NSImage(resource:): a template image drawn in source colours is a visible bug.
+let source = NSImage(size: NSSize(width: 4, height: 4))
+source.isTemplate = true
+source.alignmentRect = NSRect(x: 1, y: 1, width: 2, height: 2)
+source.capInsets = NSEdgeInsets(top: 1, left: 1, bottom: 1, right: 1)
+source.resizingMode = .tile
+source.accessibilityDescription = "icon"
+let adopted = NSImage(size: source.size)
+adopted._darlingAdopt(source)
+check(adopted.isTemplate, "adopt keeps isTemplate")
+check(adopted.alignmentRect == source.alignmentRect, "adopt keeps alignmentRect")
+check(adopted.capInsets.top == 1 && adopted.resizingMode == .tile, "adopt keeps capInsets and resizingMode")
+check(adopted.accessibilityDescription == "icon", "adopt keeps accessibilityDescription")
 
 // A 1x1 PNG in a temporary bundle directory.
 let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")!
