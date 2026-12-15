@@ -56,6 +56,8 @@ extension AttributeScopes {
         public let strokeColor: StrokeColorAttribute
         public let underlineColor: UnderlineColorAttribute
         public let paragraphStyle: ParagraphStyleAttribute
+        @available(macOS 15, *)
+        public let adaptiveImageGlyph: AdaptiveImageGlyphAttribute
         public let foundation: AttributeScopes.FoundationAttributes
     }
 }
