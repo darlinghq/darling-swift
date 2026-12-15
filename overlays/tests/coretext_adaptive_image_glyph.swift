@@ -20,6 +20,11 @@ extension CTAdaptiveImageGlyph {
 @_silgen_name("$s10Foundation16AttributedStringV8CoreTextE18AdaptiveImageGlyphV15_convertingFromAFSo010CTAdaptivegH0C_tcfC")
 func adaptiveImageGlyph(convertingFrom glyph: CTAdaptiveImageGlyph) -> AttributedString.AdaptiveImageGlyph
 
+// The metadata accessor of the struct, called by SwiftUI-era clients through CoreText by its mangled name.
+@_silgen_name("$s10Foundation16AttributedStringV8CoreTextE18AdaptiveImageGlyphVMa")
+func adaptiveImageGlyphMetadata(_ request: Int) -> (UnsafeRawPointer?, Int)
+check(adaptiveImageGlyphMetadata(0).0 == unsafeBitCast(AttributedString.AdaptiveImageGlyph.self as Any.Type, to: UnsafeRawPointer.self), "AdaptiveImageGlyph metadata accessor is exported")
+
 let content = Data([0, 0, 0, 0x18] + Array("ftypheic".utf8))
 let glyph = AttributedString.AdaptiveImageGlyph(imageContent: content)
 check(glyph.imageContent == content, "image content round trip")

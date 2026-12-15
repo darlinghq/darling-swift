@@ -22,7 +22,7 @@
 
 extension AttributedString {
 	public struct LineHeight: Codable, Hashable, Sendable {
-		private enum BaselineInterval: Codable, Hashable, Sendable {
+		private enum BaselineIntervalStorage: Codable, Hashable, Sendable {
 			case variable
 			case normal
 			case loose
@@ -31,9 +31,9 @@ extension AttributedString {
 			case exact(points: CGFloat)
 		}
 
-		private let baselineInterval: BaselineInterval
+		private let baselineInterval: BaselineIntervalStorage
 
-		private init(_ baselineInterval: BaselineInterval) {
+		private init(_ baselineInterval: BaselineIntervalStorage) {
 			self.baselineInterval = baselineInterval
 		}
 
