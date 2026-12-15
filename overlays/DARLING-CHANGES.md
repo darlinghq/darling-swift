@@ -372,17 +372,21 @@ One more edit is applied to `SortDescriptor.swift`: Darling's `NSSortDescriptor.
 `ascending` as methods where Apple's header has properties, so the copy calls `descriptor.key()`, `.selector()` and
 `.ascending()`. Declaring them as properties in the header makes that edit unnecessary.
 
-Not usable this way: the `NotificationCenter` message files (`AsyncMessage.swift`, `MainActorMessage.swift`, ...) import
-Apple-internal modules (`_ForSwiftFoundation`, `Foundation_Private`), and `Predicate/Archiving` imports
-`ReflectionInternal`; those need Darling-written replacements.
+Still not usable this way: `Predicate/Archiving` imports `ReflectionInternal` and `AsyncMessage+AsyncSequence.swift` needs
+`Deque`; those need Darling-written replacements. The `NotificationCenter` message files compile this way with their
+Apple-internal imports stripped (see "NotificationCenter messages").
 
 ## Calendar.RecurrenceRule and Locale.Components
 
 `Calendar.RecurrenceRule` is swift-foundation's `RecurrenceRule.swift`, unmodified. Its evaluator
 (`Calendar_Recurrence.swift`) sits on swift-foundation's own `Calendar` enumeration, which this overlay's `Calendar`
 does not have, so `Foundation/Calendar+Recurrence.swift` defines `DatesByRecurring` over `Calendar.date(byAdding:)`:
-frequency, interval, end, and a range. A rule that restricts months, weeks, days, weekdays, hours, minutes, seconds or
-set positions stops with a precondition failure. The same file gives `Calendar.MatchingPolicy`,
+frequency, interval, end, and a range, and `Calendar+RecurrenceEnumeration.swift` evaluates the rule over this overlay's
+`Calendar` (per period of the frequency: expand months, days of the month and year, weeks, weekdays (every and nth),
+hours, minutes and seconds, resolve each date with `nextDate(after:matching:)` under the rule's matching and repeated
+time policies, then apply set positions; the start date is always the first result). It is not upstream's evaluator:
+a day of the month that a month lacks is resolved by the matching policy only when the rule has no weekday, day-of-year
+or week restriction, and a rule that matches nothing ends after 1000 empty periods. The same file gives `Calendar.MatchingPolicy`,
 `Calendar.RepeatedTimePolicy` and `Calendar.Identifier` the `Codable` conformances (and the ICU keyword key) that
 `RecurrenceRule` and `Locale.Components` need.
 
@@ -391,9 +395,9 @@ set positions stops with a precondition failure. The same file gives `Calendar.M
 `shims/FoundationICU.h`. `Locale+Darling.swift` lost the `Locale.Language` members that the upstream file defines and
 gained `legacyKey(forKey:)` and `keywordValue(identifier:key:)` (ported from `Locale_ICU.swift`), `forceHourCycle` and
 `forceMeasurementSystem` (always nil: there are no user overrides) and `Calendar.Identifier(identifierString:)`.
-The new calendar identifiers (bangla ... vietnamese) are inference: the CLDR names are taken to be the lower-case
-identifiers, and Darling's NSCalendar does not create them, so `Calendar(identifier:)` falls back as for any other
-calendar it lacks.
+The new calendar identifiers (bangla ... vietnamese) use the lower-case name for the Apple, CLDR and CoreFoundation
+strings, as swift-foundation's `Calendar.swift` (`cldrCalendarIdentifier`, `cfCalendarIdentifier`) does. Darling's
+NSCalendar does not create them, so `Calendar(identifier:)` falls back as for any other calendar it lacks.
 
 ## NotificationCenter messages
 
@@ -410,7 +414,9 @@ and `_NSRuntimeIssuesLog`/`Logger.fault` over `os_log`. `AsyncMessage+AsyncSeque
 `URLSession.AsyncBytes`/`bytes(for:)`/`bytes(from:)`, `_AsyncBytesBuffer` and the `AsyncLineSequence`,
 `AsyncCharacterSequence` and `AsyncUnicodeScalarSequence` views. They are written from the public
 `Foundation.swiftinterface` (not swift-foundation). Inference: lines end at LF, CR or CRLF. `URLSession+AsyncTransfers.swift`
-adds `data(from:)`, `upload` and `download` over the completion-handler tasks.
+adds `data(from:)`, `upload` and `download` over the completion-handler tasks (a download is moved to a new temporary file before the handler returns, as the
+session deletes its own). `URLSession.bytes(for:)` installs its own task delegate, so the `delegate:` argument of
+that call is ignored (documented limitation).
 
 ## URL additions
 
@@ -418,7 +424,10 @@ adds `data(from:)`, `upload` and `download` over the completion-handler tasks.
 `append(queryItems:)`, cached/promised resource value members, new `URLResourceValues` getters, `URLComponents`
 `init(string:encodingInvalidCharacters:)`/`encodedHost`/`NSURLComponents` bridging, `URLRequest.assumesHTTP3Capable`
 (stored, no effect), `URLError.uploadTaskResumeData`, `NSURLCache.init(...directory:)`. Inference: `encodedHost` is
-percent-encoded, not punycode; `URL(resolvingAliasFileAt:)` always throws (no alias files). Not done:
+percent-encoded, not punycode (the setter stores the value as given); `URL(resolvingAliasFileAt:)` returns its argument
+(Darling has no alias files). `URLComponents` bridges to and from `NSURLComponents` through the `percentEncoded*`
+properties. `URLRequest.assumesHTTP3Capable` is an associated object on the NSURLRequest that URLRequest's own copy and
+bridging carry across; a copy made by other code (`NSURLRequest.copy()`) does not carry it. Not done:
 `URLResourceValues.fileProtection` and `NSURLSessionTaskTransactionMetrics.remotePort` (header lacks the type or the
 name clashes with the NSNumber property).
 
