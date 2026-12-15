@@ -378,15 +378,25 @@ Apple-internal imports stripped (see "NotificationCenter messages").
 
 ## Calendar.RecurrenceRule and Locale.Components
 
-`Calendar.RecurrenceRule` is swift-foundation's `RecurrenceRule.swift`, unmodified. Its evaluator
-(`Calendar_Recurrence.swift`) sits on swift-foundation's own `Calendar` enumeration, which this overlay's `Calendar`
-does not have, so `Foundation/Calendar+Recurrence.swift` defines `DatesByRecurring` over `Calendar.date(byAdding:)`:
-frequency, interval, end, and a range, and `Calendar+RecurrenceEnumeration.swift` evaluates the rule over this overlay's
-`Calendar` (per period of the frequency: expand months, days of the month and year, weeks, weekdays (every and nth),
-hours, minutes and seconds, resolve each date with `nextDate(after:matching:)` under the rule's matching and repeated
-time policies, then apply set positions; the start date is always the first result). It is not upstream's evaluator:
-a day of the month that a month lacks is resolved by the matching policy only when the rule has no weekday, day-of-year
-or week restriction, and a rule that matches nothing ends after 1000 empty periods. The same file gives `Calendar.MatchingPolicy`,
+`Calendar.RecurrenceRule` is swift-foundation's `RecurrenceRule.swift`, unmodified, and its evaluator is a port of
+swift-foundation's own: `Foundation/Calendar_Recurrence.swift` (the recurrence enumeration) and
+`Foundation/Calendar_Enumerate.swift` (the date matching it builds on) are the upstream files (swift-6.3.3-RELEASE) with
+their license headers, byte for byte, and are compiled as Foundation sources. What Darling's Calendar (a wrapper over
+NSCalendar, not swift-foundation's Calendar) lacked, and was added instead of editing the upstream files:
+
+- `Calendar.Component.isRepeatedDay` and `.dayOfYear` (cases in the SDK's order), `DateComponents.dayOfYear` (now public)
+  and `.isRepeatedDay`, and their `setValue`/`value` handling.
+- `Calendar.dateComponents(_:from:)` computes `.dayOfYear` as the ordinality of the day in the year and returns `false`
+  for `.isLeapMonth` and `.isRepeatedDay` (inference: NSCalendar cannot report a leap month or a repeated day);
+  `range`, `dateInterval` and `ordinality` treat `.dayOfYear` as `.day`.
+- `Calendar.ComponentSet` completed from upstream (isLeapMonth, isRepeatedDay, `count`, `highestSetUnit`, the `Set` and
+  variadic initializers), `Calendar.hasRepeatingMonths`, `Date.isValidForEnumeration`, `DateComponents.scaled(by:)` and
+  `ComparisonResult.init(_:_:)`, all copied from upstream; Darling's own `nextHigherUnit` was dropped for upstream's.
+- `Calendar+Recurrence.swift` keeps only the `Codable` conformances, the ICU keyword keys and the other pieces
+  `RecurrenceRule` and `Locale.Components` need.
+
+Upstream's evaluator runs on Darling's NSCalendar for `date(from:)`, `dateComponents` and `range`, so results for rules
+that depend on a leap month or a repeated day (lunisolar calendars, DST repeats) are as good as NSCalendar's. `Calendar+Recurrence.swift` also gives `Calendar.MatchingPolicy`,
 `Calendar.RepeatedTimePolicy` and `Calendar.Identifier` the `Codable` conformances (and the ICU keyword key) that
 `RecurrenceRule` and `Locale.Components` need.
 
