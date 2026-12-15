@@ -29,7 +29,9 @@ try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectorie
 try? png.write(to: URL(fileURLWithPath: dir + "/pix.png"))
 if let bundle = Bundle(path: dir) {
 	let image = NSImage(resource: ImageResource(name: "pix", bundle: bundle))
-	check(image.size.width == 1 && image.size.height == 1, "loose-file lookup (Darling; macOS behaviour pending X34): NSImage(resource:) loads the bundle's image")
+	check(image.size.width == 1 && image.size.height == 1, "loose-file lookup (matches macOS, X34): NSImage(resource:) loads the bundle's image")
+	let withExtension = NSImage(resource: ImageResource(name: "pix.png", bundle: bundle))
+	check(withExtension.size.width == 1, "loose-file lookup (matches macOS, X34): the name may carry the file extension")
 } else {
 	check(false, "temporary bundle could not be made")
 }
