@@ -16,7 +16,7 @@
 @_exported import Foundation // Clang module
 
 public struct URLResourceValues {
-    fileprivate var _values: [URLResourceKey: Any]
+    internal var _values: [URLResourceKey: Any]
     fileprivate var _keys: Set<URLResourceKey>
     
     public init() {
