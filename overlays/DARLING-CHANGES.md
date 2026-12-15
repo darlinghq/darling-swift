@@ -394,3 +394,39 @@ gained `legacyKey(forKey:)` and `keywordValue(identifier:key:)` (ported from `Lo
 The new calendar identifiers (bangla ... vietnamese) are inference: the CLDR names are taken to be the lower-case
 identifiers, and Darling's NSCalendar does not create them, so `Calendar(identifier:)` falls back as for any other
 calendar it lacks.
+
+## NotificationCenter messages
+
+`NotificationCenter/{ActorQueueManager,AsyncMessage,MainActorMessage,NotificationCenterMessage}.swift` are compiled
+with `FOUNDATION_FRAMEWORK` on (see "Files compiled with FOUNDATION_FRAMEWORK"). Their `_ForSwiftFoundation` and
+`Foundation_Private` imports are stripped by CMake and replaced by `Foundation/NotificationCenter+Messages.swift`: an
+observer token over `addObserver(forName:object:queue:using:)`, a per-center queue manager kept as an associated object,
+and `_NSRuntimeIssuesLog`/`Logger.fault` over `os_log`. `AsyncMessage+AsyncSequence.swift` (needs `Deque`) and
+`NotificationCenter.swift` are not compiled, so `NotificationCenter.messages(of:for:)` is still missing.
+
+## AsyncBytes, lines and characters
+
+`AsyncBytes.swift` and `AsyncLines.swift` define `FileHandle.AsyncBytes`/`bytes`, `URL.AsyncBytes`/`resourceBytes`/`lines`,
+`URLSession.AsyncBytes`/`bytes(for:)`/`bytes(from:)`, `_AsyncBytesBuffer` and the `AsyncLineSequence`,
+`AsyncCharacterSequence` and `AsyncUnicodeScalarSequence` views. They are written from the public
+`Foundation.swiftinterface` (not swift-foundation). Inference: lines end at LF, CR or CRLF. `URLSession+AsyncTransfers.swift`
+adds `data(from:)`, `upload` and `download` over the completion-handler tasks.
+
+## URL additions
+
+`URL+Additions.swift`: well-known directory statics, `URL.init(for:in:appropriateFor:create:)`, `append(components:)`,
+`append(queryItems:)`, cached/promised resource value members, new `URLResourceValues` getters, `URLComponents`
+`init(string:encodingInvalidCharacters:)`/`encodedHost`/`NSURLComponents` bridging, `URLRequest.assumesHTTP3Capable`
+(stored, no effect), `URLError.uploadTaskResumeData`, `NSURLCache.init(...directory:)`. Inference: `encodedHost` is
+percent-encoded, not punycode; `URL(resolvingAliasFileAt:)` always throws (no alias files). Not done:
+`URLResourceValues.fileProtection` and `NSURLSessionTaskTransactionMetrics.remotePort` (header lacks the type or the
+name clashes with the NSNumber property).
+
+## Stacked pull requests
+
+This branch carries, as `cherry-pick -x` commits, the open darling-swift PRs #104 (inflection attribute), #106
+(FileHandle.write(contentsOf:)), #108 (JSON decoding configuration), #109 (file URL accessors), #114 (language
+relationships), #130 (URLSession async), #134 (language/script), #135 (NSCoder top-level decode) and #149 (sort
+comparators), plus the local list/person-name format style commits. #128 and #129 are already on master and were left out.
+Drop each carried commit when its PR merges. `tests/list_format_style.swift` (from the list-format commit) does not compile
+yet; it is not built by the guest wrapper, which only runs binaries in `foundation-swift/test`.
