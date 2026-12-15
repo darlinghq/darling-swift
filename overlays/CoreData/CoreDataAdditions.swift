@@ -10,70 +10,90 @@ import _SwiftCoreDataOverlayShims
 // MARK: store and attribute types
 
 extension NSPersistentStore {
-    public struct StoreType: Hashable, Sendable, RawRepresentable {
+    public struct StoreType: Hashable, Equatable, RawRepresentable {
         public var rawValue: String
         public init(rawValue: String) { self.rawValue = rawValue }
-        public init(_ rawValue: String) { self.rawValue = rawValue }
-        public static var sqlite: StoreType { StoreType(rawValue: NSSQLiteStoreType) }
-        public static var binary: StoreType { StoreType(rawValue: NSBinaryStoreType) }
-        public static var inMemory: StoreType { StoreType(rawValue: NSInMemoryStoreType) }
+        public typealias RawValue = String
     }
 }
 
+extension NSPersistentStore.StoreType {
+    public static let sqlite = NSPersistentStore.StoreType(rawValue: NSSQLiteStoreType)
+    public static let binary = NSPersistentStore.StoreType(rawValue: NSBinaryStoreType)
+    public static let inMemory = NSPersistentStore.StoreType(rawValue: NSInMemoryStoreType)
+    public static let xml = NSPersistentStore.StoreType(rawValue: NSXMLStoreType)
+}
+
 extension NSAttributeDescription {
-    public struct AttributeType: Hashable, Sendable, RawRepresentable {
-        public var rawValue: UInt
-        public init(rawValue: UInt) { self.rawValue = rawValue }
-        public static var undefined: AttributeType { AttributeType(rawValue: 0) }
-        public static var integer16: AttributeType { AttributeType(rawValue: 100) }
-        public static var integer32: AttributeType { AttributeType(rawValue: 200) }
-        public static var integer64: AttributeType { AttributeType(rawValue: 300) }
-        public static var decimal: AttributeType { AttributeType(rawValue: 400) }
-        public static var double: AttributeType { AttributeType(rawValue: 500) }
-        public static var float: AttributeType { AttributeType(rawValue: 600) }
-        public static var string: AttributeType { AttributeType(rawValue: 700) }
-        public static var boolean: AttributeType { AttributeType(rawValue: 800) }
-        public static var date: AttributeType { AttributeType(rawValue: 900) }
-        public static var binaryData: AttributeType { AttributeType(rawValue: 1000) }
-        public static var uuid: AttributeType { AttributeType(rawValue: 1100) }
-        public static var uri: AttributeType { AttributeType(rawValue: 1200) }
-        public static var transformable: AttributeType { AttributeType(rawValue: 1800) }
-        public static var objectID: AttributeType { AttributeType(rawValue: 2000) }
+    public struct AttributeType: Hashable, Equatable, RawRepresentable {
+        public var rawValue: NSAttributeType
+        public init(rawValue: NSAttributeType) { self.rawValue = rawValue }
+        public typealias RawValue = NSAttributeType
     }
+
+    public var type: AttributeType {
+        get { AttributeType(rawValue: attributeType()) }
+        set { setAttributeType(newValue.rawValue) }
+    }
+}
+
+extension NSAttributeDescription.AttributeType {
+    public static let undefined = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 0))
+    public static let integer16 = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 100))
+    public static let integer32 = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 200))
+    public static let integer64 = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 300))
+    public static let decimal = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 400))
+    public static let double = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 500))
+    public static let float = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 600))
+    public static let string = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 700))
+    public static let boolean = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 800))
+    public static let date = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 900))
+    public static let binaryData = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 1000))
+    public static let uuid = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 1100))
+    public static let uri = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 1200))
+    public static let transformable = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 1800))
+    public static let objectID = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 2000))
+    public static let composite = NSAttributeDescription.AttributeType(rawValue: NSAttributeType(rawValue: 2100))
 }
 
 extension NSExpressionDescription {
     public var resultType: NSAttributeDescription.AttributeType {
-        get { NSAttributeDescription.AttributeType(rawValue: UInt(expressionResultType.rawValue)) }
-        set { expressionResultType = NSAttributeType(rawValue: UInt32(newValue.rawValue)) }
+        get { NSAttributeDescription.AttributeType(rawValue: expressionResultType) }
+        set { expressionResultType = newValue.rawValue }
     }
 }
 
 // MARK: context notifications
 
 extension NSManagedObjectContext {
+    // The raw values are the keys of the userInfo of the notifications. INFERRED for queryGeneration and the
+    // refreshed/invalidated cases (the NS...Key constants' documented values); the others are the documented ones.
     public enum NotificationKey: String {
+        case queryGeneration = "NSManagedObjectContextQueryGenerationKey"
+        case invalidatedAllObjects = "invalidatedAll"
         case insertedObjects = "inserted"
         case updatedObjects = "updated"
         case deletedObjects = "deleted"
+        case refreshedObjects = "refreshed"
+        case invalidatedObjects = "invalidated"
         case insertedObjectIDs = "inserted_objectIDs"
         case updatedObjectIDs = "updated_objectIDs"
         case deletedObjectIDs = "deleted_objectIDs"
+        case refreshedObjectIDs = "refreshed_objectIDs"
+        case invalidatedObjectIDs = "invalidated_objectIDs"
     }
 
-    public static var didSaveObjectsNotification: Notification.Name { .NSManagedObjectContextDidSave }
-    public static var didSaveObjectIDsNotification: Notification.Name {
-        .NSManagedObjectContextDidSaveObjectIDs
-    }
-    public static var didMergeChangesObjectIDsNotification: Notification.Name {
-        .NSManagedObjectContextDidMergeChangesObjectIDs
-    }
+    public static let willSaveObjectsNotification: Notification.Name = .NSManagedObjectContextWillSave
+    public static let didChangeObjectsNotification: Notification.Name = .NSManagedObjectContextObjectsDidChange
+    public static let didSaveObjectsNotification: Notification.Name = .NSManagedObjectContextDidSave
+    public static let didSaveObjectIDsNotification: Notification.Name = .NSManagedObjectContextDidSaveObjectIDs
+    public static let didMergeChangesObjectIDsNotification: Notification.Name = .NSManagedObjectContextDidMergeChangesObjectIDs
 }
 
 // MARK: containers
 
 extension NSPersistentContainer {
-    public static var defaultDirectoryURL: URL { return defaultDirectoryURL() }
+    public class var defaultDirectoryURL: URL { return defaultDirectoryURL() }
 
     public func performBackgroundTask<T>(_ block: @escaping (NSManagedObjectContext) throws -> T) async rethrows -> T {
         return try await _backgroundHelper(execute: block, rescue: { throw $0 })
@@ -119,7 +139,7 @@ extension NSCustomMigrationStage {
             guard let handler = __willMigrateHandler else { return nil }
             return { manager, stage in
                 var error: NSError?
-                if !handler(manager, stage, &error), let error { throw error }
+                if !handler(manager, stage, &error) { throw error ?? CocoaError(.coreData) }
             }
         }
         set {
@@ -138,7 +158,7 @@ extension NSCustomMigrationStage {
             guard let handler = __didMigrateHandler else { return nil }
             return { manager, stage in
                 var error: NSError?
-                if !handler(manager, stage, &error), let error { throw error }
+                if !handler(manager, stage, &error) { throw error ?? CocoaError(.coreData) }
             }
         }
         set {
@@ -168,7 +188,7 @@ extension NSMigrationManager {
 extension NSPersistentStoreCoordinator {
     public func destroyPersistentStore(at url: URL, type: NSPersistentStore.StoreType, options: [AnyHashable: Any]? = nil) throws {
         var error: NSError?
-        if !DarlingCoreDataDestroyStore(self, url, type.rawValue, options, &error), let error { throw error }
+        if !DarlingCoreDataDestroyStore(self, url, type.rawValue, options, &error) { throw error ?? CocoaError(.coreData) }
     }
 
     public func replacePersistentStore(
@@ -176,8 +196,9 @@ extension NSPersistentStoreCoordinator {
         sourceOptions: [AnyHashable: Any]? = nil, type: NSPersistentStore.StoreType
     ) throws {
         var error: NSError?
-        if !DarlingCoreDataReplaceStore(self, destinationURL, destinationOptions, sourceURL, sourceOptions, type.rawValue, &error),
-            let error { throw error }
+        if !DarlingCoreDataReplaceStore(self, destinationURL, destinationOptions, sourceURL, sourceOptions, type.rawValue, &error) {
+            throw error ?? CocoaError(.coreData)
+        }
     }
 
     public class func metadataForPersistentStore(
