@@ -52,43 +52,6 @@ extension Calendar.RepeatedTimePolicy: Codable {
     }
 }
 
-/// The sequence that `Calendar.RecurrenceRule.recurrences(of:in:)` returns. swift-foundation's evaluator
-/// (Calendar_Recurrence.swift) is built on its own Calendar's date enumeration, which this overlay's Calendar does not
-/// have, so the iterator in Calendar+RecurrenceEnumeration.swift is a simpler evaluator over this overlay's Calendar.
-@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
-struct DatesByRecurring: Sequence, @unchecked Sendable {
-    let start: Date
-    let recurrence: Calendar.RecurrenceRule
-    let lowerBound: Date?
-    let upperBound: Date?
-    let upperInclusive: Bool
-
-    init(start: Date, recurrence: Calendar.RecurrenceRule, range: Range<Date>?) {
-        self.init(start: start, recurrence: recurrence, lower: range?.lowerBound, upper: range?.upperBound, inclusive: false)
-    }
-    init(start: Date, recurrence: Calendar.RecurrenceRule, range: PartialRangeThrough<Date>) {
-        self.init(start: start, recurrence: recurrence, lower: nil, upper: range.upperBound, inclusive: true)
-    }
-    init(start: Date, recurrence: Calendar.RecurrenceRule, range: PartialRangeUpTo<Date>) {
-        self.init(start: start, recurrence: recurrence, lower: nil, upper: range.upperBound, inclusive: false)
-    }
-    init(start: Date, recurrence: Calendar.RecurrenceRule, range: PartialRangeFrom<Date>) {
-        self.init(start: start, recurrence: recurrence, lower: range.lowerBound, upper: nil, inclusive: false)
-    }
-    init(start: Date, recurrence: Calendar.RecurrenceRule, range: ClosedRange<Date>) {
-        self.init(start: start, recurrence: recurrence, lower: range.lowerBound, upper: range.upperBound, inclusive: true)
-    }
-    private init(start: Date, recurrence: Calendar.RecurrenceRule, lower: Date?, upper: Date?, inclusive: Bool) {
-        self.start = start
-        self.recurrence = recurrence
-        self.lowerBound = lower
-        self.upperBound = upper
-        self.upperInclusive = inclusive
-    }
-
-    func makeIterator() -> Iterator { Iterator(parent: self) }
-}
-
 // What Locale.Components (Locale+Components.swift) needs from Calendar.Identifier and TimeZone.
 extension Calendar.Identifier: Codable {
     public init(from decoder: Decoder) throws {

@@ -5,6 +5,8 @@
 # instead, and DARLING-CHANGES.md says why; every other file of the checkout is not used.
 set(SWIFT_FOUNDATION_ESSENTIALS_FILES
 	"FoundationEssentials/Calendar/RecurrenceRule.swift"
+	"FoundationEssentials/Calendar/Calendar_Enumerate.swift"
+	"FoundationEssentials/Calendar/Calendar_Recurrence.swift"
 	"FoundationEssentials/AttributedString/AttributeContainer.swift"
 	"FoundationEssentials/AttributedString/AttributedString+AttributeTransformation.swift"
 	"FoundationEssentials/AttributedString/AttributedString+CharacterView.swift"

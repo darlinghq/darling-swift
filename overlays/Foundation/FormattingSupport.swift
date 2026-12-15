@@ -237,34 +237,6 @@ extension Calendar.Component {
         }
     }
 
-    // From FoundationEssentials/Calendar/Calendar_Enumerate.swift.
-    var nextHigherUnit: Self? {
-        switch self {
-        case .timeZone, .calendar, .isLeapMonth, .isRepeatedDay:
-            return nil
-        case .era:
-            return nil
-        case .year, .yearForWeekOfYear:
-            return .era
-        case .weekOfYear:
-            return .yearForWeekOfYear
-        case .quarter, .month, .dayOfYear:
-            return .year
-        case .day, .weekOfMonth, .weekdayOrdinal:
-            return .month
-        case .weekday:
-            return .weekOfMonth
-        case .hour:
-            return .day
-        case .minute:
-            return .hour
-        case .second:
-            return .minute
-        case .nanosecond:
-            return .second
-        }
-    }
-
     // From Calendar_ICU.swift, less UCAL_IS_REPEATED_DAY (which upstream also excludes outside the Apple framework).
     init?(_ icuFieldCode: UCalendarDateFields) {
         switch icuFieldCode {
