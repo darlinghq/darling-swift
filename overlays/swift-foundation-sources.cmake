@@ -124,4 +124,8 @@ set(SWIFT_FOUNDATION_FRAMEWORK_FILES
 	"FoundationInternationalization/String/KeyPathComparator.swift"
 	"FoundationInternationalization/String/SortDescriptor.swift"
 	"FoundationInternationalization/String/String+SortComparator.swift"
+	"FoundationEssentials/NotificationCenter/ActorQueueManager.swift"
+	"FoundationEssentials/NotificationCenter/AsyncMessage.swift"
+	"FoundationEssentials/NotificationCenter/MainActorMessage.swift"
+	"FoundationEssentials/NotificationCenter/NotificationCenterMessage.swift"
 )
