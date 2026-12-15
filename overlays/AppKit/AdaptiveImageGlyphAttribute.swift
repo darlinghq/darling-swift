@@ -5,8 +5,11 @@
 //
 // Observed on macOS 26.1: name is "CTAdaptiveImageProvider" and runBoundaries is .character("\u{FFFC}") (an attribute set on any
 // other character is dropped) (probe X28); inheritedByAddedText is false: text appended through the character view after a
-// U+FFFC that carries the attribute does not get it (probe X29). INFERRED, not observed: the conversions carry only the image
-// content, because Darling's glyph has no identifier or description to carry.
+// U+FFFC that carries the attribute does not get it (probe X29). INFERRED, not observed: the conversions carry only
+// the image content. On macOS NSAdaptiveImageGlyph derives contentIdentifier and contentDescription from the image content, and both
+// are "" for content without glyph metadata (X28). Darling's AttributedString.AdaptiveImageGlyph stores both, but cocotron's
+// NSAdaptiveImageGlyph (feat/nsadaptiveimageglyph) returns "" for any content, so a glyph with a non-empty identifier or description
+// comes back from NSAdaptiveImageGlyph with them empty.
 //
 // Needs from darling-cocotron's AppKit headers: the class NSAdaptiveImageGlyph (NSObject, NSCopying, NSSecureCoding,
 // CTAdaptiveImageProviding) with -initWithImageContent: and the readonly property imageContent, as in the macOS SDK's
