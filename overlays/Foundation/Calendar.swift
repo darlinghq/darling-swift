@@ -74,6 +74,29 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         /// The Islamic Umm al-Qura calendar used in Saudi Arabia. This is based on astronomical calculation, instead of tabular behavior.
         @available(macOS 10.10, iOS 8.0, *)
         case islamicUmmAlQura
+
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case bangla
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case gujarati
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case kannada
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case malayalam
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case marathi
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case odia
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case tamil
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case telugu
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case vikram
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case dangi
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case vietnamese
     }
 
     /// An enumeration for the various components of a calendar date.
@@ -98,6 +121,8 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         case nanosecond
         case calendar
         case timeZone
+        @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+        case isLeapMonth
     }
 
     /// Returns the user's current calendar.
@@ -983,6 +1008,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
             case .nanosecond: result |= NSCalendar.Unit.nanosecond.rawValue
             case .calendar: result |= NSCalendar.Unit.calendar.rawValue
             case .timeZone: result |= NSCalendar.Unit.timeZone.rawValue
+            case .isLeapMonth: break // no NSCalendar unit
             }
         }
         return NSCalendar.Unit(rawValue: result)
@@ -1009,10 +1035,22 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         case .republicOfChina: return ("roc", cf(CFCalendarIdentifier.republicOfChinaCalendar), NSCalendarIdentifierRepublicOfChina)
         case .islamicTabular: return ("islamic-tbla", nil, NSCalendarIdentifierIslamicTabular)
         case .islamicUmmAlQura: return ("islamic-umalqura", nil, NSCalendarIdentifierIslamicUmmAlQura)
+        case .bangla: return ("bangla", nil, "bangla")
+        case .gujarati: return ("gujarati", nil, "gujarati")
+        case .kannada: return ("kannada", nil, "kannada")
+        case .malayalam: return ("malayalam", nil, "malayalam")
+        case .marathi: return ("marathi", nil, "marathi")
+        case .odia: return ("odia", nil, "odia")
+        case .tamil: return ("tamil", nil, "tamil")
+        case .telugu: return ("telugu", nil, "telugu")
+        case .vikram: return ("vikram", nil, "vikram")
+        case .dangi: return ("dangi", nil, "dangi")
+        case .vietnamese: return ("vietnamese", nil, "vietnamese")
         }
     }
 
-    private static let _identifiers: [Identifier] = [.gregorian, .buddhist, .chinese, .coptic, .ethiopicAmeteMihret, .ethiopicAmeteAlem, .hebrew, .iso8601, .indian, .islamic, .islamicCivil, .japanese, .persian, .republicOfChina, .islamicTabular, .islamicUmmAlQura]
+    internal static let _allIdentifiers: [Identifier] = [.gregorian, .buddhist, .chinese, .coptic, .ethiopicAmeteMihret, .ethiopicAmeteAlem, .hebrew, .iso8601, .indian, .islamic, .islamicCivil, .japanese, .persian, .republicOfChina, .islamicTabular, .islamicUmmAlQura,
+        .bangla, .gujarati, .kannada, .malayalam, .marathi, .odia, .tamil, .telugu, .vikram, .dangi, .vietnamese]
 
     /// The identifier string Darling's NSCalendar and NSLocale accept for `identifier`.
     internal static func _toNSCalendarIdentifier(_ identifier: Identifier) -> String {
@@ -1021,7 +1059,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     }
 
     internal static func _fromNSCalendarIdentifier(_ identifier: String) -> Identifier {
-        for candidate in _identifiers {
+        for candidate in _allIdentifiers {
             let names = _names(candidate)
             if identifier == names.apple || identifier == names.coreFoundation || identifier == names.foundation {
                 return candidate
@@ -1174,4 +1212,9 @@ extension Calendar : Codable {
         try container.encode(self.firstWeekday, forKey: .firstWeekday)
         try container.encode(self.minimumDaysInFirstWeek, forKey: .minimumDaysInFirstWeek)
     }
+}
+
+@available(macOS 10.10, iOS 8.0, tvOS 9.0, watchOS 2.0, *)
+extension Calendar.Identifier : CustomDebugStringConvertible {
+    public var debugDescription: String { Calendar._names(self).apple }
 }

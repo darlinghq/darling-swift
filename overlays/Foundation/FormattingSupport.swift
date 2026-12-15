@@ -67,6 +67,18 @@ extension Calendar.Identifier {
         case .republicOfChina: return "roc"
         case .islamicTabular: return "islamic-tbla"
         case .islamicUmmAlQura: return "islamic-umalqura"
+        // Darling: the calendars macOS 26 added; the CLDR names are the lower-case identifiers (inference).
+        case .bangla: return "bangla"
+        case .gujarati: return "gujarati"
+        case .kannada: return "kannada"
+        case .malayalam: return "malayalam"
+        case .marathi: return "marathi"
+        case .odia: return "odia"
+        case .tamil: return "tamil"
+        case .telugu: return "telugu"
+        case .vikram: return "vikram"
+        case .dangi: return "dangi"
+        case .vietnamese: return "vietnamese"
         }
     }
 }
@@ -170,13 +182,14 @@ extension Calendar.Component {
         case .nanosecond: return Calendar.ComponentSet.nanosecond.rawValue
         case .calendar: return Calendar.ComponentSet.calendar.rawValue
         case .timeZone: return Calendar.ComponentSet.timeZone.rawValue
+        case .isLeapMonth: return 0
         }
     }
 
     // From FoundationEssentials/Calendar/Calendar_Enumerate.swift.
     var nextHigherUnit: Self? {
         switch self {
-        case .timeZone, .calendar:
+        case .timeZone, .calendar, .isLeapMonth:
             return nil
         case .era:
             return nil

@@ -169,7 +169,7 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable {
         case .weekOfYear: weekOfYear = value
         case .yearForWeekOfYear: yearForWeekOfYear = value
         case .nanosecond: nanosecond = value
-        case .calendar, .timeZone: break
+        case .calendar, .timeZone, .isLeapMonth: break
         }
     }
 
@@ -193,7 +193,7 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable {
         case .weekOfYear: return weekOfYear
         case .yearForWeekOfYear: return yearForWeekOfYear
         case .nanosecond: return nanosecond
-        case .calendar, .timeZone: return nil
+        case .calendar, .timeZone, .isLeapMonth: return nil
         }
     }
 
