@@ -44,7 +44,7 @@ add_darling_swift_library(CoreText
 file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
 add_darling_swift_library(AppKit
 	SOURCES ${APPKIT_OVERLAY_SOURCES}
-	MODULES Foundation CoreGraphics CoreText Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES Foundation CoreGraphics CoreText DeveloperToolsSupport Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES AppKit Foundation)
 
