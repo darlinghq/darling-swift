@@ -90,6 +90,7 @@ private func _keepDownload(_ url: URL?, _ response: URLResponse?, _ error: Error
     let kept = URL.temporaryDirectory.appendingPathComponent("CFNetworkDownload_\(UUID().uuidString).tmp")
     do {
         try FileManager.default.moveItem(at: url, to: kept)
+        if error != nil { try? FileManager.default.removeItem(at: kept) }
         completion((kept, response), error)
     } catch {
         completion((url, response), error)
