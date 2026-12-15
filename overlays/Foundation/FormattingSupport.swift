@@ -67,7 +67,7 @@ extension Calendar.Identifier {
         case .republicOfChina: return "roc"
         case .islamicTabular: return "islamic-tbla"
         case .islamicUmmAlQura: return "islamic-umalqura"
-        // Darling: the calendars macOS 26 added; the CLDR names are the lower-case identifiers (inference).
+        // Darling: the calendars macOS 26 added; their CLDR, CoreFoundation and Apple identifier strings are the same lower-case name (upstream Calendar.swift cldrCalendarIdentifier and cfCalendarIdentifier).
         case .bangla: return "bangla"
         case .gujarati: return "gujarati"
         case .kannada: return "kannada"
