@@ -54,9 +54,7 @@ extension Calendar.RepeatedTimePolicy: Codable {
 
 /// The sequence that `Calendar.RecurrenceRule.recurrences(of:in:)` returns. swift-foundation's evaluator
 /// (Calendar_Recurrence.swift) is built on its own Calendar's date enumeration, which this overlay's Calendar does not
-/// have, so this one only evaluates the frequency, interval and end of a rule: a start date plus n intervals of the
-/// frequency's unit. A rule that also restricts months, weeks, days, weekdays, hours, minutes, seconds or set positions
-/// is refused with a precondition failure rather than answered wrongly.
+/// have, so the iterator in Calendar+RecurrenceEnumeration.swift is a simpler evaluator over this overlay's Calendar.
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 struct DatesByRecurring: Sequence, @unchecked Sendable {
     let start: Date
@@ -81,46 +79,11 @@ struct DatesByRecurring: Sequence, @unchecked Sendable {
         self.init(start: start, recurrence: recurrence, lower: range.lowerBound, upper: range.upperBound, inclusive: true)
     }
     private init(start: Date, recurrence: Calendar.RecurrenceRule, lower: Date?, upper: Date?, inclusive: Bool) {
-        precondition(recurrence.months.isEmpty && recurrence.weeks.isEmpty && recurrence.daysOfTheYear.isEmpty
-            && recurrence.daysOfTheMonth.isEmpty && recurrence.weekdays.isEmpty && recurrence.hours.isEmpty
-            && recurrence.minutes.isEmpty && recurrence.seconds.isEmpty && recurrence.setPositions.isEmpty,
-            "Calendar.RecurrenceRule.recurrences(of:in:) is not implemented for rules that restrict months, weeks, days, weekdays, hours, minutes, seconds or set positions")
         self.start = start
         self.recurrence = recurrence
         self.lowerBound = lower
         self.upperBound = upper
         self.upperInclusive = inclusive
-    }
-
-    struct Iterator: IteratorProtocol {
-        let parent: DatesByRecurring
-        var index = 0
-        var finished = false
-
-        mutating func next() -> Date? {
-            let rule = parent.recurrence
-            let unit: Calendar.Component
-            switch rule.frequency {
-            case .minutely: unit = .minute
-            case .hourly: unit = .hour
-            case .daily: unit = .day
-            case .weekly: unit = .weekOfYear
-            case .monthly: unit = .month
-            case .yearly: unit = .year
-            }
-            while !finished {
-                if case let count? = rule.end.occurrences, index >= count { finished = true; break }
-                guard let date = rule.calendar.date(byAdding: unit, value: index * Swift.max(rule.interval, 1), to: parent.start) else {
-                    finished = true; break
-                }
-                index += 1
-                if let end = rule.end.date, date > end { finished = true; break }
-                if let upper = parent.upperBound, parent.upperInclusive ? date > upper : date >= upper { finished = true; break }
-                if let lower = parent.lowerBound, date < lower { continue }
-                return date
-            }
-            return nil
-        }
     }
 
     func makeIterator() -> Iterator { Iterator(parent: self) }

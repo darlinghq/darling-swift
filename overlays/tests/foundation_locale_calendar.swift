@@ -38,4 +38,19 @@ let monthly = Calendar.RecurrenceRule.monthly(calendar: utc, end: .afterDate(sta
 check(Array(monthly.recurrences(of: start)).count == 4, "monthly end date")
 check(Calendar.RecurrenceRule.Weekday.every(.monday) != Calendar.RecurrenceRule.Weekday.nth(1, .monday), "Weekday cases")
 
+// Weekly on Monday and Wednesday: start is `start`; every result is a Monday or Wednesday after it.
+let weekly = Calendar.RecurrenceRule.weekly(calendar: utc, end: .afterOccurrences(5), weekdays: [.every(.monday), .every(.wednesday)])
+let weeklyDates = Array(weekly.recurrences(of: start))
+check(weeklyDates.count == 5 && weeklyDates[0] == start, "weekly Mon/Wed count \(weeklyDates.count)")
+check(weeklyDates.dropFirst().allSatisfy { [2, 4].contains(utc.component(.weekday, from: $0)) }, "weekly Mon/Wed weekdays")
+// Monthly on the 31st from a month-end start: the skipped months use the policy, no trap.
+let jan31 = utc.date(from: DateComponents(year: 2024, month: 1, day: 31, hour: 9))!
+let monthEnd = Calendar.RecurrenceRule.monthly(calendar: utc, end: .afterOccurrences(4), matchingPolicy: .strict)
+let monthEndDates = Array(monthEnd.recurrences(of: jan31))
+check(monthEndDates.count == 4 && utc.component(.day, from: monthEndDates[1]) == 31, "monthly from the 31st, strict: \(monthEndDates)")
+// Daily at two hours.
+let twice = Calendar.RecurrenceRule.daily(calendar: utc, end: .afterOccurrences(4), hours: [9, 17])
+let twiceDates = Array(twice.recurrences(of: jan31))
+check(twiceDates.count == 4 && utc.component(.hour, from: twiceDates[1]) == 17, "daily at 9 and 17")
+
 exit(failures == 0 ? 0 : 1)
