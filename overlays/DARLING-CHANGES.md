@@ -379,15 +379,17 @@ Apple-internal imports stripped (see "NotificationCenter messages").
 ## Calendar.RecurrenceRule and Locale.Components
 
 `Calendar.RecurrenceRule` is swift-foundation's `RecurrenceRule.swift`, unmodified, and its evaluator is a port of
-swift-foundation's own: `Foundation/Calendar_Recurrence.swift` (the recurrence enumeration) and
-`Foundation/Calendar_Enumerate.swift` (the date matching it builds on) are the upstream files (swift-6.3.3-RELEASE) with
-their license headers, byte for byte, and are compiled as Foundation sources. What Darling's Calendar (a wrapper over
+swift-foundation's own: `FoundationEssentials/Calendar/Calendar_Recurrence.swift` (the recurrence enumeration) and
+`Calendar_Enumerate.swift` (the date matching it builds on) are listed in `swift-foundation-sources.cmake` and compiled
+as they are from the pinned checkout (swift-6.3.3-RELEASE); the overlay keeps no copy. What Darling's Calendar (a wrapper over
 NSCalendar, not swift-foundation's Calendar) lacked, and was added instead of editing the upstream files:
 
 - `Calendar.Component.isRepeatedDay` and `.dayOfYear` (cases in the SDK's order), `DateComponents.dayOfYear` (now public)
   and `.isRepeatedDay`, and their `setValue`/`value` handling.
-- `Calendar.dateComponents(_:from:)` computes `.dayOfYear` as the ordinality of the day in the year and returns `false`
-  for `.isLeapMonth` and `.isRepeatedDay` (inference: NSCalendar cannot report a leap month or a repeated day);
+- `Calendar.dateComponents(_:from:)` computes `.dayOfYear` as the ordinality of the day in the year, `.isLeapMonth` from
+  ICU (`UCAL_IS_LEAP_MONTH` on a `UCalendar` for the calendar's identifier and time zone) and returns `false` for
+  `.isRepeatedDay`. Known gap: Darling's ICU 66 has no `UCAL_IS_REPEATED_DAY` (swift-foundation-icu issue 62: upstream
+  only reads it in the Apple-framework build), so the repeated wall-clock day of a DST change is never reported;
   `range`, `dateInterval` and `ordinality` treat `.dayOfYear` as `.day`.
 - `Calendar.ComponentSet` completed from upstream (isLeapMonth, isRepeatedDay, `count`, `highestSetUnit`, the `Set` and
   variadic initializers), `Calendar.hasRepeatingMonths`, `Date.isValidForEnumeration`, `DateComponents.scaled(by:)` and
