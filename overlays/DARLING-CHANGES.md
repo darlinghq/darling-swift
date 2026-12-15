@@ -395,6 +395,8 @@ or week restriction, and a rule that matches nothing ends after 1000 empty perio
 `shims/FoundationICU.h`. `Locale+Darling.swift` lost the `Locale.Language` members that the upstream file defines and
 gained `legacyKey(forKey:)` and `keywordValue(identifier:key:)` (ported from `Locale_ICU.swift`), `forceHourCycle` and
 `forceMeasurementSystem` (always nil: there are no user overrides) and `Calendar.Identifier(identifierString:)`.
+`Locale.Collation` is upstream's: it lowercases its normalized identifier in `init(_:)` and capitalizes it when decoding, so a
+decoded `Locale.Components` that has a collation does not compare equal to the original (identifier strings still match).
 The new calendar identifiers (bangla ... vietnamese) use the lower-case name for the Apple, CLDR and CoreFoundation
 strings, as swift-foundation's `Calendar.swift` (`cldrCalendarIdentifier`, `cfCalendarIdentifier`) does. Darling's
 NSCalendar does not create them, so `Calendar(identifier:)` falls back as for any other calendar it lacks.

@@ -17,7 +17,16 @@ components.hourCycle = .zeroToTwentyThree
 let locale = Locale(components: components)
 check(locale.identifier.hasPrefix("de_DE"), "Locale(components:) identifier \(locale.identifier)")
 let data = try JSONEncoder().encode(components)
-check((try JSONDecoder().decode(Locale.Components.self, from: data)) == components, "Components Codable round trip")
+let decoded = try JSONDecoder().decode(Locale.Components.self, from: data)
+// swift-foundation's Collation lowercases its normalized identifier in init(_:) but capitalizes it when decoding, so a
+// decoded collation is never == to the original (upstream behaviour, not a Darling defect). Compare the rest, and the
+// collation by its identifier.
+var withoutCollation = components
+withoutCollation.collation = nil
+var decodedWithoutCollation = decoded
+decodedWithoutCollation.collation = nil
+check(decodedWithoutCollation == withoutCollation, "Components Codable round trip")
+check(decoded.collation?.identifier == "phonebook", "Components Codable collation identifier \(decoded.collation?.identifier ?? "nil")")
 
 check(Calendar.Identifier.bangla.debugDescription == "bangla", "Calendar.Identifier.bangla")
 check(Calendar.Identifier.vietnamese != Calendar.Identifier.dangi, "Calendar.Identifier cases differ")
