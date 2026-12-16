@@ -85,6 +85,29 @@ public struct XPCDictionary {
         nonmutating set { xpc_dictionary_set_value(object, key, newValue) }
     }
 
+    @_disfavoredOverload
+    public subscript(_ key: String) -> Error? {
+        get {
+            guard let value = xpc_dictionary_get_value(object, key),
+                  xpc_get_type(value) == ObjectType.dictionary else { return nil }
+            do {
+                return try XPCObjectDecoder().decode(NSErrorContainer.self, from: value).rawValue
+            } catch {
+                return error
+            }
+        }
+        nonmutating set {
+            guard let newValue else {
+                xpc_dictionary_set_value(object, key, nil)
+                return
+            }
+            let error = NSErrorContainer(rawValue: newValue as NSError)
+            if let value = try? XPCObjectEncoder().encode(error) {
+                xpc_dictionary_set_value(object, key, value)
+            }
+        }
+    }
+
     public func forEach(_ body: ((key: String, value: xpc_object_t)) throws -> Void) rethrows {
         var entries: [(key: String, value: xpc_object_t)] = []
         xpc_dictionary_apply(object) { key, value in
