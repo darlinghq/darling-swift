@@ -22,3 +22,32 @@ extension audit_token_t {
         Int32(bitPattern: val.5)
     }
 }
+
+extension CustomNSError {
+    public func wrapping(_ error: Error?) -> Self {
+        guard let error, let storedType = Self.self as? any _BridgedStoredNSError.Type else {
+            return self
+        }
+
+        var userInfo = errorUserInfo
+        var causes: [Error] = []
+        if let cause = userInfo.removeValue(forKey: NSUnderlyingErrorKey) as? Error {
+            causes.append(cause)
+        }
+        let multipleKey = "NSMultipleUnderlyingErrorsKey"
+        if let prior = userInfo.removeValue(forKey: multipleKey) as? [Any] {
+            causes.append(contentsOf: prior.compactMap { $0 as? Error })
+        }
+        causes.append(error)
+
+        if causes.count == 1 {
+            userInfo[NSUnderlyingErrorKey] = causes[0] as NSError
+        } else {
+            userInfo[multipleKey] = causes.map { $0 as NSError }
+        }
+
+        let wrapped: NSError? = NSError(domain: Self.errorDomain, code: errorCode, userInfo: userInfo)
+        guard let wrapped else { return self }
+        return storedType.init(_nsError: wrapped) as? Self ?? self
+    }
+}

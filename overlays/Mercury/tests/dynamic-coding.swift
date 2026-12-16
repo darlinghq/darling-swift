@@ -58,3 +58,25 @@ precondition((recovered.userInfo()?[NSUnderlyingErrorKey] as? NSError)?.domain()
 precondition((recovered.userInfo[NSUnderlyingErrorKey] as? NSError)?.domain == "inner")
 #endif
 print("PASS Mercury dynamic Codable and NSError transport")
+
+struct UnstoredError: CustomNSError {
+    static let errorDomain = "org.darling.mercury.fixture"
+    var errorCode: Int { 42 }
+    var errorUserInfo: [String: Any] { ["sentinel": "kept"] }
+}
+
+let cause = POSIXError(.ENOENT)
+let first = CocoaError(.fileNoSuchFile, userInfo: ["sentinel": "kept"])
+let withCause = first.wrapping(cause)
+precondition(withCause.code == first.code && withCause.userInfo["sentinel"] as? String == "kept")
+precondition((withCause.userInfo[NSUnderlyingErrorKey] as? POSIXError)?.code == .ENOENT)
+let secondCause = POSIXError(.EIO)
+let multiple = withCause.wrapping(secondCause)
+let causes = multiple.userInfo["NSMultipleUnderlyingErrorsKey"] as? [Error]
+precondition(causes?.count == 2 && multiple.userInfo[NSUnderlyingErrorKey] == nil)
+precondition((causes?.first as? POSIXError)?.code == .ENOENT)
+precondition((causes?.last as? POSIXError)?.code == .EIO)
+precondition(withCause.wrapping(nil) == withCause)
+let unstored = UnstoredError().wrapping(cause)
+precondition(unstored.errorCode == 42 && unstored.errorUserInfo[NSUnderlyingErrorKey] == nil)
+print("PASS Mercury wrapping retains existing underlying errors")
