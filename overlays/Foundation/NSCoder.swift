@@ -10,9 +10,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-// From release/5.4 stdlib/public/Darwin/Foundation/NSCoder.swift, reduced to decodeObject(of:forKey:). Darling has no
-// _SwiftFoundationOverlayShims, so the methods call -decodeObjectOfClass:forKey: and -decodeObjectOfClasses:forKey:
-// directly.
+// Based on release/5.4 stdlib/public/Darwin/Foundation/NSCoder.swift. Darling calls the Objective-C
+// decoder directly because it does not use _SwiftFoundationOverlayShims.
 
 @_exported import Foundation // Clang module
 
@@ -37,5 +36,23 @@ extension NSCoder {
     let selector = Selector(("decodeObjectOfClasses:forKey:"))
     let decode = unsafeBitCast(method(for: selector), to: DecodeObjectOfClasses.self)
     return decode(self, selector, classesAsNSObjects, key as NSString)
+  }
+
+  @nonobjc
+  @available(macOS 10.11, iOS 9.0, *)
+  public func decodeTopLevelObject(of classes: [AnyClass]?, forKey key: String) throws -> Any? {
+    let allowedClasses: NSSet? = classes.flatMap { NSSet(array: $0.map { $0 as AnyObject }) }
+    // Keep class objects in an Objective-C set and preserve the original error out parameter.
+    typealias DecodeTopLevelObject = @convention(c) (
+      NSCoder, Selector, NSSet?, NSString, AutoreleasingUnsafeMutablePointer<NSError?>
+    ) -> AnyObject?
+    let selector = Selector(("decodeTopLevelObjectOfClasses:forKey:error:"))
+    let decode = unsafeBitCast(method(for: selector), to: DecodeTopLevelObject.self)
+    var error: NSError?
+    let result = decode(self, selector, allowedClasses, key as NSString, &error)
+    if let error, error._code != CocoaError.coderValueNotFound.rawValue {
+      throw error
+    }
+    return result.map { $0 as Any }
   }
 }
