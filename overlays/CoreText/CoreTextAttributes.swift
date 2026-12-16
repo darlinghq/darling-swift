@@ -14,8 +14,9 @@
 // stored as multiple(factor: 1) and equals it; TextAlignment encodes as the standard enum form {"center":{}}; the scope is not
 // EncodingConfigurationProviding and has no properties (as in the interface); a default AttributedString encoding omits both.
 //
-// INFERRED, not observed: the stored form and encoding of .variable, .normal, .loose and .leading(increase:) (same enum-style
-// keyed form as the observed cases, with these names), and what each value measures beyond its documented name.
+// Also observed on macOS 26.7.3 (public API): .normal is multiple(factor: 1.2) and .loose is multiple(factor: 1.5), equal to and
+// encoded like them; .variable encodes as {"baselineInterval":{"variable":{}}} and .leading(increase: 3) as
+// {"baselineInterval":{"leading":{"increase":3}}}. The test that pins this is overlays/tests/coretext_attributes.swift.
 
 @_exported import CoreText
 @preconcurrency import Foundation
@@ -24,8 +25,6 @@ extension AttributedString {
 	public struct LineHeight: Codable, Hashable, Sendable {
 		private enum BaselineIntervalStorage: Codable, Hashable, Sendable {
 			case variable
-			case normal
-			case loose
 			case multiple(factor: CGFloat)
 			case leading(increase: CGFloat)
 			case exact(points: CGFloat)
@@ -38,9 +37,9 @@ extension AttributedString {
 		}
 
 		public static var variable: LineHeight { LineHeight(.variable) }
-		public static var normal: LineHeight { LineHeight(.normal) }
+		public static var normal: LineHeight { LineHeight(.multiple(factor: 1.2)) }
 		public static var tight: LineHeight { LineHeight(.multiple(factor: 1)) }
-		public static var loose: LineHeight { LineHeight(.loose) }
+		public static var loose: LineHeight { LineHeight(.multiple(factor: 1.5)) }
 		public static func multiple(factor: CGFloat) -> LineHeight { LineHeight(.multiple(factor: factor)) }
 		public static func leading(increase: CGFloat) -> LineHeight { LineHeight(.leading(increase: increase)) }
 		public static func exact(points: CGFloat) -> LineHeight { LineHeight(.exact(points: points)) }
