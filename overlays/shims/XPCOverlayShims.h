@@ -15,6 +15,15 @@
 
 @import XPC;
 
+#include <mach/message.h>
+
+void xpc_dictionary_get_audit_token(xpc_object_t dictionary, audit_token_t *token);
+
+static inline void
+_swift_xpc_dictionary_get_audit_token(xpc_object_t dictionary, audit_token_t *token) {
+  xpc_dictionary_get_audit_token(dictionary, token);
+}
+
 static inline xpc_type_t
 _swift_xpc_get_type(xpc_object_t object) {
   return xpc_get_type(object);
@@ -69,6 +78,11 @@ _swift_xpc_connection_invalid(void) {
 static inline xpc_object_t
 _swift_xpc_connection_termination_imminent(void) {
   return XPC_ERROR_TERMINATION_IMMINENT;
+}
+
+static inline uint64_t
+_swift_xpc_mach_service_privileged(void) {
+  return XPC_CONNECTION_MACH_SERVICE_PRIVILEGED;
 }
 
 #endif // SWIFT_STDLIB_SHIMS_XPC_OVERLAY_H

@@ -1,0 +1,4 @@
+module DarlingAppleArchive {
+    header "@apple_archive_header@"
+    export *
+}

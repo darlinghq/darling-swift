@@ -494,6 +494,31 @@ extension URL {
         case checkFileSystem
     }
 
+    /// Creates a file URL using the requested directory hint.
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+    public init(filePath path: String, directoryHint: DirectoryHint = .inferFromPath, relativeTo base: URL? = nil) {
+        if path.isEmpty {
+            self.init(fileURLWithPath: ".", isDirectory: true, relativeTo: base)
+            return
+        }
+
+        switch directoryHint {
+        case .isDirectory:
+            self.init(fileURLWithPath: path, isDirectory: true, relativeTo: base)
+        case .notDirectory:
+            self.init(fileURLWithPath: path, isDirectory: false, relativeTo: base)
+        case .checkFileSystem:
+            self.init(fileURLWithPath: path, relativeTo: base)
+        case .inferFromPath:
+            self.init(fileURLWithPath: path, isDirectory: path.hasSuffix("/"), relativeTo: base)
+        }
+    }
+
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+    public static var homeDirectory: URL {
+        URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory)
+    }
+
     private func _appending(_ component: String, hint: DirectoryHint) -> URL {
         switch hint {
         case .isDirectory:
