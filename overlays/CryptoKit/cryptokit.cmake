@@ -127,7 +127,7 @@ set(cryptokit_native_flags -fvisibility=hidden -DNDEBUG -Xarch_arm64 -march=armv
 
 add_darling_swift_library(CryptoKit
 	FRAMEWORK
-	SOURCES ${CRYPTOKIT_SWIFT_SOURCES}
+	SOURCES ${CRYPTOKIT_SWIFT_SOURCES} "${CRYPTOKIT_OVERLAY_DIR}/SecureEnclave.swift"
 	MODULES CryptoBoringWrapper Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${cryptokit_swift_flags} -DDARLING_CRYPTOKIT_MODULE
 	OBJECTS "${CryptoBoringWrapper_OBJECT}"
@@ -136,7 +136,7 @@ add_darling_swift_library(CryptoKit
 	NATIVE_FLAGS ${cryptokit_native_flags}
 	INSTALL_NAME "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit"
 	LINK_FLAGS -Wl,-unexported_symbols_list,${CRYPTOKIT_OVERLAY_DIR}/unexported.txt
-	LIBRARIES Foundation CoreFoundation)
+	LIBRARIES Foundation CoreFoundation Security)
 set_property(TARGET swiftCryptoKit APPEND PROPERTY LINK_DEPENDS "${CRYPTOKIT_OVERLAY_DIR}/unexported.txt")
 
 # add_darling_swift_library gives every native source the same flags. -std=c++17 is not valid for C and assembly, so the
