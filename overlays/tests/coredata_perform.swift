@@ -64,4 +64,8 @@ Task {
 }
 check(done.wait(timeout: .now() + 20) == .success, "the async performs finish")
 
+// Raw values of the notification keys as observed on macOS 26.7.3 (public API).
+check(NSManagedObjectContext.NotificationKey.queryGeneration.rawValue == "newQueryGeneration", "queryGeneration raw value")
+check(NSManagedObjectContext.NotificationKey.insertedObjectIDs.rawValue == "inserted_objectIDs", "insertedObjectIDs raw value")
+
 exit(failures == 0 ? 0 : 1)
