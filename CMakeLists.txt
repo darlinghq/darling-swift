@@ -202,6 +202,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			"${OVERLAYS}/Mercury/DynamicCodable.swift"
 			"${OVERLAYS}/Mercury/Interop.swift"
 			"${OVERLAYS}/Mercury/NSErrorContainer.swift"
+			"${OVERLAYS}/Mercury/POSIXError.swift"
 			"${OVERLAYS}/Mercury/RemoteXPCConnection.swift"
 			"${OVERLAYS}/Mercury/XPCDictionary.swift"
 			"${OVERLAYS}/Mercury/SystemXPCConnection.swift"
