@@ -188,6 +188,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		INSTALL_NAME "/Library/Apple/System/Library/PrivateFrameworks/Mercury.framework/Versions/A/Mercury"
 		SOURCES
 			"${OVERLAYS}/Mercury/DynamicCodable.swift"
+			"${OVERLAYS}/Mercury/Interop.swift"
 			"${OVERLAYS}/Mercury/NSErrorContainer.swift"
 			"${OVERLAYS}/Mercury/XPCDictionary.swift"
 			"${OVERLAYS}/Mercury/SystemXPCConnection.swift"
