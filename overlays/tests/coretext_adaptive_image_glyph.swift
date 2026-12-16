@@ -40,9 +40,10 @@ check(Set([glyph, glyph, AttributedString.AdaptiveImageGlyph(imageContent: Data(
 do {
 	let encoded = try JSONEncoder().encode(glyph)
 	check(String(decoding: encoded, as: UTF8.self).contains("\"imageContent\":\"\(content.base64EncodedString(options: []))\""), "Codable writes the image content under imageContent")
-	let text = String(decoding: encoded, as: UTF8.self)
-	let order = ["imageContent", "contentIdentifier", "contentDescription"].map { text.range(of: "\"\($0)\"")?.lowerBound }
-	check(order.allSatisfy { $0 != nil } && order[0]! < order[1]! && order[1]! < order[2]!, "Codable keys are imageContent, contentIdentifier, contentDescription in that order")
+	// Key order is unspecified on macOS (probe X32), so only the key set and the value types are checked.
+	let object = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
+	check(object.map { Set($0.keys) } == ["imageContent", "contentIdentifier", "contentDescription"], "Codable keys are exactly imageContent, contentIdentifier, contentDescription")
+	check(object?["imageContent"] is String && object?["contentIdentifier"] is String && object?["contentDescription"] is String, "all three values are strings")
 	check(try JSONDecoder().decode(AttributedString.AdaptiveImageGlyph.self, from: encoded) == glyph, "Codable round trip")
 	let list = try PropertyListEncoder().encode([glyph])
 	check(try PropertyListDecoder().decode([AttributedString.AdaptiveImageGlyph].self, from: list) == [glyph], "property list round trip")

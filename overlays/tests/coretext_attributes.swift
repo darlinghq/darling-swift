@@ -26,6 +26,10 @@ check(textAlignmentMetadata(0).0 == pointer(to: AttributedString.TextAlignment.s
 
 typealias LineHeight = AttributedString.LineHeight
 check(LineHeight.normal == LineHeight.normal, "equal line heights")
+// As observed on macOS 26.7.3: normal and loose are the multiples 1.2 and 1.5.
+check(LineHeight.normal == LineHeight.multiple(factor: 1.2), "normal is multiple(1.2)")
+check(LineHeight.loose == LineHeight.multiple(factor: 1.5), "loose is multiple(1.5)")
+check(LineHeight.variable != LineHeight.normal, "variable is not normal")
 check(LineHeight.normal != LineHeight.tight && LineHeight.tight != LineHeight.loose && LineHeight.loose != LineHeight.variable, "different kinds differ")
 check(LineHeight.multiple(factor: 1.5) == LineHeight.multiple(factor: 1.5), "equal factors")
 check(LineHeight.multiple(factor: 1.5) != LineHeight.multiple(factor: 2), "different factors differ")
