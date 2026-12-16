@@ -12,6 +12,16 @@
 
 @_exported import CoreMedia // Clang module
 
+// The C functions below return MacTypes' `Boolean`. Swift imports it as `Bool` when the Darwin overlay module is
+// visible to the compiler and as an unsigned integer when it is not, and the overlay build does not control which
+// of the two it sees, so both are accepted.
+private func _cmBool(_ value: Bool) -> Bool {
+  return value
+}
+private func _cmBool<T: BinaryInteger>(_ value: T) -> Bool {
+  return value != 0
+}
+
 // CMTIMERANGE_IS_VALID
 // CMTIMERANGE_IS_INVALID
 // CMTIMERANGE_IS_INDEFINITE
@@ -54,10 +64,10 @@ extension CMTimeRange {
     return CMTimeRangeGetIntersection(self, otherRange: otherRange)
   }
   public func containsTime(_ time: CMTime) -> Bool {
-    return CMTimeRangeContainsTime(self, time: time) != 0
+    return _cmBool(CMTimeRangeContainsTime(self, time: time))
   }
   public func containsTimeRange(_ range: CMTimeRange) -> Bool {
-    return CMTimeRangeContainsTimeRange(self, otherRange: range) != 0
+    return _cmBool(CMTimeRangeContainsTimeRange(self, otherRange: range))
   }
 }
 
@@ -77,10 +87,10 @@ public func CMTIMERANGE_IS_EMPTY (_ range: CMTimeRange) -> Bool {
 // CMTimeRangeEqual
 extension CMTimeRange : Equatable {
   public static func == (range1: CMTimeRange, range2: CMTimeRange) -> Bool {
-    return CMTimeRangeEqual(range1, range2) != 0
+    return _cmBool(CMTimeRangeEqual(range1, range2))
   }
 
   public static func != (range1: CMTimeRange, range2: CMTimeRange) -> Bool {
-    return CMTimeRangeEqual(range1, range2) == 0
+    return !_cmBool(CMTimeRangeEqual(range1, range2))
   }
 }
