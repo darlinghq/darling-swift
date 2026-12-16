@@ -7,4 +7,14 @@
 
 extern xpc_object_t _Nullable xpc_copy(xpc_object_t _Nonnull object);
 
+static inline size_t _darling_xpc_array_append_index(void)
+{
+    return XPC_ARRAY_APPEND;
+}
+
+static inline const char * _Nonnull _darling_xpc_error_key_description(void)
+{
+    return XPC_ERROR_KEY_DESCRIPTION;
+}
+
 #endif

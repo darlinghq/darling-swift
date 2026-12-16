@@ -1,3 +1,4 @@
+import Darwin
 import Symbols
 
 var pass = 0
@@ -51,17 +52,18 @@ func drivesContentTransition<T: ContentTransitionSymbolEffect>(_ effect: T) -> B
 check("Automatic is a content transition effect", drivesContentTransition(automatic))
 check("Replace is a content transition effect", drivesContentTransition(replace))
 
-// Existential boxing through the conformance, which is what a Tj call needs.
+// Existential boxing through the conformance and dispatch thunk calls for SymbolEffect.configuration.
 let asProtocol: [SymbolEffect] = [bounce, replace, automatic, variable]
 check("existential array", asProtocol.count == 4)
+@inline(never)
+func receiveConfig(_ cfg: SymbolEffectConfiguration) -> Bool { true }
+for (index, effect) in asProtocol.enumerated() {
+	check("configuration[\(index)]", receiveConfig(effect.configuration))
+}
 
 // Field descriptors / reflection metadata (__swift5_fieldmd): Mirror must see the stored property.
 check("Mirror sees stored field", Mirror(reflecting: bounce).children.count == 1)
 check("Mirror sees empty struct", Mirror(reflecting: automatic).children.count == 0)
 
 print("RESULT pass=\(pass) fail=\(fail)")
-if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "--trap" {
-	print("calling SymbolEffect.configuration through the dispatch thunk; expecting a trap")
-	_ = asProtocol[0].configuration
-	print("FAIL configuration returned instead of trapping")
-}
+exit(fail == 0 ? 0 : 1)

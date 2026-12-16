@@ -115,7 +115,8 @@ extension DispatchQueue {
 		}
 	}
 
-	public class func concurrentPerform(iterations: Int, execute work: (Int) -> Void) {
+	@preconcurrency
+	public class func concurrentPerform(iterations: Int, execute work: @Sendable (Int) -> Void) {
 		_swift_dispatch_apply_current(iterations, work)
 	}
 
@@ -260,11 +261,12 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchQoS`
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	///
+	@preconcurrency
 	public func async(
 		group: DispatchGroup? = nil,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if group == nil && qos == .unspecified {
 			// Fast-path route for the most common API usage
@@ -378,6 +380,61 @@ extension DispatchQueue {
 	}
 
 	///
+	/// Submits a work item to a dispatch queue and waits for it to finish, like
+	/// `sync(execute:)` but observing the queue's attributes (QoS, autorelease
+	/// frequency) as `async(execute:)` does.
+	///
+	/// - parameter execute: The work item to be invoked on the queue.
+	/// - SeeAlso: `sync(execute:)`
+	///
+	@available(macOS 10.14, iOS 12.0, *)
+	public func asyncAndWait(execute workItem: DispatchWorkItem) {
+		_swift_dispatch_async_and_wait(self, workItem._block)
+	}
+
+	private func _asyncAndWaitBarrier(block: () -> Void) {
+		withoutActuallyEscaping(block) { _swift_dispatch_barrier_async_and_wait(self, $0) }
+	}
+
+	///
+	/// Submits a block for execution on this queue and waits for it to finish,
+	/// returning the value the block returns.
+	///
+	/// - parameter execute: The work item to be invoked on the queue.
+	/// - returns the value returned by the work item.
+	/// - SeeAlso: `asyncAndWait(execute:)`
+	///
+	@available(macOS 10.14, iOS 12.0, tvOS 12.0, watchOS 5.0, *)
+	public func asyncAndWait<T>(execute work: () throws -> T) rethrows -> T {
+		return try self._syncHelper(fn: _asyncAndWaitPlain, execute: work, rescue: { throw $0 })
+	}
+
+	private func _asyncAndWaitPlain(block: () -> Void) {
+		withoutActuallyEscaping(block) { _swift_dispatch_async_and_wait(self, $0) }
+	}
+
+	///
+	/// Like `asyncAndWait(execute:)`, with flags that control the execution
+	/// environment of the work item.
+	///
+	/// - parameter flags: flags that control the execution environment of the
+	/// work item.
+	/// - parameter execute: The work item to be invoked on the queue.
+	/// - returns the value returned by the work item.
+	/// - SeeAlso: `DispatchWorkItemFlags`
+	///
+	@available(macOS 10.14, iOS 12.0, tvOS 12.0, watchOS 5.0, *)
+	public func asyncAndWait<T>(flags: DispatchWorkItemFlags, execute work: () throws -> T) rethrows -> T {
+		if flags == .barrier {
+			return try self._syncHelper(fn: _asyncAndWaitBarrier, execute: work, rescue: { throw $0 })
+		} else if !flags.isEmpty {
+			return try self._syncHelper(fn: asyncAndWait, flags: flags, execute: work, rescue: { throw $0 })
+		} else {
+			return try self._syncHelper(fn: _asyncAndWaitPlain, execute: work, rescue: { throw $0 })
+		}
+	}
+
+	///
 	/// Submits a work item to a dispatch queue for asynchronous execution after
 	/// a specified time.
 	///
@@ -394,11 +451,12 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	/// - SeeAlso: `DispatchTime`
 	///
+	@preconcurrency
 	public func asyncAfter(
 		deadline: DispatchTime,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if #available(macOS 10.10, iOS 8.0, *), qos != .unspecified || !flags.isEmpty {
 			let item = DispatchWorkItem(qos: qos, flags: flags, block: work)
@@ -425,11 +483,12 @@ extension DispatchQueue {
 	/// - SeeAlso: `DispatchWorkItemFlags`
 	/// - SeeAlso: `DispatchWallTime`
 	///
+	@preconcurrency
 	public func asyncAfter(
 		wallDeadline: DispatchWallTime,
 		qos: DispatchQoS = .unspecified,
 		flags: DispatchWorkItemFlags = [],
-		execute work: @escaping @convention(block) () -> Void)
+		execute work: @escaping @Sendable @convention(block) () -> Void)
 	{
 		if #available(macOS 10.10, iOS 8.0, *), qos != .unspecified || !flags.isEmpty {
 			let item = DispatchWorkItem(qos: qos, flags: flags, block: work)

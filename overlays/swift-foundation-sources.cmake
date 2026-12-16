@@ -74,6 +74,7 @@ set(SWIFT_FOUNDATION_ESSENTIALS_FILES
 	"FoundationEssentials/Predicate/Predicate.swift"
 	"FoundationEssentials/Predicate/PredicateBindings.swift"
 	"FoundationEssentials/Predicate/PredicateExpression.swift"
+	"FoundationEssentials/SortComparator.swift"
 	"FoundationEssentials/String/BidirectionalCollection.swift"
 	"FoundationEssentials/String/StringBlocks.swift"
 )
