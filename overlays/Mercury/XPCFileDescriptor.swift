@@ -34,6 +34,13 @@ open class XPCFileDescriptor: Codable {
         if closeWhenDone { close(descriptor) }
     }
 
+    /// Borrows the descriptor for the duration of the closure.
+    open func withUnsafeUnderlyingFileDescriptor<Result>(
+        _ body: (Int32) throws -> Result
+    ) rethrows -> Result {
+        try withExtendedLifetime(self) { try body(descriptor) }
+    }
+
     open func duplicate() throws -> Int32 {
         let copy = dup(descriptor)
         guard copy >= 0 else { throw fileError() }
