@@ -35,6 +35,8 @@ public var XPC_TYPE_DICTIONARY: xpc_type_t { _swift_xpc_type_DICTIONARY()! }
 public var XPC_TYPE_ERROR: xpc_type_t { _swift_xpc_type_ERROR()! }
 public var XPC_TYPE_ACTIVITY: xpc_type_t { _swift_xpc_type_ACTIVITY()! }
 
+public var XPC_ERROR_KEY_DESCRIPTION: UnsafePointer<CChar> { _darling_xpc_error_key_description() }
+
 public var XPC_ERROR_CONNECTION_INVALID: xpc_object_t { _swift_xpc_connection_invalid()! }
 
 public var XPC_ERROR_CONNECTION_INTERRUPTED: xpc_object_t { _swift_xpc_connection_interrupted()! }
