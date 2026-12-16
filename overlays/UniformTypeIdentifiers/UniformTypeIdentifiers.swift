@@ -140,6 +140,23 @@ extension UTType: Codable {
 	}
 }
 
+extension URL {
+    @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
+    public func appendingPathExtension(for contentType: UTType) -> URL {
+        guard let preferred = contentType.preferredFilenameExtension else {
+            return self
+        }
+
+        let existing = pathExtension
+        if contentType.tags[.filenameExtension]?.contains(where: {
+            $0.caseInsensitiveCompare(existing) == .orderedSame
+        }) == true {
+            return self
+        }
+        return appendingPathExtension(preferred)
+    }
+}
+
 extension URLResourceValues {
 	public var contentType: UTType? {
 		(allValues[.contentTypeKey] as? UTTypeReference).map { UTType(_reference: $0) }

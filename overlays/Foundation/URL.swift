@@ -514,14 +514,9 @@ extension URL {
         }
     }
 
-    /// Returns a URL with the supplied query items appended to any existing items.
     @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-    public func appending(queryItems: [URLQueryItem]) -> URL {
-        guard var components = URLComponents(url: self, resolvingAgainstBaseURL: true) else {
-            return self
-        }
-        components.queryItems = (components.queryItems ?? []) + queryItems
-        return components.url ?? self
+    public static var homeDirectory: URL {
+        URL(filePath: NSHomeDirectory(), directoryHint: .isDirectory)
     }
 
     private func _appending(_ component: String, hint: DirectoryHint) -> URL {
@@ -823,3 +818,112 @@ extension URL : _ExpressibleByFileReferenceLiteral {
 }
 
 public typealias _FileReferenceLiteralType = URL
+
+// MARK: - Query item, encoding and cache members of the macOS 13 SDK, written from its public API.
+
+extension URL {
+    /// Creates a URL from `string`, percent-encoding the characters a URL cannot contain when
+    /// `encodingInvalidCharacters` is true; with false it is `init?(string:)`.
+    @available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, *)
+    public init?(string: __shared String, encodingInvalidCharacters: Bool) {
+        guard encodingInvalidCharacters else {
+            // Darling's CF accepts characters such as '[' in a path; macOS 26.1 returns nil for any invalid character.
+            guard URL._encodingInvalidCharacters(string) == string else { return nil }
+            self.init(string: string)
+            return
+        }
+        guard !string.isEmpty, let encoded = URL._encodingInvalidCharacters(string) else { return nil }
+        self.init(string: encoded)
+    }
+
+    /// Percent-encodes, per component, the characters of `string` that are invalid there. The first '#' starts the
+    /// fragment, the first '?' before it the query, and a '%' that does not start an escape is encoded.
+    private static func _encodingInvalidCharacters(_ string: String) -> String? {
+        var rest = Substring(string)
+        var fragment: Substring?
+        var query: Substring?
+        if let hash = rest.firstIndex(of: "#") {
+            fragment = rest[rest.index(after: hash)...]
+            rest = rest[..<hash]
+        }
+        if let mark = rest.firstIndex(of: "?") {
+            query = rest[rest.index(after: mark)...]
+            rest = rest[..<mark]
+        }
+        var scheme = ""
+        var authority = Substring()
+        // RFC 3986: ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) before the first ':'.
+        if let colon = rest.firstIndex(of: ":"), let first = rest.first, first.isASCII, first.isLetter,
+           rest[..<colon].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "+-.".contains($0)) }) {
+            scheme = String(rest[...colon])
+            rest = rest[rest.index(after: colon)...]
+        }
+        if rest.hasPrefix("//") {
+            let afterSlashes = rest.index(rest.startIndex, offsetBy: 2)
+            let end = rest[afterSlashes...].firstIndex(of: "/") ?? rest.endIndex
+            authority = rest[afterSlashes..<end]
+            rest = rest[end...]
+            scheme += "//"
+        }
+        var authoritySet = CharacterSet.urlUserAllowed.union(.urlPasswordAllowed).union(.urlHostAllowed)
+        authoritySet.insert(charactersIn: "@:[]")
+        func encode(_ part: Substring, _ set: CharacterSet) -> String? {
+            // Escape a '%' that is not followed by two hex digits, then keep valid escapes as they are.
+            var escaped = ""
+            let chars = Array(part)
+            for (i, c) in chars.enumerated() {
+                let valid = c == "%" && i + 2 < chars.count && chars[i + 1].isASCII && chars[i + 1].isHexDigit && chars[i + 2].isASCII && chars[i + 2].isHexDigit
+                escaped += (c == "%" && !valid) ? "%25" : String(c)
+            }
+            var keep = set
+            keep.insert(charactersIn: "%")
+            return escaped.addingPercentEncoding(withAllowedCharacters: keep)
+        }
+        // ';' is a sub-delim allowed in a path segment (RFC 3986) but missing from urlPathAllowed.
+        var pathSet = CharacterSet.urlPathAllowed
+        pathSet.insert(charactersIn: ";")
+        guard let a = encode(authority, authoritySet), let p = encode(rest, pathSet) else { return nil }
+        var result = scheme + a + p
+        if let query = query {
+            guard let q = encode(query, .urlQueryAllowed) else { return nil }
+            result += "?" + q
+        }
+        if let fragment = fragment {
+            guard let f = encode(fragment, .urlFragmentAllowed) else { return nil }
+            result += "#" + f
+        }
+        return result
+    }
+
+    /// Creates a URL from the bytes of its string, relative to `base`.
+    @available(macOS 10.11, iOS 9.0, *)
+    public init?(dataRepresentation: __shared Data, relativeTo base: __shared URL?, isAbsolute: Bool = false) {
+        guard !dataRepresentation.isEmpty else { return nil }
+        let inner = isAbsolute
+            ? NSURL(absoluteURLWithDataRepresentation: dataRepresentation, relativeTo: base)
+            : NSURL(dataRepresentation: dataRepresentation, relativeTo: base)
+        guard let inner = inner else { return nil }
+        storage = URL._converted(from: inner)
+    }
+
+    /// Returns a URL with `queryItems` appended to its query.
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+    public func appending(queryItems: [URLQueryItem]) -> URL {
+        guard !queryItems.isEmpty, var components = URLComponents(url: self, resolvingAgainstBaseURL: true) else {
+            return self
+        }
+        components.queryItems = (components.queryItems ?? []) + queryItems
+        return components.url ?? self
+    }
+
+    /// The directory for temporary files.
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+    public static var temporaryDirectory: URL {
+        return URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+    }
+
+    /// Removes the cached value for `key`.
+    public mutating func removeCachedResourceValue(forKey key: URLResourceKey) {
+        _url.removeCachedResourceValue(forKey: key)
+    }
+}
