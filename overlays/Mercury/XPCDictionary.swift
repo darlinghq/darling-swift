@@ -1,8 +1,12 @@
 // Copyright (C) 2026 Lubos Dolezel
 
 import CoreFoundation
+import Darwin
 import Foundation
 import XPC
+#if DARLING_MERCURY
+@_implementationOnly import _SwiftXPCOverlayShims
+#endif
 
 public struct XPCDictionary {
     internal let object: xpc_object_t
@@ -26,6 +30,25 @@ public struct XPCDictionary {
     internal init(object: xpc_object_t, sideChannelKey: String = "XPCDictionary_sideChannel") {
         self.object = object
         self.sideChannelKey = sideChannelKey
+    }
+
+    public var auditToken: audit_token_t? {
+        guard xpc_get_type(object) == ObjectType.dictionary else { return nil }
+        let absent = UInt32.max
+        var token = audit_token_t(val: (absent, absent, absent, absent, absent, absent, absent, absent))
+        #if DARLING_MERCURY
+        _swift_xpc_dictionary_get_audit_token(object, &token)
+        #else
+        xpc_dictionary_get_audit_token(object, &token)
+        #endif
+        // Local dictionaries have no sender. Providers can zero the whole token
+        // or use the audit sentinel with a PID of zero or -1.
+        let isZero = withUnsafeBytes(of: token) { $0.allSatisfy { $0 == 0 } }
+        let isSentinel = (token.val.5 == 0 || token.val.5 == absent) &&
+            token.val.0 == absent && token.val.1 == absent && token.val.2 == absent &&
+            token.val.3 == absent && token.val.4 == absent && token.val.6 == absent &&
+            token.val.7 == absent
+        return isZero || isSentinel ? nil : token
     }
 
     public var keys: [String] {

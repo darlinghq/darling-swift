@@ -15,6 +15,15 @@
 
 @import XPC;
 
+#include <mach/message.h>
+
+void xpc_dictionary_get_audit_token(xpc_object_t dictionary, audit_token_t *token);
+
+static inline void
+_swift_xpc_dictionary_get_audit_token(xpc_object_t dictionary, audit_token_t *token) {
+  xpc_dictionary_get_audit_token(dictionary, token);
+}
+
 static inline xpc_type_t
 _swift_xpc_get_type(xpc_object_t object) {
   return xpc_get_type(object);

@@ -17,9 +17,28 @@ extension OS_xpc_object {
 }
 
 extension audit_token_t {
+    public static func current() throws -> audit_token_t {
+        var token = audit_token_t()
+        var count = mach_msg_type_number_t(MemoryLayout<audit_token_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &token) { tokenPointer in
+            tokenPointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { info in
+                task_info(mach_task_self_, task_flavor_t(TASK_AUDIT_TOKEN), info, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else {
+            throw MachError(MachError.Code(rawValue: result) ?? .failure)
+        }
+        return token
+    }
+
     public var processIdentifier: Int32 {
         // The sixth word is the PID in the Darwin audit token ABI.
         Int32(bitPattern: val.5)
+    }
+
+    public var processIdentifierVersion: Int32 {
+        // The eighth word distinguishes process instances that share a PID.
+        Int32(bitPattern: val.7)
     }
 }
 
