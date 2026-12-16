@@ -308,3 +308,26 @@ extension Morphology {
 }
 
 // Darling: NSAttributedString.Key constants belong in darling-foundation's headers and are omitted here.
+
+
+extension AttributedString {
+    /// Resolves inflection attributes and uses the caller's alternative when
+    /// grammatical inflection is unavailable for the text.
+    @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+    public func inflected() -> AttributedString {
+        var result = AttributedString()
+        for (alternative, range) in runs[\.inflectionAlternative] {
+            var text = AttributedString(self[range])
+            if var replacement = alternative {
+                if let attributes = text.runs.first?.attributes {
+                    replacement.mergeAttributes(attributes, mergePolicy: .keepCurrent)
+                }
+                text = replacement
+            }
+            text.inflect = nil
+            text.inflectionAlternative = nil
+            result += text
+        }
+        return result
+    }
+}

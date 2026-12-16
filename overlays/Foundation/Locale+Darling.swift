@@ -57,6 +57,14 @@ extension Locale.Language {
     public var languageCode: Locale.LanguageCode? {
         return components.languageCode
     }
+
+    /// The script of the language, inferred from its identifier if the script was omitted.
+    public var script: Locale.Script? {
+        if let script = components.script {
+            return script
+        }
+        return _icuString { uloc_getScript(maximalIdentifier, $0, $1, &$2) }.map { Locale.Script($0) }
+    }
 }
 
 // The accessors below are ported from swift-foundation's
@@ -173,5 +181,28 @@ extension Locale.Language {
         guard !id.isEmpty else { return id }
         guard let likely = _icuString({ uloc_addLikelySubtags(id, $0, $1, &$2) }) else { return id }
         return _icuString({ uloc_toLanguageTag(likely, $0, $1, UBool(0), &$2) }) ?? id
+    }
+
+    /// Returns the BCP-47 identifier with redundant language subtags omitted.
+    public var minimalIdentifier: String {
+        let id = components.identifier
+        guard !id.isEmpty,
+              let reduced = _icuString({ uloc_minimizeSubtags(id, $0, $1, &$2) }) else {
+            return id
+        }
+        return _icuString({ uloc_toLanguageTag(reduced, $0, $1, UBool(0), &$2) }) ?? id
+    }
+
+    /// The next language in ICU's Apple localization fallback chain, if available.
+    public var parent: Locale.Language? {
+        let id = components.identifier
+        return _icuString { ualoc_getAppleParent(id, $0, $1, &$2) }.map {
+            Locale.Language(identifier: $0)
+        }
+    }
+
+    /// Compares the languages after expanding missing components.
+    public func isEquivalent(to language: Locale.Language) -> Bool {
+        maximalIdentifier == language.maximalIdentifier
     }
 }

@@ -1217,21 +1217,38 @@ open class JSONDecoder {
     /// - throws: `DecodingError.dataCorrupted` if values requested from the payload are corrupted, or if the given data is not valid JSON.
     /// - throws: An error if any value throws an error during decoding.
     open func decode<T : Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        let decoder = try makeDecoder(from: data)
+        guard let value = try decoder.unbox(decoder.storage.topContainer, as: type) else {
+            throw DecodingError.valueNotFound(type, DecodingError.Context(codingPath: [], debugDescription: "The given data did not contain a top-level value."))
+        }
+
+        return value
+    }
+
+    @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+    open func decode<T: DecodableWithConfiguration>(_ type: T.Type, from data: Data, configuration: T.DecodingConfiguration) throws -> T {
+        let decoder = try makeDecoder(from: data)
+        return try type.init(from: decoder, configuration: configuration)
+    }
+
+    @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+    open func decode<T, C>(_ type: T.Type, from data: Data, configuration: C.Type) throws -> T
+        where T: DecodableWithConfiguration, C: DecodingConfigurationProviding, T.DecodingConfiguration == C.DecodingConfiguration
+    {
+        try decode(type, from: data, configuration: C.decodingConfiguration)
+    }
+
+    private func makeDecoder(from data: Data) throws -> __JSONDecoder {
         let topLevel: Any
         do {
-           topLevel = try _JSONSerialization.object(with: data)
+            topLevel = try _JSONSerialization.object(with: data)
         } catch {
             // JSONSerialization reports NSCocoaErrorDomain code 3840 (NSPropertyListReadCorruptError) on macOS.
             let underlying = NSError(domain: "NSCocoaErrorDomain", code: 3840, userInfo: ["NSDebugDescription": "\(error)"])! as Error
             throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: [], debugDescription: "The given data was not valid JSON.", underlyingError: underlying))
         }
 
-        let decoder = __JSONDecoder(referencing: topLevel, options: self.options)
-        guard let value = try decoder.unbox(topLevel, as: type) else {
-            throw DecodingError.valueNotFound(type, DecodingError.Context(codingPath: [], debugDescription: "The given data did not contain a top-level value."))
-        }
-
-        return value
+        return __JSONDecoder(referencing: topLevel, options: self.options)
     }
 }
 

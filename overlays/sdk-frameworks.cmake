@@ -18,6 +18,12 @@ add_darling_swift_library(CoreAudio
 	FLAGS ${overlay_shims}
 	LIBRARIES CoreAudio)
 
+# Swift.org 5.0's CoreMedia overlay, adapted to the labels and Boolean
+# type imported from Darling's CoreMedia headers.
+add_darling_swift_library(CoreMedia
+	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift"
+	LIBRARIES CoreMedia)
+
 add_darling_swift_library(Compression
 	SOURCES "${OVERLAYS}/Compression/Compression.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
@@ -44,7 +50,7 @@ add_darling_swift_library(CoreText
 file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
 add_darling_swift_library(AppKit
 	SOURCES ${APPKIT_OVERLAY_SOURCES}
-	MODULES Foundation CoreGraphics CoreText DeveloperToolsSupport Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES AppKit Foundation)
 
