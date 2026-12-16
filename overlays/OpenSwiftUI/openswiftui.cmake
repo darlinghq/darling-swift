@@ -362,7 +362,7 @@ message(STATUS "OpenSwiftUI: ${osui_shim_count} C and Objective-C shim sources")
 
 # What a program that imports the module SwiftUI built here has to pass the compiler (the Clang modules the module refers to).
 set(osui_swiftui_test_flags -Xcc -DOPENSWIFTUI_SWIFTUI_ABI=1 -Xcc -DOPENSWIFTUI_CF_CGTYPES=1 -Xcc -DOPENRENDERBOX_CF_CGTYPES=1
-	-Xcc -Wno-undef-prefix)
+	-Xcc -DOPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH -Xcc -Wno-undef-prefix)
 foreach(map IN LISTS osui_shim_modulemaps)
 	list(APPEND osui_swiftui_test_flags -Xcc -fmodule-map-file=${map})
 endforeach()
