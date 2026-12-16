@@ -1,0 +1,4 @@
+module _MercuryRemoteXPC [system] {
+  header "RemoteXPCOverlayShims.h"
+  export *
+}
