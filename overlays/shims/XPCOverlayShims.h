@@ -80,5 +80,10 @@ _swift_xpc_connection_termination_imminent(void) {
   return XPC_ERROR_TERMINATION_IMMINENT;
 }
 
+static inline uint64_t
+_swift_xpc_mach_service_privileged(void) {
+  return XPC_CONNECTION_MACH_SERVICE_PRIVILEGED;
+}
+
 #endif // SWIFT_STDLIB_SHIMS_XPC_OVERLAY_H
 
