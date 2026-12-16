@@ -198,6 +198,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FRAMEWORK
 		INSTALL_NAME "/Library/Apple/System/Library/PrivateFrameworks/Mercury.framework/Versions/A/Mercury"
 		SOURCES
+			"${OVERLAYS}/Mercury/DecodingError.swift"
 			"${OVERLAYS}/Mercury/DynamicCodable.swift"
 			"${OVERLAYS}/Mercury/Interop.swift"
 			"${OVERLAYS}/Mercury/NSErrorContainer.swift"
