@@ -7,8 +7,12 @@ open class XPCObjectEncoder {
     public init() {}
 
     public final func encode<T: Encodable>(_ value: T) throws -> xpc_object_t {
+        try encode(value, connection: nil)
+    }
+
+    final func encode<T: Encodable>(_ value: T, connection: xpc_connection_t?) throws -> xpc_object_t {
         let storage = EncodingStorage()
-        try ObjectEncoder(storage: storage, codingPath: []).encode(value)
+        try ObjectEncoder(storage: storage, codingPath: [], connection: connection).encode(value)
         return storage.object()
     }
 }
@@ -125,6 +129,7 @@ struct ObjectCodingKey: CodingKey {
 struct ObjectEncoder: Encoder, SingleValueEncodingContainer {
     let storage: EncodingStorage
     let codingPath: [CodingKey]
+    let connection: xpc_connection_t?
     var userInfo: [CodingUserInfoKey: Any] { [:] }
 
     func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
@@ -192,7 +197,7 @@ struct ObjectEncoder: Encoder, SingleValueEncodingContainer {
     }
 
     func appending(_ key: CodingKey, storage child: EncodingStorage) -> Self {
-        Self(storage: child, codingPath: codingPath + [key])
+        Self(storage: child, codingPath: codingPath + [key], connection: connection)
     }
 }
 
