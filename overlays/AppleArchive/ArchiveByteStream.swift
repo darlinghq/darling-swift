@@ -35,7 +35,7 @@ public class ArchiveByteStream {
     private var handle: AAByteStream?
     private var source: ArchiveByteStream?
 
-    private init(_ handle: AAByteStream, source: ArchiveByteStream? = nil) {
+    init(_ handle: AAByteStream, source: ArchiveByteStream? = nil) {
         self.handle = handle
         self.source = source
     }
