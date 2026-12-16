@@ -212,6 +212,13 @@ if #available(macOS 15.4, *) {
 }
 if #available(macOS 15.0, *) {
     check(DispatchSource.MemoryPressureEvent.procLimitCritical.rawValue == 0x20, "procLimitCritical value")
+    // MemoryPressureEvent.description as observed on macOS 26.7.3: a lone .normal/.warning/.critical prints its name, anything else its raw value.
+    check(DispatchSource.MemoryPressureEvent.normal.description == "normal", "description of .normal")
+    check(DispatchSource.MemoryPressureEvent.warning.description == "warning", "description of .warning")
+    check(DispatchSource.MemoryPressureEvent.critical.description == "critical", "description of .critical")
+    check(DispatchSource.MemoryPressureEvent.all.description == "7", "description of .all is the raw value")
+    check(DispatchSource.MemoryPressureEvent([.normal, .warning]).description == "3", "description of a combination is the raw value")
+    check(DispatchSource.MemoryPressureEvent([]).description == "0", "description of the empty set is the raw value")
 }
 
 print(failures == 0 ? "PASS" : "FAILURES: \(failures)")

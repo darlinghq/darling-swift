@@ -138,16 +138,19 @@ extension DispatchQueue: TaskExecutor {
 	}
 }
 
-// Inference: the SDK declares description (macOS 15) with no public documentation of the text. The names of the
-// events that are set, in declaration order, joined as in an array.
+// description (macOS 15): observed on macOS 26.7.3 (probe in the review of this change, public API only): a value that is
+// exactly .normal, .warning or .critical prints its name; every other value (empty, a combination, .all, an unknown bit) prints
+// its raw value in decimal.
+// Test: overlays/tests/combine_schedulers.swift (memory pressure description).
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
 extension DispatchSource.MemoryPressureEvent: CustomStringConvertible {
 	public var description: String {
-		var names: [String] = []
-		if contains(.normal) { names.append("normal") }
-		if contains(.warning) { names.append("warning") }
-		if contains(.critical) { names.append("critical") }
-		return "[" + names.joined(separator: ", ") + "]"
+		switch self {
+		case .normal: return "normal"
+		case .warning: return "warning"
+		case .critical: return "critical"
+		default: return String(rawValue)
+		}
 	}
 }
 
