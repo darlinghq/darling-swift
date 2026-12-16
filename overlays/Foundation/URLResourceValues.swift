@@ -124,12 +124,6 @@ public struct URLResourceValues {
         set { _set(.quarantinePropertiesKey, newValue: newValue) }
     }
 
-    /// Available capacity in bytes for storing important resources.
-    @available(macOS 10.13, iOS 11.0, *)
-    public var volumeAvailableCapacityForImportantUsage: Int64? {
-        return (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
-    }
-
 #if os(macOS)
 #endif
     
