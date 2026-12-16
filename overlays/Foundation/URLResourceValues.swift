@@ -268,6 +268,14 @@ public struct URLResourceValues {
     
     /// Total free space in bytes.
     public var volumeAvailableCapacity : Int? { return _get(.volumeAvailableCapacityKey) }
+
+    /// Space available for important resources, in bytes.
+    @available(macOS 10.13, iOS 11.0, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    public var volumeAvailableCapacityForImportantUsage: Int64? {
+        (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
+    }
     
 #if os(macOS) || os(iOS)
     
