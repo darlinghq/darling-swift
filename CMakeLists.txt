@@ -182,6 +182,19 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	)
 
 
+	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
+	add_darling_swift_library(Mercury
+		FRAMEWORK
+		INSTALL_NAME "/Library/Apple/System/Library/PrivateFrameworks/Mercury.framework/Versions/A/Mercury"
+		SOURCES
+			"${OVERLAYS}/Mercury/XPCDictionary.swift"
+			"${OVERLAYS}/Mercury/XPCObjectContainer.swift"
+			"${OVERLAYS}/Mercury/XPCObjectDecoder.swift"
+			"${OVERLAYS}/Mercury/XPCObjectEncoder.swift"
+		MODULES Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims} -D DARLING_MERCURY
+		LIBRARIES Foundation)
+
 	# CryptoKit.framework, built from apple/swift-crypto as the module CryptoKit (DARLING_CRYPTOKIT, see
 	# overlays/CryptoKit/cryptokit.cmake). It is skipped when SWIFT_CRYPTO_SOURCE_DIR is not a checkout.
 	include(overlays/CryptoKit/cryptokit.cmake)
