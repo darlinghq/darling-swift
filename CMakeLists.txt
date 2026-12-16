@@ -170,6 +170,9 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	if (COMPONENT_dev_gui_common)
+		include(overlays/OSLog/oslog.cmake)
+	endif()
 
 	# CryptoKit.framework, built from apple/swift-crypto as the module CryptoKit (DARLING_CRYPTOKIT, see
 	# overlays/CryptoKit/cryptokit.cmake). It is skipped when SWIFT_CRYPTO_SOURCE_DIR is not a checkout.
