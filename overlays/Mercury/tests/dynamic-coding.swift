@@ -26,11 +26,14 @@ do {
     precondition(name == "Swift.Array<Swift.Int>")
 }
 
-let sample = NSError(domain: "sample", code: -10, userInfo: [
-    NSLocalizedDescriptionKey: "text",
-    NSUnderlyingErrorKey: NSError(domain: "child", code: 17),
-    "data": Data([1, 2]),
-])
+guard let child = NSError(domain: "child", code: 17, userInfo: nil) as NSError?,
+      let sample = NSError(domain: "sample", code: -10, userInfo: [
+        NSLocalizedDescriptionKey: "text",
+        NSUnderlyingErrorKey: child,
+        "data": Data([1, 2]),
+      ]) as NSError? else {
+    fatalError("Could not construct NSError fixtures")
+}
 let nsError = try decoder.decode(NSErrorContainer.self, from: encoder.encode(NSErrorContainer(rawValue: sample))).rawValue
 #if DARLING_MERCURY
 precondition(nsError.domain() == sample.domain() && nsError.code() == sample.code())

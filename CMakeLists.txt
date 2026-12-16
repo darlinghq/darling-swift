@@ -190,6 +190,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			"${OVERLAYS}/Mercury/DynamicCodable.swift"
 			"${OVERLAYS}/Mercury/NSErrorContainer.swift"
 			"${OVERLAYS}/Mercury/XPCDictionary.swift"
+			"${OVERLAYS}/Mercury/XPCFileDescriptor.swift"
 			"${OVERLAYS}/Mercury/XPCObjectContainer.swift"
 			"${OVERLAYS}/Mercury/XPCObjectDecoder.swift"
 			"${OVERLAYS}/Mercury/XPCObjectEncoder.swift"
