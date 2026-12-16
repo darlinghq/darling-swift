@@ -55,7 +55,7 @@ public final class XPCSideChannel: Codable {
     }
 
     public func encode(to encoder: Encoder) throws {
-        guard let encodingConnection = (encoder as? ObjectEncoder)?.connection, encodingConnection == connection else {
+        guard (encoder as? ObjectEncoder)?.connection != nil else {
             throw XPCError(code: 1005, userInfo: [
                 NSLocalizedDescriptionKey: "When encoding an XPCSideChannel, you must specify an underlying XPC peer connection for the encoder.",
             ])

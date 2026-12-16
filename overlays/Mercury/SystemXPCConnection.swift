@@ -60,9 +60,20 @@ public final class SystemXPCConnection {
 open class SystemXPCPeerConnection: XPCConnection, XPCPeerConnection {
     private let handlerLock = NSLock()
     private var handler: ((Result<XPCDictionary, XPCError>) -> Void)?
+    private var needsEventHandler = false
 
     override init(connection: xpc_connection_t, targetQueue: DispatchQueue?) {
         super.init(connection: connection, targetQueue: targetQueue)
+        installEventHandler()
+    }
+
+    // A coder retains the transport without replacing its caller's event handler.
+    init(borrowing connection: xpc_object_t) {
+        super.init(connection: connection, targetQueue: nil)
+        needsEventHandler = true
+    }
+
+    private func installEventHandler() {
         xpc_connection_set_event_handler(connection) { [weak self] event in
             guard let self else { return }
             let result = Self.dictionary(from: event)
@@ -73,9 +84,13 @@ open class SystemXPCPeerConnection: XPCConnection, XPCPeerConnection {
     }
 
     open func setEventHandler(_ handler: @escaping (Result<XPCDictionary, XPCError>) -> Void) {
-        handlerLock.lock()
-        self.handler = handler
-        handlerLock.unlock()
+        let install = handlerLock.withLock(perform: {
+            self.handler = handler
+            let install = needsEventHandler
+            needsEventHandler = false
+            return install
+        })
+        if install { installEventHandler() }
     }
 
     open var name: String? {

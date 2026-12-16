@@ -7,10 +7,26 @@ import XPC
 #endif
 
 open class XPCObjectDecoder {
-    public init() {}
+    private let underlyingConnection: XPCConnection?
+
+    public init() {
+        underlyingConnection = nil
+    }
+
+    public init(underlyingConnection: xpc_object_t) {
+        self.underlyingConnection = SystemXPCPeerConnection(borrowing: underlyingConnection)
+    }
+
+    public init(underlyingConnection: XPCConnection) {
+        self.underlyingConnection = underlyingConnection
+    }
 
     public final func decode<T: Decodable>(_ type: T.Type, from object: xpc_object_t) throws -> T {
-        try decode(type, from: object, peer: nil)
+        try decode(type, from: object, peer: underlyingConnection as? any XPCPeerConnection)
+    }
+
+    public final func decode<T: Decodable>(_ type: T.Type, from dictionary: XPCDictionary) throws -> T {
+        try decode(type, from: dictionary.object)
     }
 
     final func decode<T: Decodable>(
