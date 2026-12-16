@@ -456,10 +456,15 @@ add_custom_target(OpenSwiftUIModules DEPENDS ${osui_reexport_modules})
 # against it. (add_dependencies below only orders the targets: SwiftUI used to be left compiled against a module that the
 # library built in the same run no longer matched.) The overlay modules are not named: they are linked by path below and a
 # MODULES entry would add their targets to the link.
+set(osui_native_observation_module)
+if (TARGET swiftObservation)
+	set(osui_native_observation_module Observation)
+	list(APPEND osui_swiftui_flags -DOPENSWIFTUI_DARLING_OBSERVATION)
+endif()
 add_darling_swift_library(SwiftUI
 	FRAMEWORK
 	MODULES Logging OpenObservation OpenAttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims
-		OpenCoreGraphicsShims OpenQuartzCoreShims
+		OpenCoreGraphicsShims OpenQuartzCoreShims ${osui_native_observation_module}
 	SOURCES ${openswiftui_swift_sources}
 	FLAGS ${osui_swiftui_flags}
 	OBJECTS ${osui_shim_objects}
