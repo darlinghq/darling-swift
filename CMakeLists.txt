@@ -50,6 +50,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	include(overlays/System/system.cmake)
 	include(overlays/Observation/observation.cmake)
+	include(overlays/AppleArchive/archive.cmake)
 
 	add_darling_swift_library(ObjectiveC
 		SOURCES "${OVERLAYS}/ObjectiveC/ObjectiveC.swift"
