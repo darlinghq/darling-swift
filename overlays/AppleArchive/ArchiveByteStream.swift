@@ -128,6 +128,48 @@ public class ArchiveByteStream {
         }
     }
 
+    public static func process(
+        readingFrom input: ArchiveByteStream, writingTo output: ArchiveByteStream
+    ) throws -> Int64 {
+        guard let reader = input.openHandle, let writer = output.openHandle else {
+            throw ArchiveError.invalidValue
+        }
+
+        let capacity = 64 * 1024
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: capacity, alignment: 16)
+        defer { buffer.deallocate() }
+        var copied: Int64 = 0
+
+        while true {
+            errno = 0
+            let count = AAByteStreamRead(reader, buffer, capacity)
+            if count == 0 { return copied }
+            if count < 0 && errno == EINTR { continue }
+            guard count > 0 else {
+                // Native Apple Archive cancels the destination after a read failure.
+                AAByteStreamCancel(writer)
+                throw ArchiveError.ioError
+            }
+
+            var written = 0
+            while written < count {
+                errno = 0
+                let step = AAByteStreamWrite(writer, buffer.advanced(by: written), count - written)
+                if step < 0 && errno == EINTR { continue }
+                guard step > 0 else {
+                    // Native Apple Archive cancels the source after a write failure.
+                    AAByteStreamCancel(reader)
+                    throw ArchiveError.ioError
+                }
+                written += step
+            }
+
+            let (total, overflow) = copied.addingReportingOverflow(Int64(count))
+            guard !overflow else { throw ArchiveError.ioError }
+            copied = total
+        }
+    }
+
     public func cancel() {
         if let handle {
             AAByteStreamCancel(handle)
