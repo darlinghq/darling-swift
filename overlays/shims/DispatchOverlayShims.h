@@ -163,6 +163,18 @@ static inline void _swift_dispatch_sync(
   dispatch_sync(queue, block);
 }
 
+static inline void _swift_dispatch_async_and_wait(
+    dispatch_queue_t queue,
+    __swift_shims_dispatch_block_t block) {
+  dispatch_async_and_wait(queue, block);
+}
+
+static inline void _swift_dispatch_barrier_async_and_wait(
+    dispatch_queue_t queue,
+    __swift_shims_dispatch_block_t block) {
+  dispatch_barrier_async_and_wait(queue, block);
+}
+
 static inline void _swift_dispatch_barrier_async(
     dispatch_queue_t queue,
     __swift_shims_dispatch_block_t block) {
