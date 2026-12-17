@@ -148,6 +148,15 @@ private final class _DarlingFoundationMarkdownParser: NSObject {
         let base = baseURL.map { URL._unconditionallyBridgeFromObjectiveC($0) }
         return try NSAttributedString(markdown: Data(referencing: data), options: settings, baseURL: base)
     }
+
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    @objc(sourceRangeStartingAtLine:column:endingAtLine:column:inString:)
+    static func sourceRange(startLine: Int, startColumn: Int, endLine: Int, endColumn: Int, in string: NSString) -> NSRange {
+        let position = AttributedString.MarkdownSourcePosition(
+            startLine: startLine, startColumn: startColumn, endLine: endLine, endColumn: endColumn)
+        let source = String._unconditionallyBridgeFromObjectiveC(string)
+        return NSRange(position, in: source) ?? NSRange(location: NSNotFound, length: NSNotFound)
+    }
 }
 
 /// Builds an AttributedString from cmark's tree, walked with cmark's iterator and an explicit stack so that deeply

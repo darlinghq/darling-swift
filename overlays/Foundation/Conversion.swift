@@ -336,31 +336,6 @@ extension NSRange {
             to: range.upperBound._value)
         self.init(location: utf16Start - utf16Base, length: utf16Length)
     }
-    
-    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
-    public init?<S: StringProtocol>(_ markdownSourcePosition: AttributedString.MarkdownSourcePosition, in target: S) {
-        let startOffsets: AttributedString.MarkdownSourcePosition.Offsets
-        let endOffsets: AttributedString.MarkdownSourcePosition.Offsets
-        if let start = markdownSourcePosition.startOffsets, let end = markdownSourcePosition.endOffsets {
-            startOffsets = start
-            endOffsets = end
-        } else {
-            guard let offsets = markdownSourcePosition.calculateOffsets(within: target) else {
-                self.init(location: NSNotFound, length: NSNotFound)
-                return
-            }
-            startOffsets = offsets.start
-            endOffsets = offsets.end
-        }
-        
-        // Since bounds are inclusive, we need to advance to the next UTF-16 scalar
-        // If doing so will leave a hanging high surrogate value (i.e., the UTF-8 offset was within a code point), then don't advance
-        var actualEndUTF16 = startOffsets.utf16
-        if endOffsets.utf8 + 1 == endOffsets.utf8NextCodePoint {
-            actualEndUTF16 += endOffsets.utf16CurrentCodePointLength
-        }
-        self.init(location: startOffsets.utf16, length: actualEndUTF16 - startOffsets.utf16)
-    }
 }
 
 #endif // FOUNDATION_FRAMEWORK
@@ -554,19 +529,61 @@ extension Range where Bound == String.Index {
         self.init(uncheckedBounds: (start, end))
     }
 
-#if FOUNDATION_FRAMEWORK
-    // TODO: Support AttributedString markdown in FoundationPreview
     @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
-    public init?<S: StringProtocol>(_ markdownSourcePosition: AttributedString.MarkdownSourcePosition, in target: S) {
-        if let start = markdownSourcePosition.startOffsets, let end = markdownSourcePosition.endOffsets {
-            self = target.utf8.index(target.startIndex, offsetBy: start.utf8) ..< target.utf8.index(target.startIndex, offsetBy: end.utf8 + 1)
-        } else {
-            guard let offsets = markdownSourcePosition.calculateOffsets(within: target) else {
-                return nil
-            }
-            self = target.utf8.index(target.startIndex, offsetBy: offsets.start.utf8) ..< target.utf8.index(target.startIndex, offsetBy: offsets.end.utf8 + 1)
+    public init?<S: StringProtocol>(_ position: AttributedString.MarkdownSourcePosition, in target: S) {
+        guard position.startLine > 0, position.endLine >= position.startLine,
+              position.startColumn > 0, position.endColumn > 0 else {
+            return nil
         }
+
+        let bytes = target.utf8
+        var line = 1
+        var lineStart = bytes.startIndex
+        var start: String.Index?
+        while lineStart < bytes.endIndex {
+            let lineEnd = bytes[lineStart...].firstIndex { $0 == 0x0A || $0 == 0x0D } ?? bytes.endIndex
+            if line == position.startLine {
+                guard let index = bytes.index(lineStart, offsetBy: position.startColumn - 1, limitedBy: lineEnd),
+                      index < lineEnd, bytes[index] & 0xC0 != 0x80 else {
+                    return nil
+                }
+                start = index
+            }
+            if line == position.endLine {
+                guard let start,
+                      let end = bytes.index(lineStart, offsetBy: position.endColumn - 1, limitedBy: lineEnd),
+                      end < lineEnd, start <= end else {
+                    return nil
+                }
+                // Positions are inclusive. cmark can report the last byte of
+                // a multibyte scalar, so end at the next scalar boundary.
+                var afterEnd = bytes.index(after: end)
+                while afterEnd < lineEnd && bytes[afterEnd] & 0xC0 == 0x80 {
+                    bytes.formIndex(after: &afterEnd)
+                }
+                self = start..<afterEnd
+                return
+            }
+            if lineEnd == bytes.endIndex { break }
+            lineStart = bytes.index(after: lineEnd)
+            if bytes[lineEnd] == 0x0D && lineStart < bytes.endIndex && bytes[lineStart] == 0x0A {
+                bytes.formIndex(after: &lineStart)
+            }
+            line += 1
+        }
+        return nil
     }
-#endif // FOUNDATION_FRAMEWORK
 }
 
+
+
+@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+extension NSRange {
+    public init?<S: StringProtocol>(_ position: AttributedString.MarkdownSourcePosition, in target: S) {
+        guard let range = Range(position, in: target) else {
+            self.init(location: NSNotFound, length: NSNotFound)
+            return
+        }
+        self.init(range, in: target)
+    }
+}
