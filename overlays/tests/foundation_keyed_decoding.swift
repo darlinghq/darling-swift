@@ -34,7 +34,7 @@ otherKey.encode(dates[0], forKey: "other")
 otherKey.finishEncoding()
 let ordinaryPlist = try PropertyListSerialization.data(fromPropertyList: ["key": "value"], format: .binary, options: 0)
 for data in [Data(), Data([0, 1, 2]), ordinaryPlist, Data("bplist00".utf8), otherKey.encodedData] {
-    let result = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(data)
+    let result: Any? = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(data)
     precondition(result == nil)
 }
 

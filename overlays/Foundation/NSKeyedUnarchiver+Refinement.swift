@@ -2,23 +2,29 @@
 // darling-foundation's NSKeyedArchiver.h, matching the public API shape of
 // swift-corelibs-foundation's NSKeyedUnarchiver.swift (Apache License 2.0).
 
+import ObjectiveC
+
 extension NSKeyedUnarchiver {
     @nonobjc
     @available(macOS, introduced: 10.11, deprecated: 10.14, message: "Use unarchivedObject(ofClass:from:) instead.")
     @available(iOS, introduced: 9.0, deprecated: 12.0, message: "Use unarchivedObject(ofClass:from:) instead.")
     public class func unarchiveTopLevelObjectWithData(_ data: Data) throws -> Any? {
-        // The legacy convenience method returns nil when the keyed archive cannot be opened.
-        // Decoding an opened archive can still report an error.
-        guard let unarchiver = try? NSKeyedUnarchiver(forReadingFrom: data) else {
+        // The legacy Objective-C method can return nil with a clear error out parameter.
+        // Its imported throwing declaration uses a nonoptional result, so invoke the typed selector.
+        typealias DecodeArchive = @convention(c) (
+            AnyClass, Selector, NSData, AutoreleasingUnsafeMutablePointer<NSError?>
+        ) -> AnyObject?
+        let selector = Selector(("unarchiveTopLevelObjectWithData:error:"))
+        guard let method = class_getClassMethod(self, selector) else {
             return nil
         }
-        unarchiver.requiresSecureCoding = false
-        let object = try unarchiver.decodeTopLevelObject(of: nil, forKey: NSKeyedArchiveRootObjectKey)
-        unarchiver.finishDecoding()
-        if let error = unarchiver.error {
+        let decode = unsafeBitCast(method_getImplementation(method), to: DecodeArchive.self)
+        var error: NSError?
+        let object = decode(self, selector, data as NSData, &error)
+        if let error {
             throw error
         }
-        return object
+        return object.map { $0 as Any }
     }
 
     @nonobjc
