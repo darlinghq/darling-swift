@@ -550,18 +550,14 @@ extension Range where Bound == String.Index {
                 start = index
             }
             if line == position.endLine {
+                // Column offsets are relative to the indicated line. Native
+                // positions can extend beyond the line's final byte.
                 guard let start,
-                      let end = bytes.index(lineStart, offsetBy: position.endColumn - 1, limitedBy: lineEnd),
-                      end < lineEnd, start <= end else {
+                      let end = bytes.index(lineStart, offsetBy: position.endColumn - 1, limitedBy: bytes.endIndex),
+                      end < bytes.endIndex, start <= end else {
                     return nil
                 }
-                // Positions are inclusive. cmark can report the last byte of
-                // a multibyte scalar, so end at the next scalar boundary.
-                var afterEnd = bytes.index(after: end)
-                while afterEnd < lineEnd && bytes[afterEnd] & 0xC0 == 0x80 {
-                    bytes.formIndex(after: &afterEnd)
-                }
-                self = start..<afterEnd
+                self = start..<bytes.index(after: end)
                 return
             }
             if lineEnd == bytes.endIndex { break }
@@ -575,8 +571,6 @@ extension Range where Bound == String.Index {
     }
 }
 
-
-
 @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
 extension NSRange {
     public init?<S: StringProtocol>(_ position: AttributedString.MarkdownSourcePosition, in target: S) {
@@ -584,6 +578,13 @@ extension NSRange {
             self.init(location: NSNotFound, length: NSNotFound)
             return
         }
-        self.init(range, in: target)
+        // A byte range can end inside a scalar; an NSRange cannot safely
+        // include that incomplete scalar (which may be a UTF-16 surrogate pair).
+        let bytes = Substring(target).utf8
+        var end = range.upperBound
+        while end > range.lowerBound && end < bytes.endIndex && bytes[end] & 0xC0 == 0x80 {
+            bytes.formIndex(before: &end)
+        }
+        self.init(range.lowerBound..<end, in: target)
     }
 }
