@@ -165,7 +165,7 @@ private final class _DarlingFoundationMarkdownParser: NSObject {
         let position = AttributedString.MarkdownSourcePosition(
             startLine: startLine, startColumn: startColumn, endLine: endLine, endColumn: endColumn)
         let source = String._unconditionallyBridgeFromObjectiveC(string)
-        return NSRange(position, in: source) ?? NSRange(location: NSNotFound, length: NSNotFound)
+        return position._objectiveCRange(in: source)
     }
 }
 

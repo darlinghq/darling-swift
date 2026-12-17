@@ -543,8 +543,8 @@ extension Range where Bound == String.Index {
         while lineStart < bytes.endIndex {
             let lineEnd = bytes[lineStart...].firstIndex { $0 == 0x0A || $0 == 0x0D } ?? bytes.endIndex
             if line == position.startLine {
-                guard let index = bytes.index(lineStart, offsetBy: position.startColumn - 1, limitedBy: lineEnd),
-                      index < lineEnd, bytes[index] & 0xC0 != 0x80 else {
+                guard let index = bytes.index(lineStart, offsetBy: position.startColumn - 1, limitedBy: bytes.endIndex),
+                      index < bytes.endIndex else {
                     return nil
                 }
                 start = index
@@ -571,6 +571,16 @@ extension Range where Bound == String.Index {
     }
 }
 
+// A byte range can start or end inside a scalar. Round down before
+// constructing an NSRange so that its bounds never split a UTF-16 surrogate pair.
+private func _markdownScalarBoundary(at index: String.Index, in bytes: Substring.UTF8View) -> String.Index {
+    var boundary = index
+    while boundary > bytes.startIndex && boundary < bytes.endIndex && bytes[boundary] & 0xC0 == 0x80 {
+        bytes.formIndex(before: &boundary)
+    }
+    return boundary
+}
+
 @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
 extension NSRange {
     public init?<S: StringProtocol>(_ position: AttributedString.MarkdownSourcePosition, in target: S) {
@@ -578,13 +588,45 @@ extension NSRange {
             self.init(location: NSNotFound, length: NSNotFound)
             return
         }
-        // A byte range can end inside a scalar; an NSRange cannot safely
-        // include that incomplete scalar (which may be a UTF-16 surrogate pair).
+
         let bytes = Substring(target).utf8
-        var end = range.upperBound
-        while end > range.lowerBound && end < bytes.endIndex && bytes[end] & 0xC0 == 0x80 {
-            bytes.formIndex(before: &end)
+        let start = _markdownScalarBoundary(at: range.lowerBound, in: bytes)
+        let location = NSRange(start..<start, in: target).location
+        let end = _markdownScalarBoundary(at: range.upperBound, in: bytes)
+        if end != range.upperBound {
+            self.init(location: location, length: 0)
+        } else {
+            // QUIRK: The Swift overload measures only the final scalar.
+            // Verified on macOS 26.7.3 with ASCII, multiline ASCII, and
+            // a supplementary scalar.
+            let last = _markdownScalarBoundary(at: bytes.index(before: end), in: bytes)
+            self.init(location: location, length: NSRange(last..<end, in: target).length)
         }
-        self.init(range.lowerBound..<end, in: target)
+    }
+}
+
+@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+extension AttributedString.MarkdownSourcePosition {
+    internal func _objectiveCRange<S: StringProtocol>(in target: S) -> NSRange {
+        let missing = NSRange(location: NSNotFound, length: NSNotFound)
+        guard let range = Range(self, in: target) else { return missing }
+
+        let bytes = Substring(target).utf8
+        let start = _markdownScalarBoundary(at: range.lowerBound, in: bytes)
+        var end = _markdownScalarBoundary(at: range.upperBound, in: bytes)
+
+        if endLine > startLine && endColumn == 1 {
+            let last = bytes.index(before: range.upperBound)
+            if let cr = bytes.index(last, offsetBy: -2, limitedBy: bytes.startIndex),
+               bytes[cr] == 0x0D, bytes[bytes.index(after: cr)] == 0x0A {
+                // QUIRK: The Objective-C companion trims a span ending in
+                // column 1 immediately after CRLF to the end of the preceding
+                // line. Verified with two CRLF strings on macOS 26.7.3.
+                end = cr
+            }
+        }
+
+        guard start <= end else { return missing }
+        return NSRange(start..<end, in: target)
     }
 }
