@@ -4,10 +4,14 @@
 
 extension NSKeyedUnarchiver {
     @nonobjc
-    @available(macOS, introduced: 10.11, deprecated: 11.0, message: "Use unarchivedObject(ofClass:from:) instead.")
-    @available(iOS, introduced: 9.0, deprecated: 14.0, message: "Use unarchivedObject(ofClass:from:) instead.")
+    @available(macOS, introduced: 10.11, deprecated: 10.14, message: "Use unarchivedObject(ofClass:from:) instead.")
+    @available(iOS, introduced: 9.0, deprecated: 12.0, message: "Use unarchivedObject(ofClass:from:) instead.")
     public class func unarchiveTopLevelObjectWithData(_ data: Data) throws -> Any? {
-        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: data)
+        // The legacy convenience method returns nil when the keyed archive cannot be opened.
+        // Decoding an opened archive can still report an error.
+        guard let unarchiver = try? NSKeyedUnarchiver(forReadingFrom: data) else {
+            return nil
+        }
         unarchiver.requiresSecureCoding = false
         let object = try unarchiver.decodeTopLevelObject(of: nil, forKey: NSKeyedArchiveRootObjectKey)
         unarchiver.finishDecoding()

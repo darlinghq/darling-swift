@@ -29,13 +29,13 @@ let rootData = try NSKeyedArchiver.archivedData(withRootObject: root, requiringS
 let result = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(rootData) as? NSDictionary
 precondition(result?.isEqual(root) == true)
 
-do {
-    _ = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(Data([0, 1, 2]))
-    preconditionFailure("Invalid keyed data should throw")
-} catch {
-    let decodingError = error as NSError
-    precondition(decodingError._domain == NSCocoaErrorDomain)
-    precondition(decodingError._code == CocoaError.coderReadCorrupt.rawValue)
+let otherKey = NSKeyedArchiver(requiringSecureCoding: false)
+otherKey.encode(dates[0], forKey: "other")
+otherKey.finishEncoding()
+let ordinaryPlist = try PropertyListSerialization.data(fromPropertyList: ["key": "value"], format: .binary, options: 0)
+for data in [Data(), Data([0, 1, 2]), ordinaryPlist, Data("bplist00".utf8), otherKey.encodedData] {
+    let result = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(data)
+    precondition(result == nil)
 }
 
-print("PASS keyed decoding array, root and corrupt-data controls")
+print("PASS keyed decoding array, root and unreadable-archive controls")
