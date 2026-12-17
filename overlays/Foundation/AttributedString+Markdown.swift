@@ -145,8 +145,18 @@ private final class _DarlingFoundationMarkdownParser: NSObject {
         if #available(macOS 13, iOS 16, tvOS 16, watchOS 9, *) {
             settings.appliesSourcePositionAttributes = appliesSourcePositionAttributes != 0
         }
+        // QUIRK: With malformed UTF-8, the Objective-C data initializer
+        // returns an empty attributed string under the partial policy, or
+        // NSFileReadCorruptFileError under the throw policy. Verified by an
+        // owned leading/interior/trailing byte control on macOS 26.7.3.
+        guard let markdown = String(data: Data(referencing: data), encoding: .utf8) else {
+            if settings.failurePolicy == .returnPartiallyParsedIfPossible {
+                return NSAttributedString(string: "")
+            }
+            throw CocoaError(.fileReadCorruptFile)
+        }
         let base = baseURL.map { URL._unconditionallyBridgeFromObjectiveC($0) }
-        return try NSAttributedString(markdown: Data(referencing: data), options: settings, baseURL: base)
+        return try NSAttributedString(markdown: markdown, options: settings, baseURL: base)
     }
 
     @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
