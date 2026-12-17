@@ -212,13 +212,10 @@ do {
   check(try makeDecoder(from: data, secure: true).decodeDictionary(withKeysOfClasses: [NSString.self], objectsOfClasses: [NSDate.self], forKey: "mixedDict") == nil, "5c.disallowed")
   check(try makeDecoder(from: data, secure: true).decodeDictionary(withKeysOfClasses: [NSString.self], objectsOfClasses: [NSString.self], forKey: "notCollection") == nil, "5d.notCollection")
 
-  let valRoleSwap = try makeDecoder(from: data, secure: true)
-  check(valRoleSwap.decodeDictionary(withKeysOfClasses: [NSString.self], objectsOfClasses: [NSDate.self], forKey: "stringStringDict") == nil, "5e.valueUsingKeyClass")
-  check(valRoleSwap.error != nil, "5e.valueUsingKeyClassError")
-
-  let keyRoleSwap = try makeDecoder(from: data, secure: true)
-  check(keyRoleSwap.decodeDictionary(withKeysOfClasses: [NSString.self], objectsOfClasses: [NSDate.self], forKey: "dateDateDict") == nil, "5f.keyUsingObjectClass")
-  check(keyRoleSwap.error != nil, "5f.keyUsingObjectClassError")
+  // macOS 26.7.3 checks the decoded keys and values against the union of both class sets, so a value of a class
+  // that is allowed only for keys, and a key of a class allowed only for values, are decoded.
+  check(try makeDecoder(from: data, secure: true).decodeDictionary(withKeysOfClasses: [NSString.self], objectsOfClasses: [NSDate.self], forKey: "stringStringDict")?.count == 1, "5e.valueUsingKeyClass")
+  check(try makeDecoder(from: data, secure: true).decodeDictionary(withKeysOfClasses: [NSString.self], objectsOfClasses: [NSDate.self], forKey: "dateDateDict")?.count == 1, "5f.keyUsingObjectClass")
 
   check(try makeDecoder(from: data, secure: false).decodeDictionary(withKeysOfClasses: [NSString.self], objectsOfClasses: [NSDate.self], forKey: "mixedDict") == nil, "5g.disallowedInsecure")
 }

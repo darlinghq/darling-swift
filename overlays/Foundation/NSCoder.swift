@@ -142,17 +142,10 @@ extension NSCoder {
     guard let raw = decode(self, selector, classSet(keyClasses), classSet(objectClasses), key as NSString) else {
       return nil
     }
-    if let nsDict = raw as? NSDictionary {
-      var valid = true
-      for (k, v) in nsDict {
-        if !matchesAnyClass(k as AnyObject, in: keyClasses) || !matchesAnyClass(v as AnyObject, in: objectClasses) {
-          valid = false
-          break
-        }
-      }
-      if valid, let dict = nsDict as? [AnyHashable : Any] {
-        return dict
-      }
+    // The Objective-C method checks every key and value against the union of the two class sets, as on macOS
+    // (a value whose class is allowed only for keys is accepted there too), so the result is not narrowed here.
+    if let dict = raw as? NSDictionary as? [AnyHashable : Any] {
+      return dict
     }
     failCorruptIfSecure(self)
     return nil
