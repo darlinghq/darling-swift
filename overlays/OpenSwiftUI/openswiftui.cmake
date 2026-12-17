@@ -295,6 +295,11 @@ set_target_properties(OpenSwiftUIAttributeGraph PROPERTIES OUTPUT_NAME OpenAttri
 
 # --- OpenRenderBox: libOpenRenderBox.dylib ------------------------------------------------------------------------------
 
+set(osui_quartzcore_overlay)
+if (TARGET swiftQuartzCore)
+	set(osui_quartzcore_overlay QuartzCore)
+endif()
+
 set(osui_orb_swift_flags ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE -package-name openrenderbox
 	-DOPENRENDERBOX_CF_CGTYPES -Xcc -DOPENRENDERBOX_CF_CGTYPES=1
 	-Xcc -fmodule-map-file=${osui_orb_cxx_include}/module.modulemap -Xcc -I${osui_orb_cxx_include})
@@ -302,9 +307,10 @@ file(GLOB_RECURSE osui_orb_swift "${ORB_SRC}/Sources/OpenRenderBox/*.swift")
 file(GLOB_RECURSE osui_orb_shims_swift "${ORB_SRC}/Sources/OpenRenderBoxShims/*.swift")
 list(SORT osui_orb_swift)
 list(SORT osui_orb_shims_swift)
-add_darling_swift_object(OpenRenderBox SOURCES ${osui_orb_swift} MODULES ${osui_overlay_modules} FLAGS ${osui_orb_swift_flags})
-add_darling_swift_object(OpenRenderBoxShims SOURCES ${osui_orb_shims_swift} MODULES OpenRenderBox ${osui_overlay_modules}
-	FLAGS ${osui_orb_swift_flags})
+add_darling_swift_object(OpenRenderBox SOURCES ${osui_orb_swift}
+	MODULES ${osui_overlay_modules} ${osui_quartzcore_overlay} FLAGS ${osui_orb_swift_flags})
+add_darling_swift_object(OpenRenderBoxShims SOURCES ${osui_orb_shims_swift}
+	MODULES OpenRenderBox ${osui_overlay_modules} ${osui_quartzcore_overlay} FLAGS ${osui_orb_swift_flags})
 file(GLOB_RECURSE osui_orb_native "${ORB_SRC}/Sources/OpenRenderBoxCxx/*.c" "${ORB_SRC}/Sources/OpenRenderBoxCxx/*.cpp"
 	"${ORB_SRC}/Sources/OpenRenderBoxCxx/*.m" "${ORB_SRC}/Sources/OpenRenderBoxCxx/*.mm")
 list(SORT osui_orb_native)
@@ -312,12 +318,19 @@ osui_native_objects(osui_orb_objects OpenRenderBox FLAGS ${osui_common_native_fl
 osui_dylib(OpenSwiftUIRenderBox "/usr/lib/libOpenRenderBox.dylib"
 	${OpenRenderBox_OBJECT} ${OpenRenderBoxShims_OBJECT} ${osui_orb_objects})
 set_target_properties(OpenSwiftUIRenderBox PROPERTIES OUTPUT_NAME OpenRenderBox)
+if (TARGET swiftQuartzCore)
+	target_link_libraries(OpenSwiftUIRenderBox PRIVATE swiftQuartzCore)
+endif()
 
 # --- OpenCoreGraphicsShims, OpenQuartzCoreShims: the modules SwiftUI re-exports CoreGraphics and QuartzCore through -----------
 
 foreach(shim OpenCoreGraphicsShims OpenQuartzCoreShims)
 	file(GLOB_RECURSE osui_shim_swift "${OCG_SRC}/Sources/${shim}/*.swift")
-	add_darling_swift_object(${shim} SOURCES ${osui_shim_swift} MODULES ${osui_overlay_modules}
+	set(osui_shim_overlay)
+	if (shim STREQUAL "OpenQuartzCoreShims")
+		set(osui_shim_overlay ${osui_quartzcore_overlay})
+	endif()
+	add_darling_swift_object(${shim} SOURCES ${osui_shim_swift} MODULES ${osui_overlay_modules} ${osui_shim_overlay}
 		FLAGS ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE -DOPENCOREGRAPHICS_COREGRAPHICS)
 endforeach()
 
@@ -427,7 +440,8 @@ foreach(framework IN ITEMS CoreGraphics CoreText QuartzCore UniformTypeIdentifie
 endforeach()
 osui_stub(AppKit C)
 list(APPEND osui_stub_targets OpenSwiftUIStubAppKit)
-set(osui_linked_overlays AppKit CoreFoundation CoreGraphics CoreText Darwin Dispatch Foundation ObjectiveC UniformTypeIdentifiers os)
+set(osui_linked_overlays AppKit CoreFoundation CoreGraphics CoreText Darwin Dispatch Foundation ObjectiveC
+	UniformTypeIdentifiers os ${osui_quartzcore_overlay})
 set(osui_link_libraries ${osui_stub_targets} clang_rt_osx)
 set(osui_link_dependencies swiftSymbols swiftCombine ${osui_stub_targets})
 foreach(overlay IN LISTS osui_linked_overlays)
