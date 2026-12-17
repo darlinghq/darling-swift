@@ -25,6 +25,14 @@ extension NSCoder {
   }
 
   @nonobjc
+  @available(macOS 11.0, iOS 14.0, *)
+  public func decodeArrayOfObjects<DecodedObject>(
+    ofClass cls: DecodedObject.Type, forKey key: String
+  ) -> [DecodedObject]? where DecodedObject: NSObject, DecodedObject: NSSecureCoding {
+    return __decodeArrayOfObjects(of: cls, forKey: key) as? [DecodedObject]
+  }
+
+  @nonobjc
   public func decodeObject(of classes: [AnyClass]?, forKey key: String) -> Any? {
     var classesAsNSObjects: NSSet?
     if let theClasses = classes {
