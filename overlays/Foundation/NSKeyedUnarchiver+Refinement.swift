@@ -4,6 +4,20 @@
 
 extension NSKeyedUnarchiver {
     @nonobjc
+    @available(macOS, introduced: 10.11, deprecated: 11.0, message: "Use unarchivedObject(ofClass:from:) instead.")
+    @available(iOS, introduced: 9.0, deprecated: 14.0, message: "Use unarchivedObject(ofClass:from:) instead.")
+    public class func unarchiveTopLevelObjectWithData(_ data: Data) throws -> Any? {
+        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: data)
+        unarchiver.requiresSecureCoding = false
+        let object = try unarchiver.decodeTopLevelObject(of: nil, forKey: NSKeyedArchiveRootObjectKey)
+        unarchiver.finishDecoding()
+        if let error = unarchiver.error {
+            throw error
+        }
+        return object
+    }
+
+    @nonobjc
     public class func unarchivedObject<DecodedObjectType>(
         ofClass cls: DecodedObjectType.Type,
         from data: Data
