@@ -26,15 +26,17 @@ missing.finishDecoding()
 
 let root = NSDictionary(object: dates[0], forKey: NSString(string: "date"))
 let rootData = try NSKeyedArchiver.archivedData(withRootObject: root, requiringSecureCoding: false)
-let result = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(rootData) as? NSDictionary
+let decodeRoot = NSKeyedUnarchiver.unarchiveTopLevelObjectWithData as (Data) throws -> Any?
+let result = try decodeRoot(rootData) as? NSDictionary
 precondition(result?.isEqual(root) == true)
 
 let otherKey = NSKeyedArchiver(requiringSecureCoding: false)
 otherKey.encode(dates[0], forKey: "other")
 otherKey.finishEncoding()
 let ordinaryPlist = try PropertyListSerialization.data(fromPropertyList: ["key": "value"], format: .binary, options: 0)
-for data in [Data(), Data([0, 1, 2]), ordinaryPlist, Data("bplist00".utf8), otherKey.encodedData] {
-    let result: Any? = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(data)
+let unreadableArchives: [Data] = [Data(), Data([0, 1, 2]), ordinaryPlist, Data("bplist00".utf8), otherKey.encodedData]
+for data in unreadableArchives {
+    let result = try decodeRoot(data)
     precondition(result == nil)
 }
 
