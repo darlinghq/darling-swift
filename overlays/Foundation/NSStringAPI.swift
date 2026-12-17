@@ -224,6 +224,11 @@ extension StringProtocol {
     return _ns.lowercaseString(with: locale)
   }
 
+  /// Applies the requested ICU text transform, returning nil if it cannot be applied.
+  public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? {
+    return _ns.applyingTransform(transform, reverse: reverse)
+  }
+
   //===--- Comparison -------------------------------------------------------===//
 
   /// Returns the result of invoking `compare:options:` with `NSCaseInsensitiveSearch` as the only option.
