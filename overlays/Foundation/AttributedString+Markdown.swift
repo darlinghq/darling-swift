@@ -107,6 +107,49 @@ extension AttributedString {
     }
 }
 
+@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+extension NSAttributedString {
+    public convenience init(markdown: String, options: AttributedString.MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+        self.init(try AttributedString(markdown: markdown, options: options, baseURL: baseURL))
+    }
+
+    public convenience init(markdown: Data, options: AttributedString.MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+        self.init(try AttributedString(markdown: markdown, options: options, baseURL: baseURL))
+    }
+
+    public convenience init(contentsOf url: URL, options: AttributedString.MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
+        try self.init(markdown: Data(contentsOf: url), options: options, baseURL: baseURL)
+    }
+}
+
+// Foundation discovers this class through its existing overlay reexport,
+// without a link-time dependency on Swift from the Objective-C implementation.
+@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+@objc(_DarlingFoundationMarkdownParser)
+private final class _DarlingFoundationMarkdownParser: NSObject {
+    @objc(parseData:syntax:failurePolicy:languageCode:allowsExtendedAttributes:appliesSourcePositionAttributes:baseURL:error:)
+    static func parse(
+        data: NSData,
+        syntax: Int,
+        failurePolicy: Int,
+        languageCode: NSString?,
+        allowsExtendedAttributes: Int,
+        appliesSourcePositionAttributes: Int,
+        baseURL: NSURL?
+    ) throws -> NSAttributedString {
+        var settings = AttributedString.MarkdownParsingOptions(
+            allowsExtendedAttributes: allowsExtendedAttributes != 0,
+            interpretedSyntax: .init(rawValue: syntax) ?? .full,
+            failurePolicy: .init(rawValue: failurePolicy) ?? .throwError,
+            languageCode: languageCode.map { String._unconditionallyBridgeFromObjectiveC($0) })
+        if #available(macOS 13, iOS 16, tvOS 16, watchOS 9, *) {
+            settings.appliesSourcePositionAttributes = appliesSourcePositionAttributes != 0
+        }
+        let base = baseURL.map { URL._unconditionallyBridgeFromObjectiveC($0) }
+        return try NSAttributedString(markdown: Data(referencing: data), options: settings, baseURL: base)
+    }
+}
+
 /// Builds an AttributedString from cmark's tree, walked with cmark's iterator and an explicit stack so that deeply
 /// nested input can't overflow the call stack.
 private struct _MarkdownTranslator {
