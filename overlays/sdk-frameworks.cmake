@@ -86,3 +86,18 @@ add_darling_swift_library(CoreData
 	FLAGS ${overlay_shims}
 	NATIVE_SOURCES "${OVERLAYS}/CoreData/CoreData.mm"
 	LIBRARIES CoreData Foundation)
+
+# simd: the Equatable and Hashable conformances of simd_quatf and simd_quatd (the rest of the simd Swift API is inlined
+# from the SDK's headers and needs no library). Written from the public simd.swiftinterface.
+add_darling_swift_library(simd
+	SOURCES "${OVERLAYS}/simd/Quaternion.swift"
+	MODULES Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims})
+
+# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
+# Accelerate.swiftinterface. Darling's BNNS.h lacks the descriptor types, so overlays/Accelerate/shims declares them.
+add_darling_swift_library(Accelerate
+	SOURCES "${OVERLAYS}/Accelerate/Accelerate.swift"
+	MODULES Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
+	LIBRARIES Accelerate)
