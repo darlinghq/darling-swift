@@ -35,9 +35,7 @@ extension NSKeyedUnarchiver {
             let data = try PropertyListSerialization.data(fromPropertyList: [object], format: .binary, options: 0)
             return try PropertyListDecoder().decode([T].self, from: data).first
         } catch {
-            if responds(to: Selector(("failWithError:"))) {
-                failWithError(error as NSError)
-            }
+            failWithError(error as NSError)
             return nil
         }
     }
