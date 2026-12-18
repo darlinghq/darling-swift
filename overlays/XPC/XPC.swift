@@ -91,6 +91,31 @@ public struct XPCDictionary {
 		_box = _XPCObjectBox(object)
 	}
 
+	public init(_ object: xpc_object_t) {
+		self.init(fromXPCObject: object)
+	}
+
+	public var keys: [String] {
+		var result: [String] = []
+		forEach { key, _ in result.append(key) }
+		return result
+	}
+
+	public func forEach(_ body: (String, xpc_object_t) throws -> Void) rethrows {
+		final class Entries { var list: [(String, xpc_object_t)] = [] }
+		let entries = Entries()
+		_ = xpc_dictionary_apply(_box.object) { (key: UnsafePointer<CChar>?, value: xpc_object_t?) -> Bool in
+			guard let key, let value else { return true }
+			entries.list.append((String(cString: key), value))
+			return true
+		}
+		for (key, value) in entries.list { try body(key, value) }
+	}
+
+	public subscript(_ key: String, as type: String.Type) -> String? {
+		return self[key]
+	}
+
 	internal mutating func _mutableObject() -> xpc_object_t {
 		if !isKnownUniquelyReferenced(&_box) {
 			_box = _XPCObjectBox(xpc_copy(_box.object)!)
@@ -225,6 +250,22 @@ public struct XPCArray {
 	public init(fromXPCObject object: xpc_object_t) {
 		precondition(_isType(object, _swift_xpc_type_ARRAY()), "not an XPC array")
 		_box = _XPCObjectBox(object)
+	}
+
+	public init(_ object: xpc_object_t) {
+		self.init(fromXPCObject: object)
+	}
+
+	public func forEach(_ body: (Int, xpc_object_t) throws -> Void) rethrows {
+		for index in 0..<count { try body(index, xpc_array_get_value(_box.object, index)!) }
+	}
+
+	/// Returns nil when the index is out of range or the element is not an XPC string.
+	public subscript(_ index: Int, as type: String.Type) -> String? {
+		guard index >= 0, index < count else { return nil }
+		let value = xpc_array_get_value(_box.object, index)!
+		guard _isType(value, _swift_xpc_type_STRING()), let cString = xpc_string_get_string_ptr(value) else { return nil }
+		return String(cString: cString)
 	}
 
 	internal mutating func _mutableObject() -> xpc_object_t {
