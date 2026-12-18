@@ -84,3 +84,20 @@ add_darling_swift_library(CoreData
 	FLAGS ${overlay_shims}
 	NATIVE_SOURCES "${OVERLAYS}/CoreData/CoreData.mm"
 	LIBRARIES CoreData Foundation)
+
+# The BNNS source overlay is isolated until it also covers the other Swift Accelerate APIs
+# supplied by the existing SDK library.
+option(DARLING_SWIFT_ACCELERATE_BNNS "Build the experimental source Swift Accelerate BNNS overlay" OFF)
+if (DARLING_SWIFT_ACCELERATE_BNNS)
+	add_darling_swift_library(Accelerate
+		SOURCES
+			"${OVERLAYS}/Accelerate/BNNS.swift"
+			"${OVERLAYS}/Accelerate/VDSPClang.swift"
+			"${OVERLAYS}/Accelerate/VForceClang.swift"
+			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
+			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vDSP_Geometry.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vDSP_Interpolation.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vForce_Operations.swift"
+		LIBRARIES vDSP vMisc)
+endif ()
