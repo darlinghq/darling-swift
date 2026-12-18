@@ -346,3 +346,13 @@ the differences below are made on a copy in the build directory, so there are no
   argument.
 - **Not in the framework:** `CorecryptoCurveType` and the SPI names listed in `README.md` under "What is not provided",
   which swift-crypto does not have.
+
+## Accelerate BNNS descriptor overlay
+
+`DARLING_SWIFT_ACCELERATE_BNNS` enables the source Swift BNNS overlay for
+isolated validation. The normal build continues to use the established
+Accelerate overlay while the rest of its Swift ABI is ported. The source
+overlay constructs descriptors over Darling's C BNNS types. Its regression
+fixture checks exact buffer length, strided writes through the existing C
+random generator, and pointer identity. The API follows the public SDK and
+black-box descriptor checks on Intel macOS 26.7.3.
