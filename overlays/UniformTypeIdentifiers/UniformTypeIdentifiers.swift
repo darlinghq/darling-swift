@@ -3,7 +3,7 @@
 // Darling's Objective-C UTType, which holds the type table, conformances and tag lookups; every member here
 // forwards to it. Built with library evolution, so apps reach UTType only through these symbols.
 //
-// Not included: the String extensions, the NSItemProvider extensions other than loadDataRepresentation(for:completionHandler:), and the other URL extensions (only
+// Not included: the String and NSItemProvider extensions and the other URL extensions (only
 // appendingPathComponent(_:conformingTo:) is here), macOS 26's referenceAccessoryURL
 // and setDefaultHandler(to:completionHandler:), and the static types whose Objective-C constants Darling does not
 // export yet (css, heics, exr, dng, jpegxl, tarArchive, ahap, geoJSON, linkPresentationMetadata).
@@ -377,37 +377,5 @@ extension UTTagClass: Codable {
 
 	public init(from decoder: any Decoder) throws {
 		self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
-	}
-}
-
-@available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
-extension NSItemProvider {
-	/// Forwards to Foundation's -loadDataRepresentationForTypeIdentifier:completionHandler: when the provider
-	/// implements it and returns its progress. Darling's Foundation NSItemProvider has no data loading (an empty class,
-	/// no representation registry), so without that selector the result is the documented "item unavailable" failure:
-	/// the handler runs on a global queue with an NSItemProviderErrorDomain -1000 error and the progress is finished.
-	public func loadDataRepresentation(
-		for contentType: UTType,
-		completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void
-	) -> Progress {
-		let selector = Selector(("loadDataRepresentationForTypeIdentifier:completionHandler:"))
-		if responds(to: selector) {
-			let block: @convention(block) (NSData?, NSError?) -> Void = { data, error in
-				completionHandler(data.map { Data(referencing: $0) }, error)
-			}
-			let result: Unmanaged<AnyObject>? = perform(selector, with: contentType.identifier, with: unsafeBitCast(block, to: AnyObject.self))
-			// Foundation owns the handler now; it must not run twice, so a missing progress is a finished one.
-			if let progress = result?.takeUnretainedValue() as? Progress { return progress }
-			let finished = Progress(totalUnitCount: 1)
-			finished.completedUnitCount = 1
-			return finished
-		}
-		let progress = Progress(totalUnitCount: 1)
-		progress.completedUnitCount = 1
-		// The domain is spelled out: Foundation declares NSItemProviderErrorDomain but does not define the symbol yet.
-		let error = NSError(domain: "NSItemProviderErrorDomain", code: -1000,
-		                    userInfo: [NSLocalizedDescriptionKey: "No data representation for \(contentType.identifier) is available"])
-		DispatchQueue.global().async { completionHandler(nil, error) }
-		return progress
 	}
 }
