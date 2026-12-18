@@ -1,10 +1,10 @@
 // Written for Darling from the public Foundation interface (NSKeyedArchiver.encodeEncodable and
 // NSKeyedUnarchiver.decodeDecodable).
 //
-// Apple's archive layout for a Codable value is not public, so none is reproduced. The value is
-// encoded with PropertyListEncoder into property list objects, which the archiver stores natively
-// under the key; decoding reads those objects back and runs PropertyListDecoder over them. Archives
-// written here round-trip through this pair and are plain keyed archives to every other reader.
+// The value is encoded with PropertyListEncoder into property list objects, which the archiver
+// stores natively under the key, as the open-source Swift Foundation overlay does; decoding reads
+// those objects back and runs PropertyListDecoder over them. Archives written here are plain keyed
+// archives to every other reader.
 
 @_exported import Foundation // Clang module
 
@@ -26,12 +26,19 @@ extension NSKeyedArchiver {
 
 @available(macOS 10.11, iOS 9.0, watchOS 2.0, tvOS 9.0, *)
 extension NSKeyedUnarchiver {
-    /// Returns nil when there is no value under `key` or it does not decode as `T`.
+    /// Returns nil when there is no value under `key`. A value that is present but does not decode as `T`
+    /// fails the coder with the error, so `error` and `decodingFailurePolicy` apply, and returns nil.
     @nonobjc
     public func decodeDecodable<T>(_ type: T.Type, forKey key: String) -> T? where T : Decodable {
-        guard let object = decodeObject(of: propertyListClasses, forKey: key),
-              let data = try? PropertyListSerialization.data(fromPropertyList: [object], format: .binary, options: 0)
-        else { return nil }
-        return (try? PropertyListDecoder().decode([T].self, from: data))?.first
+        guard let object = decodeObject(of: propertyListClasses, forKey: key) else { return nil }
+        do {
+            let data = try PropertyListSerialization.data(fromPropertyList: [object], format: .binary, options: 0)
+            return try PropertyListDecoder().decode([T].self, from: data).first
+        } catch {
+            if responds(to: Selector(("failWithError:"))) {
+                failWithError(error as NSError)
+            }
+            return nil
+        }
     }
 }
