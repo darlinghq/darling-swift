@@ -110,5 +110,6 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/ICU/ICU+FieldPositer.swift"
 	"FoundationInternationalization/ICU/ICU+Foundation.swift"
 	"FoundationInternationalization/RangeExpression.swift"
+	"FoundationInternationalization/String/SortDescriptor.swift"
 	"FoundationInternationalization/TimeInterval+Utils.swift"
 )
