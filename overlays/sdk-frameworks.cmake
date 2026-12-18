@@ -84,3 +84,10 @@ add_darling_swift_library(CoreData
 	FLAGS ${overlay_shims}
 	NATIVE_SOURCES "${OVERLAYS}/CoreData/CoreData.mm"
 	LIBRARIES CoreData Foundation)
+
+# simd: the Equatable and Hashable conformances of simd_quatf and simd_quatd (the rest of the simd Swift API is inlined
+# from the SDK's headers and needs no library). Written from the public simd.swiftinterface.
+add_darling_swift_library(simd
+	SOURCES "${OVERLAYS}/simd/Quaternion.swift"
+	MODULES Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims})
