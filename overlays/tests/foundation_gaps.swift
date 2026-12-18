@@ -125,14 +125,13 @@ check((object as CustomDebugStringConvertible).debugDescription.hasPrefix("<NSOb
 let session = URLSession(configuration: .ephemeral())
 let semaphore = DispatchSemaphore(value: 0)
 Task {
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent("foundation-gaps-\(UUID().uuidString).txt")
-    try? "downloaded".write(to: file, atomically: true, encoding: .utf8)
+    // Darling's NSURLSession has no file:// loader, so an unreachable HTTP endpoint checks that
+    // the overlay delivers the session's completion to the async caller.
     do {
-        let (location, response) = try await session.download(from: file)
-        check((try? String(contentsOf: location)) == "downloaded" && response.url != nil, "download(from:) keeps the file")
-        try? FileManager.default.removeItem(at: location)
+        _ = try await session.download(from: URL(string: "http://127.0.0.1:1/")!)
+        check(false, "download(from:) to a closed port succeeded")
     } catch {
-        check(false, "download(from:) threw \(error)")
+        check(error is URLError, "download(from:) throws URLError (\(error))")
     }
     do {
         _ = try await session.upload(for: URLRequest(url: URL(string: "http://127.0.0.1:1/")!), from: Data("body".utf8))
@@ -143,11 +142,10 @@ Task {
     final class Delegate: NSObject, NSURLSessionTaskDelegate {}
     let delegate = Delegate()
     do {
-        let (location, _) = try await session.download(from: file, delegate: delegate)
-        try? FileManager.default.removeItem(at: location)
-        check(true, "download with a delegate succeeded")
+        _ = try await session.download(from: URL(string: "http://127.0.0.1:1/")!, delegate: delegate)
+        check(false, "download with a delegate to a closed port succeeded")
     } catch {
-        check((error as? CocoaError)?.code == .featureUnsupported, "download with an unattachable delegate throws featureUnsupported (\(error))")
+        check((error as? CocoaError)?.code == .featureUnsupported || error is URLError, "download with a delegate throws featureUnsupported or URLError (\(error))")
     }
     do {
         _ = try await session.upload(for: URLRequest(url: URL(string: "http://127.0.0.1:1/")!), from: Data("body".utf8), delegate: delegate)
@@ -155,7 +153,6 @@ Task {
     } catch {
         check((error as? CocoaError)?.code == .featureUnsupported || error is URLError, "upload with a delegate throws featureUnsupported or URLError (\(error))")
     }
-    try? FileManager.default.removeItem(at: file)
     semaphore.signal()
 }
 if semaphore.wait(timeout: .now() + 30) != .success { check(false, "URLSession tasks finished in time") }
