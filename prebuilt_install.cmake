@@ -11,6 +11,18 @@
 # the build produces. Files without such a dependency are installed as they are.
 
 file(GLOB DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/*.dylib")
+
+# Installed as they are, LFS pointers would be text files that dyld rejects ("file too short"), so stop here instead.
+include("${CMAKE_CURRENT_LIST_DIR}/lfs_pointer_check.cmake")
+darling_swift_lfs_pointers(lfs_pointers ${DYLIBS})
+if (lfs_pointers)
+	list(LENGTH lfs_pointers lfs_pointer_count)
+	list(GET lfs_pointers 0 lfs_pointer_first)
+	message(FATAL_ERROR "${lfs_pointer_count} prebuilt Swift libraries are Git LFS pointers, not Mach-O files "
+		"(the first is ${lfs_pointer_first}). Run `git lfs pull` inside ${CMAKE_CURRENT_SOURCE_DIR} (with git-lfs "
+		"installed and `git lfs install` done): its LFS objects are in the darling-swift repository's store, not in the "
+		"parent repository's.")
+endif()
 if (TARGET swiftCoreMedia)
 	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftCoreMedia.dylib")
 endif()
