@@ -25,12 +25,20 @@ check(PinnedScrollableViews().isEmpty, "none is pinned by default")
 
 // A hosted vertical grid.
 var frames: [Int: CGRect] = [:]
+// The frame is read while the geometry reader's content is evaluated: that is when the layout is known. (View.onAppear is not used
+// because this SwiftUI does not call the appearance actions of views yet.)
+extension View {
+    func recordFrame(_ index: Int, _ proxy: GeometryProxy) -> some View {
+        frames[index] = proxy.frame(in: .named("grid"))
+        return self
+    }
+}
 struct Cell: View {
     var index: Int
     var body: some View {
         Color.red.frame(height: 20)
             .background(GeometryReader { proxy in
-                Color.clear.onAppear { frames[index] = proxy.frame(in: .named("grid")) }
+                Color.clear.recordFrame(index, proxy)
             })
     }
 }
@@ -79,7 +87,7 @@ struct HGridView: View {
             ForEach(0 ..< 4) { index in
                 Color.blue.frame(width: 30)
                     .background(GeometryReader { proxy in
-                        Color.clear.onAppear { frames[index] = proxy.frame(in: .named("grid")) }
+                        Color.clear.recordFrame(index, proxy)
                     })
             }
         }
