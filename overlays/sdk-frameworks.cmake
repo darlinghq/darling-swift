@@ -90,5 +90,12 @@ add_darling_swift_library(CoreData
 option(DARLING_SWIFT_ACCELERATE_BNNS "Build the experimental source Swift Accelerate BNNS overlay" OFF)
 if (DARLING_SWIFT_ACCELERATE_BNNS)
 	add_darling_swift_library(Accelerate
-		SOURCES "${OVERLAYS}/Accelerate/BNNS.swift")
+		SOURCES
+			"${OVERLAYS}/Accelerate/BNNS.swift"
+			"${OVERLAYS}/Accelerate/VDSPClang.swift"
+			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
+			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vDSP_Geometry.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vDSP_Interpolation.swift"
+		LIBRARIES vDSP)
 endif ()
