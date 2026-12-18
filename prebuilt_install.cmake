@@ -15,19 +15,6 @@ if (TARGET swiftCoreMedia)
 	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftCoreMedia.dylib")
 endif()
 
-if (TARGET swiftQuartzCore)
-	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftQuartzCore.dylib")
-endif()
-
-# The Accelerate and simd overlays are built from source (overlays/sdk-frameworks.cmake) and replace the prebuilt ones.
-if (TARGET swiftAccelerate)
-	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftAccelerate.dylib")
-endif()
-
-if (TARGET swiftsimd)
-	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftsimd.dylib")
-endif()
-
 # Names (after libswift) of libraries an overlay may name through @rpath: the prebuilt ones and the ones built from source.
 # CoreData is built from source (overlays/sdk-frameworks.cmake) but the prebuilt GLKit, MapKit, SceneKit, ... overlays
 # name it, so it is listed here.

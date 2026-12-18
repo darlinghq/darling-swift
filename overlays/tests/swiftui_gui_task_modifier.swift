@@ -2,11 +2,9 @@
 // (_TaskModifier2, _TaskValueModifier2), hosted in a window: a view that carries them is built and shown. Needs a window server
 // (X11 or Wayland); run by run_swiftui_gui.sh (CTest: openswiftui_gui). patches OpenSwiftUI/0018 and 0022.
 //
-// Not checked: that the task runs, restarts for a new id and is cancelled when the view goes away. In this SwiftUI the appearance
-// actions of a view (what View.onAppear and View.task are built on) are not called yet, for _TaskModifier as much as for the
-// two modifiers here, so no task starts, and a hosted Text that is rebuilt after a State change stops the program in some
-// layouts (neither has to do with the modifiers). Once they work, extend the test with the start, the restart for a new id and
-// the cancellation.
+// The tasks of both modifiers start when their views are displayed (the appearance actions that View.task is built on run;
+// swiftui_gui_on_appear covers their cancellation). Not checked: the restart for a new id; a hosted Text that is rebuilt after a
+// State change stops the program in some layouts, which has nothing to do with the modifiers.
 import AppKit
 import SwiftUI
 
@@ -21,6 +19,7 @@ func spin(_ seconds: Double) {
 }
 
 var bodiesBuilt = 0
+var tasksStarted: Set<String> = []
 
 struct Root: View {
     var body: some View {
@@ -28,10 +27,12 @@ struct Root: View {
         return VStack {
             Text("plain task")
                 .modifier(_TaskModifier2(name: "plain task", executorPreference: nil, priority: .userInitiated) {
+                    tasksStarted.insert("plain")
                     try? await Task.sleep(nanoseconds: 120_000_000_000)
                 })
             Text("valued task")
                 .modifier(_TaskValueModifier2(id: 7, name: "valued task", executorPreference: nil, priority: .utility) {
+                    tasksStarted.insert("valued")
                     try? await Task.sleep(nanoseconds: 120_000_000_000)
                 })
         }
@@ -54,6 +55,7 @@ spin(1.5)
 
 check(bodiesBuilt > 0, "the view with the task modifiers is built (\(bodiesBuilt) times)")
 check(hosting.fittingSize.width > 0 && hosting.fittingSize.height > 0, "and it has a size (\(hosting.fittingSize))")
+check(tasksStarted == ["plain", "valued"], "both tasks started with their views (\(tasksStarted.sorted()))")
 
 print(failures == 0 ? "PASS: swiftui_gui_task_modifier" : "FAIL: \(failures) check(s)")
 exit(failures == 0 ? 0 : 1)

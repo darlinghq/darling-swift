@@ -19,9 +19,11 @@ add_darling_swift_library(CoreAudio
 	LIBRARIES CoreAudio)
 
 # Swift.org 5.0's CoreMedia overlay, adapted to the labels and Boolean
-# type imported from Darling's CoreMedia headers.
+# type imported from Darling's CoreMedia headers. The CoreMedia Clang module imports Foundation, so its objects
+# autolink libswiftFoundation: declared, so that it is linked and a parallel clean build links it after Foundation.
 add_darling_swift_library(CoreMedia
 	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
 
 add_darling_swift_library(Compression
@@ -54,12 +56,12 @@ add_darling_swift_library(CoreText
 # AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
 # NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
 # Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
-# import CoreText, so its objects autolink libswiftCoreText: declared, and after the CoreText overlay, so that it is
-# linked and a parallel clean build links it after CoreText.
+# import CoreText and QuartzCore, so its objects autolink libswiftCoreText and libswiftQuartzCore: declared, and after
+# those overlays, so that they are linked and a parallel clean build links it after them.
 file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
 add_darling_swift_library(AppKit
 	SOURCES ${APPKIT_OVERLAY_SOURCES}
-	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText QuartzCore Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES AppKit Foundation)
 
