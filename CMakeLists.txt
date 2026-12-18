@@ -188,6 +188,15 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES AppKit Foundation
 	)
 
+	# UniversalHID.framework (private): the HID event types of the CoreDevice frameworks (see overlays/UniversalHID).
+	add_darling_swift_library(UniversalHID
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/UniversalHID/UniversalHID.swift"
+		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+			-Xcc -fmodule-map-file=${OVERLAYS}/UniversalHID/shims/module.modulemap
+		LIBRARIES Foundation IOKit)
+
 
 	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
 	set(mercury_remote_flags)
