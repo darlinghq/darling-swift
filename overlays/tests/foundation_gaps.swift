@@ -26,6 +26,8 @@ check(km.formatted().contains("km"), "Measurement.formatted() (\(km.formatted())
 let precise = Measurement<UnitLength>.FormatStyle(width: .abbreviated, locale: enUS, usage: .asProvided,
                                                    numberFormatStyle: .number.precision(.fractionLength(2)))
 check(precise.format(km) == "5.00 km", "numberFormatStyle (\(precise.format(km)))")
+// Known limitation, pinned so a change is visible: .general does not convert to the locale's preferred unit.
+check(Measurement<UnitLength>.FormatStyle(width: .abbreviated, locale: enUS, usage: .general).format(km) == "5 km", ".general keeps the measurement's own unit")
 check(MeasurementFormatUnitUsage<UnitLength>.asProvided != .general, "usage asProvided != general")
 check(Measurement<UnitLength>.FormatStyle.UnitWidth.wide != .narrow, "UnitWidth distinct")
 let styleData = try JSONEncoder().encode(abbreviated)
@@ -42,6 +44,12 @@ check(target.formatted() == "https://www.example.com/a/b", "URL.formatted() (\(t
 check(target.formatted(URL.FormatStyle().port(.always).query(.always)) == "https://www.example.com:8080/a/b?q=1", "URL.FormatStyle port and query")
 check(target.formatted(URL.FormatStyle().host(.omitSpecificSubdomains())) == "https://example.com/a/b", "URL.FormatStyle omit www")
 check(target.formatted(URL.FormatStyle().scheme(.never).host(.never)) == "/a/b", "URL.FormatStyle scheme and host never")
+
+let hostCondition = URL.FormatStyle().host(.omitSpecificSubdomains(when: .scheme, matches: ["ftp"]))
+check(target.formatted(hostCondition) == "https://www.example.com/a/b", "omitSpecificSubdomains(when:) keeps the host when the condition fails")
+let hostConditionMet = URL.FormatStyle().host(.omitSpecificSubdomains(when: .scheme, matches: ["https"]))
+check(target.formatted(hostConditionMet) == "https://example.com/a/b", "omitSpecificSubdomains(when:) omits when the condition holds")
+check(URL.FormatStyle.ComponentDisplayOption.never.description == "never" && URL.FormatStyle.HostDisplayOption.always.description == "always", "display option descriptions")
 
 // Locale
 let codes = Locale.LanguageCode.isoLanguageCodes
@@ -100,7 +108,11 @@ do {
     check(unarchiver.decodeDecodable(Int.self, forKey: "int") == 42, "decodeDecodable Int")
     check(unarchiver.decodeDecodable(String.self, forKey: "string") == "text", "decodeDecodable String")
     check(unarchiver.decodeDecodable(Sample.self, forKey: "absent") == nil, "decodeDecodable missing key is nil")
-    check(unarchiver.decodeDecodable(Sample.self, forKey: "int") == nil, "decodeDecodable wrong type is nil")
+    let strict = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+    strict.requiresSecureCoding = false
+    strict.decodingFailurePolicy = .setErrorAndReturn
+    check(strict.decodeDecodable(Sample.self, forKey: "absent") == nil && strict.error == nil, "missing key sets no error")
+    check(strict.decodeDecodable(Sample.self, forKey: "int") == nil && strict.error != nil, "wrong type is nil and sets error (\(String(describing: strict.error)))")
 } catch {
     check(false, "NSKeyedArchiver Codable threw \(error)")
 }
@@ -127,6 +139,21 @@ Task {
         check(false, "upload to a closed port should throw")
     } catch {
         check(error is URLError, "upload(for:from:) throws URLError (\(error))")
+    }
+    final class Delegate: NSObject, NSURLSessionTaskDelegate {}
+    let delegate = Delegate()
+    do {
+        let (location, _) = try await session.download(from: file, delegate: delegate)
+        try? FileManager.default.removeItem(at: location)
+        check(true, "download with a delegate succeeded")
+    } catch {
+        check((error as? CocoaError)?.code == .featureUnsupported, "download with an unattachable delegate throws featureUnsupported (\(error))")
+    }
+    do {
+        _ = try await session.upload(for: URLRequest(url: URL(string: "http://127.0.0.1:1/")!), from: Data("body".utf8), delegate: delegate)
+        check(false, "upload to a closed port should throw")
+    } catch {
+        check((error as? CocoaError)?.code == .featureUnsupported || error is URLError, "upload with a delegate throws featureUnsupported or URLError (\(error))")
     }
     try? FileManager.default.removeItem(at: file)
     semaphore.signal()
