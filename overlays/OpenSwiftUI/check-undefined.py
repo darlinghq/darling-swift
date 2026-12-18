@@ -58,10 +58,15 @@ for root in roots:
             if f.endswith(('.o', '.a', '.d', '.swiftmodule', '.json', '.txt', '.cmake', '.h', '.c', '.m', '.swift')) or os.path.islink(path):
                 continue
             real = os.path.realpath(path)
-            if real in seen or real == os.path.realpath(image) or os.path.getsize(real) < 4096:
+            # The build runs other steps while this one scans its tree: a step's temporary file (an ad-hoc signing copy,
+            # say) can be gone by the time it is looked at, and then it is not a library of the build either.
+            try:
+                if real in seen or real == os.path.realpath(image) or os.path.getsize(real) < 4096:
+                    continue
+                with open(real, 'rb') as fh:
+                    head = fh.read(4)
+            except FileNotFoundError:
                 continue
-            with open(real, 'rb') as fh:
-                head = fh.read(4)
             if len(head) < 4 or struct.unpack('>I', head)[0] not in MAGICS:
                 continue
             seen.add(real)
