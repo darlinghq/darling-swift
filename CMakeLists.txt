@@ -172,7 +172,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	add_darling_swift_library(DeveloperToolsSupport
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift"
-		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
 
