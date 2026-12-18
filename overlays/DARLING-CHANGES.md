@@ -363,3 +363,7 @@ under Apache-2.0 with the Swift Runtime Library Exception. The four files in
 `overlays/Accelerate/Swift522` come from that release with trailing whitespace normalized and retain their license
 notices. The wrappers link Darling's typed vDSP functions. The remainder of
 the legacy overlay stays available in the default build.
+
+The Swift 5.2.2 vForce wrapper uses Darling's C vMisc implementation through
+the vForce Clang submodule. Its provenance and license follow the other files
+in `overlays/Accelerate/Swift522`.

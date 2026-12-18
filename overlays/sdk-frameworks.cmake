@@ -93,9 +93,11 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 		SOURCES
 			"${OVERLAYS}/Accelerate/BNNS.swift"
 			"${OVERLAYS}/Accelerate/VDSPClang.swift"
+			"${OVERLAYS}/Accelerate/VForceClang.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vDSP_Geometry.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vDSP_Interpolation.swift"
-		LIBRARIES vDSP)
+			"${OVERLAYS}/Accelerate/Swift522/vForce_Operations.swift"
+		LIBRARIES vDSP vMisc)
 endif ()
