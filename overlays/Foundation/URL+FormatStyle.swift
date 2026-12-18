@@ -55,7 +55,7 @@ extension URL.FormatStyle {
     }
 
     /// When a component other than the host is shown.
-    public struct ComponentDisplayOption : Codable, Hashable, Sendable {
+    public struct ComponentDisplayOption : Codable, Hashable, Sendable, CustomStringConvertible {
         internal enum Rule : Codable, Hashable, Sendable {
             case always
             case never
@@ -64,6 +64,16 @@ extension URL.FormatStyle {
             case omitWhen(Component, Set<String>)
         }
         internal var rule: Rule
+
+        public var description: String {
+            switch rule {
+            case .always: return "always"
+            case .never: return "never"
+            case .omitIfHTTPFamily: return "omitIfHTTPFamily"
+            case .displayWhen(let c, let set): return "displayWhen(\(c), matches: \(set.sorted()))"
+            case .omitWhen(let c, let set): return "omitWhen(\(c), matches: \(set.sorted()))"
+            }
+        }
 
         public static var always: ComponentDisplayOption { .init(rule: .always) }
         public static var never: ComponentDisplayOption { .init(rule: .never) }
@@ -77,10 +87,18 @@ extension URL.FormatStyle {
     }
 
     /// When the host is shown, and which leading subdomains are dropped from it.
-    public struct HostDisplayOption : Codable, Hashable, Sendable {
+    public struct HostDisplayOption : Codable, Hashable, Sendable, CustomStringConvertible {
         internal var base: ComponentDisplayOption
         internal var omittedSubdomains: Set<String>?
+        internal var omissionCondition: ComponentDisplayOption?
         internal var omitsMultiLevel = false
+
+        public var description: String {
+            guard let omitted = omittedSubdomains else { return base.description }
+            var text = "omitSpecificSubdomains(\(omitted.sorted()), includeMultiLevelSubdomains: \(omitsMultiLevel))"
+            if let condition = omissionCondition { text += " when \(condition)" }
+            return text
+        }
 
         public static var always: HostDisplayOption { .init(base: .always) }
         public static var never: HostDisplayOption { .init(base: .never) }
@@ -98,7 +116,7 @@ extension URL.FormatStyle {
         }
 
         public static func omitSpecificSubdomains(_ subdomainsToOmit: Set<String> = Set(), includeMultiLevelSubdomains omitMultiLevelSubdomains: Bool = false, when component: Component, matches requirements: Set<String>) -> HostDisplayOption {
-            .init(base: .displayWhen(component, matches: requirements), omittedSubdomains: subdomainsToOmit, omitsMultiLevel: omitMultiLevelSubdomains)
+            .init(base: .always, omittedSubdomains: subdomainsToOmit, omissionCondition: .displayWhen(component, matches: requirements), omitsMultiLevel: omitMultiLevelSubdomains)
         }
 
         internal func strip(_ host: String) -> String {
@@ -167,7 +185,8 @@ extension URL.FormatStyle : Foundation.FormatStyle {
 
         var out = ""
         if shows(scheme), let s = text(.scheme) { out += s + ":" }
-        let hostText = shows(host.base) ? text(.host).map(host.strip) : nil
+        let omitsSubdomains = host.omissionCondition.map(shows) ?? true
+        let hostText = shows(host.base) ? text(.host).map { omitsSubdomains ? host.strip($0) : $0 } : nil
         let userText = shows(user) ? text(.user) : nil
         if hostText != nil || userText != nil {
             if shows(scheme) && text(.scheme) != nil { out += "//" }
