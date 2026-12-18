@@ -404,7 +404,8 @@ extension NSItemProvider {
 		}
 		let progress = Progress(totalUnitCount: 1)
 		progress.completedUnitCount = 1
-		let error = NSError(domain: NSItemProviderErrorDomain, code: -1000,
+		// The domain is spelled out: Foundation declares NSItemProviderErrorDomain but does not define the symbol yet.
+		let error = NSError(domain: "NSItemProviderErrorDomain", code: -1000,
 		                    userInfo: [NSLocalizedDescriptionKey: "No data representation for \(contentType.identifier) is available"])
 		DispatchQueue.global().async { completionHandler(nil, error) }
 		return progress

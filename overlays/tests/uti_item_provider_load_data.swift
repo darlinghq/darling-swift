@@ -27,7 +27,7 @@ let progress = provider.loadDataRepresentation(for: .png) { data, error in
 check(done.wait(timeout: .now() + 5) == .success, "completion handler runs")
 check(gotData == nil && gotError != nil, "no data and an error for a provider without representations")
 if !foundationLoads {
-	check(gotError?.domain() == NSItemProviderErrorDomain && gotError?.code() == -1000, "item unavailable error")
+	check(gotError?.domain() == "NSItemProviderErrorDomain" && gotError?.code() == -1000, "item unavailable error")
 	check(progress.isFinished, "progress is finished")
 } else {
 	// Foundation can load data: a provider holding NSData for a type returns the bytes.
