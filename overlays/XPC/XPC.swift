@@ -112,7 +112,7 @@ public struct XPCDictionary {
 		for (key, value) in entries.list { try body(key, value) }
 	}
 
-	public subscript(_ key: String, as type: String.Type) -> String? {
+	public subscript(_ key: String, as type: String.Type = String.self) -> String? {
 		return self[key]
 	}
 
@@ -261,7 +261,7 @@ public struct XPCArray {
 	}
 
 	/// Returns nil when the index is out of range or the element is not an XPC string.
-	public subscript(_ index: Int, as type: String.Type) -> String? {
+	public subscript(_ index: Int, as type: String.Type = String.self) -> String? {
 		guard index >= 0, index < count else { return nil }
 		let value = xpc_array_get_value(_box.object, index)!
 		guard _isType(value, _swift_xpc_type_STRING()), let cString = xpc_string_get_string_ptr(value) else { return nil }

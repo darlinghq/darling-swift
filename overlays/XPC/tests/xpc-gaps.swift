@@ -31,4 +31,10 @@ check(array[0, as: String.self] == "zero", "array subscript(as:) string")
 check(array[1, as: String.self] == nil, "array subscript(as:) non-string is nil")
 check(array[2, as: String.self] == nil && array[-1, as: String.self] == nil, "array subscript(as:) out of range is nil")
 do { try array.forEach { _, _ in throw Boom() }; check(false, "array forEach rethrows") } catch is Boom {}
+// Documents behaviour: libxpc already returns NULL for non-strings, the overlay type check is defensive.
+xpc_dictionary_set_bool(raw, "flag", true)
+check(dict["flag", as: String.self] == nil, "subscript(as:) bool is nil")
+xpc_array_append_value(rawArray, xpc_bool_create(true))
+check(array[2, as: String.self] == nil, "array subscript(as:) bool is nil")
+check(dict["alpha", as: String.self] == "one" && array[0, as: String.self] == "zero", "explicit as: argument")
 print("PASS xpc-gaps-b8")
