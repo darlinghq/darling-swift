@@ -188,6 +188,35 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES AppKit Foundation
 	)
 
+	# ArgumentParserInternal.framework (private): apple/swift-argument-parser (Apache-2.0 with Runtime Library
+	# Exception) at the release of the src/external/swift-argument-parser submodule, compiled under the module name
+	# ArgumentParserInternal. The CoreDevice tools of Xcode bind the library's API from there. The module split of the
+	# package stays: ArgumentParserToolInfo is an implementation-detail module linked into the dylib with hidden
+	# symbols.
+	set(SWIFT_ARGUMENT_PARSER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../swift-argument-parser" CACHE PATH
+		"Checkout of apple/swift-argument-parser (release 1.5.1)")
+	if (NOT EXISTS "${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Package.swift")
+		message(FATAL_ERROR "SWIFT_ARGUMENT_PARSER_SOURCE_DIR (${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}) is not a checkout: "
+			"fetch the submodules (git submodule update --init) or point it at one")
+	endif()
+	file(GLOB_RECURSE ARGUMENT_PARSER_TOOLINFO_SOURCES CONFIGURE_DEPENDS
+		"${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Sources/ArgumentParserToolInfo/*.swift")
+	file(GLOB_RECURSE ARGUMENT_PARSER_SOURCES CONFIGURE_DEPENDS
+		"${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Sources/ArgumentParser/*.swift")
+	add_darling_swift_object(ArgumentParserToolInfo SOURCES ${ARGUMENT_PARSER_TOOLINFO_SOURCES}
+		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin)
+	file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt" "_$s*22ArgumentParserToolInfo*\n")
+	add_darling_swift_library(ArgumentParserInternal
+		PRIVATE_FRAMEWORK
+		SOURCES ${ARGUMENT_PARSER_SOURCES}
+		MODULES ArgumentParserToolInfo os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		OBJECTS "${ArgumentParserToolInfo_OBJECT}"
+		LINK_FLAGS -Wl,-unexported_symbols_list,${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt
+		LIBRARIES Foundation)
+	set_property(TARGET swiftArgumentParserInternal APPEND PROPERTY
+		LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt")
+
 
 	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
 	set(mercury_remote_flags)
