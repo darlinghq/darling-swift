@@ -23,7 +23,7 @@ extension URLSession {
                         continuation.resume(throwing: URLError(.unknown))
                     }
                 }
-                task.delegate = delegate
+                guard attach(delegate, to: task, transfer: transfer, continuation: continuation) else { return }
                 transfer.start(task)
             }
         }, onCancel: {
@@ -107,6 +107,7 @@ private func attach<T>(_ delegate: (any URLSessionTaskDelegate)?, to task: NSURL
     guard let delegate else { return true }
     guard task.responds(to: Selector(("setDelegate:"))) else {
         _ = transfer.finish()
+        task.cancel()
         continuation.resume(throwing: CocoaError(.featureUnsupported))
         return false
     }
