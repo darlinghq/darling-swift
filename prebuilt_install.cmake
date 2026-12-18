@@ -18,12 +18,15 @@ endif()
 if (TARGET swiftQuartzCore)
 	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftQuartzCore.dylib")
 endif()
+if (TARGET swiftNaturalLanguage)
+	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftNaturalLanguage.dylib")
+endif()
 
 # Names (after libswift) of libraries an overlay may name through @rpath: the prebuilt ones and the ones built from source.
 # CoreData is built from source (overlays/sdk-frameworks.cmake) but the prebuilt GLKit, MapKit, SceneKit, ... overlays
 # name it, so it is listed here.
 set(SWIFT_REWRITE_NAMES
-	Darwin ObjectiveC CoreFoundation CoreGraphics Dispatch Foundation os XPC IOKit CoreAudio CoreMedia Compression WebKit CoreData QuartzCore
+	Darwin ObjectiveC CoreFoundation CoreGraphics Dispatch Foundation os XPC IOKit CoreAudio CoreMedia Compression WebKit CoreData QuartzCore NaturalLanguage
 	_errno _DarwinFoundation1 _DarwinFoundation2 _DarwinFoundation3 _math _signal _stdio _time sys_time unistd)
 foreach(dylib IN LISTS DYLIBS)
 	get_filename_component(name "${dylib}" NAME_WE)
