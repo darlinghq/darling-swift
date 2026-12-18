@@ -70,15 +70,14 @@ extension BNNS {
 
     public var stride: (Int, Int, Int, Int, Int, Int, Int, Int) { return Shape._tuple8(_parts.strides) }
 
-    /// Number of elements a batch item spans; a stride of 0 stands for the contiguous default.
+    /// Number of elements a batch item spans. Observed on macOS 26.7.3 (shapes and strides of rank 1 to 3, with and without
+    /// strides): the product of the sizes times the product of the strides that are not 0, so a stride of 0 stands for the
+    /// contiguous default and `matrixRowMajor(3, 2, stride: (1, 8))` spans 48. Test: tests/accelerate_bnns_shape.swift
     public var batchStride: Int {
-      let p = _parts
-      var step = 1
-      for k in 0..<p.sizes.count {
-        if k > 0 { step = (p.strides[k - 1] != 0 ? p.strides[k - 1] : step) * p.sizes[k - 1] }
-        if k == p.sizes.count - 1 { return (p.strides[k] != 0 ? p.strides[k] : step) * p.sizes[k] }
-      }
-      return 0
+      var span = 1
+      for size in _parts.sizes { span *= size }
+      for stride in _parts.strides where stride != 0 { span *= stride }
+      return span
     }
 
     public var layout: BNNSDataLayout { return _parts.layout }

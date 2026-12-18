@@ -1,6 +1,6 @@
 // simd overlay: the Equatable and Hashable conformances of simd_quatf and simd_quatd, following the
 // SDK's simd.swiftinterface. A quaternion hashes and compares by its four-lane vector. The rest of the SDK's quaternion
-// API (initialisers, arithmetic) is not here: no Xcode binary binds it from this library.
+// API (initialisers, arithmetic) is not here: no surveyed binary binds it from this library.
 
 @_exported import simd // Clang module
 
