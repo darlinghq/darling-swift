@@ -341,6 +341,9 @@ public struct URLResourceValues {
     /// true if the volume is stored on a local device. 
     public var volumeIsLocal : Bool? { return _get(.volumeIsLocalKey) }
 
+    /// Whether this volume is the root file system.
+    public var volumeIsRootFileSystem: Bool? { return _get(.volumeIsRootFileSystemKey) }
+
     /// true if the volume is read-only. 
     public var volumeIsReadOnly : Bool? { return _get(.volumeIsReadOnlyKey) }
 
