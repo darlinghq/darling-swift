@@ -50,7 +50,6 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	include(overlays/System/system.cmake)
 	include(overlays/Observation/observation.cmake)
-	include(overlays/AppleArchive/archive.cmake)
 
 	add_darling_swift_library(ObjectiveC
 		SOURCES "${OVERLAYS}/ObjectiveC/ObjectiveC.swift"
@@ -161,6 +160,12 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation CoreFoundation icucore)
 	set_property(TARGET swiftFoundation APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt")
 
+	add_darling_swift_library(QuartzCore
+		SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
+		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES QuartzCore)
+
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
 
@@ -224,6 +229,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	# CryptoKit.framework, built from apple/swift-crypto as the module CryptoKit (DARLING_CRYPTOKIT, see
 	# overlays/CryptoKit/cryptokit.cmake). It is skipped when SWIFT_CRYPTO_SOURCE_DIR is not a checkout.
 	include(overlays/CryptoKit/cryptokit.cmake)
+	include(overlays/AppleArchive/archive.cmake)
 
 	# GroupActivities.framework: the public API shape of SharePlay's framework, answering as a device that is not
 	# in a FaceTime call (see overlays/README.md).

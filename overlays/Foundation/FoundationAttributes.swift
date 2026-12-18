@@ -436,9 +436,20 @@ public enum PresentationIntentAttribute : CodableAttributedStringKey {
     
     @frozen
     @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
-    public enum MarkdownSourcePositionAttribute: CodableAttributedStringKey {
-        public static let name = "NSMarkdownSourcePosition"
+    public enum MarkdownSourcePositionAttribute: CodableAttributedStringKey, ObjectiveCConvertibleAttributedStringKey {
+        public static let name = NSAttributedString.Key.markdownSourcePosition.rawValue
         public typealias Value = AttributedString.MarkdownSourcePosition
+        public typealias ObjectiveCValue = NSAttributedStringMarkdownSourcePosition
+
+        public static func objectiveCValue(for value: Value) throws -> ObjectiveCValue {
+            ObjectiveCValue(startLine: value.startLine, startColumn: value.startColumn,
+                            endLine: value.endLine, endColumn: value.endColumn)
+        }
+
+        public static func value(for object: ObjectiveCValue) throws -> Value {
+            Value(startLine: object.startLine, startColumn: object.startColumn,
+                  endLine: object.endLine, endColumn: object.endColumn)
+        }
     }
     
     @frozen
