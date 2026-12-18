@@ -27,7 +27,11 @@ guard let r = transfer else { print("FAIL connection-reports-b8: no report"); ex
 check(r.duration >= 0.04, "duration is the elapsed time")
 check(r.pathReports.count == 1, "one path report")
 let p = r.aggregatePathReport
+if conn.currentPath == nil { check(p.interface.name == "unknown" && p.interface.type == .other && p.interface.index == 0, "placeholder interface") }
+check(!p.interface.name.isEmpty, "interface present")
 check(p.receivedIPPacketCount == 0 && p.sentIPPacketCount == 0 && p.receivedTransportByteCount == 0
 	&& p.sentTransportByteCount == 0 && p.receivedApplicationByteCount == 0 && p.sentApplicationByteCount == 0
-	&& p.transportSmoothedRTT == 0, "counters are zeroed")
+	&& p.transportSmoothedRTT == 0 && p.transportMinimumRTT == 0 && p.transportRTTVariance == 0
+	&& p.retransmittedTransportByteCount == 0 && p.receivedTransportDuplicateByteCount == 0
+	&& p.receivedTransportOutOfOrderByteCount == 0, "counters are zeroed")
 print("PASS connection-reports-b8")
