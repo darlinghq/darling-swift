@@ -141,9 +141,8 @@ extension NWConnection {
 	}
 
 	public final func startDataTransferReport() -> PendingDataTransferReport {
-		guard let interface = currentPath?.availableInterfaces.first ?? NWInterface("lo") else {
-			fatalError("NWConnection.startDataTransferReport: no network interface is available to attribute the report to")
-		}
+		// libnetwork on Darling may not provide a current path; attribute the report to a placeholder interface then.
+		let interface = currentPath?.availableInterfaces.first ?? NWInterface(name: "unknown", type: .other, index: 0)
 		return PendingDataTransferReport(interface: interface)
 	}
 }
