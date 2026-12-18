@@ -38,12 +38,72 @@ extension URLSession {
         return try await data(for: URLRequest(url: url), delegate: delegate)
     }
 
+    public func upload(
+        for request: URLRequest,
+        from bodyData: Data,
+        delegate: (any URLSessionTaskDelegate)? = nil
+    ) async throws -> (Data, URLResponse) {
+        let transfer = AsyncURLSessionTransfer()
+        return try await withTaskCancellationHandler(operation: {
+            try await withCheckedThrowingContinuation { continuation in
+                let task = uploadTask(with: request, from: bodyData) { data, response, error in
+                    guard transfer.finish() else { return }
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else if let response {
+                        continuation.resume(returning: (data ?? Data(), response))
+                    } else {
+                        continuation.resume(throwing: URLError(.unknown))
+                    }
+                }
+                task.delegate = delegate
+                transfer.start(task)
+            }
+        }, onCancel: {
+            transfer.cancel()
+        })
+    }
+
+    // The URL the completion handler receives is deleted when the handler returns, so the file is
+    // moved to one of its own in the temporary directory, which the caller owns.
+    public func download(
+        from url: URL,
+        delegate: (any URLSessionTaskDelegate)? = nil
+    ) async throws -> (URL, URLResponse) {
+        let transfer = AsyncURLSessionTransfer()
+        return try await withTaskCancellationHandler(operation: {
+            try await withCheckedThrowingContinuation { continuation in
+                let task = downloadTask(with: url) { location, response, error in
+                    guard transfer.finish() else { return }
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else if let location, let response {
+                        let kept = FileManager.default.temporaryDirectory
+                            .appendingPathComponent("CFNetworkDownload_\(UUID().uuidString).tmp")
+                        do {
+                            try FileManager.default.moveItem(at: location, to: kept)
+                            continuation.resume(returning: (kept, response))
+                        } catch {
+                            continuation.resume(throwing: error)
+                        }
+                    } else {
+                        continuation.resume(throwing: URLError(.unknown))
+                    }
+                }
+                task.delegate = delegate
+                transfer.start(task)
+            }
+        }, onCancel: {
+            transfer.cancel()
+        })
+    }
+
 }
 
 private final class AsyncURLSessionTransfer: @unchecked Sendable {
     private enum State {
         case waiting
-        case running(URLSessionDataTask)
+        case running(NSURLSessionTask)
         case cancelled
         case finished
     }
@@ -51,7 +111,7 @@ private final class AsyncURLSessionTransfer: @unchecked Sendable {
     private let lock = NSLock()
     private var state: State = .waiting
 
-    func start(_ task: URLSessionDataTask) {
+    func start(_ task: NSURLSessionTask) {
         lock.lock()
         let previous = state
         if case .waiting = previous {
