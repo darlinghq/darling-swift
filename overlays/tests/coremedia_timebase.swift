@@ -11,7 +11,7 @@ func check(_ condition: Bool, _ label: String) {
 }
 
 do {
-    let clock = CMClockGetHostTimeClock()!
+    let clock: CMClock = CMClockGetHostTimeClock()
     let timebase = try CMTimebase(sourceClock: clock)
     check(CMTimebaseGetRate(timebase) == 0, "sourceClock: new timebase has rate zero")
     check(CMTimebaseGetTime(timebase).seconds == 0, "sourceClock: new timebase is at time zero")
