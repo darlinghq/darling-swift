@@ -51,6 +51,7 @@ endif()
 # (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
 add_darling_swift_library(UniformTypeIdentifiers
 	SOURCES "${OVERLAYS}/UniformTypeIdentifiers/UniformTypeIdentifiers.swift"
+		"${OVERLAYS}/UniformTypeIdentifiers/UTTypeDevices.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	WEAK_MODULES Combine
 	FLAGS ${overlay_shims}
