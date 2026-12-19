@@ -321,9 +321,6 @@ osui_native_objects(osui_orb_objects OpenRenderBox FLAGS ${osui_common_native_fl
 osui_dylib(OpenSwiftUIRenderBox "/usr/lib/libOpenRenderBox.dylib"
 	${OpenRenderBox_OBJECT} ${OpenRenderBoxShims_OBJECT} ${osui_orb_objects})
 set_target_properties(OpenSwiftUIRenderBox PROPERTIES OUTPUT_NAME OpenRenderBox)
-if (TARGET swiftQuartzCore)
-	target_link_libraries(OpenSwiftUIRenderBox PRIVATE swiftQuartzCore)
-endif()
 
 # --- OpenCoreGraphicsShims, OpenQuartzCoreShims: the modules SwiftUI re-exports CoreGraphics and QuartzCore through -----------
 
