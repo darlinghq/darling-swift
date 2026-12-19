@@ -277,16 +277,12 @@ checks, case-insensitive storage and decoding as written, `InflectionRule`, `Att
 (only the generic overload, in `FormattingSupport.swift`) is from `Date+IntervalFormatStyle.swift`; the other two
 overloads need `Date.IntervalFormatStyle`, which the overlay does not have.
 
-swift-foundation has no `PersonNameComponents.FormatStyle`: on macOS it sits on `NSPersonNameComponentsFormatter`, which
-Darling's Foundation lacks. `Foundation/PersonNameComponents+FormatStyle.swift` is written for Darling from the public
-documentation (the four styles and their examples): `.short` is the nickname or given name, `.medium` nickname or given
-name and family name, `.long` prefix, given, middle, family and suffix, `.abbreviated` the initials of given and family
-name. The name order follows the locale's language only (family name first with no separator for `zh`, `ja` and `ko`),
-and the phonetic representation is ignored. `PersonNameComponents.init(_ string: String) throws` splits a full name on white
-space (leading words ending in a period are the prefix, known suffixes such as "Jr." the suffix) and throws
-`CocoaError.formatting` for an empty string; its macOS behavior was not observed.
+swift-foundation has no `PersonNameComponents.FormatStyle`: on macOS it sits on `NSPersonNameComponentsFormatter`.
+`Foundation/PersonNameComponents+FormatStyle.swift` does the same with Darling Foundation's
+`NSPersonNameComponentsFormatter`: `format(_:)` maps the four styles onto the formatter's styles, and the parse
+strategy (`.name`) uses `personNameComponents(from:)`, throwing `CocoaError.formatting` when it returns nil.
 
-`tests/list_format_style.swift` covers the list format style; the person name format style is master's (`tests/foundation_person_name_formatting.swift`).
+`tests/list_format_style.swift` covers the list format style; `tests/foundation_person_name_formatting.swift` covers the person name format style.
 
 # How CryptoKit.framework differs from swift-crypto
 
