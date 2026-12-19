@@ -57,6 +57,8 @@ Not included: the CoreData additions of newer SDKs (`NSPersistentStore.StoreType
 
 `tests/overlay_symbols.py` checks an installed tree: every undefined symbol of the overlays in `usr/lib/swift` and of the framework overlays must be exported by the library its two-level namespace ordinal names (or by a library that one re-exports), otherwise dyld aborts a program that loads the overlay with "Symbol not found" (weak imports are skipped). It catches an overlay that was linked against an older layout of the system libraries, for example one that still takes `NSCocoaErrorDomain` from CoreFoundation after Foundation became its exporter. `tests/mac_built_startup.swift` is built on a Mac (`swiftc -target x86_64-apple-macosx10.15`) and has to start in the guest with no `DYLD_*` variable and to use the overlay's error constants.
 
+`tests/sort_comparator.swift` covers `SortOrder`, `ComparableComparator`, `sorted(using:)` and `sort(using:)`, `String.StandardComparator.localizedStandard` (numeric, case-insensitive) against `lexical`, `KeyPathComparator` (String key paths default to `localizedStandard`, optionals, a list of comparators) and `SortDescriptor`; see `DARLING-CHANGES.md` for what is not provided.
+
 `tests/data_sendable.swift` checks that `Data` is `Sendable`; build it with `-swift-version 6`, because language mode 5 only warns.
 
 `tests/data_span.swift` covers `Data.bytes`, `.span`, `.mutableBytes` and `.mutableSpan` for empty, inline, slice and `Int32.max`-byte Data, copy on write, a `Data` made from an `NSMutableData` or from an immutable `NSData` (`Data(referencing:)`, also as a slice whose parent is gone and at `Int32.max` bytes, with a round trip back through `NSData`; a write must not reach the `NSData`) and `bytesNoCopy`.

@@ -346,3 +346,30 @@ the differences below are made on a copy in the build directory, so there are no
   argument.
 - **Not in the framework:** `CorecryptoCurveType` and the SPI names listed in `README.md` under "What is not provided",
   which swift-crypto does not have.
+
+## SortComparator, SortDescriptor and KeyPathComparator
+
+`SortComparator`, `SortOrder`, `ComparableComparator`, `AnySortComparator`, `OptionalComparator` and the `sorted(using:)` and
+`sort(using:)` members come from `FoundationEssentials/SortComparator.swift`, and `SortDescriptor` from
+`FoundationInternationalization/String/SortDescriptor.swift`, both of swift-foundation at `swift-6.3.3-RELEASE`, compiled as
+upstream ships them. Without them frameworks compiled against Apple's Foundation fail to bind
+`_$s10Foundation14SortComparatorMp`, `_$s10Foundation17KeyPathComparatorVMn` and the other 25 names of the sort family.
+
+Three files are Darling's, because upstream builds the code they need only under `FOUNDATION_FRAMEWORK`:
+
+- `Foundation/String+SortComparator.swift` is upstream's file with the `FOUNDATION_FRAMEWORK` branches enabled, so
+  `String.StandardComparator.localizedStandard`, `.localized` and `String.Comparator(options:locale:order:)` exist and compare
+  through `String.compare(_:options:locale:)` (`NSStringAPI.swift`). The Objective-C selector table is not needed without
+  `NSSortDescriptor` bridging; `validAlgorithms` holds plain flags for the six standard comparators.
+- `Foundation/KeyPathComparator.swift` is upstream's file; a `String` key path keeps `localizedStandard` as its default
+  comparator, as on macOS, where upstream's non-framework build falls back to `lexical`.
+- `Foundation/SortDescriptor+Darling.swift` adds the four internal `@usableFromInline` initializers
+  (`init(_: KeyPath<Compared, String>, comparator:)` and its optional and `order:` variants) that Apple's Foundation compiles
+  into its clients through the `@_alwaysEmitIntoClient` public initializers. Their names are what a client built against
+  Apple's Foundation imports.
+
+Not provided: the `NSSortDescriptor` conversions and `SortDescriptor` over `NSObject` key paths (`FOUNDATION_FRAMEWORK` code
+that depends on the Objective-C runtime), and the public `SortDescriptor.init(_:comparator:)` with the default
+`comparator: .localizedStandard`: upstream's non-framework build has the `& Sendable` forms without a default, so source that
+relies on the default argument must pass `comparator:`. `SortDescriptor` therefore cannot be encoded for a plain Swift key
+path, as upstream.
