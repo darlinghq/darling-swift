@@ -124,12 +124,6 @@ public struct URLResourceValues {
         set { _set(.quarantinePropertiesKey, newValue: newValue) }
     }
 
-    /// Available capacity in bytes for storing important resources.
-    @available(macOS 10.13, iOS 11.0, *)
-    public var volumeAvailableCapacityForImportantUsage: Int64? {
-        return (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
-    }
-
 #if os(macOS)
 #endif
     
@@ -268,6 +262,14 @@ public struct URLResourceValues {
     
     /// Total free space in bytes.
     public var volumeAvailableCapacity : Int? { return _get(.volumeAvailableCapacityKey) }
+
+    /// Space available for important resources, in bytes.
+    @available(macOS 10.13, iOS 11.0, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    public var volumeAvailableCapacityForImportantUsage: Int64? {
+        (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
+    }
     
 #if os(macOS) || os(iOS)
     
@@ -338,6 +340,9 @@ public struct URLResourceValues {
 
     /// true if the volume is stored on a local device. 
     public var volumeIsLocal : Bool? { return _get(.volumeIsLocalKey) }
+
+    /// Whether this volume is the root file system.
+    public var volumeIsRootFileSystem: Bool? { return _get(.volumeIsRootFileSystemKey) }
 
     /// true if the volume is read-only. 
     public var volumeIsReadOnly : Bool? { return _get(.volumeIsReadOnlyKey) }

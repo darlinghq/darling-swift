@@ -49,6 +49,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims})
 
 	include(overlays/System/system.cmake)
+	include(overlays/Observation/observation.cmake)
 
 	add_darling_swift_library(ObjectiveC
 		SOURCES "${OVERLAYS}/ObjectiveC/ObjectiveC.swift"
@@ -87,7 +88,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	# Its objects autolink libswiftXPC (the os clang module imports XPC): declared, so a parallel clean
 	# build links it after XPC.
 	add_darling_swift_library(os
-		SOURCES "${OVERLAYS}/os/os.swift"
+		SOURCES "${OVERLAYS}/os/os.swift" "${OVERLAYS}/os/OSLogIntegerFormatting.swift"
 		MODULES XPC Dispatch ObjectiveC Darwin
 		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/os/shims/module.modulemap)
 
@@ -180,21 +181,76 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation CoreFoundation icucore)
 	set_property(TARGET swiftFoundation APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt")
 
+	add_darling_swift_library(QuartzCore
+		SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
+		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES QuartzCore)
+
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
 
 	add_darling_swift_library(DeveloperToolsSupport
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift"
-		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	if (COMPONENT_dev_gui_common)
+		include(overlays/OSLog/oslog.cmake)
+	endif()
+
+	add_darling_swift_library(Feedback
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/Feedback/Feedback.swift"
+		MODULES AppKit Foundation
+		LIBRARIES AppKit Foundation
+	)
+
+
+	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
+	set(mercury_remote_flags)
+	set(mercury_remote_libraries)
+	if (COMPONENT_dev_gui_common)
+		set(mercury_remote_flags
+			-DDARLING_MERCURY_REMOTEXPC
+			-Xcc -fmodule-map-file=${OVERLAYS}/Mercury/shims/module.modulemap
+			-Xcc -I${DARLING_TOP_DIRECTORY}/src/private-frameworks/RemoteXPC/include
+			-Xcc -I${DARLING_TOP_DIRECTORY}/src/private-frameworks/RemoteServiceDiscovery/include)
+		set(mercury_remote_libraries RemoteXPC)
+	endif()
+	add_darling_swift_library(Mercury
+		FRAMEWORK
+		INSTALL_NAME "/Library/Apple/System/Library/PrivateFrameworks/Mercury.framework/Versions/A/Mercury"
+		SOURCES
+			"${OVERLAYS}/Mercury/DecodingError.swift"
+			"${OVERLAYS}/Mercury/DynamicCodable.swift"
+			"${OVERLAYS}/Mercury/Interop.swift"
+			"${OVERLAYS}/Mercury/NSErrorContainer.swift"
+			"${OVERLAYS}/Mercury/POSIXError.swift"
+			"${OVERLAYS}/Mercury/RemoteXPCConnection.swift"
+			"${OVERLAYS}/Mercury/XPCDictionary.swift"
+			"${OVERLAYS}/Mercury/XPCDictionary+Reply.swift"
+			"${OVERLAYS}/Mercury/SystemXPCConnection.swift"
+			"${OVERLAYS}/Mercury/XPCConnection.swift"
+			"${OVERLAYS}/Mercury/XPCError.swift"
+			"${OVERLAYS}/Mercury/XPCFileDescriptor.swift"
+			"${OVERLAYS}/Mercury/XPCFileTransfer.swift"
+			"${OVERLAYS}/Mercury/XPCObjectContainer.swift"
+			"${OVERLAYS}/Mercury/XPCObjectDecoder.swift"
+			"${OVERLAYS}/Mercury/XPCObjectEncoder.swift"
+			"${OVERLAYS}/Mercury/XPCSideChannel.swift"
+			"${OVERLAYS}/Mercury/DispatcherResponse.swift"
+		MODULES Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims} -D DARLING_MERCURY ${mercury_remote_flags}
+		LIBRARIES Foundation ${mercury_remote_libraries})
 
 	# CryptoKit.framework, built from apple/swift-crypto as the module CryptoKit (DARLING_CRYPTOKIT, see
 	# overlays/CryptoKit/cryptokit.cmake). It is skipped when SWIFT_CRYPTO_SOURCE_DIR is not a checkout.
 	include(overlays/CryptoKit/cryptokit.cmake)
+	include(overlays/AppleArchive/archive.cmake)
 
 	# GroupActivities.framework: the public API shape of SharePlay's framework, answering as a device that is not
 	# in a FaceTime call (see overlays/README.md).

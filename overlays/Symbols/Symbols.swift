@@ -6,8 +6,9 @@
 // The effect types are opaque value descriptors: their behaviour lives in the renderer, which
 // Darling does not have. Each one carries a variant tag so the values a caller gets back are
 // distinct rather than one inert placeholder reused, and none of them fabricates data a caller
-// could read back and act on. `SymbolEffect.configuration` is the exception: its result is a real
-// information-bearing value whose Apple layout is not known here, so it traps instead.
+// could read back and act on. `SymbolEffect.configuration` also returns an inert opaque
+// descriptor instead of trapping, because SwiftUI evaluates `.symbolEffect(...)` on standard
+// controls (such as macOS Settings sidebar rows) and trapping aborts any app rendering them.
 
 public struct SymbolEffectConfiguration {
 	var storage: UInt64
@@ -19,7 +20,7 @@ public protocol SymbolEffect {
 
 extension SymbolEffect {
 	public var configuration: SymbolEffectConfiguration {
-		fatalError("Symbols.framework on Darling is an ABI shim: SymbolEffect.configuration has no implementation")
+		SymbolEffectConfiguration(storage: 0)
 	}
 }
 

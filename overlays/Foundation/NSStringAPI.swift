@@ -224,6 +224,11 @@ extension StringProtocol {
     return _ns.lowercaseString(with: locale)
   }
 
+  /// Applies the requested ICU text transform, returning nil if it cannot be applied.
+  public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? {
+    return _ns.applyingTransform(transform, reverse: reverse)
+  }
+
   //===--- Comparison -------------------------------------------------------===//
 
   /// Returns the result of invoking `compare:options:` with `NSCaseInsensitiveSearch` as the only option.
@@ -535,6 +540,31 @@ extension StringProtocol {
   /// Returns the range of the paragraph or paragraphs containing the given range.
   public func paragraphRange<R : RangeExpression>(for aRange: R) -> Range<String.Index> where R.Bound == String.Index {
     return _range(_ns.paragraphRange(for: _nsRange(aRange)))!
+  }
+
+  /// Returns by reference the beginning of the first line and the end of the last line touched by the given range.
+  public func getLineStart<R : RangeExpression>(
+    _ start: UnsafeMutablePointer<String.Index>, end: UnsafeMutablePointer<String.Index>,
+    contentsEnd: UnsafeMutablePointer<String.Index>, for range: R
+  ) where R.Bound == String.Index {
+    var s = 0, e = 0, c = 0
+    _ns.getLineStart(&s, end: &e, contentsEnd: &c, for: _nsRange(range))
+    start.pointee = _index(utf16Offset: s)
+    end.pointee = _index(utf16Offset: e)
+    contentsEnd.pointee = _index(utf16Offset: c)
+  }
+
+  /// Returns by reference the beginning of the first paragraph and the end of the last paragraph touched by the given
+  /// range.
+  public func getParagraphStart<R : RangeExpression>(
+    _ start: UnsafeMutablePointer<String.Index>, end: UnsafeMutablePointer<String.Index>,
+    contentsEnd: UnsafeMutablePointer<String.Index>, for range: R
+  ) where R.Bound == String.Index {
+    var s = 0, e = 0, c = 0
+    _ns.getParagraphStart(&s, end: &e, contentsEnd: &c, for: _nsRange(range))
+    start.pointee = _index(utf16Offset: s)
+    end.pointee = _index(utf16Offset: e)
+    contentsEnd.pointee = _index(utf16Offset: c)
   }
 
   /// Returns the longest prefix the string shares with the given string, using the given options.

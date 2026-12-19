@@ -135,7 +135,7 @@ public final class NWParameters : CustomDebugStringConvertible {
 			nw_parameters_clear_prohibited_interfaces(self.nw)
 			if let prohibitedInterfaces = newValue {
 				for prohibitedInterface in prohibitedInterfaces {
-					nw_parameters_prohibit_interface(self.nw, prohibitedInterface.nw)
+					if let nwInterface = prohibitedInterface.nw { nw_parameters_prohibit_interface(self.nw, nwInterface) }
 				}
 			}
 		}

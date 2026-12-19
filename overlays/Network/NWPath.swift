@@ -84,7 +84,15 @@ public struct NWInterface : Hashable, CustomDebugStringConvertible {
 	/// The kernel index of the interface
 	public let index: Int
 
-	internal let nw: nw_interface_t
+	/// nil for an interface synthesised without libnetwork (see init(name:type:index:)).
+	internal let nw: nw_interface_t?
+
+	internal init(name: String, type: InterfaceType, index: Int) {
+		self.nw = nil
+		self.type = type
+		self.name = name
+		self.index = index
+	}
 
 	internal init(_ nw: nw_interface_t) {
 		self.nw = nw

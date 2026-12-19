@@ -215,6 +215,9 @@ endfunction()
 
 # osui_dylib(<target> <install name> <objects...>): a library over the Swift runtime and the overlays, installed under
 # usr/lib. Undefined symbols are an error: every symbol the library needs resolves in the overlays or the frameworks.
+# The objects of the Swift modules autolink the overlay of each module they import, directly or through a Clang module
+# (OpenRenderBox imports QuartzCore through its Objective-C headers), so the overlays they can reach are linked here
+# whether or not the Clang modules of the day still pull them in as dependencies of each other.
 function(osui_dylib name install_name)
 	set(DYLIB_INSTALL_NAME "${install_name}")
 	set(DARLING_LIB_ARCHS ${osui_archs})
@@ -226,7 +229,7 @@ function(osui_dylib name install_name)
 		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib" "${DARLING_SWIFT_RUNTIME_DIR}/libswift_Concurrency.dylib"
 		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftSynchronization.dylib"
 		swiftDarwin swiftDispatch swiftObjectiveC swiftCoreFoundation swiftCoreGraphics swiftFoundation swiftXPC swiftCoreText
-		swiftCombine CoreFoundation CoreGraphics Foundation QuartzCore z)
+		swiftCombine swiftQuartzCore CoreFoundation CoreGraphics Foundation QuartzCore z)
 	install(TARGETS ${name} DESTINATION libexec/darling/usr/lib)
 endfunction()
 
@@ -362,7 +365,7 @@ message(STATUS "OpenSwiftUI: ${osui_shim_count} C and Objective-C shim sources")
 
 # What a program that imports the module SwiftUI built here has to pass the compiler (the Clang modules the module refers to).
 set(osui_swiftui_test_flags -Xcc -DOPENSWIFTUI_SWIFTUI_ABI=1 -Xcc -DOPENSWIFTUI_CF_CGTYPES=1 -Xcc -DOPENRENDERBOX_CF_CGTYPES=1
-	-Xcc -Wno-undef-prefix)
+	-Xcc -DOPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH -Xcc -Wno-undef-prefix)
 foreach(map IN LISTS osui_shim_modulemaps)
 	list(APPEND osui_swiftui_test_flags -Xcc -fmodule-map-file=${map})
 endforeach()
@@ -456,10 +459,15 @@ add_custom_target(OpenSwiftUIModules DEPENDS ${osui_reexport_modules})
 # against it. (add_dependencies below only orders the targets: SwiftUI used to be left compiled against a module that the
 # library built in the same run no longer matched.) The overlay modules are not named: they are linked by path below and a
 # MODULES entry would add their targets to the link.
+set(osui_native_observation_module)
+if (TARGET swiftObservation)
+	set(osui_native_observation_module Observation)
+	list(APPEND osui_swiftui_flags -DOPENSWIFTUI_DARLING_OBSERVATION)
+endif()
 add_darling_swift_library(SwiftUI
 	FRAMEWORK
 	MODULES Logging OpenObservation OpenAttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims
-		OpenCoreGraphicsShims OpenQuartzCoreShims
+		OpenCoreGraphicsShims OpenQuartzCoreShims ${osui_native_observation_module}
 	SOURCES ${openswiftui_swift_sources}
 	FLAGS ${osui_swiftui_flags}
 	OBJECTS ${osui_shim_objects}
@@ -489,3 +497,27 @@ add_custom_target(openswiftui DEPENDS swiftSwiftUI OpenSwiftUILogging OpenSwiftU
 
 # The tests (tests.cmake): the flags a program that imports the module needs are written to openswiftui-test-flags.rsp.
 include("${OPENSWIFTUI_DIR}/tests.cmake")
+
+# The macOS SDK exposes Quick Look's SwiftUI modifiers through this separate framework.
+set(quicklook_ui_include "${DARLING_TOP_DIRECTORY}/src/frameworks/Quartz/QuickLookUI/include")
+set(quicklook_ui_header "${quicklook_ui_include}/QuickLookUI/QuickLookUI.h")
+set(quicklook_ui_modulemap "${CMAKE_CURRENT_BINARY_DIR}/QuickLookUI.modulemap")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/overlays/QuickLookSwiftUI/QuickLookUI.modulemap.in"
+    "${quicklook_ui_modulemap}" @ONLY)
+add_darling_swift_library(_QuickLook_SwiftUI
+    FRAMEWORK
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/QuickLookSwiftUI/Preview.swift"
+    MODULES SwiftUI AppKit Foundation Combine
+    FLAGS ${osui_swiftui_test_flags} -Xcc "-fmodule-map-file=${quicklook_ui_modulemap}" -Xcc "-I${quicklook_ui_include}"
+    LIBRARIES QuickLookUI AppKit Foundation)
+add_dependencies(openswiftui swift_QuickLook_SwiftUI)
+
+add_darling_swift_library(TipKit
+    FRAMEWORK
+    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Tips.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Store.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipNSPopover.swift"
+    MODULES SwiftUI AppKit Foundation Combine
+    FLAGS ${osui_swiftui_test_flags}
+    LIBRARIES AppKit Foundation)
+add_dependencies(openswiftui swiftTipKit)

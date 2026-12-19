@@ -18,35 +18,19 @@ add_darling_swift_library(CoreAudio
 	FLAGS ${overlay_shims}
 	LIBRARIES CoreAudio)
 
+# Swift.org 5.0's CoreMedia overlay, adapted to the labels and Boolean
+# type imported from Darling's CoreMedia headers. The CoreMedia Clang module imports Foundation, so its objects
+# autolink libswiftFoundation: declared, so that it is linked and a parallel clean build links it after Foundation.
+add_darling_swift_library(CoreMedia
+	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	LIBRARIES CoreMedia)
+
 add_darling_swift_library(Compression
 	SOURCES "${OVERLAYS}/Compression/Compression.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES compression)
-
-# CoreText: AttributedString.AdaptiveImageGlyph and the CTAdaptiveImageGlyph conversions, written for Darling from the
-# documented API. The CoreText Clang module comes from the SDK; the private CTAdaptiveImageGlyph class is declared by
-# overlays/CoreText/shims. The conversion has package access (exported under its macOS mangled name), hence
-# -package-name.
-add_darling_swift_library(CoreText
-	SOURCES "${OVERLAYS}/CoreText/CoreText.swift"
-	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
-	WEAK_MODULES Combine
-	FLAGS ${overlay_shims} -package-name swift-coretext
-		-Xcc -fmodule-map-file=${OVERLAYS}/CoreText/shims/module.modulemap
-	LIBRARIES CoreText Foundation)
-
-# AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
-# NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
-# Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
-# import CoreText, so its objects autolink libswiftCoreText: declared, and after the CoreText overlay, so that it is
-# linked and a parallel clean build links it after CoreText.
-file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
-add_darling_swift_library(AppKit
-	SOURCES ${APPKIT_OVERLAY_SOURCES}
-	MODULES Foundation CoreGraphics CoreText Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	LIBRARIES AppKit Foundation)
 
 # UniformTypeIdentifiers: UTType and UTTagClass over the framework's Objective-C UTType
 # (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
@@ -56,6 +40,30 @@ add_darling_swift_library(UniformTypeIdentifiers
 	WEAK_MODULES Combine
 	FLAGS ${overlay_shims}
 	LIBRARIES UniformTypeIdentifiers Foundation)
+
+# CoreText: AttributedString.AdaptiveImageGlyph and the CTAdaptiveImageGlyph conversions, written for Darling from the
+# documented API. The CoreText Clang module comes from the SDK; the private CTAdaptiveImageGlyph class is declared by
+# overlays/CoreText/shims. The conversion has package access (exported under its macOS mangled name), hence
+# -package-name. AdaptiveImageGlyph.contentType is a UTType, so it imports the UniformTypeIdentifiers overlay (defined above it).
+add_darling_swift_library(CoreText
+	SOURCES "${OVERLAYS}/CoreText/CoreText.swift" "${OVERLAYS}/CoreText/CoreTextAttributes.swift"
+	MODULES Foundation CoreGraphics UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
+	WEAK_MODULES Combine
+	FLAGS ${overlay_shims} -package-name swift-coretext
+		-Xcc -fmodule-map-file=${OVERLAYS}/CoreText/shims/module.modulemap
+	LIBRARIES CoreText Foundation)
+
+# AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
+# NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
+# Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
+# import CoreText and QuartzCore, so its objects autolink libswiftCoreText and libswiftQuartzCore: declared, and after
+# those overlays, so that they are linked and a parallel clean build links it after them.
+file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
+add_darling_swift_library(AppKit
+	SOURCES ${APPKIT_OVERLAY_SOURCES}
+	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText QuartzCore Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES AppKit Foundation)
 
 # Network: NWConnection, NWListener, NWPath and the other Swift types over the nw_* C API of libnetwork. It imports the
 # shim module _SwiftNetworkOverlayShims (overlays/shims/NetworkOverlayShims.h, part of ${overlay_shims}) and needs the
@@ -78,3 +86,18 @@ add_darling_swift_library(CoreData
 	FLAGS ${overlay_shims}
 	NATIVE_SOURCES "${OVERLAYS}/CoreData/CoreData.mm"
 	LIBRARIES CoreData Foundation)
+
+# simd: the Equatable and Hashable conformances of simd_quatf and simd_quatd (the rest of the simd Swift API is inlined
+# from the SDK's headers and needs no library). Written from the public simd.swiftinterface.
+add_darling_swift_library(simd
+	SOURCES "${OVERLAYS}/simd/Quaternion.swift"
+	MODULES Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims})
+
+# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
+# Accelerate.swiftinterface. Darling's BNNS.h lacks the descriptor types, so overlays/Accelerate/shims declares them.
+add_darling_swift_library(Accelerate
+	SOURCES "${OVERLAYS}/Accelerate/Accelerate.swift"
+	MODULES Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
+	LIBRARIES Accelerate)

@@ -354,7 +354,17 @@ the differences below are made on a copy in the build directory, so there are no
   `__ARM_FEATURE_AES` nor `__ARM_FEATURE_SHA2`, and BoringSSL's `crypto/cpu_aarch64_apple.cc` stops with `#error`
   without them. The arm64 slice therefore assumes the AES and SHA extensions at run time (SIGILL on a CPU without
   them).
-- **Not in the framework:** `SecureEnclave` and `CorecryptoCurveType`, which swift-crypto does not have.
+- **Added, not from swift-crypto: `overlays/CryptoKit/SecureEnclave.swift`.** swift-crypto has no `SecureEnclave`, and
+  images that Apple ships bind its P256, P384 and Curve25519 signing and key agreement types at load time. The file
+  declares them with no behaviour: `SecureEnclave.isAvailable` is false and every initializer throws
+  `CryptoKitError.underlyingCoreCryptoError(error: -4)` (errSecUnimplemented; INFERRED, Apple documents no error), so no
+  key exists and `signature(for:)` and `sharedSecretFromKeyAgreement(with:)` cannot be reached. The P256 declarations
+  follow the SDK's public CryptoKit.swiftinterface; the rest is inferred from mangled names and carries only what they
+  show (see the header of the file). `LAContext` is imported from the new shim module `_SwiftCryptoKitOverlayShims`
+  (`overlays/shims/CryptoKitOverlayShims.h`), and the framework links Security for the default `accessControl`
+  argument.
+- **Not in the framework:** `CorecryptoCurveType` and the SPI names listed in `README.md` under "What is not provided",
+  which swift-crypto does not have.
 
 ## Files compiled with FOUNDATION_FRAMEWORK
 
@@ -432,7 +442,7 @@ and `_NSRuntimeIssuesLog`/`Logger.fault` over `os_log`. `AsyncMessage+AsyncSeque
 `URLSession.AsyncBytes`/`bytes(for:)`/`bytes(from:)`, `_AsyncBytesBuffer` and the `AsyncLineSequence`,
 `AsyncCharacterSequence` and `AsyncUnicodeScalarSequence` views. They are written from the public
 `Foundation.swiftinterface` (not swift-foundation). Inference: lines end at LF, CR or CRLF. `URLSession+AsyncTransfers.swift`
-adds `data(from:)`, `upload` and `download` over the completion-handler tasks (a download is moved to a new temporary file before the handler returns, as the
+adds `upload` and `download` over the completion-handler tasks (a download is moved to a new temporary file before the handler returns, as the
 session deletes its own). `URLSession.bytes(for:)` installs its own task delegate, so the `delegate:` argument of
 that call is ignored (documented limitation).
 

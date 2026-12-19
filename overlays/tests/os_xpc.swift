@@ -1,5 +1,6 @@
 // Exercises the clean-room os and XPC overlays under Darling.
 import os
+import Foundation
 import XPC
 import Dispatch
 
@@ -15,6 +16,7 @@ check(logger.logObject.isEnabled(type: .default), "Logger(subsystem:category:).l
 check(Logger().logObject === OSLog.default, "Logger() uses OSLog.default")
 os_log("plain message from os_log")
 "public-string".withCString { os_log("os_log with arguments: %d %{public}s %f", log: logger.logObject, type: .error, 42, $0, 2.5) }
+os_log("Swift strings: %{public}s / %{public}s / %d", log: logger.logObject, type: .error, "café", "a longer Swift string", 17)
 os_log(.info, log: .default, "os_log(type:log:) %ld", 7)
 check(OSLogType.error.rawValue == 0x10 && OSLogType.fault.rawValue == 0x11, "OSLogType raw values")
 
