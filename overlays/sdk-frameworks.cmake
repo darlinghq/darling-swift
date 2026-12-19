@@ -22,7 +22,7 @@ add_darling_swift_library(CoreAudio
 # type imported from Darling's CoreMedia headers. The CoreMedia Clang module imports Foundation, so its objects
 # autolink libswiftFoundation: declared, so that it is linked and a parallel clean build links it after Foundation.
 add_darling_swift_library(CoreMedia
-	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift"
+	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
 
