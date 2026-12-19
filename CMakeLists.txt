@@ -254,6 +254,15 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt")
 
 
+
+	# DeviceSpecSupport.framework (private): the device specification schema of the CoreDevice frameworks.
+	add_darling_swift_library(DeviceSpecSupport
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/DeviceSpecSupport/DeviceSpecSupport.swift"
+		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES Foundation)
+
 	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
 	set(mercury_remote_flags)
 	set(mercury_remote_libraries)
