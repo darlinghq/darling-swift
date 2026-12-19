@@ -1,8 +1,7 @@
 // Copyright (C) 2026 Lubos Dolezel
 //
-// The UTType device accessors resolve and return the declared device types (inferred identifiers, see
-// UTTypeDevices.swift); each conforms to com.apple.device, as the equivalent macOS types do (observed on
-// macOS 26.7.3 through UTType(identifier)).
+// The UTType device accessors resolve and return the declared device types (identifiers as returned by
+// the getters of macOS 26.7.3, see UTTypeDevices.swift); each conforms to com.apple.device, as on macOS.
 import Foundation
 import UniformTypeIdentifiers
 
@@ -15,11 +14,11 @@ let expected: [(String, UTType, String)] = [
     ("_mac", UTType._mac, "com.apple.mac"),
     ("_iPhone", UTType._iPhone, "com.apple.iphone"),
     ("_iPad", UTType._iPad, "com.apple.ipad"),
-    ("_iPodTouch", UTType._iPodTouch, "com.apple.ipod-touch"),
+    ("_iPodTouch", UTType._iPodTouch, "com.apple.ipod"),
     ("_appleWatch", UTType._appleWatch, "com.apple.watch"),
     ("_appleTV", UTType._appleTV, "com.apple.apple-tv"),
     ("_homePod", UTType._homePod, "com.apple.homepod"),
-    ("_appleVisionPro", UTType._appleVisionPro, "com.apple.vision-pro"),
+    ("_appleVisionPro", UTType._appleVisionPro, "com.apple.visionpro"),
 ]
 let device = UTType("com.apple.device")
 check(device != nil, "com.apple.device is declared")
