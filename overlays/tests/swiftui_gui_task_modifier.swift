@@ -5,6 +5,11 @@
 // The tasks of both modifiers start when their views are displayed (the appearance actions that View.task is built on run;
 // swiftui_gui_on_appear covers their cancellation). Not checked: the restart for a new id; a hosted Text that is rebuilt after a
 // State change stops the program in some layouts, which has nothing to do with the modifiers.
+//
+// The actions of the tasks run on the concurrent executor, on threads of their own and at the same time, as they do on macOS, so
+// what they record is kept under a lock, and the test waits for them (they start after the window is shown, not within a fixed
+// time). A plain Set that the tasks insert into loses insertions, and corrupts itself and stops the program with a signal when
+// it grows while two of them insert: that was the intermittent failure of this test.
 import AppKit
 import SwiftUI
 
@@ -19,7 +24,26 @@ func spin(_ seconds: Double) {
 }
 
 var bodiesBuilt = 0
-var tasksStarted: Set<String> = []
+
+final class StartedTasks: @unchecked Sendable {
+    private let lock = NSLock()
+    private var names: Set<String> = []
+
+    func insert(_ name: String) {
+        lock.lock()
+        names.insert(name)
+        lock.unlock()
+    }
+
+    var snapshot: Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+        return names
+    }
+}
+
+let tasksStarted = StartedTasks()
+let manyTasks = 24
 
 struct Root: View {
     var body: some View {
@@ -35,6 +59,14 @@ struct Root: View {
                     tasksStarted.insert("valued")
                     try? await Task.sleep(nanoseconds: 120_000_000_000)
                 })
+            // many tasks that start together make an unsynchronized record of them fail every time
+            ForEach(0..<manyTasks, id: \.self) { index in
+                Text("task \(index)")
+                    .modifier(_TaskModifier2(name: "task \(index)", executorPreference: nil, priority: .medium) {
+                        tasksStarted.insert("task \(index)")
+                        try? await Task.sleep(nanoseconds: 120_000_000_000)
+                    })
+            }
         }
         .frame(width: 200, height: 100)
     }
@@ -52,10 +84,17 @@ let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 240, height: 14
 window.contentView = hosting
 window.makeKeyAndOrderFront(nil)
 spin(1.5)
+// the tasks start asynchronously: give them time on a loaded machine
+let expected = Set(["plain", "valued"] + (0..<manyTasks).map { "task \($0)" })
+let deadline = Date(timeIntervalSinceNow: 20)
+while tasksStarted.snapshot != expected && Date() < deadline {
+    spin(0.1)
+}
 
 check(bodiesBuilt > 0, "the view with the task modifiers is built (\(bodiesBuilt) times)")
 check(hosting.fittingSize.width > 0 && hosting.fittingSize.height > 0, "and it has a size (\(hosting.fittingSize))")
-check(tasksStarted == ["plain", "valued"], "both tasks started with their views (\(tasksStarted.sorted()))")
+let started = tasksStarted.snapshot
+check(started == expected, "all \(expected.count) tasks started with their views (\(started.count) did; missing \(expected.subtracting(started).sorted()))")
 
 print(failures == 0 ? "PASS: swiftui_gui_task_modifier" : "FAIL: \(failures) check(s)")
 exit(failures == 0 ? 0 : 1)
