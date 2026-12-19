@@ -286,7 +286,7 @@ and the phonetic representation is ignored. `PersonNameComponents.init(_ string:
 space (leading words ending in a period are the prefix, known suffixes such as "Jr." the suffix) and throws
 `CocoaError.formatting` for an empty string; its macOS behavior was not observed.
 
-`tests/list_format_style.swift` and `tests/person_name_format_style.swift` cover them.
+`tests/list_format_style.swift` covers the list format style; the person name format style is master's (`tests/foundation_person_name_formatting.swift`).
 
 # How CryptoKit.framework differs from swift-crypto
 
