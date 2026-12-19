@@ -215,6 +215,15 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES AppKit Foundation
 	)
 
+	# UniversalHID.framework (private): the HID event types of the CoreDevice frameworks (see overlays/UniversalHID).
+	add_darling_swift_library(UniversalHID
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/UniversalHID/UniversalHID.swift"
+		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+			-Xcc -fmodule-map-file=${OVERLAYS}/UniversalHID/shims/module.modulemap
+		LIBRARIES Foundation IOKit)
+
 	# ArgumentParserInternal.framework (private): apple/swift-argument-parser (Apache-2.0 with Runtime Library
 	# Exception) at the release of the src/external/swift-argument-parser submodule, compiled under the module name
 	# ArgumentParserInternal. The CoreDevice tools of Xcode bind the library's API from there. The module split of the
