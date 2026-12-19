@@ -170,7 +170,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		MODULES _RopeModule InternalCollectionsUtilities CoreGraphics os XPC CoreFoundation Dispatch ObjectiveC Darwin
 		# Combine is linked weakly, as on macOS: a program that never uses its publishers does not need it.
 		WEAK_MODULES Combine
-		FLAGS ${overlay_shims} -package-name swift-foundation
+		FLAGS ${overlay_shims} -package-name swift-foundation -DDARLING_LOCALIZED_SORTING
 			# Data.bytes, .span, .mutableBytes and .mutableSpan (overlays/Foundation/Data.swift) use @_lifetime, the Builtin
 			# module and an addressable Data. swift-foundation's Package.swift enables LifetimeDependence for them; with
 			# swiftc 6.3.3 that spelling leaves @_lifetime rejected and @lifetime inert (a warning), so Lifetimes is used.
