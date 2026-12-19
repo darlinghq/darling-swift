@@ -11,13 +11,22 @@
 # the build produces. Files without such a dependency are installed as they are.
 
 file(GLOB DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/*.dylib")
+
+# Installed as they are, LFS pointers would be text files that dyld rejects ("file too short"), so stop here instead.
+include("${CMAKE_CURRENT_LIST_DIR}/lfs_pointer_check.cmake")
+darling_swift_lfs_pointers(lfs_pointers ${DYLIBS})
+if (lfs_pointers)
+	list(LENGTH lfs_pointers lfs_pointer_count)
+	list(GET lfs_pointers 0 lfs_pointer_first)
+	message(FATAL_ERROR "${lfs_pointer_count} prebuilt Swift libraries are Git LFS pointers, not Mach-O files "
+		"(the first is ${lfs_pointer_first}). Run `git lfs pull` inside ${CMAKE_CURRENT_SOURCE_DIR} (with git-lfs "
+		"installed and `git lfs install` done): its LFS objects are in the darling-swift repository's store, not in the "
+		"parent repository's.")
+endif()
 if (TARGET swiftCoreMedia)
 	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftCoreMedia.dylib")
 endif()
 
-if (TARGET swiftQuartzCore)
-	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftQuartzCore.dylib")
-endif()
 if (TARGET swiftNaturalLanguage)
 	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftNaturalLanguage.dylib")
 endif()
@@ -26,7 +35,7 @@ endif()
 # CoreData is built from source (overlays/sdk-frameworks.cmake) but the prebuilt GLKit, MapKit, SceneKit, ... overlays
 # name it, so it is listed here.
 set(SWIFT_REWRITE_NAMES
-	Darwin ObjectiveC CoreFoundation CoreGraphics Dispatch Foundation os XPC IOKit CoreAudio CoreMedia Compression WebKit CoreData QuartzCore NaturalLanguage
+	Darwin ObjectiveC CoreFoundation CoreGraphics Dispatch Foundation os XPC IOKit CoreAudio CoreMedia Compression WebKit CoreData QuartzCore Accelerate simd NaturalLanguage
 	_errno _DarwinFoundation1 _DarwinFoundation2 _DarwinFoundation3 _math _signal _stdio _time sys_time unistd)
 foreach(dylib IN LISTS DYLIBS)
 	get_filename_component(name "${dylib}" NAME_WE)

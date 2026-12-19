@@ -1,0 +1,4 @@
+module _DarlingBNNSShims {
+  header "DarlingBNNSShims.h"
+  export *
+}

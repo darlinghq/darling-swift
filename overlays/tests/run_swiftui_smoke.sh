@@ -43,7 +43,8 @@ compile_and_link() { # <source> <output> [extra ld inputs...]
 }
 framework=$root/System/Library/Frameworks
 compile_and_link "$here/swiftui_smoke.swift" "$work/smoke" "$framework/SwiftUI.framework/Versions/A/SwiftUI" \
-	"$framework/Combine.framework/Versions/A/Combine" "$framework/Symbols.framework/Versions/A/Symbols"
+	"$framework/Combine.framework/Versions/A/Combine" "$framework/Symbols.framework/Versions/A/Symbols" \
+	"$framework/DeveloperToolsSupport.framework/Versions/A/DeveloperToolsSupport"
 compile_and_link "$here/swiftui_load.swift" "$work/load" "$framework/Combine.framework/Versions/A/Combine"
 
 guest() { # <collect missing: yes|no> <program> [args]
