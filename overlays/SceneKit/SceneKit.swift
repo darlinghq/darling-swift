@@ -1,12 +1,12 @@
 // SceneKit Swift overlay for Darling, written from SceneKit's public Swift API documentation and the symbol names
-// apps import. Apple never open-sourced this overlay.
+// apps import. The geometry initializers follow Apple's swift-5.0-RELEASE stdlib/public/SDK/SceneKit/SceneKit.swift.gyb
+// (Apache-2.0 with the Runtime Library Exception).
 //
 // Intentionally partial. It covers the conversions between SCNVector3/SCNVector4, the Swift SIMD types and CGFloat,
-// the CATransform3D/simd matrix conversions, and SCNBoundingVolume's boundingBox and boundingSphere. It leaves out
-// the _ObjectiveCBridgeable conformances of SCNVector3/SCNVector4 (NSValue has no +valueWithSCNVector3: in Darling),
-// the SCNGeometrySource and SCNGeometryElement convenience initializers, and
-// SCNSceneSource.entryWithIdentifier(_:withClass:): Darling's SceneKit is a set of class stubs whose whole Objective-C
-// method-name section is 86 bytes, so there is nothing for those to call.
+// the CATransform3D/simd matrix conversions, SCNBoundingVolume's boundingBox and boundingSphere, and the
+// SCNGeometrySource(vertices:/normals:/textureCoordinates:) and SCNGeometryElement(indices:primitiveType:) initializers.
+// It leaves out the _ObjectiveCBridgeable conformances of SCNVector3/SCNVector4 (NSValue has no +valueWithSCNVector3:
+// in Darling) and SCNSceneSource.entryWithIdentifier(_:withClass:).
 
 @_exported import Foundation
 import CoreGraphics
@@ -169,5 +169,42 @@ extension SCNBoundingVolume {
 		var radius: CGFloat = 0
 		_ = getBoundingSphereCenter(&centre, radius: &radius)
 		return (centre, Float(radius))
+	}
+}
+
+// MARK: - SCNGeometrySource, SCNGeometryElement
+
+extension SCNGeometrySource {
+	@nonobjc public convenience init(vertices: [SCNVector3]) {
+		self.init(__vertices: vertices, count: vertices.count)
+	}
+
+	@nonobjc public convenience init(normals: [SCNVector3]) {
+		self.init(__normals: normals, count: normals.count)
+	}
+
+	@nonobjc public convenience init(textureCoordinates: [CGPoint]) {
+		self.init(__textureCoordinates: textureCoordinates, count: textureCoordinates.count)
+	}
+}
+
+extension SCNGeometryElement {
+	/// Indices of triangles, strips, lines or points; `.polygon` is not supported (it needs per-polygon vertex counts).
+	public convenience init<IndexType: FixedWidthInteger>(indices: [IndexType], primitiveType: SCNGeometryPrimitiveType) {
+		let indexCount = indices.count
+		let primitiveCount: Int
+		switch primitiveType {
+		case .triangles: primitiveCount = indexCount / 3
+		case .triangleStrip: primitiveCount = indexCount - 2
+		case .line: primitiveCount = indexCount / 2
+		case .point: primitiveCount = indexCount
+		case .polygon:
+			preconditionFailure("SCNGeometryElement(indices:primitiveType:) does not support .polygon")
+		@unknown default:
+			fatalError("unknown SCNGeometryPrimitiveType")
+		}
+		let data = indices.withUnsafeBufferPointer { Data(buffer: $0) }
+		self.init(data: data, primitiveType: primitiveType, primitiveCount: primitiveCount,
+		          bytesPerIndex: MemoryLayout<IndexType>.stride)
 	}
 }

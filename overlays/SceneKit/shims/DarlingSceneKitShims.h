@@ -43,6 +43,49 @@ typedef struct SCNVector4 {
 	SCNFloat x, y, z, w;
 } SCNVector4;
 
+typedef NS_ENUM(NSInteger, SCNGeometryPrimitiveType) {
+	SCNGeometryPrimitiveTypeTriangles = 0,
+	SCNGeometryPrimitiveTypeTriangleStrip = 1,
+	SCNGeometryPrimitiveTypeLine = 2,
+	SCNGeometryPrimitiveTypePoint = 3,
+	SCNGeometryPrimitiveTypePolygon = 4,
+};
+
+// SceneKit.apinotes marks the three buffer factories SwiftPrivate: Swift sees them as init(__vertices:count:) and so on,
+// and the overlay's init(vertices:), init(normals:) and init(textureCoordinates:) call them.
+@interface SCNGeometrySource : NSObject
++ (instancetype)geometrySourceWithVertices:(const SCNVector3 *)vertices count:(NSInteger)count
+	NS_SWIFT_NAME(init(__vertices:count:));
++ (instancetype)geometrySourceWithNormals:(const SCNVector3 *)normals count:(NSInteger)count
+	NS_SWIFT_NAME(init(__normals:count:));
++ (instancetype)geometrySourceWithTextureCoordinates:(const CGPoint *)texcoord count:(NSInteger)count
+	NS_SWIFT_NAME(init(__textureCoordinates:count:));
+@property (nonatomic, readonly) NSData *data;
+@property (nonatomic, readonly) NSString *semantic;
+@property (nonatomic, readonly) NSInteger vectorCount;
+@property (nonatomic, readonly) BOOL floatComponents;
+@property (nonatomic, readonly) NSInteger componentsPerVector;
+@property (nonatomic, readonly) NSInteger bytesPerComponent;
+@property (nonatomic, readonly) NSInteger dataOffset;
+@property (nonatomic, readonly) NSInteger dataStride;
+@end
+
+extern NSString * const SCNGeometrySourceSemanticVertex;
+extern NSString * const SCNGeometrySourceSemanticNormal;
+extern NSString * const SCNGeometrySourceSemanticTexcoord;
+
+@interface SCNGeometryElement : NSObject
++ (instancetype)geometryElementWithData:(nullable NSData *)data
+	primitiveType:(SCNGeometryPrimitiveType)primitiveType
+	primitiveCount:(NSInteger)primitiveCount
+	bytesPerIndex:(NSInteger)bytesPerIndex
+	NS_SWIFT_NAME(init(data:primitiveType:primitiveCount:bytesPerIndex:));
+@property (nonatomic, readonly) NSData *data;
+@property (nonatomic, readonly) SCNGeometryPrimitiveType primitiveType;
+@property (nonatomic, readonly) NSInteger primitiveCount;
+@property (nonatomic, readonly) NSInteger bytesPerIndex;
+@end
+
 @protocol SCNBoundingVolume <NSObject>
 - (BOOL)getBoundingBoxMin:(nullable SCNVector3 *)min max:(nullable SCNVector3 *)max;
 - (BOOL)getBoundingSphereCenter:(nullable SCNVector3 *)center radius:(nullable CGFloat *)radius;
