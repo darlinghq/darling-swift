@@ -67,6 +67,20 @@ extension Locale.Language {
     }
 }
 
+@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+extension Locale.LanguageCode {
+    /// The two-letter ISO 639 language codes, and the codes of languages that have no two-letter code, from ICU.
+    public static var isoLanguageCodes: [Locale.LanguageCode] {
+        var result: [Locale.LanguageCode] = []
+        guard var codes = uloc_getISOLanguages() else { return result }
+        while let code = codes.pointee {
+            result.append(Locale.LanguageCode(String(cString: code)))
+            codes = codes.advanced(by: 1)
+        }
+        return result
+    }
+}
+
 // The accessors below are ported from swift-foundation's
 // FoundationInternationalization/Locale/Locale+Components_ICU.swift and Locale_ICU.swift, and call
 // Darling's ICU 66 (libicucore) through `_FoundationICU` exactly as upstream does.
