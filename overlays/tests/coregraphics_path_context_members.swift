@@ -37,7 +37,8 @@ func addRect(_ c: CGContext, _ r: CGRect) { c.addRect(r) }
 func components(_ color: CGColor) -> [CGFloat] { return color.components ?? [] }
 #else
 func makeContext() -> CGContext {
-    return CGBitmapContextCreate(nil, side, side, 8, side * 4, CGColorSpaceCreateDeviceRGB(), 1)!.takeRetainedValue()
+    return CGBitmapContextCreate(nil, side, side, 8, side * 4, CGColorSpaceCreateDeviceRGB(),
+                                CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))!.takeRetainedValue()
 }
 func currentPoint(_ c: CGContext) -> CGPoint { return CGContextGetPathCurrentPoint(c) }
 func pathOf(_ c: CGContext) -> CGPath { return CGContextCopyPath(c)! }
