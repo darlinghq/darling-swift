@@ -24,4 +24,7 @@ is still largely stubs in libnetwork, so the Swift types construct and compile b
 The source overlay uses the Apache-2.0 Swift Runtime Library Exception sources from
 [Swift 5.0 CoreMedia](https://github.com/swiftlang/swift/tree/swift-5.0-RELEASE/stdlib/public/SDK/CoreMedia).
 The imported call labels and Boolean conversions match Darling's CoreMedia headers.
+`CMTimebase.swift` is written for Darling from the public API and the SDK module interface: the `_CMInitTrampoline` and
+`_CMTimebaseInitTrampoline` protocols and the `CMTimebase` initializers (`sourceClock:`, `sourceTimebase:` and the
+deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTimebaseCreateWithSourceTimebase`.
 The prebuilt library remains the fallback for installations built without Swift.

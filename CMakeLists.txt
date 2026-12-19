@@ -43,10 +43,37 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	set(OVERLAYS "${CMAKE_CURRENT_SOURCE_DIR}/overlays")
 	set(overlay_shims -Xcc -fmodule-map-file=${OVERLAYS}/shims/overlay-shims.modulemap)
 
-	file(GLOB DARWIN_SOURCES "${OVERLAYS}/Darwin/*.swift")
+	# As on macOS, the Darwin overlay is spread over libswiftDarwin.dylib and libswift_DarwinFoundation1/2/3.dylib:
+	# the split libraries define their symbols and libswiftDarwin re-exports them, so an image bound to either one
+	# resolves whichever mix of this tree's and the dyld shared cache's copies is loaded. The module stays one
+	# (Darwin), compiled one object per file; the objects of the split files go to the split libraries.
+	set(DARWIN_SPLIT_1 Errno POSIXError tgmath)
+	set(DARWIN_SPLIT_2 Stdio Time)
+	set(DARWIN_SPLIT_3 Signal)
+	set(DARWIN_KEEP Darwin MachError Platform TiocConstants)
+	set(DARWIN_SOURCES)
+	foreach(name IN LISTS DARWIN_KEEP DARWIN_SPLIT_1 DARWIN_SPLIT_2 DARWIN_SPLIT_3)
+		list(APPEND DARWIN_SOURCES "${OVERLAYS}/Darwin/${name}.swift")
+	endforeach()
+	file(GLOB darwin_on_disk "${OVERLAYS}/Darwin/*.swift")
+	set(darwin_listed ${DARWIN_SOURCES})
+	list(SORT darwin_on_disk)
+	list(SORT darwin_listed)
+	if (NOT darwin_on_disk STREQUAL darwin_listed)
+		message(FATAL_ERROR "overlays/Darwin/*.swift differs from DARWIN_KEEP and DARWIN_SPLIT_n: place every file in a library")
+	endif()
+	# One object per source needs the batch (non-whole-module) compile, whatever the global setting.
+	set(DARLING_SWIFT_WMO OFF)
+	set(DARLING_SWIFT_PARALLEL_MIN_SOURCES 1)
+	if (DARLING_SWIFT_JOBS LESS 2)
+		set(DARLING_SWIFT_JOBS 2)
+	endif()
 	add_darling_swift_library(Darwin
 		SOURCES ${DARWIN_SOURCES}
 		FLAGS ${overlay_shims})
+	unset(DARLING_SWIFT_WMO)
+	unset(DARLING_SWIFT_PARALLEL_MIN_SOURCES)
+	unset(DARLING_SWIFT_JOBS)
 
 	include(overlays/System/system.cmake)
 	include(overlays/Observation/observation.cmake)
@@ -172,7 +199,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	add_darling_swift_library(DeveloperToolsSupport
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift"
-		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
 
@@ -196,6 +223,35 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 			-Xcc -fmodule-map-file=${OVERLAYS}/UniversalHID/shims/module.modulemap
 		LIBRARIES Foundation IOKit)
+
+	# ArgumentParserInternal.framework (private): apple/swift-argument-parser (Apache-2.0 with Runtime Library
+	# Exception) at the release of the src/external/swift-argument-parser submodule, compiled under the module name
+	# ArgumentParserInternal. The CoreDevice tools of Xcode bind the library's API from there. The module split of the
+	# package stays: ArgumentParserToolInfo is an implementation-detail module linked into the dylib with hidden
+	# symbols.
+	set(SWIFT_ARGUMENT_PARSER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../swift-argument-parser" CACHE PATH
+		"Checkout of apple/swift-argument-parser (release 1.5.1)")
+	if (NOT EXISTS "${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Package.swift")
+		message(FATAL_ERROR "SWIFT_ARGUMENT_PARSER_SOURCE_DIR (${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}) is not a checkout: "
+			"fetch the submodules (git submodule update --init) or point it at one")
+	endif()
+	file(GLOB_RECURSE ARGUMENT_PARSER_TOOLINFO_SOURCES CONFIGURE_DEPENDS
+		"${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Sources/ArgumentParserToolInfo/*.swift")
+	file(GLOB_RECURSE ARGUMENT_PARSER_SOURCES CONFIGURE_DEPENDS
+		"${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Sources/ArgumentParser/*.swift")
+	add_darling_swift_object(ArgumentParserToolInfo SOURCES ${ARGUMENT_PARSER_TOOLINFO_SOURCES}
+		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin)
+	file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt" "_$s*22ArgumentParserToolInfo*\n")
+	add_darling_swift_library(ArgumentParserInternal
+		PRIVATE_FRAMEWORK
+		SOURCES ${ARGUMENT_PARSER_SOURCES}
+		MODULES ArgumentParserToolInfo os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		OBJECTS "${ArgumentParserToolInfo_OBJECT}"
+		LINK_FLAGS -Wl,-unexported_symbols_list,${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt
+		LIBRARIES Foundation)
+	set_property(TARGET swiftArgumentParserInternal APPEND PROPERTY
+		LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt")
 
 
 	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
@@ -264,27 +320,82 @@ if (SWIFT_TOOLCHAIN_FOUND)
 endif()
 
 # Newer SDKs split parts of the Darwin overlay out of libswiftDarwin.dylib into
-# further dylibs, and binaries built against those SDKs bind the symbols to the
-# split libraries by library ordinal. This tree keeps the whole overlay in
-# libswiftDarwin.dylib, so each split library re-exports it and defines nothing.
-function(add_swift_darwin_reexport name source)
+# libswift_DarwinFoundation1/2/3.dylib, which libswiftDarwin re-exports, and binaries built against those SDKs bind
+# the symbols to the split libraries by library ordinal. Same here: each DarwinFoundation library holds the objects of
+# its share of the Darwin sources (DARWIN_SPLIT_n above), libswiftDarwin re-exports them, and the remaining split
+# libraries (_math, _stdio, ...) re-export the DarwinFoundation library that holds their symbols, as on macOS.
+function(add_swift_darwin_foundation name)
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
-	add_darling_library(${name} SHARED ${source})
+	add_darling_library(${name} SHARED ${ARGN})
+	# The objects' autolink entries name libswiftDarwin, which re-exports this library (ignored by -ignore_auto_link).
+	target_link_libraries(${name} system "${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib")
+	set_target_properties(${name} PROPERTIES
+		LINKER_LANGUAGE C
+		OUTPUT_NAME "${name}"
+	)
+	# Every object carries libswiftDarwin's force-load symbol, which only libswiftDarwin itself exports.
+	set_property(TARGET ${name} APPEND_STRING PROPERTY LINK_FLAGS
+		" -mmacosx-version-min=${DARLING_SWIFT_DEPLOYMENT_TARGET} -Wl,-ignore_auto_link -Wl,-unexported_symbol,__swift_FORCE_LOAD_\\$_swiftDarwin")
+	install(TARGETS ${name} DESTINATION libexec/darling/usr/lib/swift)
+endfunction()
+
+function(add_swift_darwin_reexport name target)
+	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
+	add_darling_library(${name} SHARED swift_darwin_split.S)
 	target_link_libraries(${name} system)
 	set_target_properties(${name} PROPERTIES
 		LINKER_LANGUAGE C
 		OUTPUT_NAME "${name}"
 	)
-	reexport(${name} swiftDarwin "${CMAKE_CURRENT_BINARY_DIR}/libswiftDarwin.dylib")
+	reexport(${name} ${target} "${CMAKE_CURRENT_BINARY_DIR}/lib${target}.dylib")
 	install(TARGETS ${name} DESTINATION libexec/darling/usr/lib/swift)
 endfunction()
 
-if (SWIFT_TOOLCHAIN_FOUND)
-	foreach(split
-		swift_DarwinFoundation1 swift_DarwinFoundation2 swift_DarwinFoundation3
-		swift_math swift_signal swift_stdio swift_time swiftsys_time swiftunistd)
-		add_swift_darwin_reexport(${split} swift_darwin_split.S)
+if (SWIFT_TOOLCHAIN_FOUND AND TARGET swiftDarwin)
+	# add_darling_swift_library compiled the sources to one object each and linked them all into libswiftDarwin: take
+	# the split sources' objects out of it (an error if they are not where the helper puts them).
+	list(LENGTH DARLING_ARCHS_64BIT arch_count)
+	get_target_property(darwin_objects swiftDarwin SOURCES)
+	set(index 0)
+	foreach(name IN LISTS DARWIN_KEEP DARWIN_SPLIT_1 DARWIN_SPLIT_2 DARWIN_SPLIT_3)
+		if (arch_count EQUAL 1)
+			set(object "${CMAKE_CURRENT_BINARY_DIR}/swift-objects/Darwin.${DARLING_ARCHS_64BIT}/${index}.o")
+		else()
+			set(object "${CMAKE_CURRENT_BINARY_DIR}/swift-objects/swiftDarwin.fat/${index}.o")
+		endif()
+		set(DARWIN_OBJECT_${name} "${object}")
+		math(EXPR index "${index} + 1")
 	endforeach()
+	set(split_objects)
+	foreach(n 1 2 3)
+		set(objects_${n})
+		foreach(name IN LISTS DARWIN_SPLIT_${n})
+			list(APPEND objects_${n} "${DARWIN_OBJECT_${name}}")
+		endforeach()
+		list(APPEND split_objects ${objects_${n}})
+	endforeach()
+	foreach(object IN LISTS split_objects)
+		if (NOT object IN_LIST darwin_objects)
+			message(FATAL_ERROR "The Darwin overlay object ${object} is not a source of swiftDarwin")
+		endif()
+		list(REMOVE_ITEM darwin_objects "${object}")
+	endforeach()
+	set_property(TARGET swiftDarwin PROPERTY SOURCES ${darwin_objects})
+
+	# One target for the compile, so the three libraries do not each run it.
+	add_custom_target(swiftDarwin_objects DEPENDS ${split_objects})
+	foreach(n 1 2 3)
+		add_swift_darwin_foundation(swift_DarwinFoundation${n} ${objects_${n}})
+		add_dependencies(swift_DarwinFoundation${n} swiftDarwin_objects)
+		reexport(swiftDarwin swift_DarwinFoundation${n} "${CMAKE_CURRENT_BINARY_DIR}/libswift_DarwinFoundation${n}.dylib")
+	endforeach()
+
+	add_swift_darwin_reexport(swift_math swift_DarwinFoundation1)
+	add_swift_darwin_reexport(swift_stdio swift_DarwinFoundation2)
+	add_swift_darwin_reexport(swift_time swift_DarwinFoundation2)
+	add_swift_darwin_reexport(swiftsys_time swift_DarwinFoundation2)
+	add_swift_darwin_reexport(swift_signal swift_DarwinFoundation3)
+	add_swift_darwin_reexport(swiftunistd swift_DarwinFoundation3)
 endif()
 
 # Unlike the split libraries above, libswift_errno is needed by the Swift runtime itself:
@@ -297,10 +408,10 @@ set_target_properties(swift_errno PROPERTIES
 	LINKER_LANGUAGE C
 	OUTPUT_NAME "swift_errno"
 )
-# The accessors above are the getter and setter. libswiftDarwin also provides the modify accessor
+# The accessors above are the getter and setter. libswift_DarwinFoundation1 also provides the modify accessor
 # (used for in-place updates of errno), which C cannot express, so with overlays it is re-exported.
-if (SWIFT_TOOLCHAIN_FOUND)
-	reexport(swift_errno swiftDarwin "${CMAKE_CURRENT_BINARY_DIR}/libswiftDarwin.dylib")
+if (TARGET swift_DarwinFoundation1)
+	reexport(swift_errno swift_DarwinFoundation1 "${CMAKE_CURRENT_BINARY_DIR}/libswift_DarwinFoundation1.dylib")
 endif()
 install(TARGETS swift_errno DESTINATION libexec/darling/usr/lib/swift)
 
