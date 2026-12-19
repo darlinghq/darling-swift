@@ -215,6 +215,9 @@ endfunction()
 
 # osui_dylib(<target> <install name> <objects...>): a library over the Swift runtime and the overlays, installed under
 # usr/lib. Undefined symbols are an error: every symbol the library needs resolves in the overlays or the frameworks.
+# The objects of the Swift modules autolink the overlay of each module they import, directly or through a Clang module
+# (OpenRenderBox imports QuartzCore through its Objective-C headers), so the overlays they can reach are linked here
+# whether or not the Clang modules of the day still pull them in as dependencies of each other.
 function(osui_dylib name install_name)
 	set(DYLIB_INSTALL_NAME "${install_name}")
 	set(DARLING_LIB_ARCHS ${osui_archs})
@@ -226,7 +229,7 @@ function(osui_dylib name install_name)
 		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib" "${DARLING_SWIFT_RUNTIME_DIR}/libswift_Concurrency.dylib"
 		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftSynchronization.dylib"
 		swiftDarwin swiftDispatch swiftObjectiveC swiftCoreFoundation swiftCoreGraphics swiftFoundation swiftXPC swiftCoreText
-		swiftCombine CoreFoundation CoreGraphics Foundation QuartzCore z)
+		swiftCombine swiftQuartzCore CoreFoundation CoreGraphics Foundation QuartzCore z)
 	install(TARGETS ${name} DESTINATION libexec/darling/usr/lib)
 endfunction()
 
