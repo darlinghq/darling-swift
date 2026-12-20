@@ -7,7 +7,7 @@ import CoreMedia
 import Foundation
 
 private func _pixelFormats(_ numbers: [NSNumber]) -> [OSType] {
-  return numbers.map { $0.uint32Value }
+  return numbers.map { $0.unsignedIntValue }
 }
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, visionOS 26.0, *)
@@ -137,7 +137,7 @@ extension VTLowLatencySuperResolutionScalerConfiguration {
 @available(visionOS, unavailable)
 extension VTSuperResolutionScalerConfiguration {
   public class var supportedScaleFactors: [Int] {
-    return self.__supportedScaleFactors.map { $0.intValue }
+    return self.__supportedScaleFactors.map { $0.integerValue }
   }
 
   public var supportedPixelFormats: [OSType] {
@@ -204,13 +204,14 @@ extension VTFrameProcessor {
   public func process(parameters: any VTFrameProcessorParameters)
     -> some AsyncSequence<VTFrameProcessorFrame.ReadOnlyFrame, any Error>
   {
-    return AsyncThrowingStream<VTFrameProcessorFrame.ReadOnlyFrame, any Error> { continuation in
+    typealias Stream = AsyncThrowingStream<VTFrameProcessorFrame.ReadOnlyFrame, any Error>
+    return Stream(bufferingPolicy: .unbounded) { (continuation: Stream.Continuation) in
       guard #_hasSymbol(CVReadOnlyPixelBuffer.init(unsafeBuffer:)), self.responds(to: _frameOutputSelector) else {
         continuation.finish(
           throwing: NSError(domain: VTFrameProcessorErrorDomain, code: _vtFrameProcessorProcessingError))
         return
       }
-      self.__process(parameters: parameters) { processed, timeStamp, isLast, error in
+      self.__process(with: parameters) { processed, timeStamp, isLast, error in
         if let error {
           continuation.finish(throwing: error)
           return

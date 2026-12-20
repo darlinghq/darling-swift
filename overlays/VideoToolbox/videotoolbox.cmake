@@ -19,7 +19,8 @@ foreach(arch IN LISTS vt_archs)
 		COMMAND "${SWIFT_COMPILER}" -frontend -compile-module-from-interface "${vt_overlay}/CoreVideo.swiftinterface"
 			-module-name CoreVideo -target "${arch}-apple-macosx${DARLING_SWIFT_DEPLOYMENT_TARGET}"
 			-sdk "${DARLING_SWIFT_SDK}" -resource-dir "${vt_resource_dir}" -I "${DARLING_SWIFT_STDLIB_MODULES}"
-			-module-cache-path "${DARLING_SWIFT_MODULE_CACHE}" -O -o "${module}"
+			-module-cache-path "${DARLING_SWIFT_MODULE_CACHE}" -O
+			-Fsystem "${DARLING_SWIFT_SDK}/System/Library/Frameworks/CoreServices.framework/Frameworks" -o "${module}"
 		DEPENDS "${vt_overlay}/CoreVideo.swiftinterface"
 		COMMENT "Compiling the CoreVideo interface for the VideoToolbox overlay (${arch})"
 		VERBATIM)
@@ -27,9 +28,11 @@ foreach(arch IN LISTS vt_archs)
 endforeach()
 add_custom_target(swiftVideoToolbox_CoreVideo DEPENDS ${vt_corevideo_modules})
 
+# The names the overlay's objects bind (checked against the SDK's CoreVideo.tbd).
 set(vt_corevideo_symbols
-	"_$s9CoreVideo21CVReadOnlyPixelBufferC12unsafeBufferACSo11CVBufferRefan_tcfC"
-	"_$s9CoreVideo21CVReadOnlyPixelBufferC16withUnsafeBufferyxxSo11CVBufferRefaKYTXEKYTlF"
+	"_$s9CoreVideo21CVReadOnlyPixelBufferC010withUnsafeF0yxxSo11CVBufferRefaKYTXEKlF"
+	"_$s9CoreVideo21CVReadOnlyPixelBufferC06unsafeF0ACSo11CVBufferRefan_tcfC"
+	"_$s9CoreVideo21CVReadOnlyPixelBufferC06unsafeF0ACSo11CVBufferRefan_tcfc"
 	"_$s9CoreVideo21CVReadOnlyPixelBufferCMa"
 	"_$s9CoreVideo21CVReadOnlyPixelBufferCMn")
 # A clang response file, so that the `$` in the names reaches the linker unexpanded by make or the shell.

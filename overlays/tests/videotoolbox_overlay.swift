@@ -14,7 +14,8 @@ func check(_ condition: Bool, _ label: String) {
 
 func status(of error: Error) -> Int? {
     let ns = error as NSError
-    return ns.domain == NSOSStatusErrorDomain ? ns.code : nil
+    // Darling's NSError header declares domain and code as methods.
+    return ns.domain() == NSOSStatusErrorDomain ? ns.code() : nil
 }
 
 func exported(_ name: String) -> Bool {
@@ -54,7 +55,7 @@ if exported("VTHDRPerFrameMetadataGenerationSessionCreate") {
 }
 
 var format: CMFormatDescription?
-check(CMVideoFormatDescriptionCreate(nil, kCMVideoCodecType_JPEG, 64, 64, nil, &format) == noErr && format != nil,
+check(CMVideoFormatDescriptionCreate(nil, CMVideoCodecType(kCMVideoCodecType_JPEG), 64, 64, nil, &format) == noErr && format != nil,
       "JPEG video format description")
 if let format {
     if exported("VTCopyVideoDecoderExtensionProperties") {
@@ -89,18 +90,22 @@ if let format {
 if NSClassFromString("VTTemporalNoiseFilterConfiguration") == nil {
     print("skip: this VideoToolbox has no VTTemporalNoiseFilterConfiguration")
 } else if let config = VTTemporalNoiseFilterConfiguration(frameWidth: 64, frameHeight: 64,
-                                                          sourcePixelFormat: kCVPixelFormatType_32BGRA) {
-    check(config.supportedPixelFormats == config.__frameSupportedPixelFormats.map { $0.uint32Value },
+                                                          sourcePixelFormat: OSType(kCVPixelFormatType_32BGRA)) {
+    check(config.supportedPixelFormats == config.__frameSupportedPixelFormats.map { $0.unsignedIntValue },
           "TNF supportedPixelFormats mirrors frameSupportedPixelFormats")
     check(VTTemporalNoiseFilterConfiguration.supportedSourcePixelFormats
-          == VTTemporalNoiseFilterConfiguration.__supportedSourcePixelFormats.map { $0.uint32Value },
+          == VTTemporalNoiseFilterConfiguration.__supportedSourcePixelFormats.map { $0.unsignedIntValue },
           "TNF supportedSourcePixelFormats")
     check(config.nextFrameCount == config.__nextFrameCount, "nextFrameCount reads the optional requirement")
 
-    var buffer: CVPixelBuffer?
-    CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &buffer)
-    var output: CVPixelBuffer?
-    CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &output)
+    func makeBuffer() -> CVPixelBuffer? {
+        var created: Unmanaged<CVPixelBuffer>?
+        guard CVPixelBufferCreate(nil, 64, 64, OSType(kCVPixelFormatType_32BGRA), nil, &created) == kCVReturnSuccess
+        else { return nil }
+        return created?.takeRetainedValue()
+    }
+    let buffer = makeBuffer()
+    let output = makeBuffer()
     if let buffer, let output,
        let source = VTFrameProcessorFrame(buffer: buffer, presentationTimeStamp: .zero),
        let destination = VTFrameProcessorFrame(buffer: output, presentationTimeStamp: .zero),
@@ -124,7 +129,7 @@ if NSClassFromString("VTTemporalNoiseFilterConfiguration") == nil {
             }
             done.wait()
             let ns = thrown as NSError?
-            check(ns?.domain == VTFrameProcessorErrorDomain && ns?.code == -19740,
+            check(ns?.domain() == VTFrameProcessorErrorDomain && ns?.code() == -19740,
                   "process(parameters:) fails without frameOutputHandler: \(String(describing: thrown))")
         }
     } else {
