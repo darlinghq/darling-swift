@@ -32,11 +32,11 @@ The prebuilt library remains the fallback for installations built without Swift.
 ## VideoToolbox
 
 `overlays/VideoToolbox` (`videotoolbox.cmake`) is written for Darling from the macOS 26 SDK's
-`VideoToolbox.swiftinterface`, `libswiftVideoToolbox.tbd` and VideoToolbox headers; it exports 259 of the 261 arm64
-names of the SDK's .tbd. The two missing are the initializing entry points (`fc`) of the
-`VTFrameRateConversionParameters` and `VTLowLatencyFrameInterpolationParameters` convenience initializers, which
-Swift 6.3.3 does not emit for a convenience initializer in an extension of an Objective-C class; only a subclass
-delegating to them binds them. Its Clang module (`shims/`) includes Darling's C headers and declares the frame processor classes and
+`VideoToolbox.swiftinterface`, `libswiftVideoToolbox.tbd` and VideoToolbox headers; it exports the 261 arm64 names
+of the SDK's .tbd. Swift 6.3.3 does not emit the initializing entry points (`fc`) of the
+`VTFrameRateConversionParameters` and `VTLowLatencyFrameInterpolationParameters` convenience initializers (a
+convenience initializer in an extension of an Objective-C class), so `FrameProcessor.swift` defines them with
+`@_silgen_name`: each sends the initializer's message to the allocated `self` it consumes. Its Clang module (`shims/`) includes Darling's C headers and declares the frame processor classes and
 protocols with the SDK's Swift names (`NS_REFINED_FOR_SWIFT` members, `VTFrameRateConversionParameters.SubmissionMode`)
 plus `VTRAWProcessingSessionRef` and `VTExtensionPropertiesKey`; it replaces Darling's Objective-C frame processor
 headers, which import the refined members unrefined.

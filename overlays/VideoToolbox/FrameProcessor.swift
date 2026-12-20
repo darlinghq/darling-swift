@@ -10,6 +10,16 @@ private func _pixelFormats(_ numbers: [NSNumber]) -> [OSType] {
   return numbers.map { $0.unsignedIntValue }
 }
 
+// The SDK's .tbd lists the initializing entry points (`fc`) of the parameter classes' convenience initializers, which
+// Swift 6.3 does not emit for a convenience initializer in an extension of an Objective-C class. Like the compiler's
+// entry points, the ones below take the allocated `self` (consumed) and send it the initializer's message, so an
+// allocated subclass instance stays one. This returns the receiver's implementation and the receiver at +1, which the
+// init-family message consumes.
+private func _initializer(_ allocated: AnyObject, _ selector: Selector) -> (IMP, UnsafeMutableRawPointer) {
+  return (class_getMethodImplementation(object_getClass(allocated), selector)!,
+          Unmanaged.passRetained(allocated).toOpaque())
+}
+
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, visionOS 26.0, *)
 @available(watchOS, unavailable)
 extension VTFrameProcessorConfiguration {
@@ -77,6 +87,23 @@ extension VTLowLatencyFrameInterpolationParameters {
       interpolationPhase: interpolationPhase.map { NSNumber(value: $0) }, destinationFrames: destinationFrames)
   }
 
+  @usableFromInline @_silgen_name(
+    "$sSo40VTLowLatencyFrameInterpolationParametersC12VideoToolboxE06sourceC008previousC018interpolationPhase17destinationFramesABSgSo016VTFrameProcessorC0C_AJSaySfGSayAJGtcfc")
+  __consuming func _initializing(
+    sourceFrame: __owned VTFrameProcessorFrame, previousFrame: __owned VTFrameProcessorFrame,
+    interpolationPhase: __owned [Float], destinationFrames: __owned [VTFrameProcessorFrame]
+  ) -> VTLowLatencyFrameInterpolationParameters? {
+    typealias Send = @convention(c) (UnsafeMutableRawPointer, Selector, AnyObject, AnyObject, NSArray, NSArray)
+      -> UnsafeMutableRawPointer?
+    let selector = #selector(VTLowLatencyFrameInterpolationParameters.init(
+      __sourceFrame:previousFrame:interpolationPhase:destinationFrames:))
+    let (method, receiver) = _initializer(self, selector)
+    let made = unsafeBitCast(method, to: Send.self)(
+      receiver, selector, sourceFrame, previousFrame, interpolationPhase.map { NSNumber(value: $0) } as NSArray,
+      destinationFrames as NSArray)
+    return made.map { Unmanaged<VTLowLatencyFrameInterpolationParameters>.fromOpaque($0).takeRetainedValue() }
+  }
+
   public var interpolationPhase: [Float] {
     return self.__interpolationPhase.map { $0.floatValue }
   }
@@ -112,6 +139,25 @@ extension VTFrameRateConversionParameters {
       __sourceFrame: sourceFrame, nextFrame: nextFrame, opticalFlow: opticalFlow,
       interpolationPhase: interpolationPhase.map { NSNumber(value: $0) }, submissionMode: submissionMode,
       destinationFrames: destinationFrames)
+  }
+
+  @usableFromInline @_silgen_name(
+    "$sSo31VTFrameRateConversionParametersC12VideoToolboxE11sourceFrame04nextH011opticalFlow18interpolationPhase14submissionMode17destinationFramesABSgSo0a9ProcessorH0C_ALSo0ar7OpticalK0CSgSaySfGSo0abcd10SubmissionO0VSayALGtcfc")
+  __consuming func _initializing(
+    sourceFrame: __owned VTFrameProcessorFrame, nextFrame: __owned VTFrameProcessorFrame,
+    opticalFlow: __owned VTFrameProcessorOpticalFlow?, interpolationPhase: __owned [Float],
+    submissionMode: VTFrameRateConversionParameters.SubmissionMode, destinationFrames: __owned [VTFrameProcessorFrame]
+  ) -> VTFrameRateConversionParameters? {
+    typealias Send = @convention(c) (
+      UnsafeMutableRawPointer, Selector, AnyObject, AnyObject, AnyObject?, NSArray, Int, NSArray
+    ) -> UnsafeMutableRawPointer?
+    let selector = #selector(VTFrameRateConversionParameters.init(
+      __sourceFrame:nextFrame:opticalFlow:interpolationPhase:submissionMode:destinationFrames:))
+    let (method, receiver) = _initializer(self, selector)
+    let made = unsafeBitCast(method, to: Send.self)(
+      receiver, selector, sourceFrame, nextFrame, opticalFlow,
+      interpolationPhase.map { NSNumber(value: $0) } as NSArray, submissionMode.rawValue, destinationFrames as NSArray)
+    return made.map { Unmanaged<VTFrameRateConversionParameters>.fromOpaque($0).takeRetainedValue() }
   }
 
   public var interpolationPhase: [Float] {
