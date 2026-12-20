@@ -278,3 +278,76 @@ self = point.quaternion.vector
 self.init(point.x, point.y, point.z, 0)
   }
 }
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rect3DFloat : @unchecked Swift.Sendable {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rect3DFloat {
+  public func unapplying(_ transform: AffineTransform3DFloat) -> Rect3DFloat {
+        
+        let unapplied = spRect3DFloat_unapplyAffineTransform(self, transform)
+        
+        if unapplied.isNull {
+            return self
+        } else {
+            return unapplied
+        }
+    }
+  public func unapplying(_ transform: ProjectiveTransform3DFloat) -> Rect3DFloat {
+        
+        let unapplied = spRect3DFloat_unapplyProjectiveTransform(self, transform)
+        
+        if unapplied.isNull {
+            return self
+        } else {
+            return unapplied
+        }
+    }
+  public func applying(_ pose: Pose3DFloat) -> Rect3DFloat {
+return spRect3DFloat_bounds(self) { spPose3DFloat_applyToPoint(pose, $0) }
+  }
+  public func unapplying(_ pose: Pose3DFloat) -> Rect3DFloat {
+return spRect3DFloat_bounds(self) { spPose3DFloat_unapplyToPoint(pose, $0) }
+  }
+  public func applying(_ scaledPose: ScaledPose3DFloat) -> Rect3DFloat {
+return spRect3DFloat_bounds(self) { spScaledPose3DFloat_applyToPoint(scaledPose, $0) }
+  }
+  public func unapplying(_ scaledPose: ScaledPose3DFloat) -> Rect3DFloat {
+return spRect3DFloat_bounds(self) { spScaledPose3DFloat_unapplyToPoint(scaledPose, $0) }
+  }
+  public func scaledBy(x: Swift.Float = 1, y: Swift.Float = 1, z: Swift.Float = 1) -> Rect3DFloat {
+        
+        return spRect3DFloat_scaleBy(self, x, y, z)
+    }
+  public func sheared(_ shear: AxisWithFactors) -> Rect3DFloat {
+        
+        return _shear(shearFunc: spRect3DFloat_shear,
+                      shear: shear)
+    }
+  @usableFromInline
+  internal func _shear(shearFunc: (Rect3DFloat, Axis3D, Swift.Float, Swift.Float) -> Rect3DFloat, shear: AxisWithFactors) -> Rect3DFloat {
+switch shear {
+case .xAxis(let a, let b): return shearFunc(self, spAxisX, Float(a), Float(b))
+case .yAxis(let a, let b): return shearFunc(self, spAxisY, Float(a), Float(b))
+case .zAxis(let a, let b): return shearFunc(self, spAxisZ, Float(a), Float(b))
+}
+  }
+  public func contains(anyOf points: [Point3DFloat]) -> Swift.Bool {
+        return spRect3DFloat_containsAnyPoint(self,
+                                          points,
+                                          Int32(points.count))
+    }
+  public mutating func formInset(by dXYZ: Size3DFloat) {
+        
+        self = self.inset(by: dXYZ)
+    }
+  public func intersection(_ other: Rect3DFloat) -> Rect3DFloat? {
+        let intersection = spRect3DFloat_intersection(self, other)
+        
+        if intersection.origin.isFinite {
+            return intersection
+        } else {
+            return nil
+        }
+    }
+}
