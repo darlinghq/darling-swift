@@ -111,8 +111,11 @@ class FakeFactory: NSObject {
     @objc(descriptorWithEmbeddingCount:embeddingDimension:paddingIndex:maximumNorm:pNorm:scalesGradientByFrequency:)
     class func embedding(_ count: NSNumber, _ dimension: NSNumber, _ padding: NSNumber?, _ maximum: NSNumber?,
                          _ p: NSNumber?, _ scales: Bool) -> AnyObject? {
-        factoryLog.append("\(self) embedding \(count) \(dimension) \(String(describing: padding)) "
-                          + "\(String(describing: maximum)) \(String(describing: p)) \(scales)")
+        // Swift's own formatting of the values, not NSNumber's description, which may differ between Foundations.
+        factoryLog.append("\(self) embedding \(Int(truncating: count)) \(Int(truncating: dimension)) "
+                          + "\(String(describing: padding.map { Int(truncating: $0) })) "
+                          + "\(String(describing: maximum.map { Float(truncating: $0) })) "
+                          + "\(String(describing: p.map { Float(truncating: $0) })) \(scales)")
         return self.init()
     }
     @objc(layerWithNormalizedShape:beta:gamma:varianceEpsilon:)
@@ -178,7 +181,7 @@ checkEntryPoint("MLCConvolutionDescriptor(type:...)",
 checkEntryPoint("MLCEmbeddingDescriptor(embeddingCount:...)",
                 "$sSo22MLCEmbeddingDescriptorC9MLComputeE14embeddingCount0D9Dimension12paddingIndex11maximumNorm01pJ025scalesGradientByFrequencyABSgSi_S2iSgSfSgALSbtcfc",
                 as: EmbeddingEntryPoint.self,
-                makes: true, "embedding 10 4 Optional(1) nil Optional(2) true") { $0(10, 4, 1, nil, 2, true) }
+                makes: true, "embedding 10 4 Optional(1) nil Optional(2.0) true") { $0(10, 4, 1, nil, 2, true) }
 checkEntryPoint("MLCLayerNormalizationLayer(normalizedShape:beta:gamma:...)",
                 "$sSo26MLCLayerNormalizationLayerC9MLComputeE15normalizedShape4beta5gamma15varianceEpsilonABSgSaySiG_So9MLCTensorCSgALSftcfc",
                 as: NormalizationEntryPoint.self,
