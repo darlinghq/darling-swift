@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // libswiftCoreMediaIO under Darling. Darling's CoreMediaIO has no CMIOExtension classes, so the overlay's accessors
-// run against stand-in Objective-C objects that answer the same selectors (the accessors only send messages). The
-// CMIOExtensionStreamFormat initializer needs that class, so only its exported entry point is checked here.
+// run against stand-in Objective-C objects that answer the same selectors (the accessors only send messages).
+// CMIOExtensionStreamFormat, whose class the overlay references, is a stand-in under that Objective-C name: the test
+// executable defines it (the link aliases Swift's `.1`-suffixed symbol to the class name), so the initializer runs here,
+// also from a subclass. Known answers from Mac probe X129.
 // Marker: SWIFTOVL-COREMEDIAIO-7C3A
 import CoreMediaIO
 import Darwin
@@ -57,8 +59,21 @@ for (type, property) in [("29CMIOExtensionDevicePropertiesC", "9suspendedSbSg"),
     @objc var sinkEndOfData: NSNumber?
 }
 
-@objc(DarlingCMIOTestStreamFormat) final class FakeStreamFormat: NSObject {
-    @objc var validFrameDurations: [NSDictionary]?
+@objc(CMIOExtensionStreamFormat) public class StandInStreamFormat: NSObject {
+    @objc public var validFrameDurations: [NSDictionary]?
+    @objc public init(formatDescription: CMFormatDescription, maxFrameDuration: CMTime, minFrameDuration: CMTime,
+                      validFrameDurations: [NSDictionary]?) {
+        self.validFrameDurations = validFrameDurations
+    }
+}
+
+// Its convenience initializer delegates to the overlay's: Swift 6.3 calls the allocating entry point (`fC`) with the
+// subclass's metatype (the initializing entry point `fc` is only checked as exported).
+final class StreamFormatSubclass: CMIOExtensionStreamFormat {
+    convenience init(description: CMFormatDescription, durations: [CMTime]?) {
+        self.init(formatDescription: description, maxFrameDuration: thirtieth, minFrameDuration: sixtieth,
+                  validFrameDurations: durations)
+    }
 }
 
 @inline(never)
@@ -134,15 +149,41 @@ func streamProperties() {
 
 @inline(never)
 func streamFormat() {
-    let fake = FakeStreamFormat()
-    let format = unsafeBitCast(fake, to: CMIOExtensionStreamFormat.self)
-    check(format.validFrameDurations == nil, "format: nil validFrameDurations")
-    fake.validFrameDurations = [thirtieth, sixtieth].map { CMTimeCopyAsDictionary($0, kCFAllocatorDefault)!.takeRetainedValue() }
+    var created: CMVideoFormatDescription?
+    let status = CMVideoFormatDescriptionCreate(kCFAllocatorDefault, 0x34323076, 640, 480, nil, &created) // '420v'
+    guard status == 0, let description = created else {
+        check(false, "CMVideoFormatDescriptionCreate: \(status)")
+        return
+    }
+    let format = CMIOExtensionStreamFormat(formatDescription: description, maxFrameDuration: thirtieth,
+                                           minFrameDuration: sixtieth, validFrameDurations: [thirtieth, sixtieth])
+    check(object_getClass(format) == StandInStreamFormat.self, "format: the initializer builds the bound class")
     let durations = format.validFrameDurations
     check(durations?.count == 2 && same(durations?[0], thirtieth) && same(durations?[1], sixtieth),
-          "format: validFrameDurations converts each dictionary in order")
-    fake.validFrameDurations = []
+          "format: validFrameDurations round trip in order")
+    let standIn = unsafeBitCast(format, to: StandInStreamFormat.self)
+    check(standIn.validFrameDurations.map { $0.map { CMTimeMakeFromDictionary($0 as CFDictionary) } }
+              .map { $0.count == 2 && same($0[0], thirtieth) && same($0[1], sixtieth) } == true,
+          "format: the initializer passes CMTime dictionaries")
+    check(CMIOExtensionStreamFormat(formatDescription: description, maxFrameDuration: thirtieth,
+                                    minFrameDuration: sixtieth, validFrameDurations: nil).validFrameDurations == nil,
+          "format: nil validFrameDurations stays nil")
+    standIn.validFrameDurations = []
     check(format.validFrameDurations?.isEmpty == true, "format: empty validFrameDurations stays empty")
+
+    // X129: invalid times do not trap; they read back as the all-zero invalid time.
+    let invalid = CMIOExtensionStreamFormat(formatDescription: description, maxFrameDuration: kCMTimeInvalid,
+                                            minFrameDuration: kCMTimeInvalid,
+                                            validFrameDurations: [kCMTimeInvalid, CMTimeMake(value: 1, timescale: 0)])
+    let zero = invalid.validFrameDurations
+    check(zero?.count == 2 && zero!.allSatisfy { $0.value == 0 && $0.timescale == 0 && $0.flags.rawValue == 0 && $0.epoch == 0 },
+          "format: invalid times read back as the all-zero invalid time")
+
+    // X129: a subclass keeps its type through the overlay's initializer.
+    let sub = StreamFormatSubclass(description: description, durations: [sixtieth])
+    check(object_getClass(sub) == StreamFormatSubclass.self, "format: a subclass initializer keeps the subclass")
+    check(sub.validFrameDurations?.count == 1 && same(sub.validFrameDurations?[0], sixtieth),
+          "format: the subclass is initialized by the designated initializer")
 }
 
 deviceProperties()
