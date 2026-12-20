@@ -197,6 +197,9 @@ func streamFormat() {
           "format: invalid times read back as the all-zero invalid time")
 
     // X129: a subclass keeps its type through the overlay's initializer.
+    // The subclass was compiled against the imported superclass; the runtime must grow it to the stand-in's size.
+    check(class_getInstanceSize(StreamFormatSubclass.self) >= class_getInstanceSize(StandInStreamFormat.self),
+          "format: the subclass's instance size covers the stand-in's")
     let sub = StreamFormatSubclass(description: description, durations: [sixtieth])
     check(object_getClass(sub) == StreamFormatSubclass.self, "format: a subclass initializer keeps the subclass")
     let subStandIn = unsafeBitCast(sub, to: StandInStreamFormat.self)
