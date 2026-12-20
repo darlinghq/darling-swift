@@ -11,7 +11,8 @@ func check(_ condition: Bool, _ label: String) {
 let en = Locale(identifier: "en_US")
 let items = ["red", "green", "blue"]
 
-let and = ListFormatStyle<StringStyle, [String]>(memberStyle: StringStyle()).locale(en)
+// StringStyle has no public initializer (SDK Foundation.swiftinterface), so the style comes from the list(type:) shorthand.
+let and = ListFormatStyle<StringStyle, [String]>.list(type: .and).locale(en)
 check(and.format(items) == "red, green, and blue", "and list in English: \(and.format(items))")
 check(and.format(["red", "green"]) == "red and green", "and list of two")
 check(and.format(["red"]) == "red", "and list of one")
