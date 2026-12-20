@@ -175,7 +175,7 @@ extension Size3D {
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Pose3D {
   public static func * (lhs: Pose3D, rhs: Pose3D) -> Pose3D {
-        return __SPPose3DConcatenation(lhs, rhs)
+        return spPose3D_concatenation(lhs, rhs)
     }
   public static func *= (lhs: inout Pose3D, rhs: Pose3D) {
         
@@ -190,7 +190,7 @@ extension Rotation3D {
                 from: .identity,
                 to: lhs,
                 t: rhs,
-                along: lhs.quaternion.real >= 0 ? .shortest : .longest)
+                along: lhs.quaternion.real < 0 ? .longest : .shortest)
     }
   public static func * (lhs: Swift.Double, rhs: Rotation3D) -> Rotation3D {
 
@@ -207,7 +207,7 @@ extension Rotation3D {
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
 extension Angle2D : Swift.AdditiveArithmetic {
   prefix public static func - (angle: Angle2D) -> Angle2D {
-        return __SPAngleNegate(angle)
+        return spAngle_negate(angle)
     }
   prefix public static func + (angle: Angle2D) -> Angle2D {
         return angle
@@ -228,13 +228,13 @@ extension Angle2D : Swift.AdditiveArithmetic {
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension ScaledPose3D {
   public static func * (lhs: ScaledPose3D, rhs: Pose3D) -> ScaledPose3D {
-        return __SPScaledPose3DConcatenation(lhs, rhs)
+        return spScaledPose3D_concatenation(lhs, rhs)
     }
   public static func * (lhs: ScaledPose3D, rhs: ScaledPose3D) -> ScaledPose3D {
-        return __SPScaledPose3DConcatenation(lhs, rhs)
+        return spScaledPose3D_concatenation(lhs, rhs)
     }
   public static func * (lhs: Pose3D, rhs: ScaledPose3D) -> ScaledPose3D {
-        return __SPScaledPose3DConcatenation(lhs, rhs)
+        return spScaledPose3D_concatenation(lhs, rhs)
     }
   public static func *= (lhs: inout ScaledPose3D, rhs: ScaledPose3D) {
         
@@ -245,65 +245,58 @@ extension ScaledPose3D {
 extension ScaledPose3D {
   public init(position: Point3D = .zero, rotation: Rotation3D, scale: Swift.Double = 1) {
         
-        self = __SPScaledPose3DMake(position, rotation, scale)
+        self = spScaledPose3D_make(position, rotation, scale)
     }
   public init(position: simd.simd_double3 = .zero, rotation: simd.simd_quatd, scale: Swift.Double = 1) {
         
-        self = __SPScaledPose3DMakeWithVector(position, rotation, scale)
+        self = spScaledPose3D_makeWithVector(position, rotation, scale)
     }
   public init(position: simd.simd_float3 = .zero, rotation: simd.simd_quatf, scale: Swift.Float = 1) {
         
         let quaternion = simd_quatd(vector: simd_double(rotation.vector))
         
-        self = __SPScaledPose3DMakeWithVector(simd_double(position),
+        self = spScaledPose3D_makeWithVector(simd_double(position),
                                               quaternion,
                                               Double(scale))
     }
   public init(position: Point3D = .zero, target: Point3D, scale: Swift.Double = 1, up: Vector3D = Vector3D(x: 0, y: 1, z: 0)) {
         
-        self = __SPScaledPose3DMakeLookAt(position, target, scale, up)
+        self = spScaledPose3D_makeLookAt(position, target, scale, up)
     }
   public init(forward: Vector3D, scale: Swift.Double = 1, up: Vector3D = Vector3D(x: 0, y: 1, z: 0)) {
         
-        self = __SPScaledPose3DMakeLookAt(forward, scale, up)
+        self = spScaledPose3D_makeLookAt(forward, scale, up)
     }
-  #if compiler(>=5.3) && $NonescapableTypes
   public init?(transform: AffineTransform3D) {
         
-        let p = __SPScaledPose3DMakeWithAffineTransform(transform)
+        let p = spScaledPose3D_makeWithAffineTransform(transform)
         
-        if __SPScaledPose3DIsValid(p) {
+        if spScaledPose3D_isValid(p) {
             self = p
         } else {
             return nil
         }
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   public init?(transform: ProjectiveTransform3D) {
         
-        let t = __SPScaledPose3DMakeWithProjectiveTransform(transform)
+        let t = spScaledPose3D_makeWithProjectiveTransform(transform)
         
-        if __SPScaledPose3DIsValid(t) {
+        if spScaledPose3D_isValid(t) {
             self = t
         } else {
             return nil
         }
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   public init?(_ matrix: simd.simd_double4x4) {
         
-        let p = __SPScaledPose3DMakeWith4x4Matrix(matrix)
+        let p = spScaledPose3D_makeWith4x4Matrix(matrix)
         
-        if __SPScaledPose3DIsValid(p) {
+        if spScaledPose3D_isValid(p) {
             self = p
         } else {
             return nil
         }
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   public init?(_ matrix: simd.simd_float4x4) {
         
         let m = simd_double4x4(simd_double(matrix.columns.0),
@@ -311,18 +304,17 @@ extension ScaledPose3D {
                                simd_double(matrix.columns.2),
                                simd_double(matrix.columns.3))
         
-        let p = __SPScaledPose3DMakeWith4x4Matrix(m)
+        let p = spScaledPose3D_makeWith4x4Matrix(m)
         
-        if __SPScaledPose3DIsValid(p) {
+        if spScaledPose3D_isValid(p) {
             self = p
         } else {
             return nil
         }
     }
-  #endif
   public var matrix: simd.simd_double4x4 {
     get {
-        return __SPScaledPose3DGet4x4Matrix(self)
+        return spScaledPose3D_get4x4Matrix(self)
     }
   }
 }

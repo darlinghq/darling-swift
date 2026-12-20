@@ -125,10 +125,10 @@ return spPoint3D_makeWithVector(spPose3D_unapplyToPoint(pose, vector))
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension Point3D {
   public func applying(_ scaledPose: ScaledPose3D) -> Point3D {
-return __SPPoint3DMakeWithVector(__SPScaledPose3DApplyToPoint(scaledPose, vector))
+return spPoint3D_makeWithVector(spScaledPose3D_applyToPoint(scaledPose, vector))
   }
   public func unapplying(_ pose: ScaledPose3D) -> Point3D {
-return __SPPoint3DMakeWithVector(__SPScaledPose3DUnapplyToPoint(pose, vector))
+return spPoint3D_makeWithVector(spScaledPose3D_unapplyToPoint(pose, vector))
   }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -147,7 +147,7 @@ extension Point3D : Swift.Equatable {
 extension Point3D {
   public func isApproximatelyEqual(to other: Point3D, tolerance: Swift.Double = sqrt(.ulpOfOne)) -> Swift.Bool {
         
-        return __SPPoint3DAlmostEqualToPoint(self, other, tolerance)
+        return spPoint3D_almostEqualToPoint(self, other, tolerance)
     }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -168,13 +168,13 @@ return hasher.finalize()
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Point3D : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
+var container = encoder.container(keyedBy: spCodingKey.self)
 try container.encode(x, forKey: "x")
 try container.encode(y, forKey: "y")
 try container.encode(z, forKey: "z")
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
+let container = try decoder.container(keyedBy: spCodingKey.self)
 self.init()
 self.x = try container.decode(Double.self, forKey: "x")
 self.y = try container.decode(Double.self, forKey: "y")
