@@ -41,9 +41,10 @@ methods the overlay wraps. It is not a usable MLCompute API and has no `link fra
 - Every class and function there is `weak_import`, and the link leaves them to dynamic lookup (`-U`), so the library
   loads without MLCompute; its refinements and `debugDescription` need an MLCompute framework loaded in the process.
 - `InitializingEntryPoints.swift` exports the initializing entry points (`fc`) of the 26 convenience initializers,
-  which the SDK's .tbd lists and the Swift 6.3 compiler does not emit for extensions of Objective-C classes. They make
-  the object with the convenience initializer on the extended class itself (not a subclass) and release the
-  allocated `self`.
+  which the SDK's .tbd lists and the Swift 6.3 compiler does not emit for extensions of Objective-C classes. Each sends
+  the Objective-C class factory message to the allocated `self`'s own class, so an allocated subclass instance yields
+  that subclass (as observed on macOS, probe X129), releases `self` and returns the factory's object; they name no
+  MLCompute class.
 - The async `MLCInferenceGraph.execute` and `MLCTrainingGraph.executeForward`/`executeGradient`/
   `executeOptimizerUpdate` resume when the completion handler runs, throwing its error if it has one, and ignore the
   Objective-C method's `BOOL`. Observed on macOS 26.1 (probe X126): every call observed to return `NO` (a graph not

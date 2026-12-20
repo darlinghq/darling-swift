@@ -8,10 +8,9 @@
 
 set(mlc_overlay "${CMAKE_CURRENT_LIST_DIR}")
 set(mlc_weak_symbols _MLCPaddingPolicyDebugDescription _MLCPoolingTypeDebugDescription)
-# The classes the overlay's code refers to (the graph classes are only messaged, never named).
-foreach(class IN ITEMS MLCTensorData MLCTensor MLCTensorDescriptor MLCEmbeddingDescriptor MLCConvolutionDescriptor
-		MLCPoolingDescriptor MLCPaddingLayer MLCLayerNormalizationLayer MLCSplitLayer MLCUpsampleLayer MLCSliceLayer
-		MLCReductionLayer MLCTransposeLayer MLCReshapeLayer)
+# The classes the compiled overlay refers to (checked with llvm-nm on the built library); the others are
+# only messaged, and the initializing entry points send their factories to the allocated object's class.
+foreach(class IN ITEMS MLCTensorData MLCTensor)
 	list(APPEND mlc_weak_symbols "_OBJC_CLASS_$_${class}")
 endforeach()
 # A clang response file, so that the `$` in the names reaches the linker unexpanded by make or the shell.
