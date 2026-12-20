@@ -58,7 +58,8 @@ headers, which import the refined members unrefined.
   parameter dictionaries into `Parameter` values is not implemented.
 - `VTDecompressionSessionCreate(allocator:...)` passes no output callback; `VTDecompressionSessionDecodeFrame(_:...)`
   decodes through `VTDecompressionSessionDecodeFrameWithOutputHandler` and always reports nil tagged buffers.
-  `VTCompressionSessionEncodeMultiImageFrame` returns `kVTCouldNotFindVideoEncoderErr`. Darling's CoreMedia overlay has
+  `VTCompressionSessionEncodeMultiImageFrame` returns `noErr` and its handler then reports -12782 with no sample buffer,
+  as a session without multi-image support does on macOS 26.1 (X130). Darling's CoreMedia overlay has
   no `CMTaggedBuffer`, so these two declare the tagged buffer arrays as `[Never]` (the same calling convention) under
   the SDK's mangled names (`@_silgen_name`).
 - `CVReadOnlyPixelBuffer` is part of CoreVideo.framework's Swift module on macOS, which Darling lacks.

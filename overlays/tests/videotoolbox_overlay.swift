@@ -116,12 +116,20 @@ var compression: VTCompressionSession?
 let made = VTCompressionSessionCreate(nil, 64, 64, CMVideoCodecType(kCMVideoCodecType_H264), nil, nil, nil, nil, nil,
                                       &compression)
 if made == noErr, let compression {
-    nonisolated(unsafe) var handlerCalled = false
+    // Known answer from macOS 26.1 (X130): noErr, then the handler reports -12782 with no sample buffer.
+    let handled = DispatchSemaphore(value: 0)
+    nonisolated(unsafe) var handlerStatus: OSStatus?
+    nonisolated(unsafe) var handlerBuffer: CMSampleBuffer?
     let encoded = VTCompressionSessionEncodeMultiImageFrame(
         compression, taggedBuffers: [], presentationTimeStamp: .zero, duration: kCMTimeInvalid, frameProperties: nil,
-        infoFlagsOut: nil) { _, _, _ in handlerCalled = true }
-    check(encoded == OSStatus(kVTCouldNotFindVideoEncoderErr) && !handlerCalled,
-          "VTCompressionSessionEncodeMultiImageFrame fails without calling the handler (\(encoded))")
+        infoFlagsOut: nil) { status, _, buffer in
+            handlerStatus = status
+            handlerBuffer = buffer
+            handled.signal()
+        }
+    let answered = handled.wait(timeout: .now() + 5) == .success
+    check(encoded == noErr && answered && handlerStatus == -12782 && handlerBuffer == nil,
+          "VTCompressionSessionEncodeMultiImageFrame returns noErr, the handler reports -12782 (\(encoded), \(String(describing: handlerStatus)))")
     VTCompressionSessionInvalidate(compression)
 } else {
     print("skip: no H.264 compression session (\(made))")
