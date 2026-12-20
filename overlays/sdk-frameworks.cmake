@@ -32,10 +32,26 @@ add_darling_swift_library(Compression
 	FLAGS ${overlay_shims}
 	LIBRARIES compression)
 
+# Public NaturalLanguage overlays adapted from Swift 5.2.2, plus contextual result enumeration.
+# The Darling checkout opts in only with the matching framework headers and implementation.
+if (DARLING_BUILD_SWIFT_NATURALLANGUAGE)
+	add_darling_swift_library(NaturalLanguage
+		SOURCES "${OVERLAYS}/NaturalLanguage/NLLanguageRecognizer.swift"
+				"${OVERLAYS}/NaturalLanguage/NLTagger.swift"
+				"${OVERLAYS}/NaturalLanguage/NLTokenizer.swift"
+				"${OVERLAYS}/NaturalLanguage/NLContextualEmbedding.swift"
+				"${OVERLAYS}/NaturalLanguage/StringRanges.swift"
+		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		NATIVE_SOURCES "${OVERLAYS}/NaturalLanguage/InstallNames.S"
+		LIBRARIES NaturalLanguage Foundation)
+endif()
+
 # UniformTypeIdentifiers: UTType and UTTagClass over the framework's Objective-C UTType
 # (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
 add_darling_swift_library(UniformTypeIdentifiers
 	SOURCES "${OVERLAYS}/UniformTypeIdentifiers/UniformTypeIdentifiers.swift"
+		"${OVERLAYS}/UniformTypeIdentifiers/UTTypeDevices.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	WEAK_MODULES Combine
 	FLAGS ${overlay_shims}

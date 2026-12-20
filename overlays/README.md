@@ -48,6 +48,17 @@ The toolchain is the Linux Swift release matching `version.txt` (for example `sw
 
 Not included: the CoreData additions of newer SDKs (`NSPersistentStore.StoreType` and the `addPersistentStore(type:...)` and `migrateStore(from:...)` methods, the non-generic `fetch(_:)` returning `[Any]`, the `ObservableObject` conformance and subscript of `NSManagedObject`, the staged-migration initializers and `NSManagedObject.fetchRequest()`). `tests/coredata_fetch.swift` (with `coredata_fetch_helper.m`, which makes the model, store and requests in Objective-C) covers the generic fetch and count, the NSError of a failing fetch, the CocoaError codes and the conformances.
 
+## NaturalLanguage
+
+`NaturalLanguage/NLLanguageRecognizer.swift`, `NLTagger.swift` and `NLTokenizer.swift` adapt the
+[Swift 5.2.2 NaturalLanguage overlay](https://github.com/swiftlang/swift/tree/d66af16429153d81a8f5791a6da9d9b3d4b61bc7/stdlib/public/Darwin/NaturalLanguage)
+at commit `d66af16429153d81a8f5791a6da9d9b3d4b61bc7`. Copyright (c) 2014–2018 Apple Inc. and the Swift project authors.
+The original file headers and [Apache License 2.0 with Runtime Library Exception](../LICENSE.txt) apply to the adapted files.
+The context-result enumeration and Swift string range helper were written for Darling.
+
+The main Darling build enables the source overlay when it builds the paired Objective-C framework. An older
+Darling checkout or a build without that framework continues to install the historical Swift dylib.
+
 ## Tests
 
 `tests/system.swift` checks `FilePath` normalization and components, a `FileDescriptor` pipe round trip, and the error from a read on an invalid descriptor. Build it against the overlay module and link `libswiftSystem.dylib` before running it in Darling.
