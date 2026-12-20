@@ -133,46 +133,6 @@ extension URLComponents {
     }
 }
 
-extension URLComponents: _ObjectiveCBridgeable {
-    public typealias _ObjectType = NSURLComponents
-
-    public func _bridgeToObjectiveC() -> NSURLComponents {
-        let components = NSURLComponents()!
-        components.scheme = scheme
-        components.percentEncodedUser = percentEncodedUser
-        components.percentEncodedPassword = percentEncodedPassword
-        components.percentEncodedHost = percentEncodedHost
-        components.port = port.map { NSNumber(value: $0) }
-        components.percentEncodedPath = percentEncodedPath
-        components.percentEncodedQuery = percentEncodedQuery
-        components.percentEncodedFragment = percentEncodedFragment
-        return components
-    }
-
-    public static func _forceBridgeFromObjectiveC(_ source: NSURLComponents, result: inout URLComponents?) {
-        result = _unconditionallyBridgeFromObjectiveC(source)
-    }
-
-    public static func _conditionallyBridgeFromObjectiveC(_ source: NSURLComponents, result: inout URLComponents?) -> Bool {
-        result = _unconditionallyBridgeFromObjectiveC(source)
-        return true
-    }
-
-    public static func _unconditionallyBridgeFromObjectiveC(_ source: NSURLComponents?) -> URLComponents {
-        var components = URLComponents()
-        guard let source else { return components }
-        components.scheme = source.scheme
-        components.percentEncodedUser = source.percentEncodedUser
-        components.percentEncodedPassword = source.percentEncodedPassword
-        components.percentEncodedHost = source.percentEncodedHost
-        components.port = source.port?.integerValue
-        components.percentEncodedPath = source.percentEncodedPath ?? ""
-        components.percentEncodedQuery = source.percentEncodedQuery
-        components.percentEncodedFragment = source.percentEncodedFragment
-        return components
-    }
-}
-
 // MARK: - URLRequest, URLError, NSURLCache, metrics
 
 extension URLRequest {
