@@ -35,11 +35,14 @@ check(VTHDRPerFrameMetadataGenerationSession.HDRFormat.dolbyVision.rawValue == 1
       && VTHDRPerFrameMetadataGenerationSession.HDRFormat(rawValue: 0) == nil
       && VTHDRPerFrameMetadataGenerationSession.HDRFormat(rawValue: 2) == nil, "HDRFormat.dolbyVision is 1, its only case")
 
-do {
-    _ = try VTMotionEstimationSession(width: 0, height: 0)
-    check(false, "VTMotionEstimationSession(width: 0, height: 0) throws")
-} catch {
-    check(status(of: error) == Int(kVTParameterErr), "VTMotionEstimationSession 0x0 throws kVTParameterErr: \(error)")
+for (width, height): (UInt32, UInt32) in [(0, 0), (64, 0), (0, 64)] {
+    do {
+        _ = try VTMotionEstimationSession(width: width, height: height)
+        check(false, "VTMotionEstimationSession(width: \(width), height: \(height)) throws")
+    } catch {
+        check(status(of: error) == Int(kVTParameterErr),
+              "VTMotionEstimationSession \(width)x\(height) throws kVTParameterErr: \(error)")
+    }
 }
 for fps: Float in [0, -1] {
     do {
@@ -120,14 +123,16 @@ if made == noErr, let compression {
     let handled = DispatchSemaphore(value: 0)
     nonisolated(unsafe) var handlerStatus: OSStatus?
     nonisolated(unsafe) var handlerBuffer: CMSampleBuffer?
+    var infoFlags: VTEncodeInfoFlags = .frameDropped
     let encoded = VTCompressionSessionEncodeMultiImageFrame(
         compression, taggedBuffers: [], presentationTimeStamp: .zero, duration: kCMTimeInvalid, frameProperties: nil,
-        infoFlagsOut: nil) { status, _, buffer in
+        infoFlagsOut: &infoFlags) { status, _, buffer in
             handlerStatus = status
             handlerBuffer = buffer
             handled.signal()
         }
     let answered = handled.wait(timeout: .now() + 5) == .success
+    check(infoFlags == .asynchronous, "VTCompressionSessionEncodeMultiImageFrame sets infoFlagsOut to .asynchronous")
     check(encoded == noErr && answered && handlerStatus == -12782 && handlerBuffer == nil,
           "VTCompressionSessionEncodeMultiImageFrame returns noErr, the handler reports -12782 (\(encoded), \(String(describing: handlerStatus)))")
     VTCompressionSessionInvalidate(compression)

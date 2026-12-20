@@ -89,7 +89,7 @@ public final class VTMotionEstimationSession: Sendable {
     width: UInt32, height: UInt32, motionVectorSize: VTMotionEstimationSession.BlockSize = .blockSize16x16,
     useMultiPassSearch: Bool = false, label: String? = nil
   ) throws {
-    // macOS 26.1 throws kVTParameterErr for a 0x0 session (X130).
+    // macOS 26.1 throws kVTParameterErr for a 0x0 session (X130, which probed only 0x0); any zero side is rejected.
     guard width > 0, height > 0 else { throw _vtError(kVTParameterErr) }
     guard let create = _vtFunction("VTMotionEstimationSessionCreate", as: _VTMECreate.self) else {
       throw _vtError(kVTCouldNotCreateInstanceErr)
@@ -185,7 +185,7 @@ public class VTHDRPerFrameMetadataGenerationSession {
   private let session: AnyObject
 
   public init(framesPerSecond: Float, hdrFormats: [VTHDRPerFrameMetadataGenerationSession.HDRFormat]? = nil) throws {
-    // macOS 26.1 throws kVTParameterErr for 0 and -1 frames per second (X130).
+    // macOS 26.1 throws kVTParameterErr for 0 and -1 frames per second (X130); NaN is rejected too.
     guard framesPerSecond > 0 else { throw _vtError(kVTParameterErr) }
     guard let create = _vtFunction("VTHDRPerFrameMetadataGenerationSessionCreate", as: _VTHDRCreate.self) else {
       throw _vtError(kVTCouldNotCreateInstanceErr)

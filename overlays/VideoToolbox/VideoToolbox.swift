@@ -76,7 +76,10 @@ public func VTDecompressionSessionDecodeFrame(
 
 // taggedBuffers is [CoreMedia.CMTaggedBuffer] in the SDK (see VTDecompressionSessionDecodeFrame above). Darling has
 // no multi-image encoder, so every session behaves like a plain one does on macOS 26.1 (X130): the call returns noErr
-// and outputHandler then reports -12782 (not named in VTErrors.h) with no sample buffer.
+// and outputHandler then reports -12782 (not named in VTErrors.h) with no sample buffer. infoFlagsOut gets
+// kVTEncodeInfo_Asynchronous, since the handler runs later (X130 passed nil, so the macOS value is unknown). The handler
+// runs on a global queue, not tied to the session: VTCompressionSessionCompleteFrames does not wait for it, while on
+// macOS it had run before CompleteFrames returned.
 @available(macOS 14.0, iOS 17.0, visionOS 1.0, *)
 @available(tvOS, unavailable)
 @available(watchOS, unavailable)
@@ -86,6 +89,7 @@ public func VTCompressionSessionEncodeMultiImageFrame(
   frameProperties: CFDictionary?, infoFlagsOut: UnsafeMutablePointer<VTEncodeInfoFlags>?,
   outputHandler: @escaping @Sendable (OSStatus, VTEncodeInfoFlags, CMSampleBuffer?) -> Void
 ) -> OSStatus {
+  infoFlagsOut?.pointee = .asynchronous
   DispatchQueue.global().async { outputHandler(_vtMultiImageRejected, [], nil) }
   return noErr
 }
