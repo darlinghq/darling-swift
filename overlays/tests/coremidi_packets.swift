@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Lubos Dolezel
 
 // CoreMIDI overlay known-answer checks: MIDIPacketList and MIDIEventList built with the Builders, then iterated, indexed
-// and mutated through the Unsafe*Pointer types. Marker: SWIFTOVL-COREMIDI-7A3C.
+// and mutated through the Unsafe*Pointer types. Marker: SWIFTOVL-COREMIDI-B91E.
 import CoreMIDI
+import Darwin
 
 var failures = 0
 func check(_ condition: Bool, _ label: String) {
@@ -17,6 +18,13 @@ check(MemoryLayout<MIDIPacketList>.offset(of: \.packet) == 4, "MIDIPacketList.pa
 check(MemoryLayout<MIDIEventPacket>.size == 268 && MemoryLayout<MIDIEventPacket>.offset(of: \.words) == 12, "MIDIEventPacket layout")
 check(MemoryLayout<MIDIEventList>.offset(of: \.packet) == 8, "MIDIEventList.packet offset")
 check(MIDIProtocolID._1_0.rawValue == 1 && MIDIProtocolID._2_0.rawValue == 2, "MIDIProtocolID values")
+
+// MIDIPacketNext rounds packet ends up to 4 bytes on ARM only.
+#if arch(arm64) || arch(arm)
+let expectedSize = 48, expectedSecond = 20, expectedThird = 32
+#else
+let expectedSize = 43, expectedSecond = 17, expectedThird = 28
+#endif
 
 // MIDIPacket.Builder
 let single = MIDIPacket.Builder(maximumNumberMIDIBytes: 8)
@@ -41,6 +49,8 @@ single.withUnsafePointer { p in check(p.pointee.length == 2 && p.pointee.timeSta
 // MIDIPacketList: three packets of 3, 1 and 5 bytes
 let builder = MIDIPacketList.Builder(byteSize: 1024)
 check(builder.count == 0, "empty list")
+let listBase = builder.withUnsafePointer { UnsafeRawPointer($0) }
+check(builder.withUnsafePointer { MIDIPacketList.sizeInBytes(pktList: $0) } == 4, "empty list sizeInBytes is the header")
 let first = builder.append(timestamp: 10, data: [0x90, 0x40, 0x7F])
 let second = builder.append(timestamp: 20, data: [0xF8])
 let third = builder.append(timestamp: 30, data: [0xF0, 1, 2, 3, 0xF7])
@@ -58,14 +68,14 @@ builder.withUnsafePointer { list in
   check(stamps == [10, 20, 30], "timestamps \(stamps)")
   check(lengths == [3, 1, 5], "lengths \(lengths)")
   check(bytes == [[0x90, 0x40, 0x7F], [0xF8], [0xF0, 1, 2, 3, 0xF7]], "bytes \(bytes)")
-  // 4 header + (10 + 3 -> 16) + (10 + 1 -> 12) + (10 + 5) = 4 + 16 + 12 + 15 = 47
-  check(MIDIPacketList.sizeInBytes(pktList: list) == 47, "sizeInBytes \(MIDIPacketList.sizeInBytes(pktList: list))")
+  // ARM (Mac probe X122): 4 header + (10 + 3 -> 16) + (10 + 1 -> 12) + (10 + 5 -> 16) = 48; Intel: 4 + 13 + 11 + 15 = 43
+  check(MIDIPacketList.sizeInBytes(pktList: list) == expectedSize, "sizeInBytes \(MIDIPacketList.sizeInBytes(pktList: list))")
   let raw = UnsafeRawPointer(list)
-  check(UnsafeRawPointer(second!) - raw == 20 && UnsafeRawPointer(third!) - raw == 32, "4-byte aligned packet stepping")
+  check(UnsafeRawPointer(second!) - raw == expectedSecond && UnsafeRawPointer(third!) - raw == expectedThird, "4-byte aligned packet stepping")
   check(UnsafeRawPointer(first!) - raw == 4, "first packet offset")
 }
 builder.withUnsafeMutableMIDIPacketListPointer { view in
-  check(view.count == 3 && view.listSizeInBytes == 47, "list pointer count and size")
+  check(view.count == 3 && view.listSizeInBytes == expectedSize, "list pointer count and size")
   check(view.lastPacket.map { Int($0.pointee.length) } == 5, "lastPacket")
   var n = 0
   for packet in view { n += Int(packet.pointee.length) }
@@ -76,14 +86,18 @@ builder.withUnsafeMutableMIDIPacketListPointer { view in
   packetView[4] = 0xF6
   check(Array(packetView) == [0xF0, 1, 2, 3, 0xF6], "mutate through the packet pointer")
   view.clear()
-  check(view.count == 0 && view.lastPacket == nil && view.listSizeInBytes == 4, "clear")
+  check(view.count == 0 && view.listSizeInBytes == 4, "clear")
+  check(view.lastPacket.map { UnsafeRawPointer($0) - listBase } == 4, "lastPacket of an empty list is the first slot")
 }
-// A list with room for one packet only: header 4 + 10 + 3 = 17 bytes
-let tight = MIDIPacketList.Builder(byteSize: 17)
+// A list with room for one packet only: header 4 + 10 + 3 = 17 bytes (the Builder refuses sizes below 512)
+let tightRaw = UnsafeMutableRawPointer.allocate(byteCount: 512, alignment: 8)
+tightRaw.initializeMemory(as: UInt8.self, repeating: 0, count: 512)
+var tight = UnsafeMutableMIDIPacketListPointer(tightRaw.assumingMemoryBound(to: MIDIPacketList.self), byteSize: 17)
 check(tight.append(timestamp: 1, data: [1, 2, 3]) != nil, "fits exactly")
 check(tight.append(timestamp: 2, data: [4]) == nil && tight.count == 1, "no room for a second packet")
 tight.clear()
 check(tight.count == 0 && tight.append(timestamp: 3, data: [9]) != nil, "append after clear")
+tightRaw.deallocate()
 check(UnsafeMutableMIDIPacketListPointer(nil, byteSize: 8) == nil, "nil list pointer")
 
 // MIDIEventPacket.Builder
@@ -104,42 +118,77 @@ eventBuilder.withUnsafeMutableMIDIEventPacketPointer { p in
   check(Array(p) == [0x2090_3C7F], "event packet count setter")
 }
 
-// MIDIEventList: two packets
-let events = MIDIEventList.Builder(inProtocol: ._2_0, wordSize: 64)
+// MIDIEventList: packets of 2 and 4 words (Mac probe X122: offsets [8, 28], size 56, empty size 8)
+let events = MIDIEventList.Builder(inProtocol: ._2_0, wordSize: 256)
+let eventBase = events.withUnsafePointer { UnsafeRawPointer($0) }
+check(events.withUnsafePointer { MIDIEventList.sizeInBytes(pktList: $0) } == 8, "empty event list sizeInBytes is the header")
 let e1 = events.append(timestamp: 500, words: [0x4090_3C00, 0xFFFF_0000])
-let e2 = events.append(timestamp: 600, words: [0x2080_3C00])
+let e2 = events.append(timestamp: 600, words: [0x2080_3C00, 1, 2, 3])
 check(e1 != nil && e2 != nil && events.count == 2, "two event packets appended")
 events.withUnsafePointer { list in
   check(list.pointee.protocol == ._2_0 && list.pointee.numPackets == 2, "event list header")
-  var stamps: [UInt64] = [], words: [[UInt32]] = []
+  var stamps: [UInt64] = [], words: [[UInt32]] = [], offsets: [Int] = []
   for packet in list.unsafeSequence() {
     stamps.append(packet.pointee.timeStamp)
     words.append(Array(packet.sequence()))
+    offsets.append(UnsafeRawPointer(packet) - UnsafeRawPointer(list))
   }
   check(stamps == [500, 600], "event timestamps \(stamps)")
-  check(words == [[0x4090_3C00, 0xFFFF_0000], [0x2080_3C00]], "event words")
-  // 8 header + (12 + 8) + (12 + 4) = 44
-  check(MIDIEventList.sizeInBytes(pktList: list) == 44, "event sizeInBytes \(MIDIEventList.sizeInBytes(pktList: list))")
-  check(UnsafeRawPointer(e2!) - UnsafeRawPointer(list) == 28, "event packet stepping")
+  check(words == [[0x4090_3C00, 0xFFFF_0000], [0x2080_3C00, 1, 2, 3]], "event words")
+  check(offsets == [8, 28], "event packet offsets \(offsets)")
+  check(MIDIEventList.sizeInBytes(pktList: list) == 56, "event sizeInBytes \(MIDIEventList.sizeInBytes(pktList: list))")
   check(list.unsafeSequence().count == 2, "event sequence count")
 }
 events.withUnsafeMutableMIDIEventListPointer { view in
-  check(view.count == 2 && view.midiProtocol == ._2_0 && view.listSizeInBytes == 44, "event list pointer")
-  check(view.lastPacket.map { Int($0.pointee.wordCount) } == 1, "event lastPacket")
+  check(view.count == 2 && view.midiProtocol == ._2_0 && view.listSizeInBytes == 1024, "event list pointer (size is the capacity)")
+  check(view.lastPacket.map { Int($0.pointee.wordCount) } == 4, "event lastPacket")
   var total = 0
   for packet in view { total += packet.words().count }
-  check(total == 3, "event list pointer iteration")
+  check(total == 6, "event list pointer iteration")
   let lastView = UnsafeMutableMIDIEventPacketPointer(view.lastPacket!)
   lastView[0] = 0x2090_0000
-  check(Array(lastView) == [0x2090_0000], "mutate last event word")
+  check(Array(lastView) == [0x2090_0000, 1, 2, 3], "mutate last event word")
   view.clear()
-  check(view.count == 0 && view.lastPacket == nil && view.midiProtocol == ._2_0, "event clear keeps the protocol")
+  check(view.count == 0 && view.midiProtocol == ._2_0, "event clear keeps the protocol")
+  check(view.lastPacket.map { UnsafeRawPointer($0) - eventBase } == 8, "event lastPacket of an empty list is the first slot")
 }
-// Room for exactly one packet of one word: 8 + 12 + 4 = 24 bytes = 6 words
-let tightEvents = MIDIEventList.Builder(inProtocol: ._1_0, wordSize: 6)
-check(tightEvents.append(timestamp: 1, words: [0x2090_0000]) != nil, "event list fits exactly")
-check(tightEvents.append(timestamp: 2, words: [0x2080_0000]) == nil && tightEvents.count == 1, "no room for a second event")
-tightEvents.withUnsafeMutableMIDIEventListPointer { check($0.midiProtocol == ._1_0, "protocol 1.0") }
+// N is the whole list in 32-bit words: a one-word packet needs 8 + 12 + 4 = 24 bytes = 6 words (Mac probe X122)
+let tightEventRaw = UnsafeMutableRawPointer.allocate(byteCount: 1024, alignment: 8)
+tightEventRaw.initializeMemory(as: UInt8.self, repeating: 0, count: 1024)
+let tightEventList = tightEventRaw.assumingMemoryBound(to: MIDIEventList.self)
+for (wordSize, fits) in [(4, 0), (5, 0), (6, 1)] {
+  var view = UnsafeMutableMIDIEventListPointer(tightEventList, wordSize: wordSize, inProtocol: ._1_0)
+  let first = view.append(timestamp: 1, words: [0x2090_0000]) != nil
+  let second = view.append(timestamp: 2, words: [0x2080_0000]) != nil
+  check((first ? 1 : 0) + (second ? 1 : 0) == fits && view.midiProtocol == ._1_0, "wordSize \(wordSize) holds \(fits) one-word packets")
+}
+tightEventRaw.deallocate()
 
-print("SWIFTOVL-COREMIDI-7A3C", failures == 0 ? "PASS" : "FAIL")
+// The Mac traps (SIGTRAP) in these cases (Mac probe X122); each runs in a spawned child of this binary.
+let trapCases: [String: () -> Void] = [
+  "packet-list-builder-256": { _ = MIDIPacketList.Builder(byteSize: 256) },
+  "event-list-builder-68": { _ = MIDIEventList.Builder(inProtocol: ._1_0, wordSize: 68) },
+  "event-packet-over-capacity": { MIDIEventPacket.Builder(maximumNumberMIDIWords: 3).append(1, 2, 3, 4) },
+  "timestamp-getter-uint64-max": {
+    let b = MIDIPacketList.Builder(byteSize: 512)
+    b.append(timestamp: UInt64.max, data: [1])
+    b.withUnsafeMutableMIDIPacketListPointer { view in
+      _ = UnsafeMutableMIDIPacketPointer(view.lastPacket!).timeStamp
+    }
+  },
+]
+if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--trap" {
+  trapCases[CommandLine.arguments[2]]!()
+  exit(0)   // reached only when the case did not trap
+}
+for name in trapCases.keys.sorted() {
+  var pid: pid_t = 0
+  var argv: [UnsafeMutablePointer<CChar>?] = [strdup(CommandLine.arguments[0]), strdup("--trap"), strdup(name), nil]
+  let rc = posix_spawn(&pid, CommandLine.arguments[0], nil, nil, &argv, environ)
+  var status: Int32 = 0
+  if rc == 0 { waitpid(pid, &status, 0) }
+  check(rc == 0 && (status & 0x7f) == SIGTRAP, "\(name) traps (wait status \(status))")
+}
+
+print("SWIFTOVL-COREMIDI-B91E", failures == 0 ? "PASS" : "FAIL")
 exit(failures == 0 ? 0 : 1)
