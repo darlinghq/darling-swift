@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Lubos Dolezel
 
 // CoreMIDI overlay known-answer checks: MIDIPacketList and MIDIEventList built with the Builders, then iterated, indexed
-// and mutated through the Unsafe*Pointer types. Marker: SWIFTOVL-COREMIDI-5D07.
+// and mutated through the Unsafe*Pointer types. Marker: SWIFTOVL-COREMIDI-8C42.
 import CoreMIDI
 import Darwin
 
@@ -113,7 +113,7 @@ merging.withUnsafePointer { list in
   let packets = Array(list.unsafeSequence())
   check(packets.map { Int($0.pointee.length) } == [6, 3] && Array(packets[0].sequence()) == [1, 2, 3, 4, 5, 6], "merged packet bytes")
   check(packets.map { UnsafeRawPointer($0) - UnsafeRawPointer(list) } == [4, 20], "merged packet offsets")
-  check(MIDIPacketList.sizeInBytes(pktList: list) == (expectedTightSize == 20 ? 32 : 29), "merged used size")
+  check(MIDIPacketList.sizeInBytes(pktList: list) == (expectedTightSize == 20 ? 36 : 33), "merged used size")
 }
 let garbage = UnsafeMutableRawPointer.allocate(byteCount: 512, alignment: 8)
 garbage.initializeMemory(as: UInt8.self, repeating: 0xAA, count: 512)
@@ -224,5 +224,5 @@ for name in trapCases.keys.sorted() {
   check(rc == 0 && (status & 0x7f) == expectedTrapSignal, "\(name) traps with signal \(expectedTrapSignal) (wait status \(status))")
 }
 
-print("SWIFTOVL-COREMIDI-5D07", failures == 0 ? "PASS" : "FAIL")
+print("SWIFTOVL-COREMIDI-8C42", failures == 0 ? "PASS" : "FAIL")
 exit(failures == 0 ? 0 : 1)
