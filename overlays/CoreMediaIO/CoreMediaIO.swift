@@ -35,18 +35,33 @@ extension CMIOExtensionStreamFormat {
     }
 
     // The initializing entry point (`fc`) the SDK's .tbd lists, which Swift 6.3 does not emit for a convenience
-    // initializer in an extension of an Objective-C class: it consumes the allocated `self` and returns the object
-    // the convenience initializer makes on CMIOExtensionStreamFormat itself, not on the dynamic class of `self` (a
-    // subclass initializer delegating here gets a base-class object), and releases the allocated `self`.
+    // initializer in an extension of an Objective-C class. A subclass initializer delegating here passes its allocated
+    // `self`; the designated initializer is sent to that object, so the result keeps the subclass (Mac probe X129).
     @usableFromInline
     @_silgen_name("$sSo25CMIOExtensionStreamFormatC11CoreMediaIOE17formatDescription16maxFrameDuration03minjK005validJ9DurationsABSo08CMFormatH3Refa_So6CMTimeaAKSayAKGSgtcfc")
     __consuming func _initializing(formatDescription: __owned CMFormatDescription, maxFrameDuration: CMTime,
                                    minFrameDuration: CMTime, validFrameDurations: __owned [CMTime]?)
         -> CMIOExtensionStreamFormat {
-        CMIOExtensionStreamFormat(formatDescription: formatDescription, maxFrameDuration: maxFrameDuration,
-                                  minFrameDuration: minFrameDuration, validFrameDurations: validFrameDurations)
+        let durations = validFrameDurations.map { $0.map(timeDictionary) as NSArray }
+        return withExtendedLifetime((formatDescription, durations)) {
+            // The init method consumes its receiver (+1 passed here) and returns a retained object.
+            let object = initWithFormatDescription(Unmanaged.passRetained(self).toOpaque(), initWithFormatSelector,
+                                                   Unmanaged.passUnretained(formatDescription).toOpaque(),
+                                                   maxFrameDuration, minFrameDuration,
+                                                   durations.map { Unmanaged.passUnretained($0).toOpaque() })
+            return Unmanaged<CMIOExtensionStreamFormat>.fromOpaque(object!).takeRetainedValue()
+        }
     }
 }
+
+// objc_msgSend typed as -initWithFormatDescription:maxFrameDuration:minFrameDuration:validFrameDurations:
+// (C calling convention, so the CMTime arguments are passed as the Objective-C method receives them).
+private let initWithFormatDescription = unsafeBitCast(
+    dlsym(UnsafeMutableRawPointer(bitPattern: -2), "objc_msgSend")!, // RTLD_DEFAULT
+    to: (@convention(c) (UnsafeMutableRawPointer, Selector, UnsafeMutableRawPointer, CMTime, CMTime,
+                         UnsafeMutableRawPointer?) -> UnsafeMutableRawPointer?).self)
+private let initWithFormatSelector =
+    sel_registerName("initWithFormatDescription:maxFrameDuration:minFrameDuration:validFrameDurations:")
 
 @available(macOS 12.3, *)
 extension CMIOExtensionDeviceProperties {
