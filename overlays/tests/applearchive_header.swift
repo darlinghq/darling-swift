@@ -1,5 +1,5 @@
 // ArchiveHeader fields, field key sets, extended attribute blobs, the value types, and the streams that Darling's C
-// library lacks (encode, convert, custom, shared buffer pipe), under Darling. Marker: SWIFTOVL-APPLEARCHIVE-8d41.
+// library lacks (encode, convert, custom, shared buffer pipe), under Darling. Marker: SWIFTOVL-APPLEARCHIVE-9e52.
 import AppleArchive
 import Foundation
 import System
@@ -190,6 +190,31 @@ do {
     check(ArchiveStream.convertStream(writingTo: ArchiveStream.encodeStream(writingTo: ArchiveByteStream.temporaryFileStream()!)!,
                                       insertKeySet: Header.FieldKeySet("SH2")!, removeKeySet: Header.FieldKeySet()) == nil, "inserting fields is not supported")
 
+    // processing from a custom archive stream: the C process loop hands the previous header back each entry
+    final class TwoEntries: ArchiveStreamProtocol {
+        var next = 0
+        func readHeader() throws -> ArchiveHeader? {
+            guard next < 3 else { return nil }
+            next += 1
+            let h = ArchiveHeader()
+            h.append(.uint(key: typ, value: 68)); h.append(.string(key: pat, value: "e\(next)"))
+            return h
+        }
+        func readBlob(key: ArchiveHeader.FieldKey, into buffer: UnsafeMutableRawBufferPointer) throws {}
+        func writeHeader(_ header: ArchiveHeader) throws { throw ArchiveError.invalidValue }
+        func writeBlob(key: ArchiveHeader.FieldKey, from buffer: UnsafeRawBufferPointer) throws { throw ArchiveError.invalidValue }
+        func cancel() {}
+        func close() throws {}
+    }
+    try ArchiveByteStream.withTemporaryFileStream { file in
+        try ArchiveStream.withEncodeStream(writingTo: file) { encoder in
+            try ArchiveStream.withStream(wrapping: TwoEntries()) { source in
+                check(try ArchiveStream.process(readingFrom: source, writingTo: encoder) == 3, "process from a custom stream handles every entry")
+            }
+        }
+    }
+    check(Header.FieldKeySet("ty1") == nil && Header.FieldKeySet("T-1") == nil, "field keys are A-Z and 0-9")
+
     // shared buffer pipe: a writer thread feeds a reader through a buffer smaller than the data
     let (output, input) = ArchiveByteStream.sharedBufferPipe(capacity: 64)!
     let writer = Thread {
@@ -214,5 +239,5 @@ do {
 } catch {
     check(false, "no error expected: \(error)")
 }
-print("SWIFTOVL-APPLEARCHIVE-8d41", failures == 0 ? "PASS" : "FAIL (\(failures))")
+print("SWIFTOVL-APPLEARCHIVE-9e52", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)

@@ -27,7 +27,7 @@ extension ArchiveHeader {
         public init?(_ s: String) {
             var keys: [FieldKey] = []
             for element in s.split(separator: ",", omittingEmptySubsequences: true) {
-                guard element.utf8.count == 3, !element.utf8.contains(0) else { return nil }
+                guard element.utf8.count == 3, element.utf8.allSatisfy({ ($0 >= 65 && $0 <= 90) || ($0 >= 48 && $0 <= 57) }) else { return nil }
                 let key = FieldKey(String(element))
                 if !keys.contains(key) { keys.append(key) }
             }

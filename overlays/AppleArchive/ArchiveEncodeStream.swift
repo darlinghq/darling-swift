@@ -186,6 +186,7 @@ extension ArchiveStream {
                 throw ArchiveError.ioError
             }
             if keySet.contains(ArchiveHeader.FieldKey("DAT")), header.entryType == .regularFile {
+                // The size is read now and the data later: a file that changes in between fails the entry partway.
                 var info = stat()
                 guard directory.appending(entry.components).withPlatformString({ lstat($0, &info) }) == 0 else { throw ArchiveError.ioError }
                 header.append(.blob(key: ArchiveHeader.FieldKey("DAT"), size: UInt64(info.st_size)))

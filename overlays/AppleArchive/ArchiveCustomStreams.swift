@@ -84,9 +84,11 @@ private let archiveStreamOps: UnsafePointer<DarlingArchiveStreamOps> = {
     let ops = UnsafeMutablePointer<DarlingArchiveStreamOps>.allocate(capacity: 1)
     ops.initialize(to: DarlingArchiveStreamOps(
         read_header: { handle, header in
-            guard let header, header.pointee == nil else { errno = EINVAL; return -1 }
+            guard let header else { errno = EINVAL; return -1 }
             return attempt(-1 as Int32) {
                 guard let result = try archiveInstance(handle).readHeader() else { return 0 }
+                // AAArchiveStreamProcess passes the previous entry's header back in: replace it.
+                if let previous = header.pointee { AAHeaderDestroy(previous) }
                 header.pointee = AAHeaderCreateWithEncodedData(AAHeaderGetEncodedSize(result.aaObject), AAHeaderGetEncodedData(result.aaObject))
                 return header.pointee == nil ? -1 : 1
             }

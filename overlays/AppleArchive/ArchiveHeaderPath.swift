@@ -28,6 +28,7 @@ extension ArchiveHeader {
         default: return nil
         }
 
+        // A file that changes after this stat is archived inconsistently: writing its blob then fails.
         var fields: [Field] = []
         for name in ["TYP", "PAT", "LNK", "DEV", "UID", "GID", "MOD", "FLG", "CTM", "MTM", "INO", "NLK", "SIZ", "XAT"] {
             let key = FieldKey(name)

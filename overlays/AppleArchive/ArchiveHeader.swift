@@ -43,11 +43,12 @@ public class ArchiveHeader: _AAObjectWrapper<_AAHeaderTraits>, _AAEncodableProto
         return index < 0 ? nil : decodeField(at: Int(index))
     }
 
-    /// Replaces the header by one that encodes `fields`; the header is unchanged when they do not fit (64 KiB).
+    /// Replaces the header by one that encodes `fields`. Traps when they cannot be encoded (an invalid field value,
+    /// or more than 65535 encoded bytes), as the non-throwing mutators have no way to report it.
     func replaceFields(_ fields: [Field]) {
         guard let encoded = Self.encode(fields),
               let replacement = encoded.withUnsafeBufferPointer({ AAHeaderCreateWithEncodedData($0.count, $0.baseAddress) }) else {
-            preconditionFailure("An Apple Archive header holds at most 65535 encoded bytes")
+            preconditionFailure("The fields are not valid or do not fit in the 65535 bytes of an Apple Archive header")
         }
         if aaObjectOwned { AAHeaderDestroy(aaObject) }
         aaObject = replacement
@@ -153,7 +154,8 @@ extension ArchiveHeader {
         let ikey: UInt32
 
         public init(_ key: String) {
-            precondition(key.utf8.count == 3 && !key.utf8.contains(0), "Archive field keys are three nonzero bytes")
+            precondition(key.utf8.count == 3 && key.utf8.allSatisfy { ($0 >= 65 && $0 <= 90) || ($0 >= 48 && $0 <= 57) },
+                         "Archive field keys are three characters of A-Z and 0-9")
             var value: UInt32 = 0
             for (index, byte) in key.utf8.enumerated() {
                 value |= UInt32(byte) << (index * 8)
