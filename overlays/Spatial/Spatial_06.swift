@@ -1,0 +1,303 @@
+import Darwin
+import simd
+
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension SphericalCoordinates3D : @unchecked Swift.Sendable {
+  public init(x: Swift.Double, y: Swift.Double, z: Swift.Double) {
+let v = simd_double3(x, y, z)
+let r = simd_length(v)
+self.init(radius: r, inclination: Angle2D(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2D(radians: atan2(v.y, v.x)))
+  }
+  public init(_ vector: simd.simd_double3) {
+let v = vector
+let r = simd_length(v)
+self.init(radius: r, inclination: Angle2D(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2D(radians: atan2(v.y, v.x)))
+  }
+  public init(_ point: Point3D) {
+let v = point.vector
+let r = simd_length(v)
+self.init(radius: r, inclination: Angle2D(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2D(radians: atan2(v.y, v.x)))
+  }
+  public init(_ vector: Vector3D) {
+let v = vector.vector
+let r = simd_length(v)
+self.init(radius: r, inclination: Angle2D(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2D(radians: atan2(v.y, v.x)))
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension Point3D {
+  public init(_ coords: SphericalCoordinates3D) {
+let s = sin(coords.inclination.radians)
+let v = simd_double3(coords.radius * s * cos(coords.azimuth.radians), coords.radius * s * sin(coords.azimuth.radians), coords.radius * cos(coords.inclination.radians))
+self = __SPPoint3DMakeWithVector(v)
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension Vector3D {
+  public init(_ coords: SphericalCoordinates3D) {
+let s = sin(coords.inclination.radians)
+let v = simd_double3(coords.radius * s * cos(coords.azimuth.radians), coords.radius * s * sin(coords.azimuth.radians), coords.radius * cos(coords.inclination.radians))
+self = __SPVector3DMakeWithVector(v)
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension SphericalCoordinates3D : Swift.Equatable {
+  public static func == (lhs: SphericalCoordinates3D, rhs: SphericalCoordinates3D) -> Swift.Bool {
+        
+        return lhs.radius == rhs.radius && lhs.inclination == rhs.inclination && lhs.azimuth == rhs.azimuth
+    }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension SphericalCoordinates3D : Swift.Hashable {
+  public func hash(into hasher: inout Swift.Hasher) {
+hasher.combine(radius)
+hasher.combine(inclination)
+hasher.combine(azimuth)
+  }
+  public var hashValue: Swift.Int {
+    get {
+var hasher = Hasher()
+hash(into: &hasher)
+return hasher.finalize()
+    }
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension SphericalCoordinates3D : Swift.Codable {
+  public func encode(to encoder: any Swift.Encoder) throws {
+var container = encoder.container(keyedBy: __SPCodingKey.self)
+try container.encode(radius, forKey: "radius")
+try container.encode(inclination, forKey: "inclination")
+try container.encode(azimuth, forKey: "azimuth")
+  }
+  public init(from decoder: any Swift.Decoder) throws {
+let container = try decoder.container(keyedBy: __SPCodingKey.self)
+self.init()
+self.radius = try container.decode(Double.self, forKey: "radius")
+self.inclination = try container.decode(Angle2D.self, forKey: "inclination")
+self.azimuth = try container.decode(Angle2D.self, forKey: "azimuth")
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension SphericalCoordinates3D : Swift.CustomStringConvertible {
+  public var description: Swift.String {
+    get {
+return "SphericalCoordinates3D(radius: \(radius), inclination: \(inclination), azimuth: \(azimuth))"
+    }
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension SphericalCoordinates3D : Swift.CustomReflectable {
+  public var customMirror: Swift.Mirror {
+    get {
+return Mirror(self, children: [(label: "radius", value: radius as Any), (label: "inclination", value: inclination as Any), (label: "azimuth", value: azimuth as Any)], displayStyle: .struct)
+    }
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension SphericalCoordinates3DFloat : @unchecked Swift.Sendable {
+  public init(x: Swift.Float, y: Swift.Float, z: Swift.Float) {
+let v = simd_float3(x, y, z)
+let r = simd_length(v)
+self.init(radius: r, inclination: Angle2DFloat(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2DFloat(radians: atan2(v.y, v.x)))
+  }
+  public init(_ vector: simd.simd_float3) {
+let v = vector
+let r = simd_length(v)
+self.init(radius: r, inclination: Angle2DFloat(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2DFloat(radians: atan2(v.y, v.x)))
+  }
+  public init(_ point: Point3DFloat) {
+let v = point.vector
+let r = simd_length(v)
+self.init(radius: r, inclination: Angle2DFloat(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2DFloat(radians: atan2(v.y, v.x)))
+  }
+  public init(_ vector: Vector3DFloat) {
+let v = vector.vector
+let r = simd_length(v)
+self.init(radius: r, inclination: Angle2DFloat(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2DFloat(radians: atan2(v.y, v.x)))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Point3DFloat {
+  public init(_ coords: SphericalCoordinates3DFloat) {
+let s = sin(coords.inclination.radians)
+let v = simd_float3(coords.radius * s * cos(coords.azimuth.radians), coords.radius * s * sin(coords.azimuth.radians), coords.radius * cos(coords.inclination.radians))
+self = __SPPoint3DFloatMakeWithVector(v)
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Vector3DFloat {
+  public init(_ coords: SphericalCoordinates3DFloat) {
+let s = sin(coords.inclination.radians)
+let v = simd_float3(coords.radius * s * cos(coords.azimuth.radians), coords.radius * s * sin(coords.azimuth.radians), coords.radius * cos(coords.inclination.radians))
+self = __SPVector3DFloatMakeWithVector(v)
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension SphericalCoordinates3DFloat : Swift.Equatable {
+  public static func == (lhs: SphericalCoordinates3DFloat, rhs: SphericalCoordinates3DFloat) -> Swift.Bool {
+        
+        return lhs.radius == rhs.radius && lhs.inclination == rhs.inclination && lhs.azimuth == rhs.azimuth
+    }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension SphericalCoordinates3DFloat : Swift.Hashable {
+  public func hash(into hasher: inout Swift.Hasher) {
+hasher.combine(radius)
+hasher.combine(inclination)
+hasher.combine(azimuth)
+  }
+  public var hashValue: Swift.Int {
+    get {
+var hasher = Hasher()
+hash(into: &hasher)
+return hasher.finalize()
+    }
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension SphericalCoordinates3DFloat : Swift.Codable {
+  public func encode(to encoder: any Swift.Encoder) throws {
+var container = encoder.container(keyedBy: __SPCodingKey.self)
+try container.encode(radius, forKey: "radius")
+try container.encode(inclination, forKey: "inclination")
+try container.encode(azimuth, forKey: "azimuth")
+  }
+  public init(from decoder: any Swift.Decoder) throws {
+let container = try decoder.container(keyedBy: __SPCodingKey.self)
+self.init()
+self.radius = try container.decode(Float.self, forKey: "radius")
+self.inclination = try container.decode(Angle2DFloat.self, forKey: "inclination")
+self.azimuth = try container.decode(Angle2DFloat.self, forKey: "azimuth")
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension SphericalCoordinates3DFloat : Swift.CustomStringConvertible {
+  public var description: Swift.String {
+    get {
+return "SphericalCoordinates3DFloat(radius: \(radius), inclination: \(inclination), azimuth: \(azimuth))"
+    }
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension SphericalCoordinates3DFloat : Swift.CustomReflectable {
+  public var customMirror: Swift.Mirror {
+    get {
+return Mirror(self, children: [(label: "radius", value: radius as Any), (label: "inclination", value: inclination as Any), (label: "azimuth", value: azimuth as Any)], displayStyle: .struct)
+    }
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Point3DFloat {
+  public init(_ source: simd.simd_packed_float4) {
+self = __SPPoint3DFloatMake(Float(source[0]), Float(source[1]), Float(source[2]))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Vector3DFloat {
+  public init(_ source: simd.simd_packed_float4) {
+self = __SPVector3DFloatMake(Float(source[0]), Float(source[1]), Float(source[2]))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Size3DFloat {
+  public init(_ source: simd.simd_packed_float4) {
+self = __SPSize3DFloatMake(Float(source[0]), Float(source[1]), Float(source[2]))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension SphericalCoordinates3DFloat {
+  public init(_ source: simd.simd_packed_float4) {
+self = SphericalCoordinates3DFloat(radius: Float(source[0]), inclination: Angle2DFloat(radians: Float(source[1])), azimuth: Angle2DFloat(radians: Float(source[2])))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rotation3DFloat {
+  public init(_ source: simd.simd_packed_float4) {
+self = __SPRotation3DFloatMakeWithQuaternion(simd_quatf(vector: simd_float4(Float(source[0]), Float(source[1]), Float(source[2]), Float(source[3]))))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension RotationAxis3DFloat {
+  public init(_ source: simd.simd_packed_float4) {
+self = __SPRotationAxis3DFloatMake(Float(source[0]), Float(source[1]), Float(source[2]))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Swift.SIMD4 where Scalar == Swift.Float {
+  public init(_ point: Point3DFloat) {
+self.init(point.x, point.y, point.z, 0)
+  }
+  public init(_ vector: Vector3DFloat) {
+self.init(vector.x, vector.y, vector.z, 0)
+  }
+  public init(_ size: Size3DFloat) {
+self.init(size.width, size.height, size.depth, 0)
+  }
+  public init(_ point: SphericalCoordinates3DFloat) {
+self.init(point.radius, point.inclination.radians, point.azimuth.radians, 0)
+  }
+  public init(_ point: Rotation3DFloat) {
+self = point.quaternion.vector
+  }
+  public init(_ point: RotationAxis3DFloat) {
+self.init(point.x, point.y, point.z, 0)
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Point3D {
+  public init(_ source: simd.simd_packed_double4) {
+self = __SPPoint3DMake(Double(source[0]), Double(source[1]), Double(source[2]))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Vector3D {
+  public init(_ source: simd.simd_packed_double4) {
+self = __SPVector3DMake(Double(source[0]), Double(source[1]), Double(source[2]))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Size3D {
+  public init(_ source: simd.simd_packed_double4) {
+self = __SPSize3DMake(Double(source[0]), Double(source[1]), Double(source[2]))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension SphericalCoordinates3D {
+  public init(_ source: simd.simd_packed_double4) {
+self = SphericalCoordinates3D(radius: Double(source[0]), inclination: Angle2D(radians: Double(source[1])), azimuth: Angle2D(radians: Double(source[2])))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rotation3D {
+  public init(_ source: simd.simd_packed_double4) {
+self = __SPRotation3DMakeWithQuaternion(simd_quatd(vector: simd_double4(Double(source[0]), Double(source[1]), Double(source[2]), Double(source[3]))))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension RotationAxis3D {
+  public init(_ source: simd.simd_packed_double4) {
+self = __SPRotationAxis3DMake(Double(source[0]), Double(source[1]), Double(source[2]))
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Swift.SIMD4 where Scalar == Swift.Double {
+  public init(_ point: Point3D) {
+self.init(point.x, point.y, point.z, 0)
+  }
+  public init(_ vector: Vector3D) {
+self.init(vector.x, vector.y, vector.z, 0)
+  }
+  public init(_ size: Size3D) {
+self.init(size.width, size.height, size.depth, 0)
+  }
+  public init(_ point: SphericalCoordinates3D) {
+self.init(point.radius, point.inclination.radians, point.azimuth.radians, 0)
+  }
+  public init(_ point: Rotation3D) {
+self = point.quaternion.vector
+  }
+  public init(_ point: RotationAxis3D) {
+self.init(point.x, point.y, point.z, 0)
+  }
+}
