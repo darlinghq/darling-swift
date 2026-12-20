@@ -59,6 +59,12 @@ check(NSValue(point: NSPoint(x: 1, y: 2)) as? SCNVector3 == nil, "an NSPoint NSV
 var sameSize = (1.0, 2.0, 3.0, 4.0)
 let otherTag = withUnsafeBytes(of: &sameSize) { NSValue(bytes: $0.baseAddress!, objCType: "{Other=dddd}") }
 check(otherTag as? SCNVector4 == nil, "an NSValue of another 32-byte struct does not bridge to SCNVector4")
+let boxedRect = (SCNVector4(1, 2, 3, 4) as NSValue).rectValue
+check(boxedRect == CGRect(x: 1, y: 2, width: 3, height: 4), "SCNVector4 fills origin.x, origin.y, size.width, size.height")
+check((SCNVector3(5, 6, 7) as NSValue).rectValue == CGRect(x: 5, y: 6, width: 7, height: 0),
+      "SCNVector3 leaves size.height 0")
+let fromRect = NSValue(rect: CGRect(x: 5, y: 6, width: 7, height: 8)) as? SCNVector4
+check(fromRect.map { $0.x == 5 && $0.y == 6 && $0.z == 7 && $0.w == 8 } ?? false, "an NSValue rect bridges to SCNVector4")
 let array3 = [fromCGFloat, fromInt] as NSArray
 check((array3 as? [SCNVector3])?.count == 2, "[SCNVector3] bridges through NSArray")
 

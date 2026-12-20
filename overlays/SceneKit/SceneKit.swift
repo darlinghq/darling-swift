@@ -212,8 +212,9 @@ extension SCNGeometryElement {
 
 // SceneKit boxes SCNVector3 and SCNVector4 in NSValue by converting them to a CGRect (Apple's swift-5.2 SceneKit overlay,
 // SceneKit.swift.gyb, which bridges through -[NSValue valueWithSCNVector3:] and reads back any NSValue of that
-// objCType). Darling's NSValue has no SceneKit category, so the overlay does the conversion itself. GUESS: the
-// components fill the rect in field order (origin.x, origin.y, size.width, size.height); probe pending.
+// objCType). Darling's NSValue has no SceneKit category, so the overlay does the conversion itself. Observed on macOS 26.1
+// (black-box, +valueWithSCNVector3:/+valueWithSCNVector4:): the objCType is CGRect's, x and y are the origin, z the width
+// and w the height; an SCNVector3 leaves the height 0.
 private let rectObjCType = String(cString: NSValue(rect: .zero).objCType)
 
 private func rect(_ value: NSValue) -> CGRect? {
