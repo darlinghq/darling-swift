@@ -2,47 +2,6 @@ import Darwin
 import simd
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Rect3DFloat {
-  public static func * (lhs: AffineTransform3DFloat, rhs: Rect3DFloat) -> Rect3DFloat {
-        
-        return rhs.applying(lhs)
-    }
-  public static func * (lhs: ProjectiveTransform3DFloat, rhs: Rect3DFloat) -> Rect3DFloat {
-        
-        return rhs.applying(lhs)
-    }
-  public static func * (lhs: Pose3DFloat, rhs: Rect3DFloat) -> Rect3DFloat {
-        
-        return rhs.applying(lhs)
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension AffineTransform3DFloat {
-  public static func * (lhs: AffineTransform3DFloat, rhs: AffineTransform3DFloat) -> AffineTransform3DFloat {
-        
-        let result = lhs.concatenating(rhs)
-        
-        return result
-    }
-  public static func *= (lhs: inout AffineTransform3DFloat, rhs: AffineTransform3DFloat) {
-        
-        lhs = lhs.concatenating(rhs)
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ProjectiveTransform3DFloat {
-  public static func * (lhs: ProjectiveTransform3DFloat, rhs: ProjectiveTransform3DFloat) -> ProjectiveTransform3DFloat {
-        
-        let result = lhs.concatenating(rhs)
-        
-        return result
-    }
-  public static func *= (lhs: inout ProjectiveTransform3DFloat, rhs: ProjectiveTransform3DFloat) {
-        
-        lhs = lhs.concatenating(rhs)
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Point3DFloat {
   public static func - (lhs: Point3DFloat, rhs: Point3DFloat) -> Vector3DFloat {
         
@@ -168,7 +127,7 @@ extension Size3DFloat {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Pose3DFloat {
   public static func * (lhs: Pose3DFloat, rhs: Pose3DFloat) -> Pose3DFloat {
-        return __SPPose3DFloatConcatenation(lhs, rhs)
+        return spPose3DFloat_concatenation(lhs, rhs)
     }
   public static func *= (lhs: inout Pose3DFloat, rhs: Pose3DFloat) {
         
@@ -178,13 +137,13 @@ extension Pose3DFloat {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension ScaledPose3DFloat {
   public static func * (lhs: ScaledPose3DFloat, rhs: Pose3DFloat) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatConcatenation(lhs, rhs)
+        return spScaledPose3DFloat_concatenation(lhs, rhs)
     }
   public static func * (lhs: ScaledPose3DFloat, rhs: ScaledPose3DFloat) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatConcatenation(lhs, rhs)
+        return spScaledPose3DFloat_concatenation(lhs, rhs)
     }
   public static func * (lhs: Pose3DFloat, rhs: ScaledPose3DFloat) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatConcatenation(lhs, rhs)
+        return spScaledPose3DFloat_concatenation(lhs, rhs)
     }
   public static func *= (lhs: inout ScaledPose3DFloat, rhs: ScaledPose3DFloat) {
         
@@ -199,7 +158,7 @@ extension Rotation3DFloat {
                 from: .identity,
                 to: lhs,
                 t: rhs,
-                along: lhs.quaternion.real >= 0 ? .shortest : .longest)
+                along: lhs.quaternion.real < 0 ? .longest : .shortest)
     }
   public static func * (lhs: Swift.Float, rhs: Rotation3DFloat) -> Rotation3DFloat {
 
@@ -216,7 +175,7 @@ extension Rotation3DFloat {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Angle2DFloat : Swift.AdditiveArithmetic {
   prefix public static func - (angle: Angle2DFloat) -> Angle2DFloat {
-        return __SPAngleFloatNegate(angle)
+        return spAngleFloat_negate(angle)
     }
   prefix public static func + (angle: Angle2DFloat) -> Angle2DFloat {
         return angle
@@ -241,56 +200,50 @@ extension Vector3DFloat : Swift.AdditiveArithmetic {
 extension ScaledPose3DFloat {
   public init(position: Point3DFloat = .zero, rotation: Rotation3DFloat, scale: Swift.Float = 1) {
         
-        self = __SPScaledPose3DFloatMake(position, rotation, scale)
+        self = spScaledPose3DFloat_make(position, rotation, scale)
     }
   public init(position: simd.simd_float3 = .zero, rotation: simd.simd_quatf, scale: Swift.Float = 1) {
         
-        self = __SPScaledPose3DFloatMakeWithVector(position, rotation, scale)
+        self = spScaledPose3DFloat_makeWithVector(position, rotation, scale)
     }
   public init(position: Point3DFloat = .zero, target: Point3DFloat, scale: Swift.Float = 1, up: Vector3DFloat = Vector3DFloat(x: 0, y: 1, z: 0)) {
         
-        self = __SPScaledPose3DFloatMakeLookAt(position, target, scale, up)
+        self = spScaledPose3DFloat_makeLookAt(position, target, scale, up)
     }
   public init(forward: Vector3DFloat, scale: Swift.Float = 1, up: Vector3DFloat = Vector3DFloat(x: 0, y: 1, z: 0)) {
         
-        self = __SPScaledPose3DFloatMakeLookAt(forward, scale, up)
+        self = spScaledPose3DFloat_makeLookAt(forward, scale, up)
     }
-  #if compiler(>=5.3) && $NonescapableTypes
   public init?(transform: AffineTransform3DFloat) {
         
-        let p = __SPScaledPose3DFloatMakeWithAffineTransform(transform)
+        let p = spScaledPose3DFloat_makeWithAffineTransform(transform)
         
-        if __SPScaledPose3DFloatIsValid(p) {
+        if spScaledPose3DFloat_isValid(p) {
             self = p
         } else {
             return nil
         }
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   public init?(transform: ProjectiveTransform3DFloat) {
         
-        let t = __SPScaledPose3DFloatMakeWithProjectiveTransform(transform)
+        let t = spScaledPose3DFloat_makeWithProjectiveTransform(transform)
         
-        if __SPScaledPose3DFloatIsValid(t) {
+        if spScaledPose3DFloat_isValid(t) {
             self = t
         } else {
             return nil
         }
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   public init?(_ matrix: simd.simd_float4x4) {
         
-        let p = __SPScaledPose3DFloatMakeWith4x4Matrix(matrix)
+        let p = spScaledPose3DFloat_makeWith4x4Matrix(matrix)
         
-        if __SPScaledPose3DFloatIsValid(p) {
+        if spScaledPose3DFloat_isValid(p) {
             self = p
         } else {
             return nil
         }
     }
-  #endif
   public var matrix: simd.simd_float4x4 {
     get {
         return __SPScaledPose3DFloatGet4x4Matrix(self)

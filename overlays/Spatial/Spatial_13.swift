@@ -197,7 +197,7 @@ extension Ray3D : Rotatable3D {
 return rotated(by: rotation.quaternion)
   }
   public func rotated(by quaternion: simd.simd_quatd) -> Ray3D {
-return Ray3D(origin: __SPPoint3DMakeWithVector(simd_act(quaternion, origin.vector)), direction: __SPVector3DMakeWithVector(simd_act(quaternion, direction.vector)))
+return Ray3D(origin: spPoint3D_makeWithVector(simd_act(quaternion, origin.vector)), direction: spVector3D_makeWithVector(simd_act(quaternion, direction.vector)))
   }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -226,14 +226,85 @@ return hasher.finalize()
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Ray3D : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
+var container = encoder.container(keyedBy: spCodingKey.self)
 try container.encode(origin, forKey: "origin")
 try container.encode(direction, forKey: "direction")
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
+let container = try decoder.container(keyedBy: spCodingKey.self)
 let o = try container.decode(Point3D.self, forKey: "origin")
 let d = try container.decode(Vector3D.self, forKey: "direction")
 self.init(origin: o, direction: d)
+  }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Ray3D : Swift.CustomStringConvertible {
+  public var description: Swift.String {
+    get {
+return "(origin: \(origin), direction: \(direction))"
+    }
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension Ray3D : Swift.CustomReflectable {
+  public var customMirror: Swift.Mirror {
+    get {
+return Mirror(self, children: [(label: "origin", value: origin as Any), (label: "direction", value: direction as Any)], displayStyle: .struct)
+    }
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+public protocol CoordinateSpaceValue3D<Value> {
+  associatedtype Value : ProjectiveTransformable3D
+  func resolve<Space>(in otherSpace: Space) throws -> Self.Value where Space : CoordinateSpace3D
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension CoordinateSpace3D {
+  public func transform<Space>(from target: Space) throws -> ProjectiveTransform3D where Space : CoordinateSpace3D {
+return try spCoordinateSpaceTransform(from: target, to: self)
+  }
+  public func convert<T, Space>(value: T, to targetCoordinateSpace: Space) throws -> T where T : ProjectiveTransformable3D, Space : CoordinateSpace3D {
+return value.applying(try targetCoordinateSpace.transform(from: self))
+  }
+  public func convert<T, Space>(value: T, from sourceCoordinateSpace: Space) throws -> T where T : ProjectiveTransformable3D, Space : CoordinateSpace3D {
+return value.applying(try transform(from: sourceCoordinateSpace))
+  }
+  public func convert<T>(value: T, to targetCoordinateSpace: Self) throws -> T where T : ProjectiveTransformable3D {
+return value.applying(try targetCoordinateSpace.transform(from: self))
+  }
+  public func convert<T>(value: T, from targetCoordinateSpace: Self) throws -> T where T : ProjectiveTransformable3D {
+return value.applying(try transform(from: targetCoordinateSpace))
+  }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Vector3D : @unchecked Swift.Sendable {
+  public static var right: Vector3D { spVector3D_make(1, 0, 0) }
+  public static var up: Vector3D { spVector3D_make(0, 1, 0) }
+  public static var forward: Vector3D { spVector3D_make(0, 0, 1) }
+  public init(x: Swift.Double = 0, y: Swift.Double = 0, z: Swift.Double = 0) {
+        self = spVector3D_make(x, y, z)
+    }
+  public init(_ xyz: simd.simd_double3) {
+        self = spVector3D_makeWithVector(xyz)
+    }
+  public init(_ size: Size3D) {
+        self = spVector3D_makeWithSize(size)
+    }
+  public init(_ point: Point3D) {
+        self = spVector3D_makeWithPoint(point)
+    }
+  public init(_ axis: RotationAxis3D) {
+        self = spVector3D_makeWithRotationAxis(axis)
+    }
+  public func dot(_ other: Vector3D) -> Swift.Double {
+        return spVector3D_dotProduct(self, other)
+    }
+  public func cross(_ other: Vector3D) -> Vector3D {
+        return spVector3D_crossProduct(self, other)
+    }
+  public var normalized: Vector3D {
+    get {
+        return spVector3D_normalize(self)
+    }
   }
 }
