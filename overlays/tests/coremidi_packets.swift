@@ -94,7 +94,7 @@ let tightRaw = UnsafeMutableRawPointer.allocate(byteCount: 512, alignment: 8)
 tightRaw.initializeMemory(as: UInt8.self, repeating: 0, count: 512)
 var tight = UnsafeMutableMIDIPacketListPointer(tightRaw.assumingMemoryBound(to: MIDIPacketList.self), byteSize: 17)
 check(tight.append(timestamp: 1, data: [1, 2, 3]) != nil, "fits exactly")
-check(tight.append(timestamp: 2, data: [4]) == nil && tight.count == 1, "no room for a second packet")
+check(tight.append(timestamp: 2, data: [4]) == nil && tight.count == 1 && tight.listSizeInBytes == 17, "no room: nil, list unchanged")
 tight.clear()
 check(tight.count == 0 && tight.append(timestamp: 3, data: [9]) != nil, "append after clear")
 tightRaw.deallocate()
@@ -160,7 +160,7 @@ for (wordSize, fits) in [(4, 0), (5, 0), (6, 1)] {
   var view = UnsafeMutableMIDIEventListPointer(tightEventList, wordSize: wordSize, inProtocol: ._1_0)
   let first = view.append(timestamp: 1, words: [0x2090_0000]) != nil
   let second = view.append(timestamp: 2, words: [0x2080_0000]) != nil
-  check((first ? 1 : 0) + (second ? 1 : 0) == fits && view.midiProtocol == ._1_0, "wordSize \(wordSize) holds \(fits) one-word packets")
+  check((first ? 1 : 0) + (second ? 1 : 0) == fits && view.count == fits && view.midiProtocol == ._1_0, "wordSize \(wordSize) holds \(fits) one-word packets")
 }
 tightEventRaw.deallocate()
 
