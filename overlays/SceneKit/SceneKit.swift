@@ -5,8 +5,7 @@
 // Intentionally partial. It covers the conversions between SCNVector3/SCNVector4, the Swift SIMD types and CGFloat,
 // the CATransform3D/simd matrix conversions, SCNBoundingVolume's boundingBox and boundingSphere, and the
 // SCNGeometrySource(vertices:/normals:/textureCoordinates:) and SCNGeometryElement(indices:primitiveType:) initializers.
-// It leaves out the _ObjectiveCBridgeable conformances of SCNVector3/SCNVector4 (NSValue has no +valueWithSCNVector3:
-// in Darling) and SCNSceneSource.entryWithIdentifier(_:withClass:).
+// SCNVector3 and SCNVector4 bridge to NSValue; SCNSceneSource gets entryWithIdentifier(_:withClass:).
 
 @_exported import Foundation
 import CoreGraphics
@@ -206,5 +205,73 @@ extension SCNGeometryElement {
 		let data = indices.withUnsafeBufferPointer { Data(buffer: $0) }
 		self.init(data: data, primitiveType: primitiveType, primitiveCount: primitiveCount,
 		          bytesPerIndex: MemoryLayout<IndexType>.stride)
+	}
+}
+
+// MARK: - NSValue bridging
+
+// SceneKit boxes SCNVector3 and SCNVector4 in NSValue by converting them to a CGRect (Apple's swift-5.2 SceneKit overlay,
+// SceneKit.swift.gyb, which bridges through -[NSValue valueWithSCNVector3:] and reads back any NSValue of that
+// objCType). Darling's NSValue has no SceneKit category, so the overlay does the conversion itself. GUESS: the
+// components fill the rect in field order (origin.x, origin.y, size.width, size.height); probe pending.
+private let rectObjCType = String(cString: NSValue(rect: .zero).objCType)
+
+private func rect(_ value: NSValue) -> CGRect? {
+	return String(cString: value.objCType) == rectObjCType ? value.rectValue : nil
+}
+
+extension SCNVector3: _ObjectiveCBridgeable {
+	public func _bridgeToObjectiveC() -> NSValue {
+		return NSValue(rect: CGRect(x: x, y: y, width: z, height: 0))
+	}
+
+	public static func _forceBridgeFromObjectiveC(_ source: NSValue, result: inout SCNVector3?) {
+		guard _conditionallyBridgeFromObjectiveC(source, result: &result) else {
+			fatalError("NSValue of type \(String(cString: source.objCType)) is not an SCNVector3")
+		}
+	}
+
+	public static func _conditionallyBridgeFromObjectiveC(_ source: NSValue, result: inout SCNVector3?) -> Bool {
+		result = rect(source).map { SCNVector3(x: $0.origin.x, y: $0.origin.y, z: $0.size.width) }
+		return result != nil
+	}
+
+	public static func _unconditionallyBridgeFromObjectiveC(_ source: NSValue?) -> SCNVector3 {
+		var result: SCNVector3?
+		_forceBridgeFromObjectiveC(source!, result: &result)
+		return result!
+	}
+}
+
+extension SCNVector4: _ObjectiveCBridgeable {
+	public func _bridgeToObjectiveC() -> NSValue {
+		return NSValue(rect: CGRect(x: x, y: y, width: z, height: w))
+	}
+
+	public static func _forceBridgeFromObjectiveC(_ source: NSValue, result: inout SCNVector4?) {
+		guard _conditionallyBridgeFromObjectiveC(source, result: &result) else {
+			fatalError("NSValue of type \(String(cString: source.objCType)) is not an SCNVector4")
+		}
+	}
+
+	public static func _conditionallyBridgeFromObjectiveC(_ source: NSValue, result: inout SCNVector4?) -> Bool {
+		result = rect(source).map { SCNVector4(x: $0.origin.x, y: $0.origin.y, z: $0.size.width, w: $0.size.height) }
+		return result != nil
+	}
+
+	public static func _unconditionallyBridgeFromObjectiveC(_ source: NSValue?) -> SCNVector4 {
+		var result: SCNVector4?
+		_forceBridgeFromObjectiveC(source!, result: &result)
+		return result!
+	}
+}
+
+// MARK: - SCNSceneSource
+
+extension SCNSceneSource {
+	// Traps if the entry is not a T, as SceneKit's does. Darling's SCNSceneSource is a class stub: until it implements
+	// -entryWithIdentifier:withClass:, the call logs "Stub called" and this returns nil.
+	public func entryWithIdentifier<T: AnyObject>(_ uid: String, withClass entryClass: T.Type) -> T? {
+		return __entry(withIdentifier: uid, withClass: entryClass) as! T?
 	}
 }

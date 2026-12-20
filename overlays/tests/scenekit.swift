@@ -45,5 +45,22 @@ check(back.columns.0 == matrix.columns.0 && back.columns.3 == matrix.columns.3,
 let doubleTransform = CATransform3D(simd_double4x4(transform))
 check(close(Double(doubleTransform.m32), 10), "CATransform3D(simd_double4x4)")
 
+// NSValue bridging: SceneKit boxes the vectors as CGRect values, a round trip keeps the value, and an NSValue of
+// another type, including one of the same size, does not bridge.
+let boxed3 = fromCGFloat as NSValue
+check(String(cString: boxed3.objCType) == String(cString: NSValue(rect: .zero).objCType),
+      "SCNVector3 bridges to an NSValue holding a CGRect")
+let unboxed3 = boxed3 as? SCNVector3
+check(unboxed3.map { close(Double($0.x), 1.5) && close(Double($0.y), -2.5) && close(Double($0.z), 3.5) } ?? false,
+      "NSValue as? SCNVector3 round trip")
+let unboxed4 = (v4 as NSValue) as? SCNVector4
+check(unboxed4.map { close(Double($0.x), 1) && close(Double($0.w), 4) } ?? false, "NSValue as? SCNVector4 round trip")
+check(NSValue(point: NSPoint(x: 1, y: 2)) as? SCNVector3 == nil, "an NSPoint NSValue does not bridge to SCNVector3")
+var sameSize = (1.0, 2.0, 3.0, 4.0)
+let otherTag = withUnsafeBytes(of: &sameSize) { NSValue(bytes: $0.baseAddress!, objCType: "{Other=dddd}") }
+check(otherTag as? SCNVector4 == nil, "an NSValue of another 32-byte struct does not bridge to SCNVector4")
+let array3 = [fromCGFloat, fromInt] as NSArray
+check((array3 as? [SCNVector3])?.count == 2, "[SCNVector3] bridges through NSArray")
+
 print(failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)

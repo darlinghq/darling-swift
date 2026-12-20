@@ -86,6 +86,12 @@ extern NSString * const SCNGeometrySourceSemanticTexcoord;
 @property (nonatomic, readonly) NSInteger bytesPerIndex;
 @end
 
+// SceneKit.apinotes marks it SwiftPrivate; the overlay's generic entryWithIdentifier(_:withClass:) calls it.
+@interface SCNSceneSource : NSObject
+- (nullable id)entryWithIdentifier:(nonnull NSString *)uid withClass:(nonnull Class)entryClass
+	NS_SWIFT_NAME(__entry(withIdentifier:withClass:));
+@end
+
 @protocol SCNBoundingVolume <NSObject>
 - (BOOL)getBoundingBoxMin:(nullable SCNVector3 *)min max:(nullable SCNVector3 *)max;
 - (BOOL)getBoundingSphereCenter:(nullable SCNVector3 *)center radius:(nullable CGFloat *)radius;
