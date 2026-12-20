@@ -52,7 +52,8 @@ extension CMIOExtensionStreamFormat {
 extension CMIOExtensionDeviceProperties {
     @nonobjc public var suspended: Bool? {
         get { __suspended?.boolValue }
-        set { __suspended = newValue.map { NSNumber(value: $0) } }
+        // A CFBoolean, as on macOS (Mac probe X129), not an integer NSNumber.
+        set { __suspended = newValue.map { ($0 ? kCFBooleanTrue : kCFBooleanFalse) as NSNumber } }
     }
 
     @nonobjc public var transportType: Int? {

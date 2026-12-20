@@ -76,6 +76,7 @@ func deviceProperties() {
     check(device.suspended == nil && device.transportType == nil, "device: nil NSNumber reads as nil")
     device.suspended = true
     check(fake.suspended?.boolValue == true && device.suspended == true, "device: suspended true round trip")
+    check(fake.suspended.map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true, "device: suspended stores a CFBoolean (X129)")
     fake.suspended = NSNumber(value: 0)
     check(device.suspended == false, "device: suspended reads NSNumber 0 as false")
     device.transportType = 0x626C746E // 'bltn', kIOAudioDeviceTransportTypeBuiltIn
