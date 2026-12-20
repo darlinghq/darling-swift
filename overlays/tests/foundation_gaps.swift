@@ -154,7 +154,7 @@ Task {
     }
     final class Delegate: NSObject, NSURLSessionTaskDelegate {
         let completed = DispatchSemaphore(value: 0)
-        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) { completed.signal() }
+        func urlSession(_ session: URLSession, task: NSURLSessionTask, didCompleteWithError error: NSError?) { completed.signal() }
     }
     let delegate = Delegate()
     // attach() fails the call with featureUnsupported exactly when the task cannot take a delegate, and
