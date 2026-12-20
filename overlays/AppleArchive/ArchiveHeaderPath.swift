@@ -7,10 +7,10 @@ import System
 
 @available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
 extension ArchiveHeader {
-    /// The encoded header of the file system object at `directory`/`path` with the fields of `keySet` (the object
-    /// itself, a symbolic link is not followed). Darling's C library cannot do this. The keys supported are
-    /// TYP PAT LNK DEV DAT SIZ UID GID MOD FLG INO NLK MTM CTM and XAT (CTM is the creation time); a key
-    /// that is not (a hash, ACL, cluster ids, BTM, ...) makes this return nil.
+    /// The encoded header of the file system object at `directory`/`path` (the object itself, a symbolic link is
+    /// not followed) with the fields of `keySet` that stat can fill, in macOS's order: TYP PAT LNK DEV UID GID MOD
+    /// FLG CTM (the birth time) MTM, then INO NLK SIZ XAT. Other keys (DAT, BTM, hashes, ACL, cluster ids, ...) are
+    /// skipped; writeDirectoryContents adds the DAT blob. Nil only when the object cannot be examined.
     static func encodedHeader(keySet: FieldKeySet, directory: FilePath, path: FilePath) -> [UInt8]? {
         let full = directory.appending(path.components)
         var info = stat()
@@ -29,8 +29,10 @@ extension ArchiveHeader {
         }
 
         var fields: [Field] = []
-        for key in keySet {
-            switch key.description {
+        for name in ["TYP", "PAT", "LNK", "DEV", "UID", "GID", "MOD", "FLG", "CTM", "MTM", "INO", "NLK", "SIZ", "XAT"] {
+            let key = FieldKey(name)
+            guard keySet.contains(key) else { continue }
+            switch name {
             case "TYP": fields.append(.uint(key: key, value: UInt64(entryType.rawValue)))
             case "PAT": fields.append(.string(key: key, value: path.string))
             case "LNK":
@@ -42,8 +44,6 @@ extension ArchiveHeader {
                 fields.append(.string(key: key, value: String(cString: buffer)))
             case "DEV":
                 if kind == S_IFCHR || kind == S_IFBLK { fields.append(.uint(key: key, value: UInt64(info.st_rdev))) }
-            case "DAT":
-                if kind == S_IFREG { fields.append(.blob(key: key, size: UInt64(info.st_size))) }
             case "SIZ":
                 if kind == S_IFREG { fields.append(.uint(key: key, value: UInt64(info.st_size))) }
             case "UID": fields.append(.uint(key: key, value: UInt64(info.st_uid)))
@@ -57,7 +57,7 @@ extension ArchiveHeader {
             case "XAT":
                 guard let xat = EntryXATBlob(directory: directory, path: path, flags: []) else { return nil }
                 if !xat.isEmpty { fields.append(.blob(key: key, size: UInt64(xat.withAAEncodedData { $0.count }))) }
-            default: return nil
+            default: break
             }
         }
         return encode(fields)

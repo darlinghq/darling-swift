@@ -12,8 +12,8 @@ final class _EncryptionContextState {
     var profile: ArchiveEncryptionContext.Profile
     var compressionAlgorithm: ArchiveCompression
     var compressionBlockSize: Int
-    var paddingSize = 0
-    var checksumMode = ArchiveEncryptionContext.ChecksumMode.none
+    var paddingSize = 1
+    var checksumMode = ArchiveEncryptionContext.ChecksumMode.sha256
     var symmetricKey: SymmetricKey?
     var password: String?
     var signingPublicKey: P256.Signing.PublicKey?
@@ -194,7 +194,7 @@ extension ArchiveEncryptionContext {
             case .hkdf_sha256_aesctr_hmac__ecdhe_p256__none: return "hkdf_sha256_aesctr_hmac__ecdhe_p256__none"
             case .hkdf_sha256_aesctr_hmac__ecdhe_p256__ecdsa_p256: return "hkdf_sha256_aesctr_hmac__ecdhe_p256__ecdsa_p256"
             case .hkdf_sha256_aesctr_hmac__scrypt__none: return "hkdf_sha256_aesctr_hmac__scrypt__none"
-            default: return String(rawValue)
+            default: return "???"
             }
         }
 
@@ -219,7 +219,7 @@ extension ArchiveEncryptionContext {
             case .symmetric: return "symmetric"
             case .ecdhe_p256: return "ecdhe_p256"
             case .scrypt: return "scrypt"
-            default: return String(rawValue)
+            default: return "???"
             }
         }
 
@@ -242,7 +242,7 @@ extension ArchiveEncryptionContext {
             case .none: return "none"
             case .murmurhash64: return "murmurhash64"
             case .sha256: return "sha256"
-            default: return String(rawValue)
+            default: return "???"
             }
         }
 
@@ -263,7 +263,7 @@ extension ArchiveEncryptionContext {
             switch self {
             case .none: return "none"
             case .ecdsa_p256: return "ecdsa_p256"
-            default: return String(rawValue)
+            default: return "???"
             }
         }
 

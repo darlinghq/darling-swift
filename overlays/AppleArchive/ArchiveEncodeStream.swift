@@ -167,8 +167,8 @@ extension ArchiveStream {
         return result
     }
 
-    /// Writes the entries of the directory tree `directory`/`path` (the contents of `directory` when `path` is nil,
-    /// each directory before its entries, names in byte order) with the fields of `keySet`; regular files add their
+    /// Writes the entries of the directory tree `directory`/`path` (`directory` itself, as the entry with the empty
+    /// path, when `path` is nil; each directory before its entries, names in byte order) with the fields of `keySet`; regular files add their
     /// DAT blob and entries with extended attributes their XAT blob. The filter gets `searchExclude` for each entry
     /// (skip drops it) and `searchPruneDirectory` for each directory (skip does not descend). Paths in the headers
     /// are relative to `directory`.
@@ -185,6 +185,11 @@ extension ArchiveStream {
             guard let header = ArchiveHeader(keySet: keySet, directory: directory, path: entry, flags: flags) else {
                 throw ArchiveError.ioError
             }
+            if keySet.contains(ArchiveHeader.FieldKey("DAT")), header.entryType == .regularFile {
+                var info = stat()
+                guard directory.appending(entry.components).withPlatformString({ lstat($0, &info) }) == 0 else { throw ArchiveError.ioError }
+                header.append(.blob(key: ArchiveHeader.FieldKey("DAT"), size: UInt64(info.st_size)))
+            }
             try writeHeader(header)
             for field in header {
                 guard case .blob(let key, let size, _) = field else { continue }
@@ -197,7 +202,7 @@ extension ArchiveStream {
         if let path {
             try archive(path)
         } else {
-            try children(of: directory).forEach { try archive(FilePath(root: nil, [$0])) }
+            try archive(FilePath(""))
         }
     }
 

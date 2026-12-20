@@ -204,7 +204,7 @@ extension ArchiveHeader {
             case .hash: return "hash"
             case .timespec: return "timespec"
             case .blob: return "blob"
-            default: return String(rawValue)
+            default: return "???"
             }
         }
 
@@ -270,7 +270,7 @@ extension ArchiveHeader {
             case .door: return "door"
             case .port: return "port"
             case .metadata: return "metadata"
-            default: return String(rawValue)
+            default: return "???"
             }
         }
 

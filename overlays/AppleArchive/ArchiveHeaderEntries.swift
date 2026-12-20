@@ -44,8 +44,7 @@ extension ArchiveHeader {
             case .encodeScanning: return "encodeScanning"
             case .encodeWriting: return "encodeWriting"
             case .decodeReading: return "decodeReading"
-            case .processExclude: return "processExclude"
-            default: return String(rawValue)
+            default: return "???" // processExclude included: macOS does not name it either
             }
         }
 

@@ -38,7 +38,8 @@ public struct ArchiveFlags: Hashable, OptionSet {
 public struct ArchiveCompression: Equatable, Hashable, RawRepresentable, CustomStringConvertible {
     public static let none = ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_NONE))
     public static let lz4 = ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_LZ4))
-    public static let zlib = ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_ZLIB))
+    /// 0x505 (zlib level 5) as in the SDK's AADefs.h (verified on macOS); Darling's C header says 0x205.
+    public static let zlib = ArchiveCompression(rawValue: 0x505)
     public static let lzma = ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_LZMA))
     public static let lzfse = ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_LZFSE))
     @available(macOS 13.3, iOS 16.4, tvOS 16.4, watchOS 9.4, *)
@@ -67,7 +68,7 @@ public struct ArchiveCompression: Equatable, Hashable, RawRepresentable, CustomS
         case .zlib: return "zlib"
         case .lzma: return "lzma"
         case .lzfse: return "lzfse"
-        default: return rawValue == ArchiveCompression.lzbitmap.rawValue ? "lzbitmap" : String(rawValue)
+        default: return rawValue == ArchiveCompression.lzbitmap.rawValue ? "lzbitmap" : "???"
         }
     }
 }
@@ -107,7 +108,7 @@ public struct ArchiveHash: Equatable, Hashable, RawRepresentable, CustomStringCo
         case .sha256: return "sha256"
         case .sha384: return "sha384"
         case .sha512: return "sha512"
-        default: return String(rawValue)
+        default: return "???"
         }
     }
 

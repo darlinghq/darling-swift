@@ -1,5 +1,5 @@
 // ArchiveHeader fields, field key sets, extended attribute blobs, the value types, and the streams that Darling's C
-// library lacks (encode, convert, custom, shared buffer pipe), under Darling. Marker: SWIFTOVL-APPLEARCHIVE-7c3e.
+// library lacks (encode, convert, custom, shared buffer pipe), under Darling. Marker: SWIFTOVL-APPLEARCHIVE-8d41.
 import AppleArchive
 import Foundation
 import System
@@ -20,6 +20,26 @@ do {
     check(ArchiveCompression(algo: .lzfse) == .lzfse && ArchiveCompression(algo: .lz4) == .lz4, "compression from Algorithm")
     check(Header.EntryType.regularFile.rawValue == 0x46 && Header.FieldType.blob.rawValue == 5, "entry and field type values")
     check(Header.EntryMessage.processExclude.rawValue == 50 && Header.EntryMessageStatus.skip.rawValue == 1, "message values")
+    // Mac probe X120: descriptions are the case names, unknown values (and processExclude) are "???", zlib is 0x505
+    check(String(describing: Header.EntryType.regularFile) == "regularFile" && String(describing: Header.FieldType.timespec) == "timespec"
+          && String(describing: Header.EntryMessage.extractXAT) == "extractXAT" && String(describing: ArchiveCompression.lzbitmap) == "lzbitmap"
+          && String(describing: ArchiveHash.sha384) == "sha384" && String(describing: ArchiveEncryptionContext.Profile.hkdf_sha256_aesctr_hmac__scrypt__none) == "hkdf_sha256_aesctr_hmac__scrypt__none"
+          && String(describing: ArchiveEncryptionContext.EncryptionMode.ecdhe_p256) == "ecdhe_p256", "descriptions are case names")
+    check(Header.EntryMessage.processExclude.description == "???" && Header.EntryType(rawValue: 0x7777).description == "???"
+          && ArchiveCompression(rawValue: 0x7777).description == "???" && ArchiveHash(rawValue: 0x7777).description == "???"
+          && Header.FieldType(rawValue: 0x7777).description == "???" && ArchiveEncryptionContext.ChecksumMode(rawValue: 0x7777).description == "???", "unknown values describe as ???")
+    check(ArchiveCompression.zlib.rawValue == 0x505, "zlib is 0x505")
+    check(Header.FieldKeySet.defaultForArchive.description == "CLC,HLC,GID,UID,MOD,FLG,LNK,BTM,CTM,MTM,TYP,DAT,PAT,DEV", "defaultForArchive")
+    check(Header.FieldKeySet.defaultForManifest.description == "SH1,CLC,HLC,GID,UID,MOD,FLG,LNK,BTM,CTM,MTM,TYP,CKS,PAT,DEV,SIZ,DUZ", "defaultForManifest")
+    let context = ArchiveEncryptionContext(profile: .hkdf_sha256_aesctr_hmac__symmetric__none, compressionAlgorithm: .lzfse)
+    check(context.checksumMode.rawValue == 2 && context.paddingSize == 1, "context defaults: sha256 checksum, padding 1")
+    var bodyRan = false
+    do {
+        try ArchiveByteStream.withFileStream(path: FilePath("/nonexistent-applearchive-dir/x"), mode: .writeOnly, options: [.create], permissions: FilePermissions(rawValue: 0o600)) { _ in bodyRan = true }
+        check(false, "withFileStream of an unopenable path throws")
+    } catch {
+        check((error as? ArchiveError) == .ioError && !bodyRan, "a failed withFileStream open throws ioError without running the body")
+    }
     check(Header.FieldKey("TYP") == typ && Header.FieldKey("TYP").description == "TYP" && typ != pat, "field keys")
 
     // header fields: append, read back, replace, remove, copy
@@ -62,6 +82,17 @@ do {
     let xatCopy = xat.withAAEncodedData { Header.EntryXATBlob(withAAEncodedData: $0) }
     check(xatCopy?.count == 2 && xatCopy?[0] == xat[0] && xatCopy?[1].description.hasPrefix("user.b") == true, "xat encode round trip")
     check(xat.withAAEncodedData { $0.count } == (4 + 7 + 3) + (4 + 7), "xat record sizes")
+
+    // a header from a regular file: macOS's field set and order, narrowest widths, no DAT/SIZ/BTM
+    let probeDir = NSTemporaryDirectory() + "applearchive-hdr-\(getpid())"
+    try FileManager.default.createDirectory(atPath: probeDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(atPath: probeDir) }
+    try Data("abc".utf8).write(to: URL(fileURLWithPath: probeDir + "/a"))
+    let fromPath = Header(keySet: .defaultForArchive, directory: FilePath(probeDir), path: FilePath("a"), flags: [])
+    check(fromPath?.fieldKey.map(\.description) == ["TYP", "PAT", "UID", "GID", "MOD", "FLG", "CTM", "MTM"], "header from a file: \(String(describing: fromPath?.fieldKey.map(\.description)))")
+    let widths = Header()
+    widths.append(.uint(key: Header.FieldKey("UID"), value: 501)); widths.append(.uint(key: Header.FieldKey("GID"), value: 20)); widths.append(.uint(key: Header.FieldKey("MOD"), value: 384))
+    check(widths.withAAEncodedData { Array($0) } == Array("AA01".utf8) + [0x17, 0] + Array("UID2".utf8) + [0xf5, 1] + Array("GID1".utf8) + [20] + Array("MOD2".utf8) + [0x80, 1], "narrowest uint widths")
 
     // encode, then decode
     let dir = NSTemporaryDirectory() + "applearchive-header-\(getpid())"
@@ -128,7 +159,7 @@ do {
     }
 
     let entries = try listing(archive ?? Data())
-    check(entries.map(\.0) == ["sub", "sub/file.bin", "top.txt"], "archived paths (directories first, byte order): \(entries.map(\.0))")
+    check(entries.map(\.0) == ["", "sub", "sub/file.bin", "top.txt"], "archived paths (root first, directories before their entries, byte order): \(entries.map(\.0))")
     check(entries.first { $0.0 == "sub/file.bin" }?.2 == payload && entries.first { $0.0 == "top.txt" }?.2 == Data("small".utf8), "file contents round trip")
     check(entries.first { $0.0 == "sub" }?.1 == 4, "a directory has TYP PAT MOD MTM")
 
@@ -155,7 +186,7 @@ do {
         converted = all
     }
     let stripped = try listing(converted ?? Data())
-    check(stripped.map(\.0) == ["sub", "sub/file.bin", "top.txt"] && stripped.allSatisfy { $0.1 == 3 && $0.2.isEmpty }, "convert removes fields and their blobs")
+    check(stripped.map(\.0) == ["", "sub", "sub/file.bin", "top.txt"] && stripped.allSatisfy { $0.1 == 3 && $0.2.isEmpty }, "convert removes fields and their blobs")
     check(ArchiveStream.convertStream(writingTo: ArchiveStream.encodeStream(writingTo: ArchiveByteStream.temporaryFileStream()!)!,
                                       insertKeySet: Header.FieldKeySet("SH2")!, removeKeySet: Header.FieldKeySet()) == nil, "inserting fields is not supported")
 
@@ -183,5 +214,5 @@ do {
 } catch {
     check(false, "no error expected: \(error)")
 }
-print("SWIFTOVL-APPLEARCHIVE-7c3e", failures == 0 ? "PASS" : "FAIL (\(failures))")
+print("SWIFTOVL-APPLEARCHIVE-8d41", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)

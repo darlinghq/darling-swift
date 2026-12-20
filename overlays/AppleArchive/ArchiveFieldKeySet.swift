@@ -42,17 +42,14 @@ extension ArchiveHeader {
             super.init(object: aaObject, owned: aaObjectOwned)
         }
 
-        /// The keys of an entry written by an archive-creating tool by default: type, path, link target, device,
-        /// data, owner, group, mode, flags and the modification, birth and change times (the original's default
-        /// set is not documented in terms of keys).
+        /// The default key set of an archive (order and content as on macOS).
         public static var defaultForArchive: FieldKeySet {
-            FieldKeySet("TYP,PAT,LNK,DEV,DAT,UID,GID,MOD,FLG,MTM,BTM,CTM")!
+            FieldKeySet("CLC,HLC,GID,UID,MOD,FLG,LNK,BTM,CTM,MTM,TYP,DAT,PAT,DEV")!
         }
 
-        /// The keys of a manifest of a file tree: the archive keys without the data, plus its SHA-256 (not
-        /// documented either).
+        /// The default key set of a manifest (order and content as on macOS).
         public static var defaultForManifest: FieldKeySet {
-            FieldKeySet("TYP,PAT,LNK,DEV,UID,GID,MOD,FLG,MTM,BTM,CTM,SH2")!
+            FieldKeySet("SH1,CLC,HLC,GID,UID,MOD,FLG,LNK,BTM,CTM,MTM,TYP,CKS,PAT,DEV,SIZ,DUZ")!
         }
     }
 }
