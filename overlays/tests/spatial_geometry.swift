@@ -107,5 +107,9 @@ check(rb == ra, "formIntersection with a disjoint rect leaves self")
 let sphBack = Vector3D(SphericalCoordinates3D(Vector3D(x: 1, y: 0, z: -1)))
 check(near(sphBack, Vector3D(x: -1, y: 0, z: 1)), "spherical z<0 round trip gives (-x, y, -z)")
 
+check(String(data: try! enc.encode(Angle2D(radians: 1.5)), encoding: .utf8) == "1.5", "Angle2D encodes as a bare number")
+check("\(EulerAngles.Order.xyz)" == "xyz" && "\(EulerAngles.Order.zxy)" == "zxy", "EulerAngles.Order description")
+check(Angle2DFloat(radians: 0.5) + Angle2DFloat(radians: 0.25) == Angle2DFloat(radians: 0.75), "Float angles add")
+
 print("SWIFTOVL-SPATIAL-9C41", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)
