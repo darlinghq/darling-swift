@@ -2,104 +2,6 @@ import Darwin
 import simd
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Scalable3DProtocol where Self.Scalar == Swift.Float {
-  public mutating func scaleBy(x: Self.Scalar = 1, y: Self.Scalar = 1, z: Self.Scalar = 1) {
-self = scaledBy(x: x, y: y, z: z)
-  }
-  public mutating func scale(by scale: Self.Size) {
-self = scaled(by: scale)
-  }
-  public mutating func uniformlyScale(by scale: Self.Scalar) {
-self = uniformlyScaled(by: scale)
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Vector3DFloat : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Rect3DFloat : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Size3DFloat : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension AffineTransform3DFloat : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ProjectiveTransform3DFloat : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Vector3D : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Rect3D : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Size3D : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension AffineTransform3D : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ProjectiveTransform3D : Scalable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-public protocol Rotatable3DProtocol<Scalar> : SpatialTypeProtocol {
-  func rotated(by rotation: Self.Rotation) -> Self
-  mutating func rotate(by rotation: Self.Rotation)
-  func rotated(by quaternion: Self.Quaternion) -> Self
-  mutating func rotate(by quaternion: Self.Quaternion)
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Rotatable3DProtocol where Self.Scalar == Swift.Float {
-  public mutating func rotate(by rotation: Self.Rotation) {
-self = rotated(by: rotation)
-  }
-  public mutating func rotate(by rotation: Self.Quaternion) {
-self = rotated(by: rotation)
-  }
-  @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-  public static func * (lhs: Self.Rotation, rhs: Self) -> Self {
-        
-        let result = rhs.rotated(by: lhs)
-        
-        return result
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Point3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Vector3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Rotation3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Size3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Rect3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Pose3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ScaledPose3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Ray3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension AffineTransform3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ProjectiveTransform3DFloat : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Point3D : Rotatable3DProtocol {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Vector3D : Rotatable3DProtocol {
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
@@ -139,9 +41,9 @@ self = sheared(shear)
   @usableFromInline
   internal func _shear(shearFunc: (Self, Axis3D, Swift.Float, Swift.Float) -> Self, shear: AxisWithFactorsFloat) -> Self {
 switch shear {
-case .xAxis(let a, let b): return shearFunc(self, __SPAxisX, Float(a), Float(b))
-case .yAxis(let a, let b): return shearFunc(self, __SPAxisY, Float(a), Float(b))
-case .zAxis(let a, let b): return shearFunc(self, __SPAxisZ, Float(a), Float(b))
+case .xAxis(let a, let b): return shearFunc(self, spAxisX, Float(a), Float(b))
+case .yAxis(let a, let b): return shearFunc(self, spAxisY, Float(a), Float(b))
+case .zAxis(let a, let b): return shearFunc(self, spAxisZ, Float(a), Float(b))
 }
   }
 }
@@ -171,14 +73,10 @@ public protocol Transform3DProtocol : SpatialTypeProtocol {
   func isUniform(overDimensions: Dimension3DSet) -> Swift.Bool
   var isRectilinear: Swift.Bool { get }
   func concatenating(_ transform: Self) -> Self
-  #if compiler(>=5.3) && $NonescapableTypes
   var inverse: Self? { get }
-  #endif
   func isApproximatelyEqual(to other: Self, tolerance: Self.Scalar) -> Swift.Bool
   var translation: Self.Vector { get set }
-  #if compiler(>=5.3) && $NonescapableTypes
   var rotation: Self.Rotation? { get }
-  #endif
   mutating func flip(along axis: Axis3D)
   func flipped(along axis: Axis3D) -> Self
 }
@@ -200,9 +98,7 @@ public protocol VolumetricProtocol<Scalar> : SpatialTypeProtocol {
   func contains(_ other: Self) -> Swift.Bool
   func contains(point: Self.Point) -> Swift.Bool
   func union(_ other: Self) -> Self
-  #if compiler(>=5.3) && $NonescapableTypes
   func intersection(_ other: Self) -> Self?
-  #endif
   mutating func formIntersection(_ other: Self)
   mutating func formUnion(_ other: Self)
   func contains(anyOf points: [Self.Point]) -> Swift.Bool
@@ -235,123 +131,174 @@ extension ProjectiveTransform3D : @unchecked Swift.Sendable {
 extension ProjectiveTransform3D {
   public var translation: Vector3D {
     get {
-            return __SPProjectiveTransform3DGetTranslation(self)
+            return spProjectiveTransform3D_getTranslation(self)
         }
     set {
-            __SPProjectiveTransform3DSetTranslation(&self, newValue)
+            spProjectiveTransform3D_setTranslation(&self, newValue)
         }
   }
   public init() {
-         self.init(scale: Size3D(width: 1, height: 1, depth: 1))
+         self.init(scale: Size3D(width: 1.0, height: 1.0, depth: 1.0))
      }
   @available(*, deprecated, message: "Use `Vector3D` variant.")
   public init(scale: Size3D = Size3D(width: 1.0, height: 1, depth: 1), rotation: Rotation3D = .zero, translation: Size3D) {
         
-        self = __SPProjectiveTransform3DMake(scale,
+        self = spProjectiveTransform3D_make(scale,
                                              rotation,
                                              Vector3D(translation))
     }
   public init(scale: Size3D = Size3D(width: 1.0, height: 1, depth: 1), rotation: Rotation3D = .zero, translation: Vector3D = .zero) {
         
         
-        self = __SPProjectiveTransform3DMake(scale,
+        self = spProjectiveTransform3D_make(scale,
                                              rotation,
                                              translation)
     }
   public init(pose: Pose3D) {
         
-        self = __SPProjectiveTransform3DMakeWithPose(pose)
+        self = spProjectiveTransform3D_makeWithPose(pose)
     }
   @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
   public init(scaledPose: ScaledPose3D) {
         
-        self = __SPProjectiveTransform3DMakeWithScaledPose(scaledPose)
+        self = spProjectiveTransform3D_makeWithScaledPose(scaledPose)
     }
   public func isApproximatelyEqual(to other: ProjectiveTransform3D, tolerance: Swift.Double = sqrt(.ulpOfOne)) -> Swift.Bool {
         
-        return __SPProjectiveTransform3DAlmostEqualToTransform(self, other, tolerance)
+        return spProjectiveTransform3D_almostEqualToTransform(self, other, tolerance)
     }
   public func flipped(along axis: Axis3D) -> ProjectiveTransform3D {
-return __SPProjectiveTransform3DFlip(self, axis)
+return spProjectiveTransform3D_flip(self, axis)
   }
   public mutating func flip(along axis: Axis3D) {
 self = flipped(along: axis)
   }
   public func scaledBy(x: Swift.Double, y: Swift.Double, z: Swift.Double) -> ProjectiveTransform3D {
-        return __SPProjectiveTransform3DScaleBy(self, x, y, z)
+        return spProjectiveTransform3D_scaleBy(self, x, y, z)
     }
   public func isUniform(overDimensions: Dimension3DSet) -> Swift.Bool {
         
-        let axes = Axis3D(rawValue: UInt32(overDimensions.rawValue))
+        let axes = Axis3D(rawValue: UInt32(truncatingIfNeeded: overDimensions.rawValue))
         
-        return __SPProjectiveTransform3DIsUniformOverDimensions(self,
+        return spProjectiveTransform3D_isUniformOverDimensions(self,
                                                                 axes)
     }
   public init(shear: AxisWithFactors) {
         switch shear {
-            case .xAxis(let yShearFactor, let zShearFactor):
-                self = __SPProjectiveTransform3DMakeShear(.x, yShearFactor, zShearFactor)
-            case .yAxis(let xShearFactor, let zShearFactor):
-                self = __SPProjectiveTransform3DMakeShear(.y, xShearFactor, zShearFactor)
-            case .zAxis(let xShearFactor, let yShearFactor):
-                self = __SPProjectiveTransform3DMakeShear(.z, xShearFactor, yShearFactor)
+            case .xAxis(let yAmount, let zAmount):
+                self = spProjectiveTransform3D_makeShear(.x, yAmount, zAmount)
+            case .yAxis(let xAmount, let zAmount):
+                self = spProjectiveTransform3D_makeShear(.y, xAmount, zAmount)
+            case .zAxis(let xAmount, let yAmount):
+                self = spProjectiveTransform3D_makeShear(.z, xAmount, yAmount)
             @unknown default:
                 fatalError("Unsupported shear")
         }
     }
   public func sheared(_ shear: AxisWithFactors) -> ProjectiveTransform3D {
         switch shear {
-            case .xAxis(let yShearFactor, let zShearFactor):
-                return __SPProjectiveTransform3DShear(self, .x, yShearFactor, zShearFactor)
-            case .yAxis(let xShearFactor, let zShearFactor):
-                return __SPProjectiveTransform3DShear(self, .y, xShearFactor, zShearFactor)
-            case .zAxis(let xShearFactor, let yShearFactor):
-                return __SPProjectiveTransform3DShear(self, .z, xShearFactor, yShearFactor)
+            case .xAxis(let yAmount, let zAmount):
+                return spProjectiveTransform3D_shear(self, .x, yAmount, zAmount)
+            case .yAxis(let xAmount, let zAmount):
+                return spProjectiveTransform3D_shear(self, .y, xAmount, zAmount)
+            case .zAxis(let xAmount, let yAmount):
+                return spProjectiveTransform3D_shear(self, .z, xAmount, yAmount)
             @unknown default:
                 fatalError("Unsupported shear")
         }
     }
-  #if compiler(>=5.3) && $NonescapableTypes
   public var rotation: Rotation3D? {
     get {
         
-        let r = __SPProjectiveTransform3DGetRotation(self)
+        let r = spProjectiveTransform3D_getRotation(self)
         
-        if __SPRotation3DIsValid(r) {
+        if spRotation3D_isValid(r) {
             return r
         } else {
             return nil
         }
     }
   }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, renamed: "scaleComponent")
   public var scale: Size3D? {
     get {
         
-        let s = __SPProjectiveTransform3DGetScale(self)
+        let s = spProjectiveTransform3D_getScale(self)
         
-        if __SPSize3DIsValid(s) {
+        if spSize3D_isValid(s) {
             return s
         } else {
             return nil
         }
     }
   }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   public var inverse: ProjectiveTransform3D? {
     get {
         
-        let t = __SPProjectiveTransform3DInverted(self)
+        let t = spProjectiveTransform3D_inverted(self)
         
-        if __SPProjectiveTransform3DIsValid(t) {
+        if spProjectiveTransform3D_isValid(t) {
             return t
         } else {
             return nil
         }
     }
   }
-  #endif
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension ProjectiveTransform3D : Swift.Equatable {
+  public static func == (lhs: ProjectiveTransform3D, rhs: ProjectiveTransform3D) -> Swift.Bool {
+        return lhs.matrix == rhs.matrix
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension ProjectiveTransform3D : Swift.Hashable {
+  public func hash(into hasher: inout Swift.Hasher) {
+hasher.combine(matrix.columns.0)
+hasher.combine(matrix.columns.1)
+hasher.combine(matrix.columns.2)
+hasher.combine(matrix.columns.3)
+  }
+  public var hashValue: Swift.Int {
+    get {
+var hasher = Hasher()
+hash(into: &hasher)
+return hasher.finalize()
+    }
+  }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension ProjectiveTransform3D : Swift.Codable {
+  public func encode(to encoder: any Swift.Encoder) throws {
+var container = encoder.container(keyedBy: spCodingKey.self)
+try container.encode(matrix.columns.0, forKey: "col0")
+try container.encode(matrix.columns.1, forKey: "col1")
+try container.encode(matrix.columns.2, forKey: "col2")
+try container.encode(matrix.columns.3, forKey: "col3")
+  }
+  public init(from decoder: any Swift.Decoder) throws {
+let container = try decoder.container(keyedBy: spCodingKey.self)
+self.init()
+let c0 = try container.decode(simd_double4.self, forKey: "col0")
+let c1 = try container.decode(simd_double4.self, forKey: "col1")
+let c2 = try container.decode(simd_double4.self, forKey: "col2")
+let c3 = try container.decode(simd_double4.self, forKey: "col3")
+self.matrix = simd_double4x4(c0, c1, c2, c3)
+  }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension ProjectiveTransform3D : Swift.CustomStringConvertible {
+  public var description: Swift.String {
+    get {
+return "(matrix: simd_double4x4([[\(matrix.columns.0.x), \(matrix.columns.0.y), \(matrix.columns.0.z), \(matrix.columns.0.w)], [\(matrix.columns.1.x), \(matrix.columns.1.y), \(matrix.columns.1.z), \(matrix.columns.1.w)], [\(matrix.columns.2.x), \(matrix.columns.2.y), \(matrix.columns.2.z), \(matrix.columns.2.w)], [\(matrix.columns.3.x), \(matrix.columns.3.y), \(matrix.columns.3.z), \(matrix.columns.3.w)]]))"
+    }
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension ProjectiveTransform3D : Swift.CustomReflectable {
+  public var customMirror: Swift.Mirror {
+    get {
+return Mirror(self, children: [(label: "matrix", value: matrix as Any)], displayStyle: .struct)
+    }
+  }
 }

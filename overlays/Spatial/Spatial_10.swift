@@ -199,3 +199,101 @@ public protocol Scalable3DProtocol<Scalar> : SpatialTypeProtocol {
   func uniformlyScaled(by scale: Self.Scalar) -> Self
   mutating func uniformlyScale(by scale: Self.Scalar)
 }
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Scalable3DProtocol where Self.Scalar == Swift.Float {
+  public mutating func scaleBy(x: Self.Scalar = 1, y: Self.Scalar = 1, z: Self.Scalar = 1) {
+self = scaledBy(x: x, y: y, z: z)
+  }
+  public mutating func scale(by scale: Self.Size) {
+self = scaled(by: scale)
+  }
+  public mutating func uniformlyScale(by scale: Self.Scalar) {
+self = uniformlyScaled(by: scale)
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Vector3DFloat : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rect3DFloat : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Size3DFloat : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension AffineTransform3DFloat : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension ProjectiveTransform3DFloat : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Vector3D : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rect3D : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Size3D : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension AffineTransform3D : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension ProjectiveTransform3D : Scalable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+public protocol Rotatable3DProtocol<Scalar> : SpatialTypeProtocol {
+  func rotated(by rotation: Self.Rotation) -> Self
+  mutating func rotate(by rotation: Self.Rotation)
+  func rotated(by quaternion: Self.Quaternion) -> Self
+  mutating func rotate(by quaternion: Self.Quaternion)
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rotatable3DProtocol where Self.Scalar == Swift.Float {
+  public mutating func rotate(by rotation: Self.Rotation) {
+self = rotated(by: rotation)
+  }
+  public mutating func rotate(by rotation: Self.Quaternion) {
+self = rotated(by: rotation)
+  }
+  @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+  public static func * (lhs: Self.Rotation, rhs: Self) -> Self {
+        
+        let result = rhs.rotated(by: lhs)
+        
+        return result
+    }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Point3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Vector3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rotation3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Size3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Rect3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Pose3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension ScaledPose3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Ray3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension AffineTransform3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension ProjectiveTransform3DFloat : Rotatable3DProtocol {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Point3D : Rotatable3DProtocol {
+}
