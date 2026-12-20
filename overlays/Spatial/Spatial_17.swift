@@ -246,3 +246,64 @@ self = Rotation3D(axis: newValue, angle: angle)
     }
   }
 }
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Rotation3D {
+  public init(position: Point3D = Point3D(x: 0, y: 0, z: 0), target: Point3D, up: Vector3D = Vector3D(x: 0, y: 1, z: 0)) {
+self = spRotation3D_makeWithQuaternion(spRotation3D_look(target.vector - position.vector, up.vector))
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension Rotation3D {
+  public init(forward: Vector3D) {
+self = spRotation3D_makeWithQuaternion(spRotation3D_look(forward.vector, simd_double3(0, 1, 0)))
+  }
+}
+extension Rotation3D {
+  @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+  @backDeployed(before: macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0)
+  public init() {
+        self = Rotation3D(simd_quaternion(simd_double4(x: 0, y: 0, z: 0, w: 1)))
+    }
+}
+@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+extension Rotation3D : Rotatable3D {
+  public func rotated(by rotation: Rotation3D) -> Rotation3D {
+return spRotation3D_makeWithQuaternion(simd_mul(rotation.quaternion, quaternion))
+  }
+  public func rotated(by quaternion: simd.simd_quatd) -> Rotation3D {
+return spRotation3D_makeWithQuaternion(simd_mul(quaternion, self.quaternion))
+  }
+  public enum SlerpPath {
+    case shortest
+    case longest
+    case automatic
+    public static func == (a: Rotation3D.SlerpPath, b: Rotation3D.SlerpPath) -> Swift.Bool {
+switch (a, b) {
+case (.shortest, .shortest), (.longest, .longest), (.automatic, .automatic): return true
+default: return false
+}
+    }
+    public func hash(into hasher: inout Swift.Hasher) {
+hasher.combine(self == .shortest ? 0 : self == .longest ? 1 : 2)
+    }
+    public var hashValue: Swift.Int {
+      get {
+var hasher = Hasher()
+hash(into: &hasher)
+return hasher.finalize()
+      }
+    }
+  }
+  public static func slerp(from: Rotation3D, to: Rotation3D, t: Swift.Double, along path: Rotation3D.SlerpPath = .shortest) -> Rotation3D {
+let dot = simd_dot(from.quaternion.vector, to.quaternion.vector)
+let useLong: Bool
+switch path {
+case .shortest: useLong = false
+case .longest: useLong = true
+case .automatic: useLong = false
+}
+let goesLong = useLong ? dot > 0 : dot < 0
+let target = goesLong ? simd_quatd(vector: -to.quaternion.vector) : to.quaternion
+return spRotation3D_makeWithQuaternion(simd_slerp(from.quaternion, target, t))
+  }
+}

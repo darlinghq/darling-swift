@@ -2,78 +2,12 @@ import Darwin
 import simd
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension AffineTransform3DFloat : Swift.Codable {
-  public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode(matrix.columns.0, forKey: "column0")
-try container.encode(matrix.columns.1, forKey: "column1")
-try container.encode(matrix.columns.2, forKey: "column2")
-try container.encode(matrix.columns.3, forKey: "column3")
-  }
-  public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
-self.init()
-let c0 = try container.decode(simd_float3.self, forKey: "column0")
-let c1 = try container.decode(simd_float3.self, forKey: "column1")
-let c2 = try container.decode(simd_float3.self, forKey: "column2")
-let c3 = try container.decode(simd_float3.self, forKey: "column3")
-self.matrix = simd_float4x3(c0, c1, c2, c3)
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension AffineTransform3DFloat : Swift.CustomStringConvertible {
-  public var description: Swift.String {
-    get {
-return "(matrix: simd_float4x3([[\(matrix.columns.0.x), \(matrix.columns.0.y), \(matrix.columns.0.z)], [\(matrix.columns.1.x), \(matrix.columns.1.y), \(matrix.columns.1.z)], [\(matrix.columns.2.x), \(matrix.columns.2.y), \(matrix.columns.2.z)], [\(matrix.columns.3.x), \(matrix.columns.3.y), \(matrix.columns.3.z)]]))"
-    }
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension AffineTransform3DFloat : Swift.CustomReflectable {
-  public var customMirror: Swift.Mirror {
-    get {
-return Mirror(self, children: [(label: "matrix", value: matrix as Any)], displayStyle: .struct)
-    }
-  }
-}
-@available(macOS 26.0, iOS 26.0, watchOS 26.0, tvOS 26.0, visionOS 26.0, *)
-extension AffineTransform3DFloat {
-  public var columns: (Vector3DFloat, Vector3DFloat, Vector3DFloat, Vector3DFloat) {
-    get {
-return (__SPVector3DFloatMakeWithVector(matrix.columns.0), __SPVector3DFloatMakeWithVector(matrix.columns.1), __SPVector3DFloatMakeWithVector(matrix.columns.2), __SPVector3DFloatMakeWithVector(matrix.columns.3))
-    }
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-public struct WorldReferenceCoordinateSpace : CoordinateSpace3D {
-  #if compiler(>=5.3) && $NonescapableTypes
-  public var ancestorSpace: Swift.Never? {
-    get {
-return nil
-    }
-  }
-  #endif
-  public func ancestorFromSpaceTransform() throws -> ProjectiveTransform3D {
-return __SPProjectiveTransform3DMakeWithMatrix(simd_double4x4(diagonal: simd_double4(1, 1, 1, 1)))
-  }
-  @available(iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, macOS 26.0, *)
-  public typealias AncestorCoordinateSpace = Swift.Never
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension WorldReferenceCoordinateSpace : CoordinateSpace3DFloat {
-  public func ancestorFromSpaceTransformFloat() throws -> ProjectiveTransform3DFloat {
-return __SPProjectiveTransform3DFloatMakeWithMatrix(simd_float4x4(diagonal: simd_float4(1, 1, 1, 1)))
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Swift.Never : CoordinateSpace3D, CoordinateSpace3DFloat {
-  #if compiler(>=5.3) && $NonescapableTypes
   public var ancestorSpace: Swift.Never? {
     get {
 return nil
     }
   }
-  #endif
   public typealias AncestorCoordinateSpace = Swift.Never
   public func ancestorFromSpaceTransform() throws -> ProjectiveTransform3D {
 switch self {}
@@ -113,7 +47,7 @@ return ProjectiveTransform3D(try ancestorFromSpaceTransformFloat())
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension CoordinateSpace3DFloat {
   public func transform<Space>(from target: Space) throws -> ProjectiveTransform3DFloat where Space : CoordinateSpace3DFloat {
-return try __SPCoordinateSpaceTransformFloat(from: target, to: self)
+return try spCoordinateSpaceTransformFloat(from: target, to: self)
   }
   public func convert<T, Space>(value: T, to targetCoordinateSpace: Space) throws -> T where T : ProjectiveTransformable3DFloat, Space : CoordinateSpace3DFloat {
 return value.applying(try targetCoordinateSpace.transform(from: self))
@@ -149,7 +83,7 @@ self.init(radians: Float(angle.radians))
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension RotationAxis3D {
   public init(_ axis: RotationAxis3DFloat) {
-self = __SPRotationAxis3DMakeWithVector(simd_double(axis.vector))
+self = spRotationAxis3D_makeWithVector(simd_double(axis.vector))
   }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
