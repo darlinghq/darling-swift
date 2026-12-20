@@ -6,22 +6,22 @@ import simd
 // the receiver first and the argument second.
 
 // MARK: Angle
-@inline(__always) func __SPAngleSin(_ a: Angle2D) -> Double { sin(a.radians) }
-@inline(__always) func __SPAngleCos(_ a: Angle2D) -> Double { cos(a.radians) }
-@inline(__always) func __SPAngleTan(_ a: Angle2D) -> Double { tan(a.radians) }
-@inline(__always) func __SPAngleSinh(_ a: Angle2D) -> Double { sinh(a.radians) }
-@inline(__always) func __SPAngleCosh(_ a: Angle2D) -> Double { cosh(a.radians) }
-@inline(__always) func __SPAngleTanh(_ a: Angle2D) -> Double { tanh(a.radians) }
-@inline(__always) func __SPAngleAsin(_ x: Double) -> Angle2D { Angle2D(radians: asin(x)) }
-@inline(__always) func __SPAngleAcos(_ x: Double) -> Angle2D { Angle2D(radians: acos(x)) }
-@inline(__always) func __SPAngleAtan(_ x: Double) -> Angle2D { Angle2D(radians: atan(x)) }
-@inline(__always) func __SPAngleAsinh(_ x: Double) -> Angle2D { Angle2D(radians: asinh(x)) }
-@inline(__always) func __SPAngleAcosh(_ x: Double) -> Angle2D { Angle2D(radians: acosh(x)) }
-@inline(__always) func __SPAngleAtanh(_ x: Double) -> Angle2D { Angle2D(radians: atanh(x)) }
-@inline(__always) func __SPAngleAtan2(_ y: Double, _ x: Double) -> Angle2D { Angle2D(radians: atan2(y, x)) }
-@inline(__always) func __SPAngleNegate(_ a: Angle2D) -> Angle2D { Angle2D(radians: -a.radians) }
+@inline(__always) func spAngle_sin(_ a: Angle2D) -> Double { sin(a.radians) }
+@inline(__always) func spAngle_cos(_ a: Angle2D) -> Double { cos(a.radians) }
+@inline(__always) func spAngle_tan(_ a: Angle2D) -> Double { tan(a.radians) }
+@inline(__always) func spAngle_sinh(_ a: Angle2D) -> Double { sinh(a.radians) }
+@inline(__always) func spAngle_cosh(_ a: Angle2D) -> Double { cosh(a.radians) }
+@inline(__always) func spAngle_tanh(_ a: Angle2D) -> Double { tanh(a.radians) }
+@inline(__always) func spAngle_asin(_ x: Double) -> Angle2D { Angle2D(radians: asin(x)) }
+@inline(__always) func spAngle_acos(_ x: Double) -> Angle2D { Angle2D(radians: acos(x)) }
+@inline(__always) func spAngle_atan(_ x: Double) -> Angle2D { Angle2D(radians: atan(x)) }
+@inline(__always) func spAngle_asinh(_ x: Double) -> Angle2D { Angle2D(radians: asinh(x)) }
+@inline(__always) func spAngle_acosh(_ x: Double) -> Angle2D { Angle2D(radians: acosh(x)) }
+@inline(__always) func spAngle_atanh(_ x: Double) -> Angle2D { Angle2D(radians: atanh(x)) }
+@inline(__always) func spAngle_atan2(_ y: Double, _ x: Double) -> Angle2D { Angle2D(radians: atan2(y, x)) }
+@inline(__always) func spAngle_negate(_ a: Angle2D) -> Angle2D { Angle2D(radians: -a.radians) }
 /// The angle wrapped into (-pi, pi].
-func __SPAngleNormalize(_ a: Angle2D) -> Angle2D {
+func spAngle_normalize(_ a: Angle2D) -> Angle2D {
     let twoPi = 2 * Double.pi
     var r = a.radians.truncatingRemainder(dividingBy: twoPi)
     if r > Double.pi { r -= twoPi } else if r <= -Double.pi { r += twoPi }
@@ -29,52 +29,52 @@ func __SPAngleNormalize(_ a: Angle2D) -> Angle2D {
 }
 
 // MARK: Vector, point, size, rotation axis constructors
-@inline(__always) func __SPVector3DMakeWithVector(_ v: simd_double3) -> Vector3D { var r = Vector3D(); r.vector = v; return r }
-@inline(__always) func __SPVector3DMake(_ x: Double, _ y: Double, _ z: Double) -> Vector3D { __SPVector3DMakeWithVector(simd_double3(x, y, z)) }
-@inline(__always) func __SPVector3DMakeWithSize(_ s: Size3D) -> Vector3D { __SPVector3DMakeWithVector(s.vector) }
-@inline(__always) func __SPVector3DMakeWithPoint(_ p: Point3D) -> Vector3D { __SPVector3DMakeWithVector(p.vector) }
-@inline(__always) func __SPVector3DMakeWithRotationAxis(_ a: RotationAxis3D) -> Vector3D { __SPVector3DMakeWithVector(a.vector) }
+@inline(__always) func spVector3D_makeWithVector(_ v: simd_double3) -> Vector3D { var r = Vector3D(); r.vector = v; return r }
+@inline(__always) func spVector3D_make(_ x: Double, _ y: Double, _ z: Double) -> Vector3D { spVector3D_makeWithVector(simd_double3(x, y, z)) }
+@inline(__always) func spVector3D_makeWithSize(_ s: Size3D) -> Vector3D { spVector3D_makeWithVector(s.vector) }
+@inline(__always) func spVector3D_makeWithPoint(_ p: Point3D) -> Vector3D { spVector3D_makeWithVector(p.vector) }
+@inline(__always) func spVector3D_makeWithRotationAxis(_ a: RotationAxis3D) -> Vector3D { spVector3D_makeWithVector(a.vector) }
 
-@inline(__always) func __SPPoint3DMakeWithVector(_ v: simd_double3) -> Point3D { var r = Point3D(); r.vector = v; return r }
-@inline(__always) func __SPPoint3DMake(_ x: Double, _ y: Double, _ z: Double) -> Point3D { __SPPoint3DMakeWithVector(simd_double3(x, y, z)) }
-@inline(__always) func __SPPoint3DMakeWithSize(_ s: Size3D) -> Point3D { __SPPoint3DMakeWithVector(s.vector) }
+@inline(__always) func spPoint3D_makeWithVector(_ v: simd_double3) -> Point3D { var r = Point3D(); r.vector = v; return r }
+@inline(__always) func spPoint3D_make(_ x: Double, _ y: Double, _ z: Double) -> Point3D { spPoint3D_makeWithVector(simd_double3(x, y, z)) }
+@inline(__always) func spPoint3D_makeWithSize(_ s: Size3D) -> Point3D { spPoint3D_makeWithVector(s.vector) }
 
-@inline(__always) func __SPSize3DMakeWithVector(_ v: simd_double3) -> Size3D { var r = Size3D(); r.vector = v; return r }
-@inline(__always) func __SPSize3DMakeWithVector(_ v: Vector3D) -> Size3D { __SPSize3DMakeWithVector(v.vector) }
-@inline(__always) func __SPSize3DMake(_ w: Double, _ h: Double, _ d: Double) -> Size3D { __SPSize3DMakeWithVector(simd_double3(w, h, d)) }
-@inline(__always) func __SPSize3DMakeWithPoint(_ p: Point3D) -> Size3D { __SPSize3DMakeWithVector(p.vector) }
+@inline(__always) func spSize3D_makeWithVector(_ v: simd_double3) -> Size3D { var r = Size3D(); r.vector = v; return r }
+@inline(__always) func spSize3D_makeWithVector(_ v: Vector3D) -> Size3D { spSize3D_makeWithVector(v.vector) }
+@inline(__always) func spSize3D_make(_ w: Double, _ h: Double, _ d: Double) -> Size3D { spSize3D_makeWithVector(simd_double3(w, h, d)) }
+@inline(__always) func spSize3D_makeWithPoint(_ p: Point3D) -> Size3D { spSize3D_makeWithVector(p.vector) }
 
-@inline(__always) func __SPRotationAxis3DMakeWithVector(_ v: simd_double3) -> RotationAxis3D { var r = RotationAxis3D(); r.vector = v; return r }
-@inline(__always) func __SPRotationAxis3DMake(_ x: Double, _ y: Double, _ z: Double) -> RotationAxis3D { __SPRotationAxis3DMakeWithVector(simd_double3(x, y, z)) }
+@inline(__always) func spRotationAxis3D_makeWithVector(_ v: simd_double3) -> RotationAxis3D { var r = RotationAxis3D(); r.vector = v; return r }
+@inline(__always) func spRotationAxis3D_make(_ x: Double, _ y: Double, _ z: Double) -> RotationAxis3D { spRotationAxis3D_makeWithVector(simd_double3(x, y, z)) }
 
 // MARK: Vector algebra
-@inline(__always) func __SPVector3DDotProduct(_ a: Vector3D, _ b: Vector3D) -> Double { simd_dot(a.vector, b.vector) }
-@inline(__always) func __SPVector3DCrossProduct(_ a: Vector3D, _ b: Vector3D) -> Vector3D { __SPVector3DMakeWithVector(simd_cross(a.vector, b.vector)) }
-@inline(__always) func __SPVector3DLength(_ a: Vector3D) -> Double { simd_length(a.vector) }
-@inline(__always) func __SPVector3DLengthSquared(_ a: Vector3D) -> Double { simd_length_squared(a.vector) }
-@inline(__always) func __SPVector3DNormalize(_ a: Vector3D) -> Vector3D { __SPVector3DMakeWithVector(a.vector / simd_length(a.vector)) }
-@inline(__always) func __SPVector3DProject(_ a: Vector3D, _ b: Vector3D) -> Vector3D {
-    __SPVector3DMakeWithVector(b.vector * (simd_dot(a.vector, b.vector) / simd_dot(b.vector, b.vector)))
+@inline(__always) func spVector3D_dotProduct(_ a: Vector3D, _ b: Vector3D) -> Double { simd_dot(a.vector, b.vector) }
+@inline(__always) func spVector3D_crossProduct(_ a: Vector3D, _ b: Vector3D) -> Vector3D { spVector3D_makeWithVector(simd_cross(a.vector, b.vector)) }
+@inline(__always) func spVector3D_length(_ a: Vector3D) -> Double { simd_length(a.vector) }
+@inline(__always) func spVector3D_lengthSquared(_ a: Vector3D) -> Double { simd_length_squared(a.vector) }
+@inline(__always) func spVector3D_normalize(_ a: Vector3D) -> Vector3D { spVector3D_makeWithVector(a.vector / simd_length(a.vector)) }
+@inline(__always) func spVector3D_project(_ a: Vector3D, _ b: Vector3D) -> Vector3D {
+    spVector3D_makeWithVector(b.vector * (simd_dot(a.vector, b.vector) / simd_dot(b.vector, b.vector)))
 }
-@inline(__always) func __SPVector3DReflect(_ a: Vector3D, _ n: Vector3D) -> Vector3D {
-    __SPVector3DMakeWithVector(a.vector - 2 * simd_dot(a.vector, n.vector) * n.vector)
+@inline(__always) func spVector3D_reflect(_ a: Vector3D, _ n: Vector3D) -> Vector3D {
+    spVector3D_makeWithVector(a.vector - 2 * simd_dot(a.vector, n.vector) * n.vector)
 }
-@inline(__always) func __SPVector3DScaleBy(_ a: Vector3D, _ x: Double, _ y: Double, _ z: Double) -> Vector3D {
-    __SPVector3DMakeWithVector(a.vector * simd_double3(x, y, z))
+@inline(__always) func spVector3D_scaleBy(_ a: Vector3D, _ x: Double, _ y: Double, _ z: Double) -> Vector3D {
+    spVector3D_makeWithVector(a.vector * simd_double3(x, y, z))
 }
-@inline(__always) func __SPVector3DScaleBySize(_ a: Vector3D, _ s: Size3D) -> Vector3D { __SPVector3DMakeWithVector(a.vector * s.vector) }
-@inline(__always) func __SPVector3DScaleUniform(_ a: Vector3D, _ s: Double) -> Vector3D { __SPVector3DMakeWithVector(a.vector * s) }
-@inline(__always) func __SPVector3DRotateByQuaternion(_ a: Vector3D, _ q: simd_quatd) -> Vector3D { __SPVector3DMakeWithVector(simd_act(q, a.vector)) }
-@inline(__always) func __SPVector3DRotate(_ a: Vector3D, _ r: Rotation3D) -> Vector3D { __SPVector3DRotateByQuaternion(a, r.quaternion) }
+@inline(__always) func spVector3D_scaleBySize(_ a: Vector3D, _ s: Size3D) -> Vector3D { spVector3D_makeWithVector(a.vector * s.vector) }
+@inline(__always) func spVector3D_scaleUniform(_ a: Vector3D, _ s: Double) -> Vector3D { spVector3D_makeWithVector(a.vector * s) }
+@inline(__always) func spVector3D_rotateByQuaternion(_ a: Vector3D, _ q: simd_quatd) -> Vector3D { spVector3D_makeWithVector(simd_act(q, a.vector)) }
+@inline(__always) func spVector3D_rotate(_ a: Vector3D, _ r: Rotation3D) -> Vector3D { spVector3D_rotateByQuaternion(a, r.quaternion) }
 /// The shortest-arc rotation taking the direction of `a` onto the direction of `b`.
-func __SPVector3DRotationToVector(_ a: Vector3D, _ b: Vector3D) -> Rotation3D {
+func spVector3D_rotationToVector(_ a: Vector3D, _ b: Vector3D) -> Rotation3D {
     var r = Rotation3D()
     r.quaternion = simd_quaternion(simd_normalize(a.vector), simd_normalize(b.vector))
     return r
 }
 
 // The named axis drives the other two coordinates (X124): along x, y gains f1 * x and z gains f2 * x.
-@inline(__always) func __SPVector3DShearComponents(_ v: simd_double3, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> simd_double3 {
+@inline(__always) func spVector3D_shearComponents(_ v: simd_double3, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> simd_double3 {
     var r = v
     switch axis.rawValue {
     case 1: r.y = v.y + f1 * v.x; r.z = v.z + f2 * v.x
@@ -83,21 +83,21 @@ func __SPVector3DRotationToVector(_ a: Vector3D, _ b: Vector3D) -> Rotation3D {
     }
     return r
 }
-@inline(__always) func __SPVector3DShear(_ a: Vector3D, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> Vector3D {
-    __SPVector3DMakeWithVector(__SPVector3DShearComponents(a.vector, axis, f1, f2))
+@inline(__always) func spVector3D_shear(_ a: Vector3D, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> Vector3D {
+    spVector3D_makeWithVector(spVector3D_shearComponents(a.vector, axis, f1, f2))
 }
 
 // MARK: Size
-@inline(__always) func __SPSize3DIsValid(_ s: Size3D) -> Bool { s.vector.x.isFinite && s.vector.y.isFinite && s.vector.z.isFinite }
-@inline(__always) func __SPSize3DScaleBy(_ a: Size3D, _ x: Double, _ y: Double, _ z: Double) -> Size3D {
-    __SPSize3DMakeWithVector(a.vector * simd_double3(x, y, z))
+@inline(__always) func spSize3D_isValid(_ s: Size3D) -> Bool { s.vector.x.isFinite && s.vector.y.isFinite && s.vector.z.isFinite }
+@inline(__always) func spSize3D_scaleBy(_ a: Size3D, _ x: Double, _ y: Double, _ z: Double) -> Size3D {
+    spSize3D_makeWithVector(a.vector * simd_double3(x, y, z))
 }
-@inline(__always) func __SPSize3DShear(_ a: Size3D, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> Size3D {
-    __SPSize3DMakeWithVector(__SPVector3DShearComponents(a.vector, axis, f1, f2))
+@inline(__always) func spSize3D_shear(_ a: Size3D, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> Size3D {
+    spSize3D_makeWithVector(spVector3D_shearComponents(a.vector, axis, f1, f2))
 }
 /// The component-wise minimum: the extent two boxes anchored at the same corner share.
-@inline(__always) func __SPSize3DIntersection(_ a: Size3D, _ b: Size3D) -> Size3D { __SPSize3DMakeWithVector(simd_min(a.vector, b.vector)) }
-func __SPSize3DContainsAnyPoint(_ s: Size3D, _ points: UnsafePointer<Point3D>?, _ count: Int32) -> Bool {
+@inline(__always) func spSize3D_intersection(_ a: Size3D, _ b: Size3D) -> Size3D { spSize3D_makeWithVector(simd_min(a.vector, b.vector)) }
+func spSize3D_containsAnyPoint(_ s: Size3D, _ points: UnsafePointer<Point3D>?, _ count: Int32) -> Bool {
     guard let points else { return false }
     for i in 0..<Int(count) {
         let p = points[i].vector
@@ -107,31 +107,31 @@ func __SPSize3DContainsAnyPoint(_ s: Size3D, _ points: UnsafePointer<Point3D>?, 
 }
 
 // MARK: Rotation, quaternion
-@inline(__always) func __SPRotation3DMakeWithQuaternion(_ q: simd_quatd) -> Rotation3D { var r = Rotation3D(); r.quaternion = q; return r }
-@inline(__always) func __SPRotation3DIsValid(_ r: Rotation3D) -> Bool {
+@inline(__always) func spRotation3D_makeWithQuaternion(_ q: simd_quatd) -> Rotation3D { var r = Rotation3D(); r.quaternion = q; return r }
+@inline(__always) func spRotation3D_isValid(_ r: Rotation3D) -> Bool {
     let v = r.quaternion.vector
     return v.x.isFinite && v.y.isFinite && v.z.isFinite && v.w.isFinite && simd_length_squared(v) > 0
 }
-@inline(__always) func __SPRotation3DEqualToRotation(_ a: Rotation3D, _ b: Rotation3D) -> Bool { all(a.quaternion.vector .== b.quaternion.vector) }
+@inline(__always) func spRotation3D_equalToRotation(_ a: Rotation3D, _ b: Rotation3D) -> Bool { all(a.quaternion.vector .== b.quaternion.vector) }
 /// Two rotations are close when their quaternions are, up to sign (q and -q are the same rotation).
-func __SPRotation3DAlmostEqualToRotation(_ a: Rotation3D, _ b: Rotation3D, _ tolerance: Double) -> Bool {
+func spRotation3D_almostEqualToRotation(_ a: Rotation3D, _ b: Rotation3D, _ tolerance: Double) -> Bool {
     let d = min(simd_length(a.quaternion.vector - b.quaternion.vector), simd_length(a.quaternion.vector + b.quaternion.vector))
     return d <= tolerance
 }
 
 // MARK: Rect
-@inline(__always) func __SPRect3DMakeAtOriginWithVector(_ o: simd_double3, _ s: simd_double3) -> Rect3D {
-    var r = Rect3D(); r.origin = __SPPoint3DMakeWithVector(o); r.size = __SPSize3DMakeWithVector(s); return r
+@inline(__always) func spRect3D_makeAtOriginWithVector(_ o: simd_double3, _ s: simd_double3) -> Rect3D {
+    var r = Rect3D(); r.origin = spPoint3D_makeWithVector(o); r.size = spSize3D_makeWithVector(s); return r
 }
-@inline(__always) func __SPRect3DMakeAtCenterWithVector(_ c: simd_double3, _ s: simd_double3) -> Rect3D {
-    __SPRect3DMakeAtOriginWithVector(c - s * 0.5, s)
+@inline(__always) func spRect3D_makeAtCenterWithVector(_ c: simd_double3, _ s: simd_double3) -> Rect3D {
+    spRect3D_makeAtOriginWithVector(c - s * 0.5, s)
 }
 /// A rect with a non-finite origin stands for "no rect" (the null rect).
-func __SPRect3DNull() -> Rect3D {
-    __SPRect3DMakeAtOriginWithVector(simd_double3(repeating: .infinity), .zero)
+func spRect3D_null() -> Rect3D {
+    spRect3D_makeAtOriginWithVector(simd_double3(repeating: .infinity), .zero)
 }
-@inline(__always) func __SPRect3DIsNull(_ r: Rect3D) -> Bool { !(r.origin.vector.x.isFinite && r.origin.vector.y.isFinite && r.origin.vector.z.isFinite) }
-func __SPRect3DContainsAnyPoint(_ r: Rect3D, _ points: UnsafePointer<Point3D>?, _ count: Int32) -> Bool {
+@inline(__always) func spRect3D_isNull(_ r: Rect3D) -> Bool { !(r.origin.vector.x.isFinite && r.origin.vector.y.isFinite && r.origin.vector.z.isFinite) }
+func spRect3D_containsAnyPoint(_ r: Rect3D, _ points: UnsafePointer<Point3D>?, _ count: Int32) -> Bool {
     guard let points else { return false }
     let lo = r.origin.vector, hi = r.origin.vector + r.size.vector
     for i in 0..<Int(count) {
@@ -140,14 +140,14 @@ func __SPRect3DContainsAnyPoint(_ r: Rect3D, _ points: UnsafePointer<Point3D>?, 
     }
     return false
 }
-func __SPRect3DIntersection(_ a: Rect3D, _ b: Rect3D) -> Rect3D {
+func spRect3D_intersection(_ a: Rect3D, _ b: Rect3D) -> Rect3D {
     let lo = simd_max(a.origin.vector, b.origin.vector)
     let hi = simd_min(a.origin.vector + a.size.vector, b.origin.vector + b.size.vector)
-    if any(hi .< lo) { return __SPRect3DNull() }
-    return __SPRect3DMakeAtOriginWithVector(lo, hi - lo)
+    if any(hi .< lo) { return spRect3D_null() }
+    return spRect3D_makeAtOriginWithVector(lo, hi - lo)
 }
 /// The box through the images of the eight corners of `r` under `f`.
-func __SPRect3DBounds(_ r: Rect3D, _ f: (simd_double3) -> simd_double3) -> Rect3D {
+func spRect3D_bounds(_ r: Rect3D, _ f: (simd_double3) -> simd_double3) -> Rect3D {
     var lo = simd_double3(repeating: .infinity), hi = simd_double3(repeating: -.infinity)
     let o = r.origin.vector, s = r.size.vector
     for i in 0..<8 {
@@ -155,63 +155,63 @@ func __SPRect3DBounds(_ r: Rect3D, _ f: (simd_double3) -> simd_double3) -> Rect3
         let p = f(c)
         lo = simd_min(lo, p); hi = simd_max(hi, p)
     }
-    return __SPRect3DMakeAtOriginWithVector(lo, hi - lo)
+    return spRect3D_makeAtOriginWithVector(lo, hi - lo)
 }
-@inline(__always) func __SPRect3DScaleBy(_ r: Rect3D, _ x: Double, _ y: Double, _ z: Double) -> Rect3D {
+@inline(__always) func spRect3D_scaleBy(_ r: Rect3D, _ x: Double, _ y: Double, _ z: Double) -> Rect3D {
     let k = simd_double3(x, y, z)
-    return __SPRect3DBounds(r) { $0 * k }
+    return spRect3D_bounds(r) { $0 * k }
 }
-func __SPRect3DShear(_ r: Rect3D, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> Rect3D {
-    __SPRect3DBounds(r) { __SPVector3DShearComponents($0, axis, f1, f2) }
+func spRect3D_shear(_ r: Rect3D, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> Rect3D {
+    spRect3D_bounds(r) { spVector3D_shearComponents($0, axis, f1, f2) }
 }
-func __SPRect3DUnapplyAffineTransform(_ r: Rect3D, _ t: AffineTransform3D) -> Rect3D {
-    let inv = __SPAffineTransform3DInverted(t)
-    if !__SPAffineTransform3DIsValid(inv) { return __SPRect3DNull() }
-    return __SPRect3DBounds(r) { __SPAffineTransform3DApplyToPoint(inv, $0) }
+func spRect3D_unapplyAffineTransform(_ r: Rect3D, _ t: AffineTransform3D) -> Rect3D {
+    let inv = spAffineTransform3D_inverted(t)
+    if !spAffineTransform3D_isValid(inv) { return spRect3D_null() }
+    return spRect3D_bounds(r) { spAffineTransform3D_applyToPoint(inv, $0) }
 }
-func __SPRect3DUnapplyProjectiveTransform(_ r: Rect3D, _ t: ProjectiveTransform3D) -> Rect3D {
-    let inv = __SPProjectiveTransform3DInverted(t)
-    if !__SPProjectiveTransform3DIsValid(inv) { return __SPRect3DNull() }
-    return __SPRect3DBounds(r) { __SPProjectiveTransform3DApplyToPoint(inv, $0, 1) }
+func spRect3D_unapplyProjectiveTransform(_ r: Rect3D, _ t: ProjectiveTransform3D) -> Rect3D {
+    let inv = spProjectiveTransform3D_inverted(t)
+    if !spProjectiveTransform3D_isValid(inv) { return spRect3D_null() }
+    return spRect3D_bounds(r) { spProjectiveTransform3D_applyToPoint(inv, $0, 1) }
 }
 
 // MARK: Matrices
 // An affine transform stores the first three rows of a 4x4 matrix as four columns of three: the linear part in
 // columns 0..2 and the translation in column 3.
-@inline(__always) func __SPAffineTransform3DMatrix4x4(_ m: simd_double4x3) -> simd_double4x4 {
+@inline(__always) func spAffineTransform3D_matrix4x4(_ m: simd_double4x3) -> simd_double4x4 {
     simd_double4x4(simd_double4(m.columns.0, 0), simd_double4(m.columns.1, 0), simd_double4(m.columns.2, 0), simd_double4(m.columns.3, 1))
 }
-@inline(__always) func __SPAffineTransform3DApplyToPoint(_ t: AffineTransform3D, _ p: simd_double3) -> simd_double3 {
+@inline(__always) func spAffineTransform3D_applyToPoint(_ t: AffineTransform3D, _ p: simd_double3) -> simd_double3 {
     t.matrix.columns.0 * p.x + t.matrix.columns.1 * p.y + t.matrix.columns.2 * p.z + t.matrix.columns.3
 }
-@inline(__always) func __SPAffineTransform3DApplyToDirection(_ t: AffineTransform3D, _ p: simd_double3) -> simd_double3 {
+@inline(__always) func spAffineTransform3D_applyToDirection(_ t: AffineTransform3D, _ p: simd_double3) -> simd_double3 {
     t.matrix.columns.0 * p.x + t.matrix.columns.1 * p.y + t.matrix.columns.2 * p.z + t.matrix.columns.3 * 0
 }
 /// Applies a projective transform to (p, w); w = 1 is a point (with the perspective divide), w = 0 a direction.
-@inline(__always) func __SPProjectiveTransform3DApplyToPoint(_ t: ProjectiveTransform3D, _ p: simd_double3, _ w: Double) -> simd_double3 {
+@inline(__always) func spProjectiveTransform3D_applyToPoint(_ t: ProjectiveTransform3D, _ p: simd_double3, _ w: Double) -> simd_double3 {
     let h = t.matrix * simd_double4(p, w)
     return w == 0 ? simd_double3(h.x, h.y, h.z) : simd_double3(h.x, h.y, h.z) / h.w
 }
-@inline(__always) func __SPAffineTransform3DMakeWithMatrix(_ m: simd_double4x4) -> AffineTransform3D {
+@inline(__always) func spAffineTransform3D_makeWithMatrix(_ m: simd_double4x4) -> AffineTransform3D {
     var t = AffineTransform3D()
     t.matrix = simd_double4x3(simd_double3(m.columns.0.x, m.columns.0.y, m.columns.0.z), simd_double3(m.columns.1.x, m.columns.1.y, m.columns.1.z),
                               simd_double3(m.columns.2.x, m.columns.2.y, m.columns.2.z), simd_double3(m.columns.3.x, m.columns.3.y, m.columns.3.z))
     return t
 }
-@inline(__always) func __SPProjectiveTransform3DMakeWithMatrix(_ m: simd_double4x4) -> ProjectiveTransform3D { var t = ProjectiveTransform3D(); t.matrix = m; return t }
-@inline(__always) func __SPProjectiveTransform3DInvalidMatrix() -> simd_double4x4 { simd_double4x4(simd_double4(repeating: .infinity), simd_double4(repeating: .infinity), simd_double4(repeating: .infinity), simd_double4(repeating: .infinity)) }
-@inline(__always) func __SPProjectiveTransform3DMatrixIsFinite(_ m: simd_double4x4) -> Bool {
+@inline(__always) func spProjectiveTransform3D_makeWithMatrix(_ m: simd_double4x4) -> ProjectiveTransform3D { var t = ProjectiveTransform3D(); t.matrix = m; return t }
+@inline(__always) func spProjectiveTransform3D_invalidMatrix() -> simd_double4x4 { simd_double4x4(simd_double4(repeating: .infinity), simd_double4(repeating: .infinity), simd_double4(repeating: .infinity), simd_double4(repeating: .infinity)) }
+@inline(__always) func spProjectiveTransform3D_matrixIsFinite(_ m: simd_double4x4) -> Bool {
     for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] where !(c.x.isFinite && c.y.isFinite && c.z.isFinite && c.w.isFinite) { return false }
     return true
 }
 /// The matrix of scale (applied first), rotation, translation.
-func __SPProjectiveTransform3DCompose(_ scale: simd_double3, _ q: simd_quatd, _ t: simd_double3) -> simd_double4x4 {
+func spProjectiveTransform3D_compose(_ scale: simd_double3, _ q: simd_quatd, _ t: simd_double3) -> simd_double4x4 {
     let r = simd_matrix3x3(q)
     return simd_double4x4(simd_double4(r.columns.0 * scale.x, 0), simd_double4(r.columns.1 * scale.y, 0), simd_double4(r.columns.2 * scale.z, 0), simd_double4(t, 1))
 }
 /// The per-column scale of the linear part and its rotation, nil when the part is degenerate or sheared.
-func __SPProjectiveTransform3DDecompose(_ m: simd_double4x4) -> (scale: simd_double3, rotation: simd_quatd, translation: simd_double3)? {
-    guard __SPProjectiveTransform3DMatrixIsFinite(m) else { return nil }
+func spProjectiveTransform3D_decompose(_ m: simd_double4x4) -> (scale: simd_double3, rotation: simd_quatd, translation: simd_double3)? {
+    guard spProjectiveTransform3D_matrixIsFinite(m) else { return nil }
     let c0 = simd_double3(m.columns.0.x, m.columns.0.y, m.columns.0.z)
     let c1 = simd_double3(m.columns.1.x, m.columns.1.y, m.columns.1.z)
     let c2 = simd_double3(m.columns.2.x, m.columns.2.y, m.columns.2.z)
@@ -226,70 +226,70 @@ func __SPProjectiveTransform3DDecompose(_ m: simd_double4x4) -> (scale: simd_dou
 }
 
 // MARK: Affine transform
-@inline(__always) func __SPAffineTransform3DMake(_ scale: Size3D, _ rotation: Rotation3D, _ translation: Vector3D) -> AffineTransform3D {
-    __SPAffineTransform3DMakeWithMatrix(__SPProjectiveTransform3DCompose(scale.vector, rotation.quaternion, translation.vector))
+@inline(__always) func spAffineTransform3D_make(_ scale: Size3D, _ rotation: Rotation3D, _ translation: Vector3D) -> AffineTransform3D {
+    spAffineTransform3D_makeWithMatrix(spProjectiveTransform3D_compose(scale.vector, rotation.quaternion, translation.vector))
 }
-func __SPAffineTransform3DMakeWith4x4Matrix(_ m: simd_double4x4) -> AffineTransform3D {
+func spAffineTransform3D_makeWith4x4Matrix(_ m: simd_double4x4) -> AffineTransform3D {
     // Only matrices whose last row is (0, 0, 0, 1) are affine; anything else is invalid.
-    if __SPProjectiveTransform3DMatrixIsFinite(m), m.columns.0.w == 0, m.columns.1.w == 0, m.columns.2.w == 0, m.columns.3.w == 1 { return __SPAffineTransform3DMakeWithMatrix(m) }
-    return __SPAffineTransform3DMakeWithMatrix(__SPProjectiveTransform3DInvalidMatrix())
+    if spProjectiveTransform3D_matrixIsFinite(m), m.columns.0.w == 0, m.columns.1.w == 0, m.columns.2.w == 0, m.columns.3.w == 1 { return spAffineTransform3D_makeWithMatrix(m) }
+    return spAffineTransform3D_makeWithMatrix(spProjectiveTransform3D_invalidMatrix())
 }
-@inline(__always) func __SPAffineTransform3DMakeWithProjective(_ t: ProjectiveTransform3D) -> AffineTransform3D { __SPAffineTransform3DMakeWith4x4Matrix(t.matrix) }
-@inline(__always) func __SPAffineTransform3DMakeWithPose(_ p: Pose3D) -> AffineTransform3D { __SPAffineTransform3DMakeWithMatrix(__SPPose3DGet4x4Matrix(p)) }
-@inline(__always) func __SPAffineTransform3DMakeWithScaledPose(_ p: ScaledPose3D) -> AffineTransform3D { __SPAffineTransform3DMakeWithMatrix(__SPScaledPose3DGet4x4Matrix(p)) }
-func __SPAffineTransform3DIsValid(_ t: AffineTransform3D) -> Bool {
+@inline(__always) func spAffineTransform3D_makeWithProjective(_ t: ProjectiveTransform3D) -> AffineTransform3D { spAffineTransform3D_makeWith4x4Matrix(t.matrix) }
+@inline(__always) func spAffineTransform3D_makeWithPose(_ p: Pose3D) -> AffineTransform3D { spAffineTransform3D_makeWithMatrix(spPose3D_get4x4Matrix(p)) }
+@inline(__always) func spAffineTransform3D_makeWithScaledPose(_ p: ScaledPose3D) -> AffineTransform3D { spAffineTransform3D_makeWithMatrix(spScaledPose3D_get4x4Matrix(p)) }
+func spAffineTransform3D_isValid(_ t: AffineTransform3D) -> Bool {
     let m = t.matrix
     for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] where !(c.x.isFinite && c.y.isFinite && c.z.isFinite) { return false }
     return true
 }
-func __SPAffineTransform3DInverted(_ t: AffineTransform3D) -> AffineTransform3D {
-    let m = __SPAffineTransform3DMatrix4x4(t.matrix)
-    if abs(simd_determinant(m)) > 0 { return __SPAffineTransform3DMakeWithMatrix(simd_inverse(m)) }
-    return __SPAffineTransform3DMakeWithMatrix(__SPProjectiveTransform3DInvalidMatrix())
+func spAffineTransform3D_inverted(_ t: AffineTransform3D) -> AffineTransform3D {
+    let m = spAffineTransform3D_matrix4x4(t.matrix)
+    if abs(simd_determinant(m)) > 0 { return spAffineTransform3D_makeWithMatrix(simd_inverse(m)) }
+    return spAffineTransform3D_makeWithMatrix(spProjectiveTransform3D_invalidMatrix())
 }
-@inline(__always) func __SPAffineTransform3DGetTranslation(_ t: AffineTransform3D) -> Vector3D { __SPVector3DMakeWithVector(t.matrix.columns.3) }
-@inline(__always) func __SPAffineTransform3DSetTranslation(_ t: inout AffineTransform3D, _ v: Vector3D) { t.matrix.columns.3 = v.vector }
-func __SPAffineTransform3DGetRotation(_ t: AffineTransform3D) -> Rotation3D {
-    if let d = __SPProjectiveTransform3DDecompose(__SPAffineTransform3DMatrix4x4(t.matrix)) { return __SPRotation3DMakeWithQuaternion(d.rotation) }
-    return __SPRotation3DMakeWithQuaternion(simd_quatd(vector: simd_double4(repeating: .nan)))
+@inline(__always) func spAffineTransform3D_getTranslation(_ t: AffineTransform3D) -> Vector3D { spVector3D_makeWithVector(t.matrix.columns.3) }
+@inline(__always) func spAffineTransform3D_setTranslation(_ t: inout AffineTransform3D, _ v: Vector3D) { t.matrix.columns.3 = v.vector }
+func spAffineTransform3D_getRotation(_ t: AffineTransform3D) -> Rotation3D {
+    if let d = spProjectiveTransform3D_decompose(spAffineTransform3D_matrix4x4(t.matrix)) { return spRotation3D_makeWithQuaternion(d.rotation) }
+    return spRotation3D_makeWithQuaternion(simd_quatd(vector: simd_double4(repeating: .nan)))
 }
-@inline(__always) func __SPAffineTransform3DScaleBy(_ t: AffineTransform3D, _ x: Double, _ y: Double, _ z: Double) -> AffineTransform3D {
-    __SPAffineTransform3DMakeWithMatrix(__SPAffineTransform3DMatrix4x4(t.matrix) * simd_double4x4(diagonal: simd_double4(x, y, z, 1)))
+@inline(__always) func spAffineTransform3D_scaleBy(_ t: AffineTransform3D, _ x: Double, _ y: Double, _ z: Double) -> AffineTransform3D {
+    spAffineTransform3D_makeWithMatrix(spAffineTransform3D_matrix4x4(t.matrix) * simd_double4x4(diagonal: simd_double4(x, y, z, 1)))
 }
-func __SPAffineTransform3DMakeShear(_ axis: Axis3D, _ f1: Double, _ f2: Double) -> AffineTransform3D {
+func spAffineTransform3D_makeShear(_ axis: Axis3D, _ f1: Double, _ f2: Double) -> AffineTransform3D {
     let id = simd_double4x4(diagonal: simd_double4(1, 1, 1, 1))
     let c = [id.columns.0, id.columns.1, id.columns.2].enumerated().map { i, col -> simd_double4 in
-        let v = __SPVector3DShearComponents(simd_double3(col.x, col.y, col.z), axis, f1, f2)
+        let v = spVector3D_shearComponents(simd_double3(col.x, col.y, col.z), axis, f1, f2)
         return simd_double4(v, 0)
     }
-    return __SPAffineTransform3DMakeWithMatrix(simd_double4x4(c[0], c[1], c[2], simd_double4(0, 0, 0, 1)))
+    return spAffineTransform3D_makeWithMatrix(simd_double4x4(c[0], c[1], c[2], simd_double4(0, 0, 0, 1)))
 }
-@inline(__always) func __SPAffineTransform3DShear(_ t: AffineTransform3D, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> AffineTransform3D {
-    __SPAffineTransform3DConcatenation(t, __SPAffineTransform3DMakeShear(axis, f1, f2))
+@inline(__always) func spAffineTransform3D_shear(_ t: AffineTransform3D, _ axis: Axis3D, _ f1: Double, _ f2: Double) -> AffineTransform3D {
+    spAffineTransform3D_concatenation(t, spAffineTransform3D_makeShear(axis, f1, f2))
 }
 /// Matrix order a * b: `b` is applied first.
-@inline(__always) func __SPAffineTransform3DConcatenation(_ a: AffineTransform3D, _ b: AffineTransform3D) -> AffineTransform3D {
-    __SPAffineTransform3DMakeWithMatrix(__SPAffineTransform3DMatrix4x4(a.matrix) * __SPAffineTransform3DMatrix4x4(b.matrix))
+@inline(__always) func spAffineTransform3D_concatenation(_ a: AffineTransform3D, _ b: AffineTransform3D) -> AffineTransform3D {
+    spAffineTransform3D_makeWithMatrix(spAffineTransform3D_matrix4x4(a.matrix) * spAffineTransform3D_matrix4x4(b.matrix))
 }
-func __SPVector3DAxisMask(_ axes: Axis3D) -> simd_double3 {
+func spVector3D_axisMask(_ axes: Axis3D) -> simd_double3 {
     simd_double3((axes.rawValue & 1) != 0 ? 1 : 0, (axes.rawValue & 2) != 0 ? 1 : 0, (axes.rawValue & 4) != 0 ? 1 : 0)
 }
 /// Whether the scale of the linear part is equal over the given axes.
-func __SPProjectiveTransform3DUniformScale(_ m: simd_double4x4, _ axes: Axis3D) -> Bool {
-    guard let d = __SPProjectiveTransform3DDecompose(m) else { return false }
-    let mask = __SPVector3DAxisMask(axes)
+func spProjectiveTransform3D_uniformScale(_ m: simd_double4x4, _ axes: Axis3D) -> Bool {
+    guard let d = spProjectiveTransform3D_decompose(m) else { return false }
+    let mask = spVector3D_axisMask(axes)
     let picked = (0..<3).filter { mask[$0] != 0 }.map { abs(d.scale[$0]) }
     guard let first = picked.first else { return true }
     return picked.allSatisfy { abs($0 - first) <= Double.ulpOfOne.squareRoot() * 0.1 * max(1, first) }
 }
-@inline(__always) func __SPAffineTransform3DIsUniformOverDimensions(_ t: AffineTransform3D, _ axes: Axis3D) -> Bool { __SPProjectiveTransform3DUniformScale(__SPAffineTransform3DMatrix4x4(t.matrix), axes) }
-func __SPAffineTransform3DFlip(_ t: AffineTransform3D, _ axis: Axis3D) -> AffineTransform3D {
-    __SPAffineTransform3DMakeWithMatrix(simd_double4x4(diagonal: simd_double4(simd_double3(1, 1, 1) - 2 * __SPVector3DAxisMask(axis), 1)) * __SPAffineTransform3DMatrix4x4(t.matrix))
+@inline(__always) func spAffineTransform3D_isUniformOverDimensions(_ t: AffineTransform3D, _ axes: Axis3D) -> Bool { spProjectiveTransform3D_uniformScale(spAffineTransform3D_matrix4x4(t.matrix), axes) }
+func spAffineTransform3D_flip(_ t: AffineTransform3D, _ axis: Axis3D) -> AffineTransform3D {
+    spAffineTransform3D_makeWithMatrix(simd_double4x4(diagonal: simd_double4(simd_double3(1, 1, 1) - 2 * spVector3D_axisMask(axis), 1)) * spAffineTransform3D_matrix4x4(t.matrix))
 }
-func __SPAffineTransform3DAlmostEqualToTransform(_ a: AffineTransform3D, _ b: AffineTransform3D, _ tolerance: Double) -> Bool {
-    __SPProjectiveTransform3DMatricesClose(__SPAffineTransform3DMatrix4x4(a.matrix), __SPAffineTransform3DMatrix4x4(b.matrix), tolerance)
+func spAffineTransform3D_almostEqualToTransform(_ a: AffineTransform3D, _ b: AffineTransform3D, _ tolerance: Double) -> Bool {
+    spProjectiveTransform3D_matricesClose(spAffineTransform3D_matrix4x4(a.matrix), spAffineTransform3D_matrix4x4(b.matrix), tolerance)
 }
-func __SPProjectiveTransform3DMatricesClose(_ a: simd_double4x4, _ b: simd_double4x4, _ tolerance: Double) -> Bool {
+func spProjectiveTransform3D_matricesClose(_ a: simd_double4x4, _ b: simd_double4x4, _ tolerance: Double) -> Bool {
     let d = a - b
     for c in [d.columns.0, d.columns.1, d.columns.2, d.columns.3] where !(abs(c.x) <= tolerance && abs(c.y) <= tolerance && abs(c.z) <= tolerance && abs(c.w) <= tolerance) { return false }
     return true
