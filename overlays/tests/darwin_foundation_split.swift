@@ -14,7 +14,8 @@ check(POSIXErrorCode.EOPNOTSUPP != .ENOTSUP, "EOPNOTSUPP differs from ENOTSUP")
 check(POSIXErrorCode(rawValue: 102) == .EOPNOTSUPP, "rawValue 102 is EOPNOTSUPP")
 check(POSIXErrorCode.ENOTSUP.rawValue == 45 && POSIXErrorCode.ENOPOLICY.rawValue == 103, "neighbouring codes unchanged")
 
-for lib in ["swift_DarwinFoundation1", "swift_DarwinFoundation2", "swift_DarwinFoundation3", "swiftsys_time"] {
+for lib in ["swift_DarwinFoundation1", "swift_DarwinFoundation2", "swift_DarwinFoundation3", "swiftsys_time",
+            "swift_math", "swift_stdio", "swift_time", "swift_signal", "swiftunistd"] {
     let handle = dlopen("/usr/lib/swift/lib\(lib).dylib", RTLD_NOW)
     check(handle != nil, "dlopen lib\(lib)")
     check(handle.flatMap { dlsym($0, "_swift_FORCE_LOAD_$_\(lib)") } != nil, "lib\(lib) exports its force-load symbol")

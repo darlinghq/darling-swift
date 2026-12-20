@@ -5,6 +5,10 @@
 // -autolink-force-load against that library references it. The re-exporting libraries (_math, _stdio, ...) hold
 // nothing else: they re-export the libswift_DarwinFoundation library that holds their symbols (see CMakeLists.txt).
 
+#ifndef SWIFT_FORCE_LOAD_LIB
+#error "SWIFT_FORCE_LOAD_LIB names the library (e.g. swift_DarwinFoundation1)"
+#endif
+
 #define SWIFT_STR2(x) #x
 #define SWIFT_STR(x) SWIFT_STR2(x)
 
