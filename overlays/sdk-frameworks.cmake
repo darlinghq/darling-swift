@@ -26,6 +26,16 @@ add_darling_swift_library(CoreMedia
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
 
+# CoreMIDI: the packet and event-list Swift types over MIDIPacket, MIDIPacketList, MIDIEventPacket and MIDIEventList,
+# written for Darling from the documented API. Darling's CoreMIDI headers declare neither those structures nor a Clang
+# module, so overlays/CoreMIDI/shims is the `CoreMIDI` module (the structures plus Darling's umbrella header, which
+# imports Foundation: declared, for the same reason as CoreMedia).
+add_darling_swift_library(CoreMIDI
+	SOURCES "${OVERLAYS}/CoreMIDI/CoreMIDI.swift" "${OVERLAYS}/CoreMIDI/CoreMIDIEvents.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/CoreMIDI/shims/module.modulemap
+	LIBRARIES CoreMIDI Foundation)
+
 add_darling_swift_library(Compression
 	SOURCES "${OVERLAYS}/Compression/Compression.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
