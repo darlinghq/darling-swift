@@ -9,7 +9,7 @@ func check(_ condition: Bool, _ label: String) {
 }
 
 let space = CGColorSpaceCreateDeviceRGB()
-let premultipliedLast: UInt32 = 1
+let premultipliedLast = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
 let context = CGBitmapContextCreate(nil, 64, 64, 8, 256, space, premultipliedLast)!.takeRetainedValue()
 
 check(CGContextIsPathEmpty(context), "a new context has no path")

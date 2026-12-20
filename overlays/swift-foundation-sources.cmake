@@ -113,6 +113,9 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/ICU/ICU+Foundation.swift"
 	"FoundationInternationalization/Locale/Locale+Components_ICU.swift"
 	"FoundationInternationalization/RangeExpression.swift"
+	"FoundationInternationalization/String/KeyPathComparator.swift"
+	"FoundationInternationalization/String/SortDescriptor.swift"
+	"FoundationInternationalization/String/String+SortComparator.swift"
 	"FoundationInternationalization/TimeInterval+Utils.swift"
 )
 

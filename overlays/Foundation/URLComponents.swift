@@ -1,7 +1,6 @@
 // URLComponents and URLQueryItem for Darling, written from the public Foundation API documentation and RFC 3986.
-// Darling's NSURLComponents only implements scheme, host and URL, and NSURLQueryItem has no API, so instead of
-// wrapping them (as the release/5.4 overlay does) these value types parse and build URL strings in Swift. The
-// Objective-C bridging to NSURLComponents/NSURLQueryItem is therefore not provided.
+// The value types parse and build URL strings in Swift instead of wrapping NSURLComponents (as the release/5.4
+// overlay does). Their Objective-C bridging to NSURLComponents/NSURLQueryItem is in URLBridging.swift.
 
 @_exported import Foundation // Clang module
 
