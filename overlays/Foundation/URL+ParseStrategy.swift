@@ -108,14 +108,14 @@ extension URL.ParseStrategy : Foundation.ParseStrategy {
             throw CocoaError(.formatting, userInfo: [NSDebugDescriptionErrorKey: "Not a valid URL string: \(value)"])
         }
         components.scheme = try scheme.resolve(components.scheme, named: "scheme")
-        components.user = try user.resolve(components.user, named: "user")
-        components.password = try password.resolve(components.password, named: "password")
-        components.host = try host.resolve(components.host, named: "host")
+        components.percentEncodedUser = try user.resolve(components.percentEncodedUser, named: "user")
+        components.percentEncodedPassword = try password.resolve(components.percentEncodedPassword, named: "password")
+        components.percentEncodedHost = try host.resolve(components.percentEncodedHost, named: "host")
         components.port = try port.resolve(components.port, named: "port")
-        let pathValue = components.path.isEmpty ? nil : components.path
-        components.path = try path.resolve(pathValue, named: "path") ?? ""
-        components.query = try query.resolve(components.query, named: "query")
-        components.fragment = try fragment.resolve(components.fragment, named: "fragment")
+        let pathValue = components.percentEncodedPath.isEmpty ? nil : components.percentEncodedPath
+        components.percentEncodedPath = try path.resolve(pathValue, named: "path") ?? ""
+        components.percentEncodedQuery = try query.resolve(components.percentEncodedQuery, named: "query")
+        components.percentEncodedFragment = try fragment.resolve(components.percentEncodedFragment, named: "fragment")
         guard let url = components.url else {
             throw CocoaError(.formatting, userInfo: [NSDebugDescriptionErrorKey: "Not a valid URL string: \(value)"])
         }
