@@ -1,0 +1,187 @@
+// ArchiveHeader fields, field key sets, extended attribute blobs, the value types, and the streams that Darling's C
+// library lacks (encode, convert, custom, shared buffer pipe), under Darling. Marker: SWIFTOVL-APPLEARCHIVE-7c3e.
+import AppleArchive
+import Foundation
+import System
+
+var failures = 0
+func check(_ condition: Bool, _ label: String) {
+    print(condition ? "ok:" : "FAIL:", label)
+    if !condition { failures += 1 }
+}
+
+typealias Header = ArchiveHeader
+let typ = Header.FieldKey("TYP"), pat = Header.FieldKey("PAT"), dat = Header.FieldKey("DAT"), mtm = Header.FieldKey("MTM")
+
+do {
+    // value types
+    check(ArchiveHash.sha256.size == 32 && ArchiveHash.maxSize == 64 && ArchiveHash.crc32.size == 4, "hash sizes")
+    check(ArchiveFlags.verbosity(level: 2).rawValue == 2 << 62 && ArchiveFlags.verbosity(level: 9).rawValue == 3 << 62, "verbosity flags")
+    check(ArchiveCompression(algo: .lzfse) == .lzfse && ArchiveCompression(algo: .lz4) == .lz4, "compression from Algorithm")
+    check(Header.EntryType.regularFile.rawValue == 0x46 && Header.FieldType.blob.rawValue == 5, "entry and field type values")
+    check(Header.EntryMessage.processExclude.rawValue == 50 && Header.EntryMessageStatus.skip.rawValue == 1, "message values")
+    check(Header.FieldKey("TYP") == typ && Header.FieldKey("TYP").description == "TYP" && typ != pat, "field keys")
+
+    // header fields: append, read back, replace, remove, copy
+    let header = Header()
+    header.append(.uint(key: typ, value: UInt64(Header.EntryType.regularFile.rawValue)))
+    header.append(.string(key: pat, value: "dir/file.txt"))
+    header.append(.timespec(key: mtm, value: timespec(tv_sec: 1_700_000_000, tv_nsec: 5)))
+    header.append(.hash(key: Header.FieldKey("SH2"), hashFunction: .sha256, value: ContiguousArray(repeating: 7, count: 32)))
+    header.append(.blob(key: dat, size: 70_000))
+    header.append(.flag(key: Header.FieldKey("FLG")))
+    check(header.count == 6 && header.fieldKey.map(\.description) == ["TYP", "PAT", "MTM", "SH2", "DAT", "FLG"], "six fields in order")
+    check(header.fieldType.map(\.rawValue) == [1, 2, 4, 3, 5, 0], "field types")
+    check(header.entryType == .regularFile && header.entryPath == FilePath("dir/file.txt"), "entry type and path")
+    if case .timespec(_, let t)? = header.field(forKey: mtm) { check(t.tv_sec == 1_700_000_000 && t.tv_nsec == 5, "timespec round trip") } else { check(false, "timespec field") }
+    if case .blob(_, let size, let offset)? = header.field(forKey: dat) { check(size == 70_000 && offset == 0, "blob size") } else { check(false, "blob field") }
+    if case .hash(_, let function, let value)? = Optional(header[3]) { check(function == .sha256 && value.count == 32, "hash field") } else { check(false, "hash field") }
+    header[1] = .string(key: pat, value: "renamed")
+    check(header.entryPath == FilePath("renamed"), "subscript set")
+    check(header.remove(at: 5).key.description == "FLG" && header.count == 5, "remove(at:)")
+    let copy = Header(copying: header)
+    header.removeAll()
+    check(header.isEmpty && copy.count == 5, "removeAll leaves the copy")
+    let decoded = copy.withAAEncodedData { Header(withAAEncodedData: $0) }
+    check(decoded?.count == 5 && decoded?.entryPath == FilePath("renamed"), "encoded data round trip")
+    check(copy.withAAEncodedData { $0.count } > 6 && copy.withAAEncodedData { Array($0.prefix(4)) } == Array("AA01".utf8), "AA01 record")
+
+    // field key sets
+    let keys = Header.FieldKeySet("TYP,PAT")!
+    keys.insert(dat)
+    check(keys.description == "TYP,PAT,DAT" && keys.contains(dat) && keys.count == 3, "key set insert")
+    let other = Header.FieldKeySet("PAT,MTM")!
+    check(keys.union(other).description == "TYP,PAT,DAT,MTM" && keys.intersection(other).description == "PAT", "key set union and intersection")
+    check(keys.symmetricDifference(other).description == "TYP,DAT,MTM" && keys.remove(typ) == typ && keys == Header.FieldKeySet("PAT,DAT")!, "key set difference and remove")
+    check(Header.FieldKeySet.defaultForManifest.contains(pat) && Header.FieldKeySet("TY") == nil, "default manifest set; short key rejected")
+
+    // extended attribute blob
+    let xat = Header.EntryXATBlob()
+    xat.append(.init(key: "user.a", data: ContiguousArray([1, 2, 3])))
+    xat.append(.init(key: "user.b", data: []))
+    let xatCopy = xat.withAAEncodedData { Header.EntryXATBlob(withAAEncodedData: $0) }
+    check(xatCopy?.count == 2 && xatCopy?[0] == xat[0] && xatCopy?[1].description.hasPrefix("user.b") == true, "xat encode round trip")
+    check(xat.withAAEncodedData { $0.count } == (4 + 7 + 3) + (4 + 7), "xat record sizes")
+
+    // encode, then decode
+    let dir = NSTemporaryDirectory() + "applearchive-header-\(getpid())"
+    try FileManager.default.createDirectory(atPath: dir + "/sub", withIntermediateDirectories: true)
+    let payload = Data((0..<100_000).map { UInt8(truncatingIfNeeded: $0 / 7) })
+    try payload.write(to: URL(fileURLWithPath: dir + "/sub/file.bin"))
+    try Data("small".utf8).write(to: URL(fileURLWithPath: dir + "/top.txt"))
+    defer { try? FileManager.default.removeItem(atPath: dir) }
+
+    var archive: Data?
+    try ArchiveByteStream.withTemporaryFileStream { file in
+        try ArchiveStream.withEncodeStream(writingTo: file) { encoder in
+            try encoder.writeDirectoryContents(archiveFrom: FilePath(dir), keySet: Header.FieldKeySet("TYP,PAT,MOD,DAT,MTM")!)
+        }
+        _ = try file.seek(toOffset: 0, relativeTo: .start)
+        var all = Data()
+        var buffer = [UInt8](repeating: 0, count: 8192)
+        while true {
+            let n = try buffer.withUnsafeMutableBytes { try file.read(into: $0) }
+            if n == 0 { break }
+            all.append(contentsOf: buffer[0..<n])
+        }
+        archive = all
+    }
+    check(archive != nil && archive!.starts(with: Array("AA01".utf8)), "encoded archive starts with an AA01 record")
+
+    final class MemoryStream: ArchiveByteStreamProtocol {
+        var data: Data
+        var position = 0
+        var closed = false
+        init(_ data: Data) { self.data = data }
+        func read(into buffer: UnsafeMutableRawBufferPointer) throws -> Int {
+            let n = min(buffer.count, data.count - position)
+            data.copyBytes(to: buffer.bindMemory(to: UInt8.self), from: position..<position + n)
+            position += n
+            return n
+        }
+        func read(into buffer: UnsafeMutableRawBufferPointer, atOffset offset: Int64) throws -> Int { throw ArchiveError.invalidValue }
+        func write(from buffer: UnsafeRawBufferPointer) throws -> Int { throw ArchiveError.invalidValue }
+        func write(from buffer: UnsafeRawBufferPointer, atOffset offset: Int64) throws -> Int { throw ArchiveError.invalidValue }
+        func seek(toOffset offset: Int64, relativeTo origin: FileDescriptor.SeekOrigin) throws -> Int64 { throw ArchiveError.invalidValue }
+        func cancel() {}
+        func close() throws { closed = true }
+    }
+
+    func listing(_ bytes: Data, removing: Header.FieldKeySet? = nil) throws -> [(String, Int, Data)] {
+        let memory = MemoryStream(bytes)
+        guard let source = ArchiveByteStream.customStream(instance: memory) else { check(false, "custom stream"); return [] }
+        defer { try? source.close() }
+        var entries: [(String, Int, Data)] = []
+        try ArchiveStream.withDecodeStream(readingFrom: source) { decoder in
+            while let entry = try decoder.readHeader() {
+                var content = Data()
+                if case .blob(_, let size, _)? = entry.field(forKey: dat), size > 0 {
+                    var blob = [UInt8](repeating: 0, count: Int(size))
+                    try blob.withUnsafeMutableBytes { try decoder.readBlob(key: dat, into: $0) }
+                    content = Data(blob)
+                }
+                entries.append((entry.entryPath?.string ?? "", entry.count, content))
+            }
+        }
+        check(memory.closed, "closing a custom stream closes its instance")
+        return entries
+    }
+
+    let entries = try listing(archive ?? Data())
+    check(entries.map(\.0) == ["sub", "sub/file.bin", "top.txt"], "archived paths (directories first, byte order): \(entries.map(\.0))")
+    check(entries.first { $0.0 == "sub/file.bin" }?.2 == payload && entries.first { $0.0 == "top.txt" }?.2 == Data("small".utf8), "file contents round trip")
+    check(entries.first { $0.0 == "sub" }?.1 == 4, "a directory has TYP PAT MOD MTM")
+
+    // convert: drop the DAT and MTM fields
+    var converted: Data?
+    try ArchiveByteStream.withTemporaryFileStream { file in
+        try ArchiveStream.withEncodeStream(writingTo: file) { encoder in
+            try ArchiveStream.withConvertStream(writingTo: encoder, insertKeySet: Header.FieldKeySet(), removeKeySet: Header.FieldKeySet("DAT,MTM")!) { convert in
+                let source = ArchiveByteStream.customStream(instance: MemoryStream(archive ?? Data()))!
+                try ArchiveStream.withDecodeStream(readingFrom: source) { decoder in
+                    _ = try ArchiveStream.process(readingFrom: decoder, writingTo: convert)
+                }
+                try? source.close()
+            }
+        }
+        _ = try file.seek(toOffset: 0, relativeTo: .start)
+        var all = Data()
+        var buffer = [UInt8](repeating: 0, count: 8192)
+        while true {
+            let n = try buffer.withUnsafeMutableBytes { try file.read(into: $0) }
+            if n == 0 { break }
+            all.append(contentsOf: buffer[0..<n])
+        }
+        converted = all
+    }
+    let stripped = try listing(converted ?? Data())
+    check(stripped.map(\.0) == ["sub", "sub/file.bin", "top.txt"] && stripped.allSatisfy { $0.1 == 3 && $0.2.isEmpty }, "convert removes fields and their blobs")
+    check(ArchiveStream.convertStream(writingTo: ArchiveStream.encodeStream(writingTo: ArchiveByteStream.temporaryFileStream()!)!,
+                                      insertKeySet: Header.FieldKeySet("SH2")!, removeKeySet: Header.FieldKeySet()) == nil, "inserting fields is not supported")
+
+    // shared buffer pipe: a writer thread feeds a reader through a buffer smaller than the data
+    let (output, input) = ArchiveByteStream.sharedBufferPipe(capacity: 64)!
+    let writer = Thread {
+        var chunk = [UInt8](repeating: 0x5a, count: 1000)
+        for i in 0..<10 {
+            chunk[0] = UInt8(i)
+            var done = 0
+            while done < chunk.count { done += (try? chunk.withUnsafeBytes { try output.write(from: UnsafeRawBufferPointer(rebasing: $0[done...])) }) ?? chunk.count }
+        }
+        try? output.close()
+    }
+    writer!.start()
+    var received = 0
+    var buffer = [UInt8](repeating: 0, count: 100)
+    while true {
+        let n = try buffer.withUnsafeMutableBytes { try input.read(into: $0) }
+        if n == 0 { break }
+        received += n
+    }
+    check(received == 10_000, "shared buffer pipe delivers every byte, then ends: \(received)")
+    try input.close()
+} catch {
+    check(false, "no error expected: \(error)")
+}
+print("SWIFTOVL-APPLEARCHIVE-7c3e", failures == 0 ? "PASS" : "FAIL (\(failures))")
+exit(failures == 0 ? 0 : 1)
