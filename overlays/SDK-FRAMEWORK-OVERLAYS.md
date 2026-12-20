@@ -28,3 +28,38 @@ The imported call labels and Boolean conversions match Darling's CoreMedia heade
 `_CMTimebaseInitTrampoline` protocols and the `CMTimebase` initializers (`sourceClock:`, `sourceTimebase:` and the
 deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTimebaseCreateWithSourceTimebase`.
 The prebuilt library remains the fallback for installations built without Swift.
+
+## VideoToolbox
+
+`overlays/VideoToolbox` (`videotoolbox.cmake`) is written for Darling from the macOS 26 SDK's
+`VideoToolbox.swiftinterface`, `libswiftVideoToolbox.tbd` and VideoToolbox headers; it exports the arm64 names of the
+SDK's .tbd. Its Clang module (`shims/`) includes Darling's C headers and declares the frame processor classes and
+protocols with the SDK's Swift names (`NS_REFINED_FOR_SWIFT` members, `VTFrameRateConversionParameters.SubmissionMode`)
+plus `VTRAWProcessingSessionRef` and `VTExtensionPropertiesKey`; it replaces Darling's Objective-C frame processor
+headers, which import the refined members unrefined.
+
+- The frame processor refinements (`supportedPixelFormats`, `interpolationPhase`, the parameter initializers,
+  `nextFrameCount` and the other optional requirements as optionals, `supportedScaleFactors`) forward to the
+  Objective-C members. `VTFrameProcessor.process(parameters:)` wraps `processWithParameters:frameOutputHandler:`;
+  without that method, or without CoreVideo's Swift `CVReadOnlyPixelBuffer`, the sequence throws
+  `VTFrameProcessorProcessingError`.
+- `VTMotionEstimationSession`, `VTHDRPerFrameMetadataGenerationSession`, `VTRAWProcessingSession`'s initializer,
+  `process(frame:)` and `updateParameter(values:)`, and `VTVideoDecoderExtensionProperties`/
+  `VTRAWProcessorExtensionProperties` look their C functions and keys up with `dlsym`: Darling does not export them, so
+  they throw `kVTCouldNotCreateInstanceErr` or `kVTCouldNotFindExtensionErr` (an `NSError` in `NSOSStatusErrorDomain`).
+  `processingParameters` throws `kVTPropertyNotSupportedErr` and `parameters()` finishes at once: turning the C
+  parameter dictionaries into `Parameter` values is not implemented.
+- `VTDecompressionSessionCreate(allocator:...)` passes no output callback; `VTDecompressionSessionDecodeFrame(_:...)`
+  decodes through `VTDecompressionSessionDecodeFrameWithOutputHandler` and always reports nil tagged buffers.
+  `VTCompressionSessionEncodeMultiImageFrame` returns `kVTCouldNotFindVideoEncoderErr`. Darling's CoreMedia overlay has
+  no `CMTaggedBuffer`, so these two declare the tagged buffer arrays as `[Never]` (the same calling convention) under
+  the SDK's mangled names (`@_silgen_name`).
+- `CVReadOnlyPixelBuffer` is part of CoreVideo.framework's Swift module on macOS, which Darling lacks.
+  `CoreVideo.swiftinterface` declares the members the overlay uses; the overlay weak-links them (`-U` through a clang
+  response file), and `VTMotionEstimationSession.Motion` and `VTFrameProcessorFrame.ReadOnlyFrame` values cannot be
+  made until CoreVideo provides them.
+- Not known from public sources (Mac probe pending): the raw values of `BlockSize` and `HDRFormat` (declaration order is
+  used), which frame `process(parameters:)` yields for each output time, and the thrown error types.
+
+`tests/videotoolbox_overlay.swift` covers the value types, the frame processor refinements and the failing session
+paths.
