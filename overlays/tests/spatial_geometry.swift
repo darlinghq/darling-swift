@@ -1,5 +1,5 @@
 // Spatial's value types through the libswiftSpatial overlay: known-answer checks of rotations, poses, transforms,
-// rects and angles. Marker: SWIFTOVL-SPATIAL-9C41.
+// rects and angles. Marker: SWIFTOVL-SPATIAL-CR-7E2B.
 import Spatial
 import simd
 import Foundation
@@ -121,5 +121,47 @@ check(near(Vector3D.right.rotated(by: Rotation3D(forward: Vector3D(x: 1, y: 0, z
 check(Rotation3D(forward: Vector3D(x: 0, y: 1, z: 0)).quaternion.vector.x.isNaN, "forward parallel to up is NaN")
 check(Angle2DFloat(radians: 0.5) + Angle2DFloat(radians: 0.25) == Angle2DFloat(radians: 0.75), "Float angles add")
 
-print("SWIFTOVL-SPATIAL-9C41", failures == 0 ? "PASS" : "FAIL (\(failures))")
+// More probe known answers (X123, X124, X127)
+check(Angle2D(radians: 2 * Double.pi).normalized.radians == 0 && near(Angle2D(radians: -Double.pi / 2).normalized.radians, -Double.pi / 2), "normalized 2 pi and -pi/2")
+let sphNeg = SphericalCoordinates3D(Vector3D(x: 0, y: 0, z: -2))
+check(sphNeg.radius == 2 && sphNeg.inclination.radians == 0 && sphNeg.azimuth.radians == 0 && sphNeg.azimuth.radians.sign == .minus, "spherical (0,0,-2) has azimuth -0.0")
+let sphUp = SphericalCoordinates3D(Vector3D(x: 0, y: 1, z: 0))
+check(near(sphUp.inclination.radians, Double.pi / 2) && sphUp.azimuth.radians == 0, "spherical +y")
+check(near(Vector3D(SphericalCoordinates3D(radius: 2, inclination: Angle2D(radians: 0.5), azimuth: Angle2D(radians: 2.0))), Vector3D(x: 1.595967130708011, y: 0.958851077208406, z: -0.7304064138792309)), "spherical to cartesian")
+let ray = Ray3D(origin: Point3D(x: 1, y: 2, z: 3), direction: Vector3D(x: 1, y: 2, z: 3))
+check(near(ray.direction, Vector3D(x: 0.2672612419124244, y: 0.5345224838248488, z: 0.8017837257372732)), "ray direction is normalized")
+check(Point3D(simd_packed_double4(2, 4, 6, 2)) == Point3D(x: 2, y: 4, z: 6), "packed init ignores w")
+check(Size3D(width: 2, height: 2, depth: 2).intersection(Size3D(width: 1, height: 3, depth: 1)) == Size3D(width: 1, height: 2, depth: 1), "size intersection is the minimum")
+let eul = Rotation3D(eulerAngles: EulerAngles(x: Angle2D(radians: 0.1), y: Angle2D(radians: 0.2), z: Angle2D(radians: 0.3), order: .xyz))
+check(qnear(eul, [0.03427079855048208, 0.10602051106179564, 0.1435721750273919, 0.9833474432563557]), "euler xyz")
+let eulZ = Rotation3D(eulerAngles: EulerAngles(x: Angle2D(radians: 0.1), y: Angle2D(radians: 0.2), z: Angle2D(radians: 0.3), order: .zxy))
+check(qnear(eulZ, [0.06407134770607115, 0.09115754934299071, 0.1435721750273919, 0.9833474432563556]), "euler zxy")
+check(qnear(Rotation3D(forward: Vector3D(x: 1, y: 0, z: 0), up: Vector3D(x: 0, y: 0, z: 1)), [0.5, 0.5, 0.5, 0.5]), "look forward +x with up +z")
+check(qnear(Rotation3D(position: Point3D(x: 0, y: 0, z: 5), target: Point3D(x: 0, y: 0, z: 0)), [0, 1, 0, 0]), "look from (0,0,5) at the origin")
+let singular = AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1), rotation: .zero, translation: Vector3D.zero)
+let up1 = Point3D(x: 1, y: 2, z: 3).unapplying(singular)
+check(up1.x == .infinity && up1.y == .infinity && up1.z == .infinity, "point unapplying a singular transform is infinity")
+let uv1 = Vector3D(x: 1, y: 2, z: 3).unapplying(singular)
+check(uv1.x.isNaN && uv1.y.isNaN && uv1.z.isNaN, "vector unapplying a singular transform is NaN")
+let rz = AffineTransform3D(rotation: Rotation3D(angle: Angle2D(degrees: 90), axis: RotationAxis3D(x: 0, y: 0, z: 1)))
+let rzt = rz.translated(by: Vector3D(x: 1, y: 2, z: 3)).translation
+check(near(rzt, Vector3D(x: -2, y: 1, z: 3), 1e-9), "translated(by:) is self * translation")
+let cb = sc2.changeBasis(from: AffineTransform3D(translation: Vector3D(x: 1, y: 0, z: 0)), to: AffineTransform3D(translation: Vector3D(x: 0, y: 1, z: 0)))
+check(cb != nil && near(cb!.translation, Vector3D(x: -1, y: 1, z: 0)) && cb!.matrix.columns.0.x == 2, "changeBasis(from:to:) between translations")
+let poseA = Pose3D(position: Point3D(x: 1, y: 0, z: 0), rotation: quarterZ)
+let poseB = Pose3D(position: Point3D(x: 0, y: 1, z: 0), rotation: qx)
+let poseAB = poseA * poseB
+check(near(poseAB.position.x, 0, 1e-9) && near(poseAB.position.y, 0, 1e-9) && qnear(poseAB.rotation, [0.5, 0.5, 0.5, 0.5]), "pose product applies b first")
+let poseR = Pose3D(position: Point3D(x: 1, y: 2, z: 3), rotation: quarterZ).rotated(by: qx)
+check(poseR.position == Point3D(x: 1, y: 2, z: 3) && qnear(poseR.rotation, [0.5, -0.5, 0.5, 0.5]), "pose rotated keeps the position")
+check(String(data: try! enc.encode(Size3D(width: 1, height: 2, depth: 3)), encoding: .utf8) == "{\"depth\":3,\"height\":2,\"width\":1}", "Size3D JSON")
+check("\(Size3D(width: 1, height: 2, depth: 3))" == "(width: 1.0, height: 2.0, depth: 3.0)", "Size3D description")
+check("\(Angle2D(radians: 1.5))" == "(radians: 1.5)", "Angle2D description")
+let trJSON = String(data: try! enc.encode(tr), encoding: .utf8)
+check(trJSON == "{\"column0\":[1,0,0],\"column1\":[0,1,0],\"column2\":[0,0,1],\"column3\":[1,2,3]}", "AffineTransform3D JSON")
+check("\(tr)" == "(matrix: simd_double4x3([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 2.0, 3.0]]))", "AffineTransform3D description")
+check(Mirror(reflecting: Point3D(x: 1, y: 2, z: 3)).children.map { $0.label ?? "" } == ["x", "y", "z"], "Point3D mirror labels")
+check("\(EulerAngles.Order.zxy)" == "Roll Pitch Yaw\n1. Roll (the z component) is the rotation about the node's z-axis.\n2. Pitch (the x component) is the rotation about the node's x-axis.\n3. Yaw (the y component) is the rotation about the node's y-axis.", "zxy description text")
+
+print("SWIFTOVL-SPATIAL-CR-7E2B", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)
