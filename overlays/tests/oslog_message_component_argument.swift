@@ -1,7 +1,8 @@
 // OSLogMessageComponent.argument maps each argumentCategory to its Argument case with the matching typed value,
 // under Darling. The components are instances of a runtime subclass whose accessors return fixed values, since the
 // class has no public initializer. A data or string category without a value, and an unknown category, read as
-// undefined. Marker: SWIFTOVL-OSLOG-ARG-7c3e.
+// undefined; the category values and the redacted case are those a Mac reports (probe X121).
+// Marker: SWIFTOVL-OSLOG-ARG-91a2.
 import Foundation
 import ObjectiveC
 import OSLog
@@ -49,6 +50,10 @@ if case .unsigned(let v) = component(category: 5, uint64: UInt64.max).argument {
 else { check(false, "uint64 category gives .unsigned") }
 if case .undefined = component(category: 0).argument { check(true, "undefined category gives .undefined") }
 else { check(false, "undefined category gives .undefined") }
+// A redacted (private) string, object or data argument reads back on macOS as category 0 with nil string and data
+// values (Mac probe X121), so it is undefined.
+if case .undefined = component(category: 0, data: nil, string: nil).argument { check(true, "redacted argument gives .undefined") }
+else { check(false, "redacted argument gives .undefined") }
 if case .undefined = component(category: 1, data: nil).argument { check(true, "data without a value gives .undefined") }
 else { check(false, "data without a value gives .undefined") }
 if case .undefined = component(category: 4, string: nil).argument { check(true, "string without a value gives .undefined") }
@@ -56,5 +61,5 @@ else { check(false, "string without a value gives .undefined") }
 if case .undefined = component(category: 99).argument { check(true, "unknown category gives .undefined") }
 else { check(false, "unknown category gives .undefined") }
 
-print("SWIFTOVL-OSLOG-ARG-7c3e", failures == 0 ? "PASS" : "FAIL (\(failures))")
+print("SWIFTOVL-OSLOG-ARG-91a2", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)

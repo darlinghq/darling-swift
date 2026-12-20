@@ -30,8 +30,8 @@ extension OSLogMessageComponent {
         case unsigned(UInt64)
     }
 
-    // A data or string category without a value (e.g. a redacted argument) has nothing to carry, so it reads as
-    // undefined rather than as an empty value.
+    // macOS reports a redacted argument as the undefined category with no value. A data or string category without
+    // a value has nothing to carry either, so it also reads as undefined rather than as an empty value.
     public var argument: Argument {
         switch argumentCategory {
         case .data:
