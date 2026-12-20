@@ -217,11 +217,14 @@ extension VTFrameProcessor {
           return
         }
         let candidates = processed.destinationFrames ?? processed.destinationFrame.map { [$0] } ?? []
-        let match = candidates.first { CMTimeCompare($0.presentationTimeStamp, timeStamp) == 0 }
+        let matched = candidates.first { CMTimeCompare($0.presentationTimeStamp, timeStamp) == 0 }
           ?? (candidates.count == 1 ? candidates[0] : nil)
-        if let match {
-          continuation.yield(.init(frame: CVReadOnlyPixelBuffer(unsafeBuffer: match.buffer), timeStamp: timeStamp))
+        guard let match = matched else {
+          // VTFrameProcessorInvalidParameterError: the output names no destination frame of the parameters.
+          continuation.finish(throwing: NSError(domain: VTFrameProcessorErrorDomain, code: -19741))
+          return
         }
+        continuation.yield(.init(frame: CVReadOnlyPixelBuffer(unsafeBuffer: match.buffer), timeStamp: timeStamp))
         if isLast {
           continuation.finish()
         }

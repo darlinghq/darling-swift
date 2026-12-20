@@ -21,7 +21,7 @@ private func _vtTakeCreated(_ status: OSStatus, _ created: UnsafeMutableRawPoint
 }
 
 // Resumes a continuation once, whether the output handler or the failed call reports first.
-private final class _VTResumeOnce<T>: @unchecked Sendable {
+internal final class _VTResumeOnce<T>: @unchecked Sendable {
   private let lock = NSLock()
   private var continuation: CheckedContinuation<T, any Error>?
 
@@ -93,15 +93,21 @@ public final class VTMotionEstimationSession: Sendable {
       throw _vtError(kVTCouldNotCreateInstanceErr)
     }
     // VTMotionEstimationSessionProperties.h: the vector size option is a CFNumber, 4 or 16; 16 is the default.
+    // A requested non-default option whose key VideoToolbox does not export fails the creation.
     var options: [String: Any] = [:]
-    if let key = _vtConstant("kVTMotionEstimationSessionCreationOption_MotionVectorSize") {
-      options[key as String] = motionVectorSize == .blockSize4x4 ? 4 : 16
+    func set(_ name: String, _ value: Any, requested: Bool) throws {
+      if let key = _vtConstant(name) {
+        options[key as String] = value
+      } else if requested {
+        throw _vtError(kVTCouldNotCreateInstanceErr)
+      }
     }
-    if let key = _vtConstant("kVTMotionEstimationSessionCreationOption_UseMultiPassSearch") {
-      options[key as String] = useMultiPassSearch
-    }
-    if let label, let key = _vtConstant("kVTMotionEstimationSessionCreationOption_Label") {
-      options[key as String] = label
+    try set("kVTMotionEstimationSessionCreationOption_MotionVectorSize", motionVectorSize == .blockSize4x4 ? 4 : 16,
+            requested: motionVectorSize != .blockSize16x16)
+    try set("kVTMotionEstimationSessionCreationOption_UseMultiPassSearch", useMultiPassSearch,
+            requested: useMultiPassSearch)
+    if let label {
+      try set("kVTMotionEstimationSessionCreationOption_Label", label, requested: true)
     }
     var created: UnsafeMutableRawPointer?
     let status = create(nil, options as CFDictionary, width, height, &created)

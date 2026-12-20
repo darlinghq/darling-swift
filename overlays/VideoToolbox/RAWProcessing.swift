@@ -206,15 +206,8 @@ extension VTRAWProcessingSession {
       throw _vtError(kVTInvalidSessionErr)
     }
     return try await withCheckedThrowingContinuation { continuation in
-      let lock = NSLock()
-      nonisolated(unsafe) var pending: CheckedContinuation<CVPixelBuffer, any Error>? = continuation
-      let resume = { (result: Result<CVPixelBuffer, any Error>) in
-        lock.lock()
-        let target = pending
-        pending = nil
-        lock.unlock()
-        target?.resume(with: result)
-      }
+      let once = _VTResumeOnce(continuation)
+      let resume = once.resume
       let status = processFrame(self, frame, nil) { status, processed in
         if status == noErr, let processed {
           resume(.success(processed))
