@@ -17,3 +17,6 @@ add_darling_swift_library(CoreMediaIO
 	FLAGS ${overlay_shims} -Xcc "-fmodule-map-file=${cmio_overlay}/shims/module.modulemap"
 	LINK_FLAGS "@${cmio_link_file}"
 	LIBRARIES CoreMediaIO CoreMedia Foundation)
+if (TARGET swiftCoreMediaIO)
+	set_property(TARGET swiftCoreMediaIO APPEND PROPERTY LINK_DEPENDS "${cmio_link_file}")
+endif()

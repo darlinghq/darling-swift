@@ -28,6 +28,20 @@ check(exported("$sSo25CMIOExtensionStreamFormatC11CoreMediaIOE17formatDescriptio
 check(exported("$sSo29CMIOExtensionStreamPropertiesC11CoreMediaIOE13frameDurationSo6CMTimeaSgvpMV"),
       "frameDuration property descriptor exported")
 
+// Clients built with Swift 6.3 reach these properties through get and set even for inout access, so the modify
+// coroutines are only checked for presence.
+for (type, property) in [("29CMIOExtensionDevicePropertiesC", "9suspendedSbSg"),
+                         ("29CMIOExtensionDevicePropertiesC", "13transportTypeSiSg"),
+                         ("29CMIOExtensionStreamPropertiesC", "17activeFormatIndexSiSg"),
+                         ("29CMIOExtensionStreamPropertiesC", "13frameDurationSo6CMTimeaSg"),
+                         ("29CMIOExtensionStreamPropertiesC", "16maxFrameDurationSo6CMTimeaSg"),
+                         ("29CMIOExtensionStreamPropertiesC", "19sinkBufferQueueSizeSiSg"),
+                         ("29CMIOExtensionStreamPropertiesC", "29sinkBuffersRequiredForStartupSiSg"),
+                         ("29CMIOExtensionStreamPropertiesC", "23sinkBufferUnderrunCountSiSg"),
+                         ("29CMIOExtensionStreamPropertiesC", "13sinkEndOfDataSiSg")] {
+    check(exported("$sSo\(type)11CoreMediaIOE\(property)vM"), "modify coroutine exported: \(property)")
+}
+
 @objc(DarlingCMIOTestDeviceProperties) final class FakeDeviceProperties: NSObject {
     @objc var suspended: NSNumber?
     @objc var transportType: NSNumber?
@@ -47,6 +61,11 @@ check(exported("$sSo29CMIOExtensionStreamPropertiesC11CoreMediaIOE13frameDuratio
     @objc var validFrameDurations: [NSDictionary]?
 }
 
+@inline(never)
+func bump(_ value: inout Int?) {
+    value = value.map { $0 + 1 }
+}
+
 let thirtieth = CMTimeMake(value: 1, timescale: 30)
 let sixtieth = CMTimeMake(value: 1, timescale: 60)
 
@@ -61,6 +80,12 @@ func deviceProperties() {
     check(device.suspended == false, "device: suspended reads NSNumber 0 as false")
     device.transportType = 0x626C746E // 'bltn', kIOAudioDeviceTransportTypeBuiltIn
     check(fake.transportType?.intValue == 0x626C746E && device.transportType == 0x626C746E, "device: transportType round trip")
+    var suspended: Bool? = true
+    swap(&suspended, &device.suspended)
+    check(suspended == false && device.suspended == true, "device: suspended inout")
+    device.transportType = nil
+    bump(&device.transportType)
+    check(device.transportType == nil, "device: transportType inout keeps nil")
     device.suspended = nil
     device.transportType = nil
     check(fake.suspended == nil && fake.transportType == nil, "device: nil clears the Objective-C properties")
@@ -73,8 +98,8 @@ func streamProperties() {
     check(stream.activeFormatIndex == nil && stream.frameDuration == nil && stream.maxFrameDuration == nil,
           "stream: nil values read as nil")
     stream.activeFormatIndex = 2
-    stream.activeFormatIndex? += 1
-    check(fake.activeFormatIndex?.intValue == 3 && stream.activeFormatIndex == 3, "stream: activeFormatIndex set and modify")
+    bump(&stream.activeFormatIndex)
+    check(fake.activeFormatIndex?.intValue == 3 && stream.activeFormatIndex == 3, "stream: activeFormatIndex set, then inout")
     stream.sinkBufferQueueSize = 8
     stream.sinkBuffersRequiredForStartup = 2
     stream.sinkBufferUnderrunCount = 5
@@ -93,6 +118,14 @@ func streamProperties() {
           "stream: frame durations round trip")
     fake.frameDuration = CMTimeCopyAsDictionary(sixtieth, kCFAllocatorDefault)?.takeRetainedValue()
     check(same(stream.frameDuration, sixtieth), "stream: frameDuration reads a CMTimeCopyAsDictionary dictionary")
+    fake.maxFrameDuration = CMTimeCopyAsDictionary(thirtieth, kCFAllocatorDefault)?.takeRetainedValue()
+    check(same(stream.maxFrameDuration, thirtieth), "stream: maxFrameDuration reads a CMTimeCopyAsDictionary dictionary")
+    fake.frameDuration = NSDictionary()
+    check(stream.frameDuration.map { $0.flags.contains(.valid) } == false,
+          "stream: a dictionary that is not a CMTime reads as an invalid CMTime")
+    var maxDuration: CMTime? = sixtieth
+    swap(&maxDuration, &stream.maxFrameDuration)
+    check(same(maxDuration, thirtieth) && same(stream.maxFrameDuration, sixtieth), "stream: maxFrameDuration inout")
     stream.frameDuration = nil
     stream.sinkEndOfData = nil
     check(fake.frameDuration == nil && fake.sinkEndOfData == nil, "stream: nil clears the Objective-C properties")

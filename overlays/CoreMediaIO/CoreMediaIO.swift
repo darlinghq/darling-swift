@@ -11,8 +11,9 @@ import CoreMedia
 import Foundation
 
 @inline(__always)
-private func timeDictionary(_ time: CMTime) -> [AnyHashable: Any]? {
-    CMTimeCopyAsDictionary(time, kCFAllocatorDefault).map { $0.takeRetainedValue() as NSDictionary as! [AnyHashable: Any] }
+private func timeDictionary(_ time: CMTime) -> [AnyHashable: Any] {
+    // NULL only when the dictionary cannot be allocated (CMTimeCopyAsDictionary).
+    CMTimeCopyAsDictionary(time, kCFAllocatorDefault)!.takeRetainedValue() as NSDictionary as! [AnyHashable: Any]
 }
 
 @inline(__always)
@@ -26,7 +27,7 @@ extension CMIOExtensionStreamFormat {
                                      minFrameDuration: CMTime, validFrameDurations: [CMTime]?) {
         self.init(__formatDescription: formatDescription, maxFrameDuration: maxFrameDuration,
                   minFrameDuration: minFrameDuration,
-                  validFrameDurations: validFrameDurations?.compactMap(timeDictionary))
+                  validFrameDurations: validFrameDurations?.map(timeDictionary))
     }
 
     @nonobjc public var validFrameDurations: [CMTime]? {
@@ -35,10 +36,11 @@ extension CMIOExtensionStreamFormat {
 
     // The initializing entry point (`fc`) the SDK's .tbd lists, which Swift 6.3 does not emit for a convenience
     // initializer in an extension of an Objective-C class: it consumes the allocated `self` and returns the object
-    // the convenience initializer makes on this class.
+    // the convenience initializer makes on CMIOExtensionStreamFormat itself, not on the dynamic class of `self` (a
+    // subclass initializer delegating here gets a base-class object), and releases the allocated `self`.
     @usableFromInline
     @_silgen_name("$sSo25CMIOExtensionStreamFormatC11CoreMediaIOE17formatDescription16maxFrameDuration03minjK005validJ9DurationsABSo08CMFormatH3Refa_So6CMTimeaAKSayAKGSgtcfc")
-    __consuming func _initializing(formatDescription: CMFormatDescription, maxFrameDuration: CMTime,
+    __consuming func _initializing(formatDescription: __owned CMFormatDescription, maxFrameDuration: CMTime,
                                    minFrameDuration: CMTime, validFrameDurations: __owned [CMTime]?)
         -> CMIOExtensionStreamFormat {
         CMIOExtensionStreamFormat(formatDescription: formatDescription, maxFrameDuration: maxFrameDuration,
@@ -68,12 +70,12 @@ extension CMIOExtensionStreamProperties {
 
     @nonobjc public var frameDuration: CMTime? {
         get { __frameDuration.map(time) }
-        set(newFrameDuration) { __frameDuration = newFrameDuration.flatMap(timeDictionary) }
+        set(newFrameDuration) { __frameDuration = newFrameDuration.map(timeDictionary) }
     }
 
     @nonobjc public var maxFrameDuration: CMTime? {
         get { __maxFrameDuration.map(time) }
-        set(newFrameDuration) { __maxFrameDuration = newFrameDuration.flatMap(timeDictionary) }
+        set(newFrameDuration) { __maxFrameDuration = newFrameDuration.map(timeDictionary) }
     }
 
     @nonobjc public var sinkBufferQueueSize: Int? {
