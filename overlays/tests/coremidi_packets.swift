@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Lubos Dolezel
 
 // CoreMIDI overlay known-answer checks: MIDIPacketList and MIDIEventList built with the Builders, then iterated, indexed
-// and mutated through the Unsafe*Pointer types. Marker: SWIFTOVL-COREMIDI-B91E.
+// and mutated through the Unsafe*Pointer types. Marker: SWIFTOVL-COREMIDI-5D07.
 import CoreMIDI
 import Darwin
 
@@ -77,7 +77,8 @@ builder.withUnsafePointer { list in
   check(UnsafeRawPointer(first!) - raw == 4, "first packet offset")
 }
 builder.withUnsafeMutableMIDIPacketListPointer { view in
-  check(view.count == 3 && view.listSizeInBytes == expectedSize, "list pointer count and size")
+  check(view.count == 3 && view.listSizeInBytes == 1024, "list pointer count; listSizeInBytes is the capacity (probe X125)")
+  check(builder.withUnsafePointer { MIDIPacketList.sizeInBytes(pktList: $0) } == expectedSize, "used size")
   check(view.lastPacket.map { Int($0.pointee.length) } == 5, "lastPacket")
   var n = 0
   for packet in view { n += Int(packet.pointee.length) }
@@ -88,7 +89,7 @@ builder.withUnsafeMutableMIDIPacketListPointer { view in
   packetView[4] = 0xF6
   check(Array(packetView) == [0xF0, 1, 2, 3, 0xF6], "mutate through the packet pointer")
   view.clear()
-  check(view.count == 0 && view.listSizeInBytes == 4, "clear")
+  check(view.count == 0 && view.listSizeInBytes == 1024, "clear")
   check(view.lastPacket.map { UnsafeRawPointer($0) - listBase } == 4, "lastPacket of an empty list is the first slot")
 }
 // A list with room for one packet only: header 4 + 10 + 3 = 17 bytes (the Builder refuses sizes below 512)
@@ -96,10 +97,34 @@ let tightRaw = UnsafeMutableRawPointer.allocate(byteCount: 512, alignment: 8)
 tightRaw.initializeMemory(as: UInt8.self, repeating: 0, count: 512)
 var tight = UnsafeMutableMIDIPacketListPointer(tightRaw.assumingMemoryBound(to: MIDIPacketList.self), byteSize: 17)
 check(tight.append(timestamp: 1, data: [1, 2, 3]) != nil, "fits exactly")
-check(tight.append(timestamp: 2, data: [4]) == nil && tight.count == 1 && tight.listSizeInBytes == expectedTightSize, "no room: nil, list unchanged")
+check(tight.append(timestamp: 2, data: [4]) == nil && tight.count == 1 && tight.listSizeInBytes == 17, "no room: nil, list unchanged")
+check(MIDIPacketList.sizeInBytes(pktList: tightRaw.assumingMemoryBound(to: MIDIPacketList.self)) == expectedTightSize, "tight used size")
 tight.clear()
 check(tight.count == 0 && tight.append(timestamp: 3, data: [9]) != nil, "append after clear")
 tightRaw.deallocate()
+
+// Equal timestamps extend the previous packet; the pointer init zeroes numPackets of a garbage buffer (Mac probe X125).
+let merging = MIDIPacketList.Builder(byteSize: 1024)
+let m1 = merging.append(timestamp: 100, data: [1, 2, 3])
+let m2 = merging.append(timestamp: 100, data: [4, 5, 6])
+let m3 = merging.append(timestamp: 200, data: [7, 8, 9])
+check(m1 != nil && m1 == m2 && m3 != nil && m3 != m1 && merging.count == 2, "equal timestamps merge into one packet")
+merging.withUnsafePointer { list in
+  let packets = Array(list.unsafeSequence())
+  check(packets.map { Int($0.pointee.length) } == [6, 3] && Array(packets[0].sequence()) == [1, 2, 3, 4, 5, 6], "merged packet bytes")
+  check(packets.map { UnsafeRawPointer($0) - UnsafeRawPointer(list) } == [4, 20], "merged packet offsets")
+  check(MIDIPacketList.sizeInBytes(pktList: list) == (expectedTightSize == 20 ? 32 : 29), "merged used size")
+}
+let garbage = UnsafeMutableRawPointer.allocate(byteCount: 512, alignment: 8)
+garbage.initializeMemory(as: UInt8.self, repeating: 0xAA, count: 512)
+var garbageView = UnsafeMutableMIDIPacketListPointer(garbage.assumingMemoryBound(to: MIDIPacketList.self), byteSize: 512)
+check(garbageView.count == 0 && garbage.load(as: UInt32.self) == 0, "init zeroes numPackets")
+check(garbage.load(fromByteOffset: 4, as: UInt8.self) == 0xAA, "init writes only numPackets")
+check(garbageView.append(timestamp: 1, data: [1]) != nil && garbageView.count == 1, "append after a garbage init")
+garbage.deallocate()
+check(MIDIPacketList.Builder(byteSize: 65537).append(timestamp: 1, data: [1, 2, 3]) != nil, "no upper limit on byteSize")
+check(MIDIEventList.Builder(inProtocol: ._2_0, wordSize: 16385).append(timestamp: 1, words: [1, 2]) != nil, "no upper limit on wordSize")
+check(MIDIPacketList.Builder(byteSize: 272).append(timestamp: 1, data: [1, 2, 3]) != nil, "byteSize 272 is accepted")
 check(UnsafeMutableMIDIPacketListPointer(nil, byteSize: 8) == nil, "nil list pointer")
 
 // MIDIEventPacket.Builder
@@ -169,6 +194,7 @@ tightEventRaw.deallocate()
 // The Mac traps (SIGTRAP on arm64, SIGILL on x86_64) in these cases (Mac probe X122); each runs in a spawned child of this binary.
 let trapCases: [String: () -> Void] = [
   "packet-list-builder-256": { _ = MIDIPacketList.Builder(byteSize: 256) },
+  "packet-list-builder-271": { _ = MIDIPacketList.Builder(byteSize: 271) },
   "event-list-builder-68": { _ = MIDIEventList.Builder(inProtocol: ._1_0, wordSize: 68) },
   "event-packet-over-capacity": { MIDIEventPacket.Builder(maximumNumberMIDIWords: 3).append(1, 2, 3, 4) },
   "timestamp-getter-uint64-max": {
@@ -198,5 +224,5 @@ for name in trapCases.keys.sorted() {
   check(rc == 0 && (status & 0x7f) == expectedTrapSignal, "\(name) traps with signal \(expectedTrapSignal) (wait status \(status))")
 }
 
-print("SWIFTOVL-COREMIDI-B91E", failures == 0 ? "PASS" : "FAIL")
+print("SWIFTOVL-COREMIDI-5D07", failures == 0 ? "PASS" : "FAIL")
 exit(failures == 0 ? 0 : 1)
