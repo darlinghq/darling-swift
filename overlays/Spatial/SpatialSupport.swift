@@ -3,7 +3,7 @@ import simd
 
 // Helpers shared by the Spatial types: coding keys, and the coordinate-space transform chain.
 
-struct __SPCodingKey: CodingKey, ExpressibleByStringLiteral {
+struct spCodingKey: CodingKey, ExpressibleByStringLiteral {
     var stringValue: String
     var intValue: Int? { nil }
     init?(stringValue: String) { self.stringValue = stringValue }
@@ -11,7 +11,7 @@ struct __SPCodingKey: CodingKey, ExpressibleByStringLiteral {
     init(stringLiteral value: String) { self.stringValue = value }
 }
 
-struct __SPSpaceError: Error, CustomStringConvertible {
+struct spSpaceError: Error, CustomStringConvertible {
     var description: String { "the coordinate space transform is not invertible" }
 }
 
