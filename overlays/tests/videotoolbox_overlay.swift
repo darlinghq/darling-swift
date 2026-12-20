@@ -68,6 +68,14 @@ if let format {
             check(status(of: error) == Int(kVTCouldNotFindExtensionErr), "VTVideoDecoderExtensionProperties: \(error)")
         }
     }
+    if !exported("VTCopyRAWProcessorExtensionProperties") {
+        do {
+            _ = try VTRAWProcessorExtensionProperties(format)
+            check(false, "VTRAWProcessorExtensionProperties throws")
+        } catch {
+            check(status(of: error) == Int(kVTCouldNotFindExtensionErr), "VTRAWProcessorExtensionProperties: \(error)")
+        }
+    }
     if !exported("VTRAWProcessingSessionCreate") {
         do {
             _ = try VTRAWProcessingSession(formatDescription: format, outputPixelBufferAttributes: [:])
@@ -86,57 +94,121 @@ if let format {
     if let session { VTDecompressionSessionInvalidate(session) }
 }
 
-// Frame processor refinements (the classes are in Darling's VideoToolbox since the frame processor work)
+var compression: VTCompressionSession?
+let made = VTCompressionSessionCreate(nil, 64, 64, CMVideoCodecType(kCMVideoCodecType_H264), nil, nil, nil, nil, nil,
+                                      &compression)
+if made == noErr, let compression {
+    nonisolated(unsafe) var handlerCalled = false
+    let encoded = VTCompressionSessionEncodeMultiImageFrame(
+        compression, taggedBuffers: [], presentationTimeStamp: .zero, duration: kCMTimeInvalid, frameProperties: nil,
+        infoFlagsOut: nil) { _, _, _ in handlerCalled = true }
+    check(encoded == OSStatus(kVTCouldNotFindVideoEncoderErr) && !handlerCalled,
+          "VTCompressionSessionEncodeMultiImageFrame fails without calling the handler (\(encoded))")
+    VTCompressionSessionInvalidate(compression)
+} else {
+    print("skip: no H.264 compression session (\(made))")
+}
+
+// Frame processor refinements, through test classes with known values: Darling's own configuration classes report
+// unsupported and return nil from their initializers.
+final class FullConfiguration: NSObject, VTFrameProcessorConfiguration {
+    static var isSupported: Bool { return true }
+    var __frameSupportedPixelFormats: [NSNumber] { return [NSNumber(value: 0x42475241 as UInt32), NSNumber(value: 7 as UInt32)] }
+    var sourcePixelBufferAttributes: [String: Any] { return [:] }
+    var destinationPixelBufferAttributes: [String: Any] { return [:] }
+    var __nextFrameCount: Int { return 2 }
+    var __previousFrameCount: Int { return 1 }
+    static var __maximumDimensions: CMVideoDimensions { return CMVideoDimensions(width: 640, height: 480) }
+    static var __minimumDimensions: CMVideoDimensions { return CMVideoDimensions(width: 16, height: 8) }
+}
+
+final class MinimalConfiguration: NSObject, VTFrameProcessorConfiguration {
+    static var isSupported: Bool { return false }
+    var __frameSupportedPixelFormats: [NSNumber] { return [] }
+    var sourcePixelBufferAttributes: [String: Any] { return [:] }
+    var destinationPixelBufferAttributes: [String: Any] { return [:] }
+}
+
+final class ArrayParameters: NSObject, VTFrameProcessorParameters {
+    let sourceFrame: VTFrameProcessorFrame
+    let __destinationFrames: [VTFrameProcessorFrame]
+    init(_ source: VTFrameProcessorFrame, _ destinations: [VTFrameProcessorFrame]) {
+        sourceFrame = source
+        __destinationFrames = destinations
+    }
+}
+
+final class SingleParameters: NSObject, VTFrameProcessorParameters {
+    let sourceFrame: VTFrameProcessorFrame
+    let __destinationFrame: VTFrameProcessorFrame
+    init(_ source: VTFrameProcessorFrame, _ destination: VTFrameProcessorFrame) {
+        sourceFrame = source
+        __destinationFrame = destination
+    }
+}
+
+let full = FullConfiguration()
+let minimal = MinimalConfiguration()
+check(full.nextFrameCount == 2 && full.previousFrameCount == 1, "nextFrameCount/previousFrameCount read the optional requirements")
+check(minimal.nextFrameCount == nil && minimal.previousFrameCount == nil, "unimplemented frame counts are nil")
+check(FullConfiguration.maximumDimensions?.width == 640 && FullConfiguration.minimumDimensions?.height == 8,
+      "maximumDimensions/minimumDimensions read the optional class requirements")
+check(MinimalConfiguration.maximumDimensions == nil && MinimalConfiguration.minimumDimensions == nil,
+      "unimplemented dimensions are nil")
+
 if NSClassFromString("VTTemporalNoiseFilterConfiguration") == nil {
     print("skip: this VideoToolbox has no VTTemporalNoiseFilterConfiguration")
+} else if !VTTemporalNoiseFilterConfiguration.isSupported {
+    check(VTTemporalNoiseFilterConfiguration(frameWidth: 64, frameHeight: 64,
+                                             sourcePixelFormat: OSType(kCVPixelFormatType_32BGRA)) == nil,
+          "an unsupported temporal noise filter has no configuration")
 } else if let config = VTTemporalNoiseFilterConfiguration(frameWidth: 64, frameHeight: 64,
                                                           sourcePixelFormat: OSType(kCVPixelFormatType_32BGRA)) {
     check(config.supportedPixelFormats == config.__frameSupportedPixelFormats.map { $0.unsignedIntValue },
           "TNF supportedPixelFormats mirrors frameSupportedPixelFormats")
-    check(VTTemporalNoiseFilterConfiguration.supportedSourcePixelFormats
-          == VTTemporalNoiseFilterConfiguration.__supportedSourcePixelFormats.map { $0.unsignedIntValue },
-          "TNF supportedSourcePixelFormats")
-    check(config.nextFrameCount == config.__nextFrameCount, "nextFrameCount reads the optional requirement")
+}
 
-    func makeBuffer() -> CVPixelBuffer? {
-        var created: Unmanaged<CVPixelBuffer>?
-        guard CVPixelBufferCreate(nil, 64, 64, OSType(kCVPixelFormatType_32BGRA), nil, &created) == kCVReturnSuccess
-        else { return nil }
-        return created?.takeRetainedValue()
-    }
-    let buffer = makeBuffer()
-    let output = makeBuffer()
-    if let buffer, let output,
-       let source = VTFrameProcessorFrame(buffer: buffer, presentationTimeStamp: .zero),
-       let destination = VTFrameProcessorFrame(buffer: output, presentationTimeStamp: .zero),
-       let parameters = VTTemporalNoiseFilterParameters(sourceFrame: source, nextFrames: [], previousFrames: [],
-                                                        destinationFrame: destination, filterStrength: 0.5,
-                                                        hasDiscontinuity: true) {
-        check(parameters.destinationFrame === destination, "destinationFrame reads the optional requirement")
-        let processor = VTFrameProcessor()
-        if processor.responds(to: NSSelectorFromString("processWithParameters:frameOutputHandler:")) {
-            print("skip: VTFrameProcessor implements frameOutputHandler")
-        } else {
-            let done = DispatchSemaphore(value: 0)
-            nonisolated(unsafe) var thrown: Error?
-            Task {
-                do {
-                    for try await _ in processor.process(parameters: parameters) {}
-                } catch {
-                    thrown = error
-                }
-                done.signal()
-            }
-            done.wait()
-            let ns = thrown as NSError?
-            check(ns?.domain() == VTFrameProcessorErrorDomain && ns?.code() == -19740,
-                  "process(parameters:) fails without frameOutputHandler: \(String(describing: thrown))")
-        }
+func makeBuffer() -> CVPixelBuffer? {
+    var created: Unmanaged<CVPixelBuffer>?
+    guard CVPixelBufferCreate(nil, 64, 64, OSType(kCVPixelFormatType_32BGRA), nil, &created) == kCVReturnSuccess
+    else { return nil }
+    return created?.takeRetainedValue()
+}
+
+if NSClassFromString("VTFrameProcessorFrame") == nil || NSClassFromString("VTFrameProcessor") == nil {
+    print("skip: this VideoToolbox has no frame processor classes")
+} else if let input = makeBuffer(), let output = makeBuffer(),
+          let source = VTFrameProcessorFrame(buffer: input, presentationTimeStamp: .zero),
+          let destination = VTFrameProcessorFrame(buffer: output, presentationTimeStamp: CMTime(value: 1, timescale: 30)) {
+    let array = ArrayParameters(source, [destination])
+    let single = SingleParameters(source, destination)
+    check(array.destinationFrames?.first === destination && array.destinationFrame == nil,
+          "destinationFrames reads the optional requirement, destinationFrame is nil when not implemented")
+    check(single.destinationFrame === destination && single.destinationFrames == nil,
+          "destinationFrame reads the optional requirement, destinationFrames is nil when not implemented")
+
+    let processor = VTFrameProcessor()
+    if processor.responds(to: NSSelectorFromString("processWithParameters:frameOutputHandler:")) {
+        print("skip: VTFrameProcessor implements frameOutputHandler")
     } else {
-        check(false, "frame processor frames and parameters")
+        let done = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var thrown: Error?
+        nonisolated(unsafe) var yielded = 0
+        Task {
+            do {
+                for try await _ in processor.process(parameters: array) { yielded += 1 }
+            } catch {
+                thrown = error
+            }
+            done.signal()
+        }
+        done.wait()
+        let ns = thrown as NSError?
+        check(yielded == 0 && ns?.domain() == VTFrameProcessorErrorDomain && ns?.code() == -19740,
+              "process(parameters:) fails without frameOutputHandler: \(String(describing: thrown))")
     }
 } else {
-    check(false, "VTTemporalNoiseFilterConfiguration(frameWidth:frameHeight:sourcePixelFormat:)")
+    check(false, "frame processor frames from pixel buffers")
 }
 
 print(failures == 0 ? "SWIFTOVL-VIDEOTOOLBOX-7C3A PASS" : "SWIFTOVL-VIDEOTOOLBOX-7C3A FAIL (\(failures))")
