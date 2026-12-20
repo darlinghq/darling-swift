@@ -335,7 +335,8 @@ endif()
 # libraries (_math, _stdio, ...) re-export the DarwinFoundation library that holds their symbols, as on macOS.
 function(add_swift_darwin_foundation name)
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
-	add_darling_library(${name} SHARED ${ARGN})
+	add_darling_library(${name} SHARED ${ARGN} swift_force_load.c)
+	target_compile_definitions(${name} PRIVATE SWIFT_FORCE_LOAD_LIB=${name})
 	# The objects' autolink entries name libswiftDarwin, which re-exports this library (ignored by -ignore_auto_link).
 	target_link_libraries(${name} system "${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib")
 	set_target_properties(${name} PROPERTIES
@@ -350,7 +351,8 @@ endfunction()
 
 function(add_swift_darwin_reexport name target)
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
-	add_darling_library(${name} SHARED swift_darwin_split.S)
+	add_darling_library(${name} SHARED swift_force_load.c)
+	target_compile_definitions(${name} PRIVATE SWIFT_FORCE_LOAD_LIB=${name})
 	target_link_libraries(${name} system)
 	set_target_properties(${name} PROPERTIES
 		LINKER_LANGUAGE C
