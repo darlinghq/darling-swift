@@ -73,5 +73,23 @@ do {
     check(decoded == pose, "Pose3D round-trips through JSON")
 } catch { check(false, "Codable round trip: \(error)") }
 
+// Values measured on a Mac (probe X123)
+check(Vector3D.forward == Vector3D(x: 0, y: 0, z: 1), "forward is +z")
+let qx = Rotation3D(angle: Angle2D(degrees: 90), axis: RotationAxis3D(x: 1, y: 0, z: 0))
+let qxz = quarterZ.rotated(by: qx).quaternion.vector
+check(near(qxz.x, 0.5, 1e-9) && near(qxz.y, -0.5, 1e-9) && near(qxz.z, 0.5, 1e-9) && near(qxz.w, 0.5, 1e-9), "a.rotated(by: b) is b * a")
+let prod = (quarterZ * qx).quaternion.vector
+check(near(prod.y, 0.5, 1e-9), "a * b is a * b")
+let sph = SphericalCoordinates3D(Vector3D(x: 1, y: 1, z: 1))
+check(near(sph.inclination.radians, 0.6154797086703875, 1e-9) && near(sph.azimuth.radians, Double.pi / 4, 1e-9), "spherical convention")
+check(near(Angle2D(radians: -Double.pi).normalized.radians, Double.pi), "-pi normalises to pi")
+let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+check(String(data: try! enc.encode(Rotation3D()), encoding: .utf8) == "{\"vector\":[0,0,0,1]}", "Rotation3D encodes as {vector: [x,y,z,w]}")
+check("\(Point3D(x: 1, y: 2, z: 3))" == "(x: 1.0, y: 2.0, z: 3.0)", "Point3D description")
+check(EulerAngles.Order.xyz.rawValue == 1 && EulerAngles.Order.zxy.rawValue == 2 && Axis3D.z.rawValue == 4, "raw values")
+let sing = AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1))
+check(Point3D(x: 1, y: 2, z: 3).unapplying(sing).x.isInfinite, "singular unapplying gives inf")
+check(sing.inverse == nil, "singular inverse is nil")
+
 print("SWIFTOVL-SPATIAL-9C41", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)
