@@ -30,7 +30,7 @@ func __SPProjectiveTransform3DFloatMakeShear(_ axis: Axis3D, _ f1: Float, _ f2: 
     __SPProjectiveTransform3DFloatMakeWithMatrix(__SPAffineTransform3DFloatMatrix4x4(__SPAffineTransform3DFloatMakeShear(axis, f1, f2).matrix))
 }
 @inline(__always) func __SPProjectiveTransform3DFloatConcatenation(_ a: ProjectiveTransform3DFloat, _ b: ProjectiveTransform3DFloat) -> ProjectiveTransform3DFloat {
-    __SPProjectiveTransform3DFloatMakeWithMatrix(b.matrix * a.matrix)
+    __SPProjectiveTransform3DFloatMakeWithMatrix(a.matrix * b.matrix)
 }
 @inline(__always) func __SPProjectiveTransform3DFloatShear(_ t: ProjectiveTransform3DFloat, _ axis: Axis3D, _ f1: Float, _ f2: Float) -> ProjectiveTransform3DFloat {
     __SPProjectiveTransform3DFloatConcatenation(t, __SPProjectiveTransform3DFloatMakeShear(axis, f1, f2))

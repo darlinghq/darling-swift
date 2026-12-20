@@ -73,13 +73,13 @@ func __SPVector3DFloatRotationToVector(_ a: Vector3DFloat, _ b: Vector3DFloat) -
     return r
 }
 
-// The shear of the point (x, y, z) along `axis`: the sheared coordinate gains the two factors times the other two.
+// The named axis drives the other two coordinates (X124): along x, y gains f1 * x and z gains f2 * x.
 @inline(__always) func __SPVector3DFloatShearComponents(_ v: simd_float3, _ axis: Axis3D, _ f1: Float, _ f2: Float) -> simd_float3 {
     var r = v
     switch axis.rawValue {
-    case 1: r.x = v.x + f1 * v.y + f2 * v.z
-    case 2: r.y = v.y + f1 * v.x + f2 * v.z
-    default: r.z = v.z + f1 * v.x + f2 * v.y
+    case 1: r.y = v.y + f1 * v.x; r.z = v.z + f2 * v.x
+    case 2: r.x = v.x + f1 * v.y; r.z = v.z + f2 * v.y
+    default: r.x = v.x + f1 * v.z; r.y = v.y + f2 * v.z
     }
     return r
 }
@@ -269,7 +269,7 @@ func __SPAffineTransform3DFloatMakeShear(_ axis: Axis3D, _ f1: Float, _ f2: Floa
 }
 /// `a` then `b`.
 @inline(__always) func __SPAffineTransform3DFloatConcatenation(_ a: AffineTransform3DFloat, _ b: AffineTransform3DFloat) -> AffineTransform3DFloat {
-    __SPAffineTransform3DFloatMakeWithMatrix(__SPAffineTransform3DFloatMatrix4x4(b.matrix) * __SPAffineTransform3DFloatMatrix4x4(a.matrix))
+    __SPAffineTransform3DFloatMakeWithMatrix(__SPAffineTransform3DFloatMatrix4x4(a.matrix) * __SPAffineTransform3DFloatMatrix4x4(b.matrix))
 }
 func __SPVector3DFloatAxisMask(_ axes: Axis3D) -> simd_float3 {
     simd_float3((axes.rawValue & 1) != 0 ? 1 : 0, (axes.rawValue & 2) != 0 ? 1 : 0, (axes.rawValue & 4) != 0 ? 1 : 0)

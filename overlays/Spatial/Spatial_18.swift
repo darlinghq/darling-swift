@@ -279,7 +279,8 @@ self = flipped(along: axis)
   public func changeBasis(from: AffineTransform3DFloat = .identity, to: AffineTransform3DFloat) -> AffineTransform3DFloat? {
 let toInverse = __SPAffineTransform3DFloatInverted(to), fromInverse = __SPAffineTransform3DFloatInverted(from)
 guard __SPAffineTransform3DFloatIsValid(toInverse), __SPAffineTransform3DFloatIsValid(fromInverse) else { return nil }
-return __SPAffineTransform3DFloatConcatenation(__SPAffineTransform3DFloatConcatenation(__SPAffineTransform3DFloatConcatenation(fromInverse, to), self), __SPAffineTransform3DFloatConcatenation(toInverse, from))
+let c1 = __SPAffineTransform3DFloatConcatenation(toInverse, from), c2 = __SPAffineTransform3DFloatConcatenation(fromInverse, to)
+return __SPAffineTransform3DFloatConcatenation(__SPAffineTransform3DFloatConcatenation(c1, self), c2)
   }
   #endif
 }

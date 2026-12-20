@@ -141,7 +141,8 @@ extension AffineTransform3D {
   public func changeBasis(from: AffineTransform3D = .identity, to: AffineTransform3D) -> AffineTransform3D? {
 let toInverse = __SPAffineTransform3DInverted(to), fromInverse = __SPAffineTransform3DInverted(from)
 guard __SPAffineTransform3DIsValid(toInverse), __SPAffineTransform3DIsValid(fromInverse) else { return nil }
-return __SPAffineTransform3DConcatenation(__SPAffineTransform3DConcatenation(__SPAffineTransform3DConcatenation(fromInverse, to), self), __SPAffineTransform3DConcatenation(toInverse, from))
+let c1 = __SPAffineTransform3DConcatenation(toInverse, from), c2 = __SPAffineTransform3DConcatenation(fromInverse, to)
+return __SPAffineTransform3DConcatenation(__SPAffineTransform3DConcatenation(c1, self), c2)
   }
   #endif
 }
