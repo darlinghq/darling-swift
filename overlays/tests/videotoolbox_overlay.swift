@@ -211,5 +211,64 @@ if NSClassFromString("VTFrameProcessorFrame") == nil || NSClassFromString("VTFra
     check(false, "frame processor frames from pixel buffers")
 }
 
+// The initializing entry points (`fc`) of the parameter classes' convenience initializers, called on a stand-in
+// receiver (Darling has neither class). They take the allocated object as the swiftself context and consume it; a
+// closure passes its context the same way but borrowed, so the receiver gets one extra retain for the entry point.
+final class FakeParameters {
+    let succeed: Bool
+    var source: AnyObject?, phase: [Float] = [], mode = 0, frameCount = 0
+    init(succeed: Bool) { self.succeed = succeed }
+
+    func record(_ source: AnyObject, _ phase: NSArray, _ frames: NSArray) -> AnyObject? {
+        self.source = source
+        self.phase = phase.map { ($0 as! NSNumber).floatValue }
+        frameCount = frames.count()  // a method in Darling's NSArray header
+        return succeed ? self : nil
+    }
+    @objc(initWithSourceFrame:nextFrame:opticalFlow:interpolationPhase:submissionMode:destinationFrames:)
+    func rateInit(_ source: AnyObject, _ next: AnyObject, _ flow: AnyObject?, _ phase: NSArray, _ mode: Int,
+                  _ frames: NSArray) -> AnyObject? {
+        self.mode = mode
+        return record(source, phase, frames)
+    }
+    @objc(initWithSourceFrame:previousFrame:interpolationPhase:destinationFrames:)
+    func interpolationInit(_ source: AnyObject, _ previous: AnyObject, _ phase: NSArray, _ frames: NSArray) -> AnyObject? {
+        return record(source, phase, frames)
+    }
+}
+
+func entryPoint<F>(_ name: String, _ receiver: FakeParameters, as type: F.Type) -> F? {
+    guard let function = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
+    _ = Unmanaged.passRetained(receiver)
+    return unsafeBitCast((function, Unmanaged.passRetained(receiver).toOpaque()), to: type)
+}
+
+typealias RateEntryPoint = (__owned AnyObject, __owned AnyObject, __owned AnyObject?, __owned [Float], Int,
+                            __owned [AnyObject]) -> AnyObject?
+typealias InterpolationEntryPoint = (__owned AnyObject, __owned AnyObject, __owned [Float], __owned [AnyObject])
+    -> AnyObject?
+let rateName = "$sSo31VTFrameRateConversionParametersC12VideoToolboxE11sourceFrame04nextH011opticalFlow18interpolationPhase14submissionMode17destinationFramesABSgSo0a9ProcessorH0C_ALSo0ar7OpticalK0CSgSaySfGSo0abcd10SubmissionO0VSayALGtcfc"
+let interpolationName = "$sSo40VTLowLatencyFrameInterpolationParametersC12VideoToolboxE06sourceC008previousC018interpolationPhase17destinationFramesABSgSo016VTFrameProcessorC0C_AJSaySfGSayAJGtcfc"
+let frameA = NSObject(), frameB = NSObject(), frameC = NSObject()
+for succeed in [true, false] {
+    let rate = FakeParameters(succeed: succeed)
+    if let call = entryPoint(rateName, rate, as: RateEntryPoint.self) {
+        let made = call(frameA, frameB, nil, [0.25, 0.5], 2, [frameC, frameC])
+        check((succeed ? made === rate : made == nil) && rate.source === frameA && rate.phase == [0.25, 0.5]
+              && rate.mode == 2 && rate.frameCount == 2, "VTFrameRateConversionParameters fc (succeed: \(succeed))")
+    } else {
+        check(false, "VTFrameRateConversionParameters fc exported")
+    }
+    let interpolation = FakeParameters(succeed: succeed)
+    if let call = entryPoint(interpolationName, interpolation, as: InterpolationEntryPoint.self) {
+        let made = call(frameA, frameB, [0.5], [frameC])
+        check((succeed ? made === interpolation : made == nil) && interpolation.source === frameA
+              && interpolation.phase == [0.5] && interpolation.frameCount == 1,
+              "VTLowLatencyFrameInterpolationParameters fc (succeed: \(succeed))")
+    } else {
+        check(false, "VTLowLatencyFrameInterpolationParameters fc exported")
+    }
+}
+
 print(failures == 0 ? "SWIFTOVL-VIDEOTOOLBOX-7C3A PASS" : "SWIFTOVL-VIDEOTOOLBOX-7C3A FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)
