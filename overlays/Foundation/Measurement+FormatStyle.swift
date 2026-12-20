@@ -122,8 +122,9 @@ extension Foundation.FormatStyle {
 }
 
 // ICU `measure-unit/` identifiers for the units of the common Dimension subclasses. A unit is matched by
-// its class and its converter, not by its symbol: Darling's symbols differ from Apple's in places ("km/h",
-// "kB") and the imperial and US volume units share symbols.
+// its class, symbol and converter (the symbol alone is not enough: Darling's symbols differ from Apple's in places ("km/h",
+// "kB") and the imperial and US volume units share symbols, while cubic decimeters, cubic centimeters
+// and frames per second share a converter with liters, milliliters and hertz).
 private let _icuUnits: [(unit: Dimension, identifier: String)] = [
     (UnitLength.meters, "length-meter"), (UnitLength.kilometers, "length-kilometer"),
     (UnitLength.centimeters, "length-centimeter"), (UnitLength.millimeters, "length-millimeter"),
@@ -170,7 +171,7 @@ private let _icuUnits: [(unit: Dimension, identifier: String)] = [
 
 extension Dimension {
     fileprivate var _icuMeasureUnitIdentifier: String? {
-        for (known, identifier) in _icuUnits where type(of: known) == type(of: self) {
+        for (known, identifier) in _icuUnits where type(of: known) == type(of: self) && known.symbol == symbol {
             let mine = converter, theirs = known.converter
             if mine.baseUnitValue(fromValue: 0) == theirs.baseUnitValue(fromValue: 0),
                mine.baseUnitValue(fromValue: 1) == theirs.baseUnitValue(fromValue: 1) {
