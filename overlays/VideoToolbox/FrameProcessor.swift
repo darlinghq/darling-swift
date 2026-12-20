@@ -245,8 +245,11 @@ private let _vtFrameProcessorProcessingError = -19740
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, visionOS 26.0, *)
 @available(watchOS, unavailable)
 extension VTFrameProcessor {
-  // GUESS: each frameOutputHandler call is taken to describe the destination frame whose presentation time stamp it
-  // reports (the only frame when the parameters have a single destination); asked as a Mac probe.
+  // Each frameOutputHandler call is taken to describe the destination frame whose presentation time stamp it reports
+  // (the only frame when the parameters have a single destination). Which frame and order macOS yields is still
+  // unknown: on the macOS 26.1 probe (X130) processing threw VTFrameProcessorErrorDomain -19740 before any element.
+  // There, a processor whose session was never started aborts the process (an uncaught unrecognized-selector exception
+  // on the framework's queue); this overlay does not reproduce that and leaves the call to the processor.
   public func process(parameters: any VTFrameProcessorParameters)
     -> some AsyncSequence<VTFrameProcessorFrame.ReadOnlyFrame, any Error>
   {

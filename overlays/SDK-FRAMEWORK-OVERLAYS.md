@@ -46,7 +46,10 @@ headers, which import the refined members unrefined.
   Objective-C members. `VTFrameProcessor.process(parameters:)` wraps `processWithParameters:frameOutputHandler:`;
   without that method, or without CoreVideo's Swift `CVReadOnlyPixelBuffer`, the sequence throws
   `VTFrameProcessorProcessingError`, and an output that matches no destination frame throws
-  `VTFrameProcessorInvalidParameterError`.
+  `VTFrameProcessorInvalidParameterError`. Which destination frame macOS yields for each output, and in what order, is
+  not known: the X130 probe on macOS 26.1 threw -19740 before any element. There, `process(parameters:)` on a
+  processor whose session was never started aborts the process (SIGABRT from an unrecognized selector on the
+  framework's queue); the overlay does not reproduce that crash.
 - `VTMotionEstimationSession`, `VTHDRPerFrameMetadataGenerationSession`, `VTRAWProcessingSession`'s initializer,
   `process(frame:)` and `updateParameter(values:)` (`kVTInvalidSessionErr`), and `VTVideoDecoderExtensionProperties`/
   `VTRAWProcessorExtensionProperties` look their C functions and keys up with `dlsym`: Darling does not export them, so
