@@ -109,7 +109,7 @@ func __SPPose3DFloatGetInverse(_ p: Pose3DFloat) -> Pose3DFloat {
     let qi = simd_inverse(p.rotation.quaternion)
     return __SPPose3DFloatMakeWithVector(simd_act(qi, -p.position.vector), qi)
 }
-/// `a` then `b`.
+/// Matrix order a * b: `b` is applied first.
 @inline(__always) func __SPPose3DFloatConcatenation(_ a: Pose3DFloat, _ b: Pose3DFloat) -> Pose3DFloat {
     __SPPose3DFloatMakeWithVector(a.position.vector + simd_act(a.rotation.quaternion, b.position.vector), simd_mul(a.rotation.quaternion, b.rotation.quaternion))
 }

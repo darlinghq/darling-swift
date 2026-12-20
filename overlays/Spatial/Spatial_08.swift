@@ -233,13 +233,12 @@ return hasher.finalize()
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Angle2DFloat : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode(radians, forKey: "radians")
+var container = encoder.singleValueContainer()
+try container.encode(radians)
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
-self.init()
-self.radians = try container.decode(Float.self, forKey: "radians")
+let container = try decoder.singleValueContainer()
+self.init(radians: try container.decode(Float.self))
   }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)

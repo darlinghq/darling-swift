@@ -185,7 +185,7 @@ func __SPRect3DFloatUnapplyProjectiveTransform(_ r: Rect3DFloat, _ t: Projective
     t.matrix.columns.0 * p.x + t.matrix.columns.1 * p.y + t.matrix.columns.2 * p.z + t.matrix.columns.3
 }
 @inline(__always) func __SPAffineTransform3DFloatApplyToDirection(_ t: AffineTransform3DFloat, _ p: simd_float3) -> simd_float3 {
-    t.matrix.columns.0 * p.x + t.matrix.columns.1 * p.y + t.matrix.columns.2 * p.z
+    t.matrix.columns.0 * p.x + t.matrix.columns.1 * p.y + t.matrix.columns.2 * p.z + t.matrix.columns.3 * 0
 }
 /// Applies a projective transform to (p, w); w = 1 is a point (with the perspective divide), w = 0 a direction.
 @inline(__always) func __SPProjectiveTransform3DFloatApplyToPoint(_ t: ProjectiveTransform3DFloat, _ p: simd_float3, _ w: Float) -> simd_float3 {
@@ -199,7 +199,7 @@ func __SPRect3DFloatUnapplyProjectiveTransform(_ r: Rect3DFloat, _ t: Projective
     return t
 }
 @inline(__always) func __SPProjectiveTransform3DFloatMakeWithMatrix(_ m: simd_float4x4) -> ProjectiveTransform3DFloat { var t = ProjectiveTransform3DFloat(); t.matrix = m; return t }
-@inline(__always) func __SPProjectiveTransform3DFloatInvalidMatrix() -> simd_float4x4 { simd_float4x4(simd_float4(repeating: .nan), simd_float4(repeating: .nan), simd_float4(repeating: .nan), simd_float4(repeating: .nan)) }
+@inline(__always) func __SPProjectiveTransform3DFloatInvalidMatrix() -> simd_float4x4 { simd_float4x4(simd_float4(repeating: .infinity), simd_float4(repeating: .infinity), simd_float4(repeating: .infinity), simd_float4(repeating: .infinity)) }
 @inline(__always) func __SPProjectiveTransform3DFloatMatrixIsFinite(_ m: simd_float4x4) -> Bool {
     for c in [m.columns.0, m.columns.1, m.columns.2, m.columns.3] where !(c.x.isFinite && c.y.isFinite && c.z.isFinite && c.w.isFinite) { return false }
     return true
@@ -267,7 +267,7 @@ func __SPAffineTransform3DFloatMakeShear(_ axis: Axis3D, _ f1: Float, _ f2: Floa
 @inline(__always) func __SPAffineTransform3DFloatShear(_ t: AffineTransform3DFloat, _ axis: Axis3D, _ f1: Float, _ f2: Float) -> AffineTransform3DFloat {
     __SPAffineTransform3DFloatConcatenation(t, __SPAffineTransform3DFloatMakeShear(axis, f1, f2))
 }
-/// `a` then `b`.
+/// Matrix order a * b: `b` is applied first.
 @inline(__always) func __SPAffineTransform3DFloatConcatenation(_ a: AffineTransform3DFloat, _ b: AffineTransform3DFloat) -> AffineTransform3DFloat {
     __SPAffineTransform3DFloatMakeWithMatrix(__SPAffineTransform3DFloatMatrix4x4(a.matrix) * __SPAffineTransform3DFloatMatrix4x4(b.matrix))
 }
@@ -280,7 +280,7 @@ func __SPProjectiveTransform3DFloatUniformScale(_ m: simd_float4x4, _ axes: Axis
     let mask = __SPVector3DFloatAxisMask(axes)
     let picked = (0..<3).filter { mask[$0] != 0 }.map { abs(d.scale[$0]) }
     guard let first = picked.first else { return true }
-    return picked.allSatisfy { abs($0 - first) <= 1e-9 * max(1, first) }
+    return picked.allSatisfy { abs($0 - first) <= Float.ulpOfOne.squareRoot() * 0.1 * max(1, first) }
 }
 @inline(__always) func __SPAffineTransform3DFloatIsUniformOverDimensions(_ t: AffineTransform3DFloat, _ axes: Axis3D) -> Bool { __SPProjectiveTransform3DFloatUniformScale(__SPAffineTransform3DFloatMatrix4x4(t.matrix), axes) }
 func __SPAffineTransform3DFloatFlip(_ t: AffineTransform3DFloat, _ axis: Axis3D) -> AffineTransform3DFloat {

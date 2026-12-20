@@ -166,8 +166,8 @@ extension __SPEulerAngleOrder : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
 switch self.rawValue {
-case 0: return "xyz"
-case 1: return "zxy"
+case 1: return "xyz"
+case 2: return "zxy"
 default: return "unknown(\(self.rawValue))"
 }
     }

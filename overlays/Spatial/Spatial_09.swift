@@ -53,13 +53,12 @@ return hasher.finalize()
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Angle2D : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode(radians, forKey: "radians")
+var container = encoder.singleValueContainer()
+try container.encode(radians)
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
-self.init()
-self.radians = try container.decode(Double.self, forKey: "radians")
+let container = try decoder.singleValueContainer()
+self.init(radians: try container.decode(Double.self))
   }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
