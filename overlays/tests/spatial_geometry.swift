@@ -1,0 +1,77 @@
+// Spatial's value types through the libswiftSpatial overlay: known-answer checks of rotations, poses, transforms,
+// rects and angles. Marker: SWIFTOVL-SPATIAL-9C41.
+import Spatial
+import simd
+import Foundation
+
+var failures = 0
+func check(_ condition: Bool, _ label: String) {
+    print(condition ? "ok:" : "FAIL:", label)
+    if !condition { failures += 1 }
+}
+func near(_ a: Double, _ b: Double, _ tol: Double = 1e-12) -> Bool { abs(a - b) <= tol }
+func near(_ a: Vector3D, _ b: Vector3D, _ tol: Double = 1e-12) -> Bool { near(a.x, b.x, tol) && near(a.y, b.y, tol) && near(a.z, b.z, tol) }
+
+// angles
+check(near(Angle2D(degrees: 180).radians, Double.pi), "Angle2D(degrees: 180) is pi radians")
+check(near(Angle2D(radians: Double.pi / 2).degrees, 90), "Angle2D degrees getter")
+check(near(Angle2D(radians: 3 * Double.pi).normalized.radians, Double.pi), "3 pi normalises to pi")
+check(Angle2D(degrees: 10) < Angle2D(degrees: 20), "angles compare")
+
+// rotations
+let quarterZ = Rotation3D(axis: RotationAxis3D(x: 0, y: 0, z: 1), angle: Angle2D(degrees: 90))
+check(near(Vector3D(x: 1, y: 0, z: 0).rotated(by: quarterZ), Vector3D(x: 0, y: 1, z: 0)), "90 degrees about z takes (1,0,0) to (0,1,0)")
+check(near(quarterZ.angle.degrees, 90), "rotation angle round-trips")
+check(near(quarterZ.rotated(by: quarterZ).angle.degrees, 180), "two quarter turns are a half turn")
+let slerped = Rotation3D.slerp(from: Rotation3D(), to: quarterZ, t: 0.5)
+check(near(slerped.angle.degrees, 45), "slerp halfway is 45 degrees")
+
+// vectors
+let v = Vector3D(x: 3, y: 4, z: 0)
+check(near(v.length, 5), "length of (3,4,0)")
+check(near(v.normalized.length, 1), "normalised length")
+check(near(Vector3D(x: 1, y: 0, z: 0).cross(Vector3D(x: 0, y: 1, z: 0)), Vector3D(x: 0, y: 0, z: 1)), "x cross y is z")
+check(near(v.dot(Vector3D(x: 1, y: 1, z: 1)), 7), "dot product")
+
+// poses
+let pose = Pose3D(position: Point3D(x: 1, y: 2, z: 3), rotation: quarterZ)
+let moved = Point3D(x: 1, y: 0, z: 0).applying(pose)
+check(near(moved.x, 1) && near(moved.y, 3) && near(moved.z, 3), "pose maps (1,0,0) to (1,3,3)")
+let back = moved.unapplying(pose)
+check(near(back.x, 1) && near(back.y, 0) && near(back.z, 0), "unapplying the pose restores the point")
+check(pose.concatenating(pose.inverse).isApproximatelyEqual(to: .identity, tolerance: 1e-12), "pose times its inverse is the identity")
+check(Pose3D.identity.isIdentity, "identity pose is the identity")
+
+// transforms
+let scale = AffineTransform3D(scale: Size3D(width: 2, height: 3, depth: 4), rotation: .zero, translation: Vector3D(x: 1, y: 1, z: 1))
+let scaled = Point3D(x: 1, y: 1, z: 1).applying(scale)
+check(near(scaled.x, 3) && near(scaled.y, 4) && near(scaled.z, 5), "affine scale then translate")
+if let inv = scale.inverse {
+    let r = scaled.applying(inv)
+    check(near(r.x, 1) && near(r.y, 1) && near(r.z, 1), "affine inverse restores the point")
+} else { check(false, "affine transform inverts") }
+check(AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1)).inverse == nil, "a degenerate affine transform has no inverse")
+
+// rects
+let a = Rect3D(origin: Point3D(x: 0, y: 0, z: 0), size: Size3D(width: 2, height: 2, depth: 2))
+let b = Rect3D(origin: Point3D(x: 1, y: 1, z: 1), size: Size3D(width: 2, height: 2, depth: 2))
+if let both = a.intersection(b) {
+    check(near(both.origin.x, 1) && near(both.size.width, 1), "rect intersection")
+} else { check(false, "overlapping rects intersect") }
+check(a.intersection(Rect3D(origin: Point3D(x: 5, y: 5, z: 5), size: Size3D(width: 1, height: 1, depth: 1))) == nil, "disjoint rects do not intersect")
+let u = a.union(b)
+check(near(u.size.width, 3) && near(u.size.height, 3), "rect union")
+check(a.contains(point: Point3D(x: 1, y: 1, z: 1)) && !a.contains(point: Point3D(x: 3, y: 1, z: 1)), "rect contains a point")
+
+// Float flavour, Hashable and Codable
+let f = Vector3DFloat(x: 1, y: 2, z: 3)
+check(f.length * f.length == 14, "Float vector length squared")
+check(Set([Point3D(x: 1, y: 2, z: 3), Point3D(x: 1, y: 2, z: 3)]).count == 1, "points hash by value")
+do {
+    let data = try JSONEncoder().encode(pose)
+    let decoded = try JSONDecoder().decode(Pose3D.self, from: data)
+    check(decoded == pose, "Pose3D round-trips through JSON")
+} catch { check(false, "Codable round trip: \(error)") }
+
+print("SWIFTOVL-SPATIAL-9C41", failures == 0 ? "PASS" : "FAIL (\(failures))")
+exit(failures == 0 ? 0 : 1)
