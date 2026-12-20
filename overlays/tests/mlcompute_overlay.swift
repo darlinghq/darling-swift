@@ -2,6 +2,8 @@
 // libswiftMLCompute under Darling: the overlay loads without an MLCompute framework (its Objective-C classes and
 // functions are weak), and the Swift padding policy and pooling type enums work. When an MLCompute framework is loaded
 // (macOS), the refinements also round-trip through the Objective-C descriptors and layers.
+// The async graph methods need a compiled MLCompute graph, which Darling cannot make; their failure path (the
+// handler's NSError, thrown, as probe X126 observed on macOS) is not exercised here.
 // Marker: SWIFTOVL-MLCOMPUTE-5E1D
 import Darwin
 import Foundation

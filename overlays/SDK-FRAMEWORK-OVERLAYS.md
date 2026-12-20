@@ -45,9 +45,11 @@ methods the overlay wraps. It is not a usable MLCompute API and has no `link fra
   the object with the convenience initializer on the extended class itself (not a subclass) and release the
   allocated `self`.
 - The async `MLCInferenceGraph.execute` and `MLCTrainingGraph.executeForward`/`executeGradient`/
-  `executeOptimizerUpdate` resume when the completion handler runs, throwing its error if it has one. Not known from
-  public sources (Mac probe pending): what they do when the Objective-C method returns `NO` without calling the
-  handler, which this version waits on.
+  `executeOptimizerUpdate` resume when the completion handler runs, throwing its error if it has one, and ignore the
+  Objective-C method's `BOOL`. Observed on macOS 26.1 (probe X126): every call that returns `NO` (a graph not compiled
+  yet, an unknown input name) also calls the handler exactly once with an `NSError` (domain
+  `com.apple.coreml.foundation`, code 1), which the async wrappers throw; none hang, and `executeGradient`/
+  `executeOptimizerUpdate` with no prior step return 0.0.
 
 `tests/mlcompute_overlay.swift` covers the exports and the Swift enums, and the descriptor and layer round trips when
 an MLCompute framework is loaded.
