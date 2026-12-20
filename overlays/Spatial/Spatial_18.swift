@@ -101,19 +101,19 @@ return hasher.finalize()
 extension Rotation3D : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
 var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode(quaternion.vector, forKey: "quaternion")
+try container.encode(quaternion.vector, forKey: "vector")
   }
   public init(from decoder: any Swift.Decoder) throws {
 let container = try decoder.container(keyedBy: __SPCodingKey.self)
 self.init()
-self.quaternion = simd_quatd(vector: try container.decode(simd_double4.self, forKey: "quaternion"))
+self.quaternion = simd_quatd(vector: try container.decode(simd_double4.self, forKey: "vector"))
   }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Rotation3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Rotation3D(quaternion: \(quaternion.vector))"
+return "(quaternion: simd_quatd(real: \(quaternion.vector.w), imag: SIMD3<Double>(\(quaternion.vector.x), \(quaternion.vector.y), \(quaternion.vector.z))))"
     }
   }
 }
@@ -121,7 +121,7 @@ return "Rotation3D(quaternion: \(quaternion.vector))"
 extension Rotation3D : Swift.CustomReflectable {
   public var customMirror: Swift.Mirror {
     get {
-return Mirror(self, children: [(label: "quaternion", value: quaternion.vector as Any)], displayStyle: .struct)
+return Mirror(self, children: [(label: "quaternion", value: quaternion as Any)], displayStyle: .struct)
     }
   }
 }
@@ -155,11 +155,11 @@ return (__SPRotation3DMakeWithQuaternion(swing), __SPRotation3DMakeWithQuaternio
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension __SPEulerAngleOrder {
   @available(*, deprecated, renamed: "EulerAngles.Order.xyz")
-  public static var pitchYawRoll: __SPEulerAngleOrder { __SPEulerAngleOrder(rawValue: 0) }
+  public static var pitchYawRoll: __SPEulerAngleOrder { __SPEulerAngleOrder(rawValue: 1) }
   @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
-  public static var xyz: __SPEulerAngleOrder { __SPEulerAngleOrder(rawValue: 0) }
+  public static var xyz: __SPEulerAngleOrder { __SPEulerAngleOrder(rawValue: 1) }
   @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
-  public static var zxy: __SPEulerAngleOrder { __SPEulerAngleOrder(rawValue: 1) }
+  public static var zxy: __SPEulerAngleOrder { __SPEulerAngleOrder(rawValue: 2) }
 }
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
 extension __SPEulerAngleOrder : Swift.CustomStringConvertible {

@@ -6,37 +6,37 @@ extension SphericalCoordinates3D : @unchecked Swift.Sendable {
   public init(x: Swift.Double, y: Swift.Double, z: Swift.Double) {
 let v = simd_double3(x, y, z)
 let r = simd_length(v)
-self.init(radius: r, inclination: Angle2D(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2D(radians: atan2(v.y, v.x)))
+self.init(radius: r, inclination: Angle2D(radians: atan2(v.y, hypot(v.x, v.z))), azimuth: Angle2D(radians: (v.x == 0 && v.z == 0) ? 0 : atan(v.x / v.z)))
   }
   public init(_ vector: simd.simd_double3) {
 let v = vector
 let r = simd_length(v)
-self.init(radius: r, inclination: Angle2D(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2D(radians: atan2(v.y, v.x)))
+self.init(radius: r, inclination: Angle2D(radians: atan2(v.y, hypot(v.x, v.z))), azimuth: Angle2D(radians: (v.x == 0 && v.z == 0) ? 0 : atan(v.x / v.z)))
   }
   public init(_ point: Point3D) {
 let v = point.vector
 let r = simd_length(v)
-self.init(radius: r, inclination: Angle2D(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2D(radians: atan2(v.y, v.x)))
+self.init(radius: r, inclination: Angle2D(radians: atan2(v.y, hypot(v.x, v.z))), azimuth: Angle2D(radians: (v.x == 0 && v.z == 0) ? 0 : atan(v.x / v.z)))
   }
   public init(_ vector: Vector3D) {
 let v = vector.vector
 let r = simd_length(v)
-self.init(radius: r, inclination: Angle2D(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2D(radians: atan2(v.y, v.x)))
+self.init(radius: r, inclination: Angle2D(radians: atan2(v.y, hypot(v.x, v.z))), azimuth: Angle2D(radians: (v.x == 0 && v.z == 0) ? 0 : atan(v.x / v.z)))
   }
 }
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension Point3D {
   public init(_ coords: SphericalCoordinates3D) {
-let s = sin(coords.inclination.radians)
-let v = simd_double3(coords.radius * s * cos(coords.azimuth.radians), coords.radius * s * sin(coords.azimuth.radians), coords.radius * cos(coords.inclination.radians))
+let c = cos(coords.inclination.radians)
+let v = simd_double3(coords.radius * c * sin(coords.azimuth.radians), coords.radius * sin(coords.inclination.radians), coords.radius * c * cos(coords.azimuth.radians))
 self = __SPPoint3DMakeWithVector(v)
   }
 }
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension Vector3D {
   public init(_ coords: SphericalCoordinates3D) {
-let s = sin(coords.inclination.radians)
-let v = simd_double3(coords.radius * s * cos(coords.azimuth.radians), coords.radius * s * sin(coords.azimuth.radians), coords.radius * cos(coords.inclination.radians))
+let c = cos(coords.inclination.radians)
+let v = simd_double3(coords.radius * c * sin(coords.azimuth.radians), coords.radius * sin(coords.inclination.radians), coords.radius * c * cos(coords.azimuth.radians))
 self = __SPVector3DMakeWithVector(v)
   }
 }
@@ -82,7 +82,7 @@ self.azimuth = try container.decode(Angle2D.self, forKey: "azimuth")
 extension SphericalCoordinates3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "SphericalCoordinates3D(radius: \(radius), inclination: \(inclination), azimuth: \(azimuth))"
+return "(radius: \(radius), inclination: \(inclination), azimuth: \(azimuth))"
     }
   }
 }
@@ -99,37 +99,37 @@ extension SphericalCoordinates3DFloat : @unchecked Swift.Sendable {
   public init(x: Swift.Float, y: Swift.Float, z: Swift.Float) {
 let v = simd_float3(x, y, z)
 let r = simd_length(v)
-self.init(radius: r, inclination: Angle2DFloat(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2DFloat(radians: atan2(v.y, v.x)))
+self.init(radius: r, inclination: Angle2DFloat(radians: atan2(v.y, hypot(v.x, v.z))), azimuth: Angle2DFloat(radians: (v.x == 0 && v.z == 0) ? 0 : atan(v.x / v.z)))
   }
   public init(_ vector: simd.simd_float3) {
 let v = vector
 let r = simd_length(v)
-self.init(radius: r, inclination: Angle2DFloat(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2DFloat(radians: atan2(v.y, v.x)))
+self.init(radius: r, inclination: Angle2DFloat(radians: atan2(v.y, hypot(v.x, v.z))), azimuth: Angle2DFloat(radians: (v.x == 0 && v.z == 0) ? 0 : atan(v.x / v.z)))
   }
   public init(_ point: Point3DFloat) {
 let v = point.vector
 let r = simd_length(v)
-self.init(radius: r, inclination: Angle2DFloat(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2DFloat(radians: atan2(v.y, v.x)))
+self.init(radius: r, inclination: Angle2DFloat(radians: atan2(v.y, hypot(v.x, v.z))), azimuth: Angle2DFloat(radians: (v.x == 0 && v.z == 0) ? 0 : atan(v.x / v.z)))
   }
   public init(_ vector: Vector3DFloat) {
 let v = vector.vector
 let r = simd_length(v)
-self.init(radius: r, inclination: Angle2DFloat(radians: r == 0 ? 0 : acos(v.z / r)), azimuth: Angle2DFloat(radians: atan2(v.y, v.x)))
+self.init(radius: r, inclination: Angle2DFloat(radians: atan2(v.y, hypot(v.x, v.z))), azimuth: Angle2DFloat(radians: (v.x == 0 && v.z == 0) ? 0 : atan(v.x / v.z)))
   }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Point3DFloat {
   public init(_ coords: SphericalCoordinates3DFloat) {
-let s = sin(coords.inclination.radians)
-let v = simd_float3(coords.radius * s * cos(coords.azimuth.radians), coords.radius * s * sin(coords.azimuth.radians), coords.radius * cos(coords.inclination.radians))
+let c = cos(coords.inclination.radians)
+let v = simd_float3(coords.radius * c * sin(coords.azimuth.radians), coords.radius * sin(coords.inclination.radians), coords.radius * c * cos(coords.azimuth.radians))
 self = __SPPoint3DFloatMakeWithVector(v)
   }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Vector3DFloat {
   public init(_ coords: SphericalCoordinates3DFloat) {
-let s = sin(coords.inclination.radians)
-let v = simd_float3(coords.radius * s * cos(coords.azimuth.radians), coords.radius * s * sin(coords.azimuth.radians), coords.radius * cos(coords.inclination.radians))
+let c = cos(coords.inclination.radians)
+let v = simd_float3(coords.radius * c * sin(coords.azimuth.radians), coords.radius * sin(coords.inclination.radians), coords.radius * c * cos(coords.azimuth.radians))
 self = __SPVector3DFloatMakeWithVector(v)
   }
 }
@@ -175,7 +175,7 @@ self.azimuth = try container.decode(Angle2DFloat.self, forKey: "azimuth")
 extension SphericalCoordinates3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "SphericalCoordinates3DFloat(radius: \(radius), inclination: \(inclination), azimuth: \(azimuth))"
+return "(radius: \(radius), inclination: \(inclination), azimuth: \(azimuth))"
     }
   }
 }

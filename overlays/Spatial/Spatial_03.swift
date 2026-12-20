@@ -27,21 +27,26 @@ return hasher.finalize()
 extension ProjectiveTransform3DFloat : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
 var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode([matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3], forKey: "columns")
+try container.encode(matrix.columns.0, forKey: "column0")
+try container.encode(matrix.columns.1, forKey: "column1")
+try container.encode(matrix.columns.2, forKey: "column2")
+try container.encode(matrix.columns.3, forKey: "column3")
   }
   public init(from decoder: any Swift.Decoder) throws {
 let container = try decoder.container(keyedBy: __SPCodingKey.self)
 self.init()
-let columns = try container.decode([simd_float4].self, forKey: "columns")
-guard columns.count == 4 else { throw DecodingError.dataCorruptedError(forKey: "columns", in: container, debugDescription: "expected 4 columns") }
-self.matrix = simd_float4x4(columns[0], columns[1], columns[2], columns[3])
+let c0 = try container.decode(simd_float4.self, forKey: "column0")
+let c1 = try container.decode(simd_float4.self, forKey: "column1")
+let c2 = try container.decode(simd_float4.self, forKey: "column2")
+let c3 = try container.decode(simd_float4.self, forKey: "column3")
+self.matrix = simd_float4x4(c0, c1, c2, c3)
   }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension ProjectiveTransform3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "ProjectiveTransform3DFloat(columns: [\(matrix.columns.0), \(matrix.columns.1), \(matrix.columns.2), \(matrix.columns.3)])"
+return "(matrix: simd_float4x4([[\(matrix.columns.0.x), \(matrix.columns.0.y), \(matrix.columns.0.z), \(matrix.columns.0.w)], [\(matrix.columns.1.x), \(matrix.columns.1.y), \(matrix.columns.1.z), \(matrix.columns.1.w)], [\(matrix.columns.2.x), \(matrix.columns.2.y), \(matrix.columns.2.z), \(matrix.columns.2.w)], [\(matrix.columns.3.x), \(matrix.columns.3.y), \(matrix.columns.3.z), \(matrix.columns.3.w)]]))"
     }
   }
 }
@@ -49,7 +54,7 @@ return "ProjectiveTransform3DFloat(columns: [\(matrix.columns.0), \(matrix.colum
 extension ProjectiveTransform3DFloat : Swift.CustomReflectable {
   public var customMirror: Swift.Mirror {
     get {
-return Mirror(self, children: [(label: "columns", value: [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3] as Any)], displayStyle: .struct)
+return Mirror(self, children: [(label: "matrix", value: matrix as Any)], displayStyle: .struct)
     }
   }
 }
@@ -180,7 +185,7 @@ self.z = try container.decode(Double.self, forKey: "z")
 extension Point3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Point3D(x: \(x), y: \(y), z: \(z))"
+return "(x: \(x), y: \(y), z: \(z))"
     }
   }
 }

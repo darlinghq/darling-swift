@@ -265,7 +265,7 @@ self.depth = try container.decode(Double.self, forKey: "depth")
 extension Size3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Size3D(width: \(width), height: \(height), depth: \(depth))"
+return "(width: \(width), height: \(height), depth: \(depth))"
     }
   }
 }

@@ -141,7 +141,7 @@ return (0..<8).map { i in __SPPoint3DFloatMakeWithVector(o + simd_float3((i & 1)
 extension Rect3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Rect3DFloat(origin: \(origin), size: \(size))"
+return "(origin: \(origin), size: \(size))"
     }
   }
 }
@@ -237,7 +237,7 @@ self.z = try container.decode(Float.self, forKey: "z")
 extension RotationAxis3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "RotationAxis3DFloat(x: \(x), y: \(y), z: \(z))"
+return "(x: \(x), y: \(y), z: \(z))"
     }
   }
 }

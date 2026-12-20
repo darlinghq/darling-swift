@@ -7,7 +7,7 @@ import simd
 extension Vector3DFloat : @unchecked Swift.Sendable {
   public static var right: Vector3DFloat { __SPVector3DFloatMake(1, 0, 0) }
   public static var up: Vector3DFloat { __SPVector3DFloatMake(0, 1, 0) }
-  public static var forward: Vector3DFloat { __SPVector3DFloatMake(0, 0, -1) }
+  public static var forward: Vector3DFloat { __SPVector3DFloatMake(0, 0, 1) }
   public init(x: Swift.Float = 0, y: Swift.Float = 0, z: Swift.Float = 0) {
         self = __SPVector3DFloatMake(x, y, z)
     }
@@ -152,7 +152,7 @@ self.z = try container.decode(Float.self, forKey: "z")
 extension Vector3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Vector3DFloat(x: \(x), y: \(y), z: \(z))"
+return "(x: \(x), y: \(y), z: \(z))"
     }
   }
 }

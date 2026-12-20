@@ -42,7 +42,7 @@ return hasher.finalize()
 extension Point3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Point3DFloat(x: \(x), y: \(y), z: \(z))"
+return "(x: \(x), y: \(y), z: \(z))"
     }
   }
 }
@@ -175,7 +175,7 @@ self.z = try container.decode(Double.self, forKey: "z")
 extension RotationAxis3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "RotationAxis3D(x: \(x), y: \(y), z: \(z))"
+return "(x: \(x), y: \(y), z: \(z))"
     }
   }
 }

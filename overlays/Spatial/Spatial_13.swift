@@ -2,6 +2,19 @@ import Darwin
 import simd
 
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Vector3D {
+  public init(_ xyz: simd.simd_float3) {
+        self.init(simd_double3(Double(xyz.x),
+                               Double(xyz.y),
+                               Double(xyz.z)))
+    }
+  public init<T>(x: T, y: T, z: T) where T : Swift.BinaryFloatingPoint {
+        self.init(x: Double(x),
+                  y: Double(y),
+                  z: Double(z))
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Swift.SIMD3 where Scalar == Swift.Float {
   public init(_ vector: Vector3D) {
         self.init(x: Float(vector.x),
@@ -162,7 +175,8 @@ extension Ray3D {
   public init(origin: Point3D = .zero, direction: Vector3D) {
 self.init()
 self.origin = origin
-self.direction = direction
+let d = direction.vector, n = simd_length(d)
+self.direction = __SPVector3DMakeWithVector(n > 0 ? d / n : d)
   }
   public init(origin: simd.simd_double3 = .zero, direction: simd.simd_double3) {
 self.init(origin: __SPPoint3DMakeWithVector(origin), direction: __SPVector3DMakeWithVector(direction))
@@ -208,7 +222,7 @@ return Ray3D(origin: __SPPoint3DMakeWithVector(p0), direction: __SPVector3DMakeW
   }
   public func unapplying(_ transform: AffineTransform3D) -> Ray3D {
 let inv = __SPAffineTransform3DInverted(transform)
-return __SPAffineTransform3DIsValid(inv) ? applying(inv) : self
+return applying(inv)
   }
   public func applying(_ transform: ProjectiveTransform3D) -> Ray3D {
 let p0 = { __SPProjectiveTransform3DApplyToPoint(transform, $0, 1) }(origin.vector)
@@ -217,7 +231,7 @@ return Ray3D(origin: __SPPoint3DMakeWithVector(p0), direction: __SPVector3DMakeW
   }
   public func unapplying(_ transform: ProjectiveTransform3D) -> Ray3D {
 let inv = __SPProjectiveTransform3DInverted(transform)
-return __SPProjectiveTransform3DIsValid(inv) ? applying(inv) : self
+return applying(inv)
   }
   public func unapplying(_ pose: Pose3D) -> Ray3D {
 return Ray3D(origin: __SPPoint3DMakeWithVector(__SPPose3DUnapplyToPoint(pose, origin.vector)), direction: __SPVector3DMakeWithVector(__SPPose3DUnapplyToDirection(pose, direction.vector)))
@@ -288,16 +302,8 @@ try container.encode(direction, forKey: "direction")
   }
   public init(from decoder: any Swift.Decoder) throws {
 let container = try decoder.container(keyedBy: __SPCodingKey.self)
-self.init()
-self.origin = try container.decode(Point3D.self, forKey: "origin")
-self.direction = try container.decode(Vector3D.self, forKey: "direction")
-  }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension Ray3D : Swift.CustomStringConvertible {
-  public var description: Swift.String {
-    get {
-return "Ray3D(origin: \(origin), direction: \(direction))"
-    }
+let o = try container.decode(Point3D.self, forKey: "origin")
+let d = try container.decode(Vector3D.self, forKey: "direction")
+self.init(origin: o, direction: d)
   }
 }

@@ -85,7 +85,7 @@ self.scale = try container.decode(Float.self, forKey: "scale")
 extension ScaledPose3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "ScaledPose3DFloat(position: \(position), rotation: \(rotation), scale: \(scale))"
+return "(position: \(position), rotation: \(rotation), scale: \(scale))"
     }
   }
 }
@@ -248,7 +248,7 @@ self.depth = try container.decode(Float.self, forKey: "depth")
 extension Size3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Size3DFloat(width: \(width), height: \(height), depth: \(depth))"
+return "(width: \(width), height: \(height), depth: \(depth))"
     }
   }
 }

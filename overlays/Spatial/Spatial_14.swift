@@ -1,6 +1,14 @@
 import Darwin
 import simd
 
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Ray3D : Swift.CustomStringConvertible {
+  public var description: Swift.String {
+    get {
+return "(origin: \(origin), direction: \(direction))"
+    }
+  }
+}
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension Ray3D : Swift.CustomReflectable {
   public var customMirror: Swift.Mirror {
@@ -36,7 +44,7 @@ return value.applying(try transform(from: targetCoordinateSpace))
 extension Vector3D : @unchecked Swift.Sendable {
   public static var right: Vector3D { __SPVector3DMake(1, 0, 0) }
   public static var up: Vector3D { __SPVector3DMake(0, 1, 0) }
-  public static var forward: Vector3D { __SPVector3DMake(0, 0, -1) }
+  public static var forward: Vector3D { __SPVector3DMake(0, 0, 1) }
   public init(x: Swift.Double = 0, y: Swift.Double = 0, z: Swift.Double = 0) {
         self = __SPVector3DMake(x, y, z)
     }
@@ -191,7 +199,7 @@ self.z = try container.decode(Double.self, forKey: "z")
 extension Vector3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Vector3D(x: \(x), y: \(y), z: \(z))"
+return "(x: \(x), y: \(y), z: \(z))"
     }
   }
 }

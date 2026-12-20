@@ -2,6 +2,14 @@ import Darwin
 import simd
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Ray3DFloat : Swift.CustomStringConvertible {
+  public var description: Swift.String {
+    get {
+return "(origin: \(origin), direction: \(direction))"
+    }
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Ray3DFloat : Swift.CustomReflectable {
   public var customMirror: Swift.Mirror {
     get {
@@ -147,7 +155,7 @@ self.rotation = try container.decode(Rotation3DFloat.self, forKey: "rotation")
 extension Pose3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Pose3DFloat(position: \(position), rotation: \(rotation))"
+return "(position: \(position), rotation: \(rotation))"
     }
   }
 }
@@ -254,19 +262,19 @@ return hasher.finalize()
 extension Rotation3DFloat : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
 var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode(quaternion.vector, forKey: "quaternion")
+try container.encode(quaternion.vector, forKey: "vector")
   }
   public init(from decoder: any Swift.Decoder) throws {
 let container = try decoder.container(keyedBy: __SPCodingKey.self)
 self.init()
-self.quaternion = simd_quatf(vector: try container.decode(simd_float4.self, forKey: "quaternion"))
+self.quaternion = simd_quatf(vector: try container.decode(simd_float4.self, forKey: "vector"))
   }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Rotation3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Rotation3DFloat(quaternion: \(quaternion.vector))"
+return "(quaternion: simd_quatf(real: \(quaternion.vector.w), imag: SIMD3<Float>(\(quaternion.vector.x), \(quaternion.vector.y), \(quaternion.vector.z))))"
     }
   }
 }
@@ -274,7 +282,7 @@ return "Rotation3DFloat(quaternion: \(quaternion.vector))"
 extension Rotation3DFloat : Swift.CustomReflectable {
   public var customMirror: Swift.Mirror {
     get {
-return Mirror(self, children: [(label: "quaternion", value: quaternion.vector as Any)], displayStyle: .struct)
+return Mirror(self, children: [(label: "quaternion", value: quaternion as Any)], displayStyle: .struct)
     }
   }
 }

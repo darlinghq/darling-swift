@@ -66,7 +66,7 @@ self.radians = try container.decode(Double.self, forKey: "radians")
 extension Angle2D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Angle2D(radians: \(radians))"
+return "(radians: \(radians))"
     }
   }
 }

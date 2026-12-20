@@ -120,14 +120,19 @@ return hasher.finalize()
 extension AffineTransform3D : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
 var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode([matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3], forKey: "columns")
+try container.encode(matrix.columns.0, forKey: "column0")
+try container.encode(matrix.columns.1, forKey: "column1")
+try container.encode(matrix.columns.2, forKey: "column2")
+try container.encode(matrix.columns.3, forKey: "column3")
   }
   public init(from decoder: any Swift.Decoder) throws {
 let container = try decoder.container(keyedBy: __SPCodingKey.self)
 self.init()
-let columns = try container.decode([simd_double3].self, forKey: "columns")
-guard columns.count == 4 else { throw DecodingError.dataCorruptedError(forKey: "columns", in: container, debugDescription: "expected 4 columns") }
-self.matrix = simd_double4x3(columns[0], columns[1], columns[2], columns[3])
+let c0 = try container.decode(simd_double3.self, forKey: "column0")
+let c1 = try container.decode(simd_double3.self, forKey: "column1")
+let c2 = try container.decode(simd_double3.self, forKey: "column2")
+let c3 = try container.decode(simd_double3.self, forKey: "column3")
+self.matrix = simd_double4x3(c0, c1, c2, c3)
   }
 }
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
@@ -144,7 +149,7 @@ return __SPAffineTransform3DConcatenation(__SPAffineTransform3DConcatenation(__S
 extension AffineTransform3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "AffineTransform3D(columns: [\(matrix.columns.0), \(matrix.columns.1), \(matrix.columns.2), \(matrix.columns.3)])"
+return "(matrix: simd_double4x3([[\(matrix.columns.0.x), \(matrix.columns.0.y), \(matrix.columns.0.z)], [\(matrix.columns.1.x), \(matrix.columns.1.y), \(matrix.columns.1.z)], [\(matrix.columns.2.x), \(matrix.columns.2.y), \(matrix.columns.2.z)], [\(matrix.columns.3.x), \(matrix.columns.3.y), \(matrix.columns.3.z)]]))"
     }
   }
 }
@@ -152,7 +157,7 @@ return "AffineTransform3D(columns: [\(matrix.columns.0), \(matrix.columns.1), \(
 extension AffineTransform3D : Swift.CustomReflectable {
   public var customMirror: Swift.Mirror {
     get {
-return Mirror(self, children: [(label: "columns", value: [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3] as Any)], displayStyle: .struct)
+return Mirror(self, children: [(label: "matrix", value: matrix as Any)], displayStyle: .struct)
     }
   }
 }
@@ -174,7 +179,8 @@ extension Ray3DFloat {
   public init(origin: Point3DFloat = .zero, direction: Vector3DFloat) {
 self.init()
 self.origin = origin
-self.direction = direction
+let d = direction.vector, n = simd_length(d)
+self.direction = __SPVector3DFloatMakeWithVector(n > 0 ? d / n : d)
   }
   public init(origin: simd.simd_float3 = .zero, direction: simd.simd_float3) {
 self.init(origin: __SPPoint3DFloatMakeWithVector(origin), direction: __SPVector3DFloatMakeWithVector(direction))
@@ -211,7 +217,7 @@ return Ray3DFloat(origin: __SPPoint3DFloatMakeWithVector(p0), direction: __SPVec
   }
   public func unapplying(_ transform: AffineTransform3DFloat) -> Ray3DFloat {
 let inv = __SPAffineTransform3DFloatInverted(transform)
-return __SPAffineTransform3DFloatIsValid(inv) ? applying(inv) : self
+return applying(inv)
   }
   public func applying(_ transform: ProjectiveTransform3DFloat) -> Ray3DFloat {
 let p0 = { __SPProjectiveTransform3DFloatApplyToPoint(transform, $0, 1) }(origin.vector)
@@ -220,7 +226,7 @@ return Ray3DFloat(origin: __SPPoint3DFloatMakeWithVector(p0), direction: __SPVec
   }
   public func unapplying(_ transform: ProjectiveTransform3DFloat) -> Ray3DFloat {
 let inv = __SPProjectiveTransform3DFloatInverted(transform)
-return __SPProjectiveTransform3DFloatIsValid(inv) ? applying(inv) : self
+return applying(inv)
   }
   public func unapplying(_ pose: Pose3DFloat) -> Ray3DFloat {
 return Ray3DFloat(origin: __SPPoint3DFloatMakeWithVector(__SPPose3DFloatUnapplyToPoint(pose, origin.vector)), direction: __SPVector3DFloatMakeWithVector(__SPPose3DFloatUnapplyToDirection(pose, direction.vector)))
@@ -285,16 +291,8 @@ try container.encode(direction, forKey: "direction")
   }
   public init(from decoder: any Swift.Decoder) throws {
 let container = try decoder.container(keyedBy: __SPCodingKey.self)
-self.init()
-self.origin = try container.decode(Point3DFloat.self, forKey: "origin")
-self.direction = try container.decode(Vector3DFloat.self, forKey: "direction")
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Ray3DFloat : Swift.CustomStringConvertible {
-  public var description: Swift.String {
-    get {
-return "Ray3DFloat(origin: \(origin), direction: \(direction))"
-    }
+let o = try container.decode(Point3DFloat.self, forKey: "origin")
+let d = try container.decode(Vector3DFloat.self, forKey: "direction")
+self.init(origin: o, direction: d)
   }
 }

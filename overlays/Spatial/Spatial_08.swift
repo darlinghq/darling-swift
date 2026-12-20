@@ -246,7 +246,7 @@ self.radians = try container.decode(Float.self, forKey: "radians")
 extension Angle2DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Angle2DFloat(radians: \(radians))"
+return "(radians: \(radians))"
     }
   }
 }

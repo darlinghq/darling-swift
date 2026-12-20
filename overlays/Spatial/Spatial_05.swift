@@ -98,7 +98,7 @@ self.scale = try container.decode(Double.self, forKey: "scale")
 extension ScaledPose3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "ScaledPose3D(position: \(position), rotation: \(rotation), scale: \(scale))"
+return "(position: \(position), rotation: \(rotation), scale: \(scale))"
     }
   }
 }
@@ -284,7 +284,7 @@ self.rotation = try container.decode(Rotation3D.self, forKey: "rotation")
 extension Pose3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
     get {
-return "Pose3D(position: \(position), rotation: \(rotation))"
+return "(position: \(position), rotation: \(rotation))"
     }
   }
 }
