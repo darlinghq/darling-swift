@@ -10,7 +10,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// Darling reimplementation of the four accessors that reach the Locale.Language, Locale.Region and
+// Darling reimplementation of the three accessors that reach the Locale.Language, Locale.Region and
 // Locale.Currency types vendored from swift-foundation's Locale+Components.swift and Locale+Language.swift.
 //
 // Upstream implements them in FoundationInternationalization (Locale+Components_ICU.swift and the _Locale
@@ -46,6 +46,10 @@ extension Locale {
         return currencyCode.map { Currency($0) }
     }
 }
+
+// Locale.Language.languageCode, Locale.Language.script and Locale.LanguageCode.isoLanguageCodes come from
+// swift-foundation's Locale+Components_ICU.swift, which this overlay compiles.
+
 // The accessors below are ported from swift-foundation's
 // FoundationInternationalization/Locale/Locale+Components_ICU.swift and Locale_ICU.swift, and call
 // Darling's ICU 66 (libicucore) through `_FoundationICU` exactly as upstream does.
