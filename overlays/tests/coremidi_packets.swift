@@ -181,10 +181,16 @@ if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--trap" {
   trapCases[CommandLine.arguments[2]]!()
   exit(0)   // reached only when the case did not trap
 }
+// Swift does not expose `environ`: pass the variables the loader and the guest need.
+var childEnv: [UnsafeMutablePointer<CChar>?] = []
+for key: String in ["DYLD_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH", "PATH", "HOME"] {
+  if let value = getenv(key) { childEnv.append(strdup("\(key)=\(String(cString: value))")) }
+}
+childEnv.append(nil)
 for name in trapCases.keys.sorted() {
   var pid: pid_t = 0
   var argv: [UnsafeMutablePointer<CChar>?] = [strdup(CommandLine.arguments[0]), strdup("--trap"), strdup(name), nil]
-  let rc = posix_spawn(&pid, CommandLine.arguments[0], nil, nil, &argv, environ)
+  let rc = posix_spawn(&pid, CommandLine.arguments[0], nil, nil, &argv, &childEnv)
   var status: Int32 = 0
   if rc == 0 { waitpid(pid, &status, 0) }
   check(rc == 0 && (status & 0x7f) == SIGTRAP, "\(name) traps (wait status \(status))")
