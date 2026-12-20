@@ -1,7 +1,8 @@
 // Copyright (C) 2026 Lubos Dolezel
 //
 // Darling: the rest of URLSession's async transfers (upload, download), over the completion-handler
-// tasks. data(for:) and data(from:) are in URLSession+Async.swift. Not part of swift-foundation. See DARLING-CHANGES.md.
+// tasks. data(for:), data(from:), upload(for:from:) and download(from:)
+// are in URLSession+Async.swift. Not part of swift-foundation. See DARLING-CHANGES.md.
 
 import Foundation
 
@@ -13,20 +14,10 @@ extension URLSession {
         }
     }
 
-    public func upload(for request: URLRequest, from bodyData: Data, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (Data, URLResponse) {
-        try await _transfer(delegate: delegate) { completion in
-            self.uploadTask(with: request, from: bodyData) { data, response, error in completion((data ?? Data(), response), error) }
-        }
-    }
-
     public func download(for request: URLRequest, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {
         try await _transfer(delegate: delegate) { completion in
             self.downloadTask(with: request) { url, response, error in _keepDownload(url, response, error, completion) }
         }
-    }
-
-    public func download(from url: URL, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {
-        try await download(for: URLRequest(url: url), delegate: delegate)
     }
 
     public func download(resumeFrom resumeData: Data, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {

@@ -438,7 +438,8 @@ and `_NSRuntimeIssuesLog`/`Logger.fault` over `os_log`. `AsyncMessage+AsyncSeque
 `URLSession.AsyncBytes`/`bytes(for:)`/`bytes(from:)`, `_AsyncBytesBuffer` and the `AsyncLineSequence`,
 `AsyncCharacterSequence` and `AsyncUnicodeScalarSequence` views. They are written from the public
 `Foundation.swiftinterface` (not swift-foundation). Inference: lines end at LF, CR or CRLF. `URLSession+AsyncTransfers.swift`
-adds `upload` and `download` over the completion-handler tasks (a download is moved to a new temporary file before the handler returns, as the
+adds `upload(for:fromFile:)`, `download(for:)` and `download(resumeFrom:)` over the completion-handler tasks
+(`upload(for:from:)` and `download(from:)` are in `URLSession+Async.swift`, from darling-swift#193) (a download is moved to a new temporary file before the handler returns, as the
 session deletes its own). `URLSession.bytes(for:)` installs its own task delegate, so the `delegate:` argument of
 that call is ignored (documented limitation).
 
