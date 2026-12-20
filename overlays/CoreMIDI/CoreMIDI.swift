@@ -13,8 +13,13 @@
 private let packetDataOffset = MemoryLayout<MIDIPacket>.offset(of: \MIDIPacket.data)!
 private let packetListFirstOffset = MemoryLayout<MIDIPacketList>.offset(of: \MIDIPacketList.packet)!
 
-private func alignedUp4(_ address: UnsafeRawPointer) -> UnsafeRawPointer {
+// MIDIPacketNext rounds up to 4 bytes on ARM only; on Intel the packets are unaligned.
+private func alignedPacketEnd(_ address: UnsafeRawPointer) -> UnsafeRawPointer {
+  #if arch(arm64) || arch(arm)
   UnsafeRawPointer(bitPattern: (UInt(bitPattern: address) + 3) & ~3)!
+  #else
+  address
+  #endif
 }
 
 private func packetData(_ p: UnsafePointer<MIDIPacket>) -> UnsafePointer<UInt8> {
@@ -22,10 +27,10 @@ private func packetData(_ p: UnsafePointer<MIDIPacket>) -> UnsafePointer<UInt8> 
 }
 
 private func packetNext(_ p: UnsafePointer<MIDIPacket>) -> UnsafePointer<MIDIPacket> {
-  alignedUp4(UnsafeRawPointer(packetData(p) + Int(p.pointee.length))).assumingMemoryBound(to: MIDIPacket.self)
+  alignedPacketEnd(UnsafeRawPointer(packetData(p) + Int(p.pointee.length))).assumingMemoryBound(to: MIDIPacket.self)
 }
 
-func timeStampInt(_ t: MIDITimeStamp) -> Int { Int(bitPattern: UInt(t)) }
+func timeStampInt(_ t: MIDITimeStamp) -> Int { Int(t) }
 func timeStampValue(_ t: Int) -> MIDITimeStamp { MIDITimeStamp(UInt(bitPattern: t)) }
 
 // MARK: MIDIPacket
@@ -33,6 +38,8 @@ func timeStampValue(_ t: Int) -> MIDITimeStamp { MIDITimeStamp(UInt(bitPattern: 
 @available(macOS 10.15, iOS 13.0, *)
 public struct UnsafeMutableMIDIPacketPointer {
   fileprivate let pointer: UnsafeMutablePointer<MIDIPacket>
+  // The owning Builder's byte capacity; the count setter may not exceed it.
+  fileprivate var maximumCount = Int(UInt16.max)
 
   public init(_ p: UnsafeMutablePointer<MIDIPacket>) { pointer = p }
 
@@ -41,9 +48,17 @@ public struct UnsafeMutableMIDIPacketPointer {
     pointer = p
   }
 
+  fileprivate init(_ p: UnsafeMutablePointer<MIDIPacket>, maximumCount: Int) {
+    pointer = p
+    self.maximumCount = maximumCount
+  }
+
   public var count: Int {
     get { Int(pointer.pointee.length) }
-    nonmutating set { pointer.pointee.length = UInt16(newValue) }
+    nonmutating set {
+      precondition(newValue >= 0 && newValue <= maximumCount, "MIDIPacket length exceeds the packet's capacity")
+      pointer.pointee.length = UInt16(newValue)
+    }
   }
 
   public var timeStamp: Int {
@@ -185,7 +200,7 @@ extension MIDIPacket {
     public func withUnsafeMutableMIDIPacketPointer<Result>(
       _ body: (inout UnsafeMutableMIDIPacketPointer) -> Result
     ) -> Result {
-      var view = UnsafeMutableMIDIPacketPointer(packet)
+      var view = UnsafeMutableMIDIPacketPointer(packet, maximumCount: capacity)
       return body(&view)
     }
   }
@@ -202,20 +217,27 @@ private func packetListFirst(_ list: UnsafePointer<MIDIPacketList>) -> UnsafePoi
   (UnsafeRawPointer(list) + packetListFirstOffset).assumingMemoryBound(to: MIDIPacket.self)
 }
 
-private func packetListLast(_ list: UnsafePointer<MIDIPacketList>) -> UnsafePointer<MIDIPacket>? {
+// The walk stops at the last packet whose header lies inside `limit` bytes, so a corrupt numPackets cannot leave the list.
+private func packetListLast(_ list: UnsafePointer<MIDIPacketList>, limit: Int = .max) -> UnsafePointer<MIDIPacket>? {
   var packet = packetListFirst(list)
   guard list.pointee.numPackets > 0 else { return nil }
-  for _ in 1..<list.pointee.numPackets { packet = packetNext(packet) }
+  for _ in 1..<list.pointee.numPackets {
+    let next = packetNext(packet)
+    guard UnsafeRawPointer(next) - UnsafeRawPointer(list) + packetDataOffset <= limit else { break }
+    packet = next
+  }
   return packet
 }
 
+private func listSize(_ list: UnsafePointer<MIDIPacketList>, limit: Int) -> Int {
+  guard let last = packetListLast(list, limit: limit) else { return packetListFirstOffset }
+  return alignedPacketEnd(UnsafeRawPointer(packetData(last) + Int(last.pointee.length))) - UnsafeRawPointer(list)
+}
+
 extension MIDIPacketList {
-  // The end of the last packet's data (the header alone when empty), not rounded up to the packet alignment.
+  // The end of the last packet's data rounded up like MIDIPacketNext (the 4-byte header alone when empty); Mac probe X122.
   @available(macOS 10.15, iOS 13.0, *)
-  public static func sizeInBytes(pktList: UnsafePointer<MIDIPacketList>) -> Int {
-    guard let last = packetListLast(pktList) else { return packetListFirstOffset }
-    return UnsafeRawPointer(packetData(last) + Int(last.pointee.length)) - UnsafeRawPointer(pktList)
-  }
+  public static func sizeInBytes(pktList: UnsafePointer<MIDIPacketList>) -> Int { listSize(pktList, limit: .max) }
 
   @available(macOS 10.15, iOS 13.0, *)
   public struct UnsafeSequence: Sequence {
@@ -263,10 +285,12 @@ public struct UnsafeMutableMIDIPacketListPointer: Sequence {
     self.byteSize = byteSize
   }
 
-  public var listSizeInBytes: Int { MIDIPacketList.sizeInBytes(pktList: UnsafePointer(pointer)) }
+  public var listSizeInBytes: Int { listSize(UnsafePointer(pointer), limit: byteSize) }
 
   public var lastPacket: UnsafeMutablePointer<MIDIPacket>? {
-    packetListLast(UnsafePointer(pointer)).map { UnsafeMutablePointer(mutating: $0) }
+    // An empty list answers the first packet slot, as on the Mac (probe X122).
+    let list = UnsafePointer(pointer)
+    return UnsafeMutablePointer(mutating: packetListLast(list, limit: byteSize) ?? packetListFirst(list))
   }
 
   public var count: Int { Int(pointer.pointee.numPackets) }
@@ -277,7 +301,7 @@ public struct UnsafeMutableMIDIPacketListPointer: Sequence {
   public mutating func append(timestamp: MIDITimeStamp, data: [UInt8]) -> UnsafePointer<MIDIPacket>? {
     guard data.count <= Int(UInt16.max) else { return nil }
     let list = UnsafePointer(pointer)
-    let slot = packetListLast(list).map(packetNext) ?? packetListFirst(list)
+    let slot = packetListLast(list, limit: byteSize).map(packetNext) ?? packetListFirst(list)
     let end = UnsafeRawPointer(slot) + packetDataOffset + data.count
     guard end - UnsafeRawPointer(list) <= byteSize else { return nil }
     let packet = UnsafeMutablePointer(mutating: slot)
@@ -305,7 +329,8 @@ extension MIDIPacketList {
     private let list: UnsafeMutablePointer<MIDIPacketList>
 
     public init(byteSize: Int) {
-      precondition(byteSize >= 0, "invalid MIDIPacketList size")
+      // The Mac traps below 512 bytes (probe X122); 65536 is the documented maximum.
+      precondition(byteSize >= 512 && byteSize <= 65536, "invalid MIDIPacketList size (512...65536 bytes)")
       self.byteSize = byteSize
       let storageSize = max(MemoryLayout<MIDIPacketList>.size, byteSize)
       storage = .allocate(byteCount: storageSize, alignment: 8)

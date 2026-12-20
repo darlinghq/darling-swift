@@ -19,8 +19,15 @@ private func eventPacketNext(_ p: UnsafePointer<MIDIEventPacket>) -> UnsafePoint
 @available(macOS 11.0, iOS 14.0, *)
 public struct UnsafeMutableMIDIEventPacketPointer {
   fileprivate let pointer: UnsafeMutablePointer<MIDIEventPacket>
+  // The owning Builder's word capacity; the count setter may not exceed it.
+  fileprivate var maximumCount = Int(UInt32.max)
 
   public init(_ p: UnsafeMutablePointer<MIDIEventPacket>) { pointer = p }
+
+  fileprivate init(_ p: UnsafeMutablePointer<MIDIEventPacket>, maximumCount: Int) {
+    pointer = p
+    self.maximumCount = maximumCount
+  }
 
   public init?(_ p: UnsafeMutablePointer<MIDIEventPacket>?) {
     guard let p else { return nil }
@@ -29,7 +36,10 @@ public struct UnsafeMutableMIDIEventPacketPointer {
 
   public var count: Int {
     get { Int(pointer.pointee.wordCount) }
-    nonmutating set { pointer.pointee.wordCount = UInt32(newValue) }
+    nonmutating set {
+      precondition(newValue >= 0 && newValue <= maximumCount, "MIDIEventPacket wordCount exceeds the packet's capacity")
+      pointer.pointee.wordCount = UInt32(newValue)
+    }
   }
 
   public var timeStamp: Int {
@@ -140,7 +150,7 @@ extension MIDIEventPacket {
     public var capacity: Int { maximumCapacity }
 
     public init(maximumNumberMIDIWords: Int) {
-      precondition(maximumNumberMIDIWords >= 0, "invalid MIDIEventPacket capacity")
+      precondition(maximumNumberMIDIWords >= 0 && maximumNumberMIDIWords <= 16384, "invalid MIDIEventPacket capacity (maximum 65536 bytes)")
       maximumCapacity = maximumNumberMIDIWords
       storageSize = max(MemoryLayout<MIDIEventPacket>.size,
                         eventPacketWordsOffset + maximumNumberMIDIWords * MemoryLayout<UInt32>.size)
@@ -172,7 +182,7 @@ extension MIDIEventPacket {
     public func withUnsafeMutableMIDIEventPacketPointer<Result>(
       _ body: (inout UnsafeMutableMIDIEventPacketPointer) -> Result
     ) -> Result {
-      var view = UnsafeMutableMIDIEventPacketPointer(packet)
+      var view = UnsafeMutableMIDIEventPacketPointer(packet, maximumCount: capacity)
       return body(&view)
     }
   }
@@ -189,19 +199,28 @@ private func eventListFirst(_ list: UnsafePointer<MIDIEventList>) -> UnsafePoint
   (UnsafeRawPointer(list) + eventListFirstOffset).assumingMemoryBound(to: MIDIEventPacket.self)
 }
 
-private func eventListLast(_ list: UnsafePointer<MIDIEventList>) -> UnsafePointer<MIDIEventPacket>? {
+// The walk stops at the last packet whose header lies inside `limit` bytes, so a corrupt numPackets cannot leave the list.
+private func eventListLast(_ list: UnsafePointer<MIDIEventList>, limit: Int = .max) -> UnsafePointer<MIDIEventPacket>? {
   var packet = eventListFirst(list)
   guard list.pointee.numPackets > 0 else { return nil }
-  for _ in 1..<list.pointee.numPackets { packet = eventPacketNext(packet) }
+  for _ in 1..<list.pointee.numPackets {
+    let next = eventPacketNext(packet)
+    guard UnsafeRawPointer(next) - UnsafeRawPointer(list) + eventPacketWordsOffset <= limit else { break }
+    packet = next
+  }
   return packet
+}
+
+private func eventListSize(_ list: UnsafePointer<MIDIEventList>, limit: Int) -> Int {
+  guard let last = eventListLast(list, limit: limit) else { return eventListFirstOffset }
+  return UnsafeRawPointer(eventPacketNext(last)) - UnsafeRawPointer(list)
 }
 
 extension MIDIEventList {
   // The end of the last packet's words (the header alone when empty).
   @available(macOS 11.0, iOS 14.0, *)
   public static func sizeInBytes(pktList: UnsafePointer<MIDIEventList>) -> Int {
-    guard let last = eventListLast(pktList) else { return eventListFirstOffset }
-    return UnsafeRawPointer(eventPacketNext(last)) - UnsafeRawPointer(pktList)
+    eventListSize(pktList, limit: .max)
   }
 
   @available(macOS 11.0, iOS 14.0, *)
@@ -247,16 +266,20 @@ public struct UnsafeMutableMIDIEventListPointer: Sequence {
     p.pointee.numPackets = 0
   }
 
+  // Deliberate difference: on the Mac this initialiser always crashes with SIGSEGV (probe X122); here it wraps the list.
   public init?(_ p: UnsafeMutablePointer<MIDIEventList>?, wordSize: Int) {
     guard let p else { return nil }
     pointer = p
     byteSize = wordSize * MemoryLayout<UInt32>.size
   }
 
-  public var listSizeInBytes: Int { MIDIEventList.sizeInBytes(pktList: UnsafePointer(pointer)) }
+  // On the Mac this is the list's capacity, wordSize * 4, even when empty (probe X122, wordSize 4, 5 and 6).
+  public var listSizeInBytes: Int { byteSize }
 
   public var lastPacket: UnsafeMutablePointer<MIDIEventPacket>? {
-    eventListLast(UnsafePointer(pointer)).map { UnsafeMutablePointer(mutating: $0) }
+    // An empty list answers the first packet slot, as on the Mac (probe X122).
+    let list = UnsafePointer(pointer)
+    return UnsafeMutablePointer(mutating: eventListLast(list, limit: byteSize) ?? eventListFirst(list))
   }
 
   public var midiProtocol: MIDIProtocolID { pointer.pointee.protocol }
@@ -269,7 +292,7 @@ public struct UnsafeMutableMIDIEventListPointer: Sequence {
   public mutating func append(timestamp: MIDITimeStamp, words: [UInt32]) -> UnsafePointer<MIDIEventPacket>? {
     guard words.count <= Int(UInt32.max) else { return nil }
     let list = UnsafePointer(pointer)
-    let slot = eventListLast(list).map(eventPacketNext) ?? eventListFirst(list)
+    let slot = eventListLast(list, limit: byteSize).map(eventPacketNext) ?? eventListFirst(list)
     let end = UnsafeRawPointer(eventPacketWords(slot) + words.count)
     guard end - UnsafeRawPointer(list) <= byteSize else { return nil }
     let packet = UnsafeMutablePointer(mutating: slot)
@@ -297,7 +320,8 @@ extension MIDIEventList {
     private let list: UnsafeMutablePointer<MIDIEventList>
 
     public init(inProtocol: MIDIProtocolID, wordSize: Int) {
-      precondition(wordSize >= 0, "invalid MIDIEventList size")
+      // The Mac traps below 69 words (probe X122); 16384 words is the documented 65536-byte maximum.
+      precondition(wordSize >= 69 && wordSize <= 16384, "invalid MIDIEventList size (69...16384 words)")
       storageWords = wordSize
       let size = max(MemoryLayout<MIDIEventList>.size, wordSize * MemoryLayout<UInt32>.size)
       storage = .allocate(byteCount: size, alignment: 8)
