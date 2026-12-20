@@ -2,9 +2,10 @@
 // MeasurementFormatUnitUsage). Formatting goes through ICU's number formatter with a
 // `measure-unit/` skeleton, as swift-foundation's ICUMeasurementNumberFormatter does for durations.
 //
-// Not done: converting to the locale's preferred unit. Apple's ICU 66 has no `usage/` skeleton, and
-// Darling's NSMeasurementFormatter does not format, so `.general` and `.asProvided` both format the
-// measurement in its own unit.
+// Known deviation from Apple: `.general` (the default usage) does not convert to the locale's preferred
+// unit. Apple's ICU 66 has no `usage/` skeleton, and Darling's NSMeasurementFormatter does not format, so
+// `.general` and `.asProvided` both format the measurement in its own unit. Units with no ICU identifier
+// here ignore `width` and print the number and the unit's symbol.
 
 @_exported import Foundation // Clang module
 
@@ -120,56 +121,62 @@ extension Foundation.FormatStyle {
     }
 }
 
-// ICU `measure-unit/` identifiers for the units of the common Dimension subclasses, keyed by symbol.
-private let _icuIdentifiers: [String: [String: String]] = [
-    "length": ["m": "length-meter", "km": "length-kilometer", "cm": "length-centimeter", "mm": "length-millimeter",
-               "dm": "length-decimeter", "µm": "length-micrometer", "nm": "length-nanometer", "pm": "length-picometer",
-               "in": "length-inch", "ft": "length-foot", "yd": "length-yard", "mi": "length-mile"],
-    "mass": ["kg": "mass-kilogram", "g": "mass-gram", "mg": "mass-milligram", "µg": "mass-microgram",
-             "lb": "mass-pound", "oz": "mass-ounce", "st": "mass-stone", "t": "mass-metric-ton"],
-    "duration": ["s": "duration-second", "min": "duration-minute", "hr": "duration-hour", "ms": "duration-millisecond",
-                 "µs": "duration-microsecond", "ns": "duration-nanosecond"],
-    "temperature": ["K": "temperature-kelvin", "°C": "temperature-celsius", "°F": "temperature-fahrenheit"],
-    "volume": ["L": "volume-liter", "mL": "volume-milliliter", "cL": "volume-centiliter", "dL": "volume-deciliter",
-               "ML": "volume-megaliter", "m³": "volume-cubic-meter", "km³": "volume-cubic-kilometer",
-               "in³": "volume-cubic-inch", "ft³": "volume-cubic-foot", "yd³": "volume-cubic-yard",
-               "mi³": "volume-cubic-mile", "tsp": "volume-teaspoon", "tbsp": "volume-tablespoon",
-               "fl oz": "volume-fluid-ounce", "cup": "volume-cup", "pt": "volume-pint", "qt": "volume-quart",
-               "gal": "volume-gallon"],
-    "speed": ["m/s": "speed-meter-per-second", "km/hr": "speed-kilometer-per-hour", "mph": "speed-mile-per-hour",
-              "kn": "speed-knot"],
-    "energy": ["J": "energy-joule", "kJ": "energy-kilojoule", "cal": "energy-calorie", "kcal": "energy-kilocalorie",
-               "kWh": "energy-kilowatt-hour"],
-    "area": ["m²": "area-square-meter", "km²": "area-square-kilometer", "cm²": "area-square-centimeter",
-             "ft²": "area-square-foot", "yd²": "area-square-yard", "mi²": "area-square-mile", "ac": "area-acre",
-             "ha": "area-hectare"],
-    "angle": ["°": "angle-degree", "rad": "angle-radian"],
-    "frequency": ["Hz": "frequency-hertz", "kHz": "frequency-kilohertz", "MHz": "frequency-megahertz",
-                  "GHz": "frequency-gigahertz"],
-    "power": ["W": "power-watt", "kW": "power-kilowatt", "MW": "power-megawatt", "mW": "power-milliwatt",
-              "hp": "power-horsepower"],
-    "storage": ["bit": "digital-bit", "B": "digital-byte", "KB": "digital-kilobyte", "MB": "digital-megabyte",
-                "GB": "digital-gigabyte", "TB": "digital-terabyte", "PB": "digital-petabyte"],
+// ICU `measure-unit/` identifiers for the units of the common Dimension subclasses. A unit is matched by
+// its class and its converter, not by its symbol: Darling's symbols differ from Apple's in places ("km/h",
+// "kB") and the imperial and US volume units share symbols.
+private let _icuUnits: [(unit: Dimension, identifier: String)] = [
+    (UnitLength.meters, "length-meter"), (UnitLength.kilometers, "length-kilometer"),
+    (UnitLength.centimeters, "length-centimeter"), (UnitLength.millimeters, "length-millimeter"),
+    (UnitLength.decimeters, "length-decimeter"), (UnitLength.micrometers, "length-micrometer"),
+    (UnitLength.nanometers, "length-nanometer"), (UnitLength.picometers, "length-picometer"),
+    (UnitLength.inches, "length-inch"), (UnitLength.feet, "length-foot"),
+    (UnitLength.yards, "length-yard"), (UnitLength.miles, "length-mile"),
+    (UnitMass.kilograms, "mass-kilogram"), (UnitMass.grams, "mass-gram"), (UnitMass.milligrams, "mass-milligram"),
+    (UnitMass.micrograms, "mass-microgram"), (UnitMass.pounds, "mass-pound"), (UnitMass.ounces, "mass-ounce"),
+    (UnitMass.stones, "mass-stone"), (UnitMass.metricTons, "mass-metric-ton"),
+    (UnitDuration.seconds, "duration-second"), (UnitDuration.minutes, "duration-minute"),
+    (UnitDuration.hours, "duration-hour"), (UnitDuration.milliseconds, "duration-millisecond"),
+    (UnitDuration.microseconds, "duration-microsecond"), (UnitDuration.nanoseconds, "duration-nanosecond"),
+    (UnitTemperature.kelvin, "temperature-kelvin"), (UnitTemperature.celsius, "temperature-celsius"),
+    (UnitTemperature.fahrenheit, "temperature-fahrenheit"),
+    (UnitVolume.liters, "volume-liter"), (UnitVolume.milliliters, "volume-milliliter"),
+    (UnitVolume.centiliters, "volume-centiliter"), (UnitVolume.deciliters, "volume-deciliter"),
+    (UnitVolume.megaliters, "volume-megaliter"), (UnitVolume.cubicMeters, "volume-cubic-meter"),
+    (UnitVolume.cubicKilometers, "volume-cubic-kilometer"), (UnitVolume.cubicInches, "volume-cubic-inch"),
+    (UnitVolume.cubicFeet, "volume-cubic-foot"), (UnitVolume.cubicYards, "volume-cubic-yard"),
+    (UnitVolume.cubicMiles, "volume-cubic-mile"), (UnitVolume.teaspoons, "volume-teaspoon"),
+    (UnitVolume.tablespoons, "volume-tablespoon"), (UnitVolume.fluidOunces, "volume-fluid-ounce"),
+    (UnitVolume.cups, "volume-cup"), (UnitVolume.pints, "volume-pint"), (UnitVolume.quarts, "volume-quart"),
+    (UnitVolume.gallons, "volume-gallon"), (UnitVolume.imperialGallons, "volume-gallon-imperial"),
+    (UnitSpeed.metersPerSecond, "speed-meter-per-second"), (UnitSpeed.kilometersPerHour, "speed-kilometer-per-hour"),
+    (UnitSpeed.milesPerHour, "speed-mile-per-hour"), (UnitSpeed.knots, "speed-knot"),
+    (UnitEnergy.joules, "energy-joule"), (UnitEnergy.kilojoules, "energy-kilojoule"),
+    (UnitEnergy.calories, "energy-calorie"), (UnitEnergy.kilocalories, "energy-kilocalorie"),
+    (UnitEnergy.kilowattHours, "energy-kilowatt-hour"),
+    (UnitArea.squareMeters, "area-square-meter"), (UnitArea.squareKilometers, "area-square-kilometer"),
+    (UnitArea.squareCentimeters, "area-square-centimeter"), (UnitArea.squareFeet, "area-square-foot"),
+    (UnitArea.squareYards, "area-square-yard"), (UnitArea.squareMiles, "area-square-mile"),
+    (UnitArea.acres, "area-acre"), (UnitArea.hectares, "area-hectare"),
+    (UnitAngle.degrees, "angle-degree"), (UnitAngle.radians, "angle-radian"),
+    (UnitFrequency.hertz, "frequency-hertz"), (UnitFrequency.kilohertz, "frequency-kilohertz"),
+    (UnitFrequency.megahertz, "frequency-megahertz"), (UnitFrequency.gigahertz, "frequency-gigahertz"),
+    (UnitPower.watts, "power-watt"), (UnitPower.kilowatts, "power-kilowatt"), (UnitPower.megawatts, "power-megawatt"),
+    (UnitPower.milliwatts, "power-milliwatt"), (UnitPower.horsepower, "power-horsepower"),
+    (UnitInformationStorage.bits, "digital-bit"), (UnitInformationStorage.bytes, "digital-byte"),
+    (UnitInformationStorage.kilobytes, "digital-kilobyte"), (UnitInformationStorage.megabytes, "digital-megabyte"),
+    (UnitInformationStorage.gigabytes, "digital-gigabyte"), (UnitInformationStorage.terabytes, "digital-terabyte"),
+    (UnitInformationStorage.petabytes, "digital-petabyte"),
 ]
 
 extension Dimension {
     fileprivate var _icuMeasureUnitIdentifier: String? {
-        let category: String
-        switch self {
-        case is UnitLength: category = "length"
-        case is UnitMass: category = "mass"
-        case is UnitDuration: category = "duration"
-        case is UnitTemperature: category = "temperature"
-        case is UnitVolume: category = "volume"
-        case is UnitSpeed: category = "speed"
-        case is UnitEnergy: category = "energy"
-        case is UnitArea: category = "area"
-        case is UnitAngle: category = "angle"
-        case is UnitFrequency: category = "frequency"
-        case is UnitPower: category = "power"
-        case is UnitInformationStorage: category = "storage"
-        default: return nil
+        for (known, identifier) in _icuUnits where type(of: known) == type(of: self) {
+            let mine = converter, theirs = known.converter
+            if mine.baseUnitValue(fromValue: 0) == theirs.baseUnitValue(fromValue: 0),
+               mine.baseUnitValue(fromValue: 1) == theirs.baseUnitValue(fromValue: 1) {
+                return identifier
+            }
         }
-        return _icuIdentifiers[category]?[symbol]
+        return nil
     }
 }
