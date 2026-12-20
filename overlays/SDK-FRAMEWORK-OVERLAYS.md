@@ -15,11 +15,10 @@ so `overlays/sdk-arm64/build.sh` builds them from the same 5.2.2 sources against
 the SDK's `.tbd` files, and writes universal (arm64 and x86_64, see `ARCHS`) dylibs to `$OUT/dylibs`; it does not
 change the repository. Its Accelerate and simd are the full overlays: the 5.2.2 sources plus the files of
 `overlays/Accelerate` and `overlays/simd`, without the BNNS shim import (the SDK declares those types) and without
-simd's quaternion `Equatable` (the 5.2.2 source declares it). Two changes to the 5.2.2 sources: CloudKit's
-`CKShare_Participant_Role`-style C type names, renamed by the SDK, are replaced by the nested names, and XCTest's
-`XCTestCaseAdditions.mm` (a demangler-based `-className` workaround and `_XCTRunThrowableBlockBridge` helper that need
-the Swift runtime's C++ headers) is not built, so XCTest imports `_XCTRunThrowableBlockBridge` from `XCTest.framework`
-and XCTest classes report their mangled `className`. `overlays/sdk-arm64/PROVENANCE.md` has the licence notice.
+simd's quaternion `Equatable` (the 5.2.2 source declares it). One change to the 5.2.2 sources: CloudKit's
+`CKShare_Participant_Role`-style C type names, renamed by the SDK, are replaced by the nested names. XCTest is not
+built: Xcode ships `XCTest.framework` without a `.tbd`, so linking it would read an Apple binary. The script builds
+the other 27 overlays for both architectures. `overlays/sdk-arm64/PROVENANCE.md` has the licence notice.
 
 `CoreText` is not from apple/swift either: `CoreText/CoreText.swift` is written for Darling from the public API. It declares `AttributedString.AdaptiveImageGlyph` (image content, equality, hashing, Codable) and the package-access conversions to and from `CTAdaptiveImageGlyph` under the mangled names macOS exports from CoreText (checked with the SDK's CoreText.tbd: 18 of the 24 AdaptiveImageGlyph names are defined). `contentIdentifier` and `contentDescription` are always empty and `contentType` is `public.heic` (observed on macOS 26.1 with non-glyph data; the content format they read for a real glyph is not documented). Codable is a keyed container with the keys imageContent, contentIdentifier, contentDescription. The AppKit key `AdaptiveImageGlyphAttribute` is not provided (it needs `NSAdaptiveImageGlyph`). The class `CTAdaptiveImageGlyph` itself is CoreText's (darling-cocotron) and is declared for Swift by `CoreText/shims`. `tests/coretext_adaptive_image_glyph.swift` covers it. macOS exports these symbols from CoreText itself, so a CoreText that does not re-export or contain this library does not make them reachable through its install name.
 

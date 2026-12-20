@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds the Swift 5.2.2 SDK overlays that Darling does not build from source (Accelerate, AVFoundation, CloudKit,
 # Contacts, CoreImage, simd, ...) from the open-source overlay sources, as universal (arm64 and x86_64) dylibs.
-# Nothing in the repository is changed; install the results from $OUT/dylibs.
+# It writes only under $OUT (default overlays/sdk-arm64/build, ignored by git); install the results from $OUT/dylibs.
+# XCTest is not built: Xcode ships XCTest.framework without a .tbd, so linking it would read an Apple binary.
 #
 # Unlike the overlays of sdk-frameworks.cmake these are compiled against the headers, Clang module maps and
 # .swiftinterface files of a macOS SDK (the one in Xcode.app), because Darling does not ship the headers of Metal,
@@ -17,7 +18,6 @@
 #   SWIFT_RESOURCE_DIR usr/lib/swift of swift-6.3.3-RELEASE-osx.pkg (the macOS Swift stdlib modules, shims, clang headers)
 #   MACOS_SDK          MacOSX.sdk of Xcode (usr/lib/swift/*.tbd, System/Library/Frameworks/*.framework/{Headers,Modules})
 # Optional:
-#   XCODE_FRAMEWORKS   Developer/Library/Frameworks of Xcode's macOS platform (XCTest.framework headers); needed by XCTest
 #   SWIFT_522_SRC      checkout of apple/swift at swift-5.2.2-RELEASE (commit d66af16429153d81a8f5791a6da9d9b3d4b61bc7)
 #                      with stdlib/public/{Darwin,SwiftShims} and utils/gyb.py; cloned (sparse) into $OUT/swift-5.2.2 when unset
 #   LD64_LLD           Mach-O linker (default ld64.lld)
@@ -31,7 +31,6 @@ repo=$(cd "$here/../.." && pwd)
 : "${SWIFT_TOOLCHAIN:?}" "${SWIFT_RESOURCE_DIR:?}" "${MACOS_SDK:?}"
 OUT=${OUT:-$here/build}
 LD64_LLD=${LD64_LLD:-ld64.lld}
-XCODE_FRAMEWORKS=${XCODE_FRAMEWORKS:-}
 read -r -a ARCH_LIST <<< "${ARCHS:-arm64 x86_64}"
 SWIFT_BACKTRACE=${SWIFT_BACKTRACE:-enable=no}
 export SWIFT_BACKTRACE
@@ -43,7 +42,7 @@ ALL=(
 	simd Metal CoreMedia CoreAudio CoreLocation CoreData CoreImage
 	Accelerate AVFoundation CloudKit Compression Contacts CryptoTokenKit
 	GLKit IOKit Intents MapKit ModelIO MetalKit NaturalLanguage Network
-	OpenCL Photos SafariServices SpriteKit GameplayKit Vision XCTest
+	OpenCL Photos SafariServices SpriteKit GameplayKit Vision
 )
 if [ "$#" -gt 0 ]; then
 	MODULES=("$@")
@@ -66,10 +65,6 @@ done
 [ -x "$SWIFT_TOOLCHAIN/bin/swiftc" ] || { echo "Missing swiftc in SWIFT_TOOLCHAIN=$SWIFT_TOOLCHAIN" >&2; exit 1; }
 [ -d "$MACOS_SDK" ] || { echo "Missing MACOS_SDK=$MACOS_SDK" >&2; exit 1; }
 [ -d "$SWIFT_RESOURCE_DIR" ] || { echo "Missing SWIFT_RESOURCE_DIR=$SWIFT_RESOURCE_DIR" >&2; exit 1; }
-if [ -n "$XCODE_FRAMEWORKS" ] && [ ! -d "$XCODE_FRAMEWORKS" ]; then
-	echo "Missing XCODE_FRAMEWORKS=$XCODE_FRAMEWORKS" >&2
-	exit 1
-fi
 
 mkdir -p "$OUT/dylibs" "$OUT/gen" "$OUT/patched" "$OUT/additions" "$OUT/module-cache" "$OUT/shims"
 for arch in "${ARCH_LIST[@]}"; do
@@ -108,10 +103,10 @@ fi
 SRC=$SWIFT_522_SRC/stdlib/public/Darwin
 
 # The overlay shim modules (stdlib/public/SwiftShims/module.modulemap) that the SDK does not provide.
-for h in Network SafariServices XCTest; do
+for h in Network SafariServices; do
 	cp "$SWIFT_522_SRC/stdlib/public/SwiftShims/${h}OverlayShims.h" "$OUT/shims/"
 done
-for h in Network SafariServices XCTest; do
+for h in Network SafariServices; do
 	printf 'module _Swift%sOverlayShims { header "%sOverlayShims.h" }\n' "$h" "$h"
 done > "$OUT/shims/module.modulemap"
 
@@ -145,13 +140,16 @@ patch_cloudkit() {
 # Copies overlays/<m>/*.swift under a Darling prefix (the frontend rejects two sources with one basename, and the 5.2.2
 # sources have Accelerate.swift and Quaternion.swift), minus what the full overlay declares itself.
 prepare_additions() {
-	local m=$1 f dst
+	local m=$1 f dst stripped
 	rm -rf "$OUT/additions/$m" && mkdir -p "$OUT/additions/$m" || return 1
 	for f in "$repo/overlays/$m"/*.swift; do
 		dst=$OUT/additions/$m/Darling$(basename "$f")
 		sed '/^@_exported import _DarlingBNNSShims$/d' "$f" \
 			| awk '/^extension simd_quat[fd]: Equatable \{$/ { skip = 1 } !skip { print } skip && /^}$/ { skip = 0 }' > "$dst" || return 1
-		if grep -q -E '^(@_exported import _DarlingBNNSShims|extension simd_quat[fd]: Equatable)' "$dst"; then
+		# Only the Equatable extensions may go: every other extension of the source must survive.
+		stripped=$(grep -c -E '^extension simd_quat[fd]: Equatable \{$' "$f" || true)
+		if grep -q -E '^(@_exported import _DarlingBNNSShims|extension simd_quat[fd]: Equatable)' "$dst" \
+			|| [ "$(grep -c '^extension ' "$dst")" -ne "$(( $(grep -c '^extension ' "$f") - stripped ))" ]; then
 			echo "$m: could not strip the shim import or Equatable from $dst" >&2
 			return 1
 		fi
@@ -163,8 +161,6 @@ build_slice() {
 	local dir=$SRC/$m
 	local native_args=()
 	local link_args=(-framework "$m")
-	local fw_args=()
-	local ld_fw_args=()
 	local obj=$OUT/$arch/obj logs=$OUT/$arch/logs
 
 	case "$m" in
@@ -176,20 +172,12 @@ build_slice() {
 			clang -target "$arch-apple-macosx26.0" -isysroot "$MACOS_SDK" -fobjc-arc -O2 -x objective-c \
 				-c "$SRC/CoreData/CoreData.mm" -o "$obj/CoreData.mm.o" || return 1
 			native_args=("$obj/CoreData.mm.o") ;;
-		XCTest)
-			[ -n "$XCODE_FRAMEWORKS" ] || { echo "XCTest: XCODE_FRAMEWORKS is not set" >&2; return 1; }
-			link_args=(-framework XCTest) ;;
 	esac
 
 	shopt -s nullglob
 	local srcs=("$dir"/*.swift "$OUT/gen/$m"/*.swift "$OUT/additions/$m"/*.swift)
 	shopt -u nullglob
 	[ "${#srcs[@]}" -gt 0 ] || { echo "$m: no Swift sources found" >&2; return 1; }
-
-	if [ -n "$XCODE_FRAMEWORKS" ]; then
-		fw_args=(-F "$XCODE_FRAMEWORKS" -Xcc -F -Xcc "$XCODE_FRAMEWORKS")
-		ld_fw_args=(-F "$XCODE_FRAMEWORKS")
-	fi
 
 	# Library evolution, like Apple's overlays, so binaries built against the macOS SDK use the same access patterns.
 	swiftc -frontend -c "${srcs[@]}" \
@@ -198,13 +186,13 @@ build_slice() {
 		-module-cache-path "$OUT/module-cache" -swift-version 5 \
 		-module-name "$m" -module-link-name "swift$m" -autolink-force-load \
 		-enable-library-evolution -parse-as-library -O \
-		-Xcc -fmodule-map-file="$OUT/shims/module.modulemap" "${fw_args[@]}" \
+		-Xcc -fmodule-map-file="$OUT/shims/module.modulemap" \
 		-emit-module-path "$OUT/$arch/modules/$m.swiftmodule" -o "$obj/$m.o" > "$logs/$m.swiftc.log" 2>&1 \
 		|| { echo "$m ($arch): swiftc failed, see $logs/$m.swiftc.log" >&2; return 1; }
 
 	"$LD64_LLD" -dylib -arch "$arch" -platform_version macos 26.0 26.0 -syslibroot "$MACOS_SDK" \
 		-install_name "/usr/lib/swift/libswift$m.dylib" -compatibility_version 1.0.0 -current_version 1.0.0 \
-		"${ld_fw_args[@]}" -L "$MACOS_SDK/usr/lib/swift" \
+		-L "$MACOS_SDK/usr/lib/swift" \
 		"$obj/$m.o" "${native_args[@]}" -lSystem -lswiftCore "${link_args[@]}" -framework Foundation \
 		-o "$OUT/$arch/dylibs/libswift$m.dylib" > "$logs/$m.ld.log" 2>&1 \
 		|| { echo "$m ($arch): link failed, see $logs/$m.ld.log" >&2; return 1; }
