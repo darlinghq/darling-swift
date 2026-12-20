@@ -28,17 +28,13 @@ extension NSUndoManager {
         _setActionNameLocalizedStringResource(actionNameResource)
     }
 
-    // The macOS 26 body of `setActionName(_: LocalizedStringResource?)`, which the SDK inlines into
-    // callers and which therefore binds this name. It resolves the resource like the SDK's own
-    // fallback for older systems: localize it and set the plain text, or an empty name for nil.
+    // The documented behaviour of `setActionName(_:)` is to name the current undo or redo action with a
+    // string. The public docs do not say more for a LocalizedStringResource, so this is the simplest form:
+    // localize the resource with `String(localized:)` and set that text, or clear the name for nil.
     @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
     @usableFromInline
     @MainActor @preconcurrency
     internal func _setActionNameLocalizedStringResource(_ actionName: LocalizedStringResource?) {
-        if let actionName {
-            setActionName(String(AttributedString(localized: actionName).characters))
-        } else {
-            setActionName("")
-        }
+        setActionName(actionName.map { String(localized: $0) } ?? "")
     }
 }

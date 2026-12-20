@@ -71,13 +71,7 @@ extension Locale.Language {
 extension Locale.LanguageCode {
     /// The two-letter ISO 639 language codes, and the codes of languages that have no two-letter code, from ICU.
     public static var isoLanguageCodes: [Locale.LanguageCode] {
-        var result: [Locale.LanguageCode] = []
-        guard var codes = uloc_getISOLanguages() else { return result }
-        while let code = codes.pointee {
-            result.append(Locale.LanguageCode(String(cString: code)))
-            codes = codes.advanced(by: 1)
-        }
-        return result
+        return Locale.isoLanguageCodes.map { Locale.LanguageCode($0) }
     }
 }
 
