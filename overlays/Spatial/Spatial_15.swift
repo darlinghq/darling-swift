@@ -246,7 +246,53 @@ extension ScaledPose3DFloat {
     }
   public var matrix: simd.simd_float4x4 {
     get {
-        return __SPScaledPose3DFloatGet4x4Matrix(self)
+        return spScaledPose3DFloat_get4x4Matrix(self)
+    }
+  }
+  public var inverse: ScaledPose3DFloat {
+    get {
+        return spScaledPose3DFloat_getInverse(self)
+    }
+  }
+  public func concatenating(_ transform: ScaledPose3DFloat) -> ScaledPose3DFloat {
+        return spScaledPose3DFloat_concatenation(self, transform)
+    }
+  public func concatenating(_ transform: Pose3DFloat) -> ScaledPose3DFloat {
+        return spScaledPose3DFloat_concatenation(self, transform)
+    }
+  public static var identity: ScaledPose3DFloat {
+    get {
+        return spScaledPose3DFloat_identity
+    }
+  }
+  public func flipped(along axis: Axis3D) -> ScaledPose3DFloat {
+        return spScaledPose3DFloat_flip(self, axis)
+    }
+  public mutating func flip(along axis: Axis3D) {
+self = flipped(along: axis)
+  }
+  public func rotated(by rotation: Rotation3DFloat) -> ScaledPose3DFloat {
+        return spScaledPose3DFloat_rotate(self, rotation)
+    }
+  public func rotated(by quaternion: simd.simd_quatf) -> ScaledPose3DFloat {
+        return spScaledPose3DFloat_rotateByQuaternion(self, quaternion)
+    }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension ScaledPose3DFloat : @unchecked Swift.Sendable {
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension ScaledPose3DFloat : Swift.Equatable {
+  public static func == (lhs: ScaledPose3DFloat, rhs: ScaledPose3DFloat) -> Swift.Bool {
+        return spScaledPose3DFloat_equalToPose(lhs, rhs)
+    }
+  public func isApproximatelyEqual(to other: ScaledPose3DFloat, tolerance: Swift.Float = sqrt(.ulpOfOne)) -> Swift.Bool {
+        
+        return spScaledPose3DFloat_almostEqualToPose(self, other, tolerance)
+    }
+  public var isIdentity: Swift.Bool {
+    get {
+        return spScaledPose3DFloat_isIdentity(self)
     }
   }
 }

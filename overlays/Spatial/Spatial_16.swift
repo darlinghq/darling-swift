@@ -2,55 +2,6 @@ import Darwin
 import simd
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ScaledPose3DFloat {
-  public var inverse: ScaledPose3DFloat {
-    get {
-        return __SPScaledPose3DFloatGetInverse(self)
-    }
-  }
-  public func concatenating(_ transform: ScaledPose3DFloat) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatConcatenation(self, transform)
-    }
-  public func concatenating(_ transform: Pose3DFloat) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatConcatenation(self, transform)
-    }
-  public static var identity: ScaledPose3DFloat {
-    get {
-        return __SPScaledPose3DFloatIdentity
-    }
-  }
-  public func flipped(along axis: Axis3D) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatFlip(self, axis)
-    }
-  public mutating func flip(along axis: Axis3D) {
-self = flipped(along: axis)
-  }
-  public func rotated(by rotation: Rotation3DFloat) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatRotate(self, rotation)
-    }
-  public func rotated(by quaternion: simd.simd_quatf) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatRotateByQuaternion(self, quaternion)
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ScaledPose3DFloat : @unchecked Swift.Sendable {
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ScaledPose3DFloat : Swift.Equatable {
-  public static func == (lhs: ScaledPose3DFloat, rhs: ScaledPose3DFloat) -> Swift.Bool {
-        return __SPScaledPose3DFloatEqualToPose(lhs, rhs)
-    }
-  public func isApproximatelyEqual(to other: ScaledPose3DFloat, tolerance: Swift.Float = sqrt(.ulpOfOne)) -> Swift.Bool {
-        
-        return __SPScaledPose3DFloatAlmostEqualToPose(self, other, tolerance)
-    }
-  public var isIdentity: Swift.Bool {
-    get {
-        return __SPScaledPose3DFloatIsIdentity(self)
-    }
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension ScaledPose3DFloat : Swift.Hashable {
   public func hash(into hasher: inout Swift.Hasher) {
 hasher.combine(position)
@@ -68,13 +19,13 @@ return hasher.finalize()
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension ScaledPose3DFloat : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
+var container = encoder.container(keyedBy: spCodingKey.self)
 try container.encode(position, forKey: "position")
 try container.encode(rotation, forKey: "rotation")
 try container.encode(scale, forKey: "scale")
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
+let container = try decoder.container(keyedBy: spCodingKey.self)
 self.init()
 self.position = try container.decode(Point3DFloat.self, forKey: "position")
 self.rotation = try container.decode(Rotation3DFloat.self, forKey: "rotation")
@@ -100,15 +51,13 @@ return Mirror(self, children: [(label: "position", value: position as Any), (lab
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Pose3DFloat {
   public func concatenating(_ transform: ScaledPose3DFloat) -> ScaledPose3DFloat {
-        return __SPScaledPose3DFloatConcatenation(self, transform)
+        return spScaledPose3DFloat_concatenation(self, transform)
     }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 public protocol CoordinateSpace3D {
   associatedtype AncestorCoordinateSpace : CoordinateSpace3D
-  #if compiler(>=5.3) && $NonescapableTypes
   var ancestorSpace: Self.AncestorCoordinateSpace? { get }
-  #endif
   func ancestorFromSpaceTransform() throws -> ProjectiveTransform3D
   func transform(from targetCoordinateSpace: Self) throws -> ProjectiveTransform3D
   var coordinateSpaceID: String? { get }
@@ -116,7 +65,7 @@ public protocol CoordinateSpace3D {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension CoordinateSpace3D {
   public func transform(from target: Self) throws -> ProjectiveTransform3D {
-return try __SPCoordinateSpaceTransform(from: target, to: self)
+return try spCoordinateSpaceTransform(from: target, to: self)
   }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
@@ -124,24 +73,24 @@ extension Size3DFloat : @unchecked Swift.Sendable {
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Size3DFloat {
-  public static var one: Size3DFloat { __SPSize3DFloatMake(1, 1, 1) }
+  public static var one: Size3DFloat { spSize3DFloat_make(1, 1, 1) }
   public init(width: Swift.Float = 0, height: Swift.Float = 0, depth: Swift.Float = 0) {
-        self = __SPSize3DFloatMake(width, height, depth)
+        self = spSize3DFloat_make(width, height, depth)
     }
   public init(_ xyz: simd.simd_float3) {
-        self = __SPSize3DFloatMakeWithVector(xyz)
+        self = spSize3DFloat_makeWithVector(xyz)
     }
   public init(_ point: Point3DFloat) {
-        self = __SPSize3DFloatMakeWithPoint(point)
+        self = spSize3DFloat_makeWithPoint(point)
     }
   public init(_ xyz: Vector3DFloat) {
-        self = __SPSize3DFloatMakeWithVector(xyz)
+        self = spSize3DFloat_makeWithVector(xyz)
     }
   public func unapplying(_ transform: AffineTransform3DFloat) -> Size3DFloat {
         
-        let unapplied = __SPSize3DFloatUnapplyAffineTransform(self, transform)
+        let unapplied = spSize3DFloat_unapplyAffineTransform(self, transform)
         
-        if __SPSize3DFloatIsValid(unapplied) {
+        if spSize3DFloat_isValid(unapplied) {
             return unapplied
         } else {
             return self
@@ -149,40 +98,40 @@ extension Size3DFloat {
     }
   public func unapplying(_ transform: ProjectiveTransform3DFloat) -> Size3DFloat {
         
-        let unapplied = __SPSize3DFloatUnapplyProjectiveTransform(self, transform)
+        let unapplied = spSize3DFloat_unapplyProjectiveTransform(self, transform)
         
-        if __SPSize3DFloatIsValid(unapplied) {
+        if spSize3DFloat_isValid(unapplied) {
             return unapplied
         } else {
             return self
         }
     }
   public func applying(_ pose: Pose3DFloat) -> Size3DFloat {
-return __SPRect3DFloatBounds(__SPRect3DFloatMakeAtOriginWithVector(.zero, vector)) { __SPPose3DFloatApplyToDirection(pose, $0) }.size
+return spRect3DFloat_bounds(spRect3DFloat_makeAtOriginWithVector(.zero, vector)) { spPose3DFloat_applyToDirection(pose, $0) }.size
   }
   public func unapplying(_ pose: Pose3DFloat) -> Size3DFloat {
-return __SPRect3DFloatBounds(__SPRect3DFloatMakeAtOriginWithVector(.zero, vector)) { __SPPose3DFloatUnapplyToDirection(pose, $0) }.size
+return spRect3DFloat_bounds(spRect3DFloat_makeAtOriginWithVector(.zero, vector)) { spPose3DFloat_unapplyToDirection(pose, $0) }.size
   }
   public func applying(_ scaledPose: ScaledPose3DFloat) -> Size3DFloat {
-return __SPRect3DFloatBounds(__SPRect3DFloatMakeAtOriginWithVector(.zero, vector)) { __SPScaledPose3DFloatApplyToDirection(scaledPose, $0) }.size
+return spRect3DFloat_bounds(spRect3DFloat_makeAtOriginWithVector(.zero, vector)) { spScaledPose3DFloat_applyToDirection(scaledPose, $0) }.size
   }
   public func unapplying(_ scaledPose: ScaledPose3DFloat) -> Size3DFloat {
-return __SPRect3DFloatBounds(__SPRect3DFloatMakeAtOriginWithVector(.zero, vector)) { __SPScaledPose3DFloatUnapplyToDirection(scaledPose, $0) }.size
+return spRect3DFloat_bounds(spRect3DFloat_makeAtOriginWithVector(.zero, vector)) { spScaledPose3DFloat_unapplyToDirection(scaledPose, $0) }.size
   }
   public func scaledBy(x: Swift.Float = 1, y: Swift.Float = 1, z: Swift.Float = 1) -> Size3DFloat {
         
-        return __SPSize3DFloatScaleBy(self, x, y, z)
+        return spSize3DFloat_scaleBy(self, x, y, z)
     }
   public func sheared(_ shear: AxisWithFactors) -> Size3DFloat {
         
-        return _shear(shearFunc: __SPSize3DFloatShear, shear: shear)
+        return _shear(shearFunc: spSize3DFloat_shear, shear: shear)
     }
   @usableFromInline
   internal func _shear(shearFunc: (Size3DFloat, Axis3D, Swift.Float, Swift.Float) -> Size3DFloat, shear: AxisWithFactors) -> Size3DFloat {
 switch shear {
-case .xAxis(let a, let b): return shearFunc(self, __SPAxisX, Float(a), Float(b))
-case .yAxis(let a, let b): return shearFunc(self, __SPAxisY, Float(a), Float(b))
-case .zAxis(let a, let b): return shearFunc(self, __SPAxisZ, Float(a), Float(b))
+case .xAxis(let a, let b): return shearFunc(self, spAxisX, Float(a), Float(b))
+case .yAxis(let a, let b): return shearFunc(self, spAxisY, Float(a), Float(b))
+case .zAxis(let a, let b): return shearFunc(self, spAxisZ, Float(a), Float(b))
 }
   }
   public var size: Size3DFloat {
@@ -191,13 +140,12 @@ return self
     }
   }
   public func contains(anyOf points: [Point3DFloat]) -> Swift.Bool {
-        return __SPSize3DFloatContainsAnyPoint(self,
+        return spSize3DFloat_containsAnyPoint(self,
                                                points,
                                                Int32(points.count))
     }
-  #if compiler(>=5.3) && $NonescapableTypes
   public func intersection(_ other: Size3DFloat) -> Size3DFloat? {
-        let intersection = __SPSize3DFloatIntersection(self, other)
+        let intersection = spSize3DFloat_intersection(self, other)
         
         if intersection != Size3DFloat.zero {
             return intersection
@@ -205,7 +153,6 @@ return self
             return nil
         }
     }
-  #endif
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Size3DFloat : Swift.Equatable {
@@ -231,13 +178,13 @@ return hasher.finalize()
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Size3DFloat : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
+var container = encoder.container(keyedBy: spCodingKey.self)
 try container.encode(width, forKey: "width")
 try container.encode(height, forKey: "height")
 try container.encode(depth, forKey: "depth")
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
+let container = try decoder.container(keyedBy: spCodingKey.self)
 self.init()
 self.width = try container.decode(Float.self, forKey: "width")
 self.height = try container.decode(Float.self, forKey: "height")
@@ -300,4 +247,54 @@ self = unapplying(transform)
   public mutating func unapply(_ pose: Pose3D) {
 self = unapplying(pose)
   }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+public protocol Translatable3D {
+  @available(*, deprecated, message: "Use `Vector3D` variant.")
+  func translated(by size: Size3D) -> Self
+  @available(*, deprecated, message: "Use `Vector3D` variant.")
+  mutating func translate(by size: Size3D)
+  func translated(by vector: Vector3D) -> Self
+  mutating func translate(by vector: Vector3D)
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Translatable3D {
+  @available(*, deprecated, message: "Use `Vector3D` variant.")
+  public mutating func translate(by size: Size3D) {
+        self = self.translated(by: size)
+    }
+  public func translated(by vector: Vector3D) -> Self {
+        return self.translated(by: vector)
+    }
+  public mutating func translate(by vector: Vector3D) {
+        self = self.translated(by: vector)
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+public protocol Scalable3D {
+  func scaledBy(x: Swift.Double, y: Swift.Double, z: Swift.Double) -> Self
+  mutating func scaleBy(x: Swift.Double, y: Swift.Double, z: Swift.Double)
+  func scaled(by size: Size3D) -> Self
+  mutating func scale(by size: Size3D)
+  func uniformlyScaled(by scale: Swift.Double) -> Self
+  mutating func uniformlyScale(by scale: Swift.Double)
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Scalable3D {
+  public mutating func scaleBy(x: Swift.Double = 1, y: Swift.Double = 1, z: Swift.Double = 1) {
+self = scaledBy(x: x, y: y, z: z)
+  }
+  public mutating func scale(by scale: Size3D) {
+self = scaled(by: scale)
+  }
+  public mutating func uniformlyScale(by scale: Swift.Double) {
+self = uniformlyScaled(by: scale)
+  }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+public protocol Rotatable3D {
+  func rotated(by rotation: Rotation3D) -> Self
+  mutating func rotate(by rotation: Rotation3D)
+  func rotated(by quaternion: simd.simd_quatd) -> Self
+  mutating func rotate(by quaternion: simd.simd_quatd)
 }
