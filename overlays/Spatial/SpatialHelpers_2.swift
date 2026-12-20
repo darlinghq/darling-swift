@@ -1,0 +1,306 @@
+import Darwin
+import simd
+
+// MARK: 4x3 affine matrices
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spLin(_ m: simd_double4x3, _ v: simd_double3) -> simd_double3 {
+    m.columns.0 * v.x + m.columns.1 * v.y + m.columns.2 * v.z
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffinePoint(_ m: simd_double4x3, _ p: simd_double3) -> simd_double3 { _spLin(m, p) + m.columns.3 }
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffineMul(_ a: simd_double4x3, _ b: simd_double4x3) -> simd_double4x3 {
+    simd_double4x3(columns: (_spLin(a, b.columns.0), _spLin(a, b.columns.1), _spLin(a, b.columns.2), _spAffinePoint(a, b.columns.3)))
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffineMake(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ t: simd_double3) -> simd_double4x3 {
+    simd_double4x3(columns: (c0, c1, c2, t))
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffineIdentity() -> simd_double4x3 {
+    _spAffineMake(simd_double3(1, 0, 0), simd_double3(0, 1, 0), simd_double3(0, 0, 1), simd_double3(0, 0, 0))
+}
+
+/// Translation * rotation * scale.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffineTRS(_ s: simd_double3, _ q: simd_double4, _ t: simd_double3) -> simd_double4x3 {
+    let r = _spRotationColumns(q)
+    return _spAffineMake(r.0 * s.x, r.1 * s.y, r.2 * s.z, t)
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffineScaleColumns(_ m: simd_double4x3, _ s: simd_double3) -> simd_double4x3 {
+    _spAffineMake(m.columns.0 * s.x, m.columns.1 * s.y, m.columns.2 * s.z, m.columns.3)
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffineDet(_ m: simd_double4x3) -> Double { _spDet3(m.columns.0, m.columns.1, m.columns.2) }
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffineInverse(_ m: simd_double4x3) -> simd_double4x3? {
+    let d = _spAffineDet(m)
+    guard d != 0, d.isFinite else { return nil }
+    let r = _spInvRows3(m.columns.0, m.columns.1, m.columns.2)
+    let c0 = simd_double3(r.0.x, r.1.x, r.2.x), c1 = simd_double3(r.0.y, r.1.y, r.2.y), c2 = simd_double3(r.0.z, r.1.z, r.2.z)
+    let t = -(c0 * m.columns.3.x + c1 * m.columns.3.y + c2 * m.columns.3.z)
+    return _spAffineMake(c0, c1, c2, t)
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spNear43(_ a: simd_double4x3, _ b: simd_double4x3, _ t: Double) -> Bool {
+    _spNear3(a.columns.0, b.columns.0, t) && _spNear3(a.columns.1, b.columns.1, t)
+        && _spNear3(a.columns.2, b.columns.2, t) && _spNear3(a.columns.3, b.columns.3, t)
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spEq43(_ a: simd_double4x3, _ b: simd_double4x3) -> Bool {
+    a.columns.0 == b.columns.0 && a.columns.1 == b.columns.1 && a.columns.2 == b.columns.2 && a.columns.3 == b.columns.3
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spAffineTo44(_ m: simd_double4x3) -> simd_double4x4 {
+    let c = m.columns
+    return simd_double4x4(columns: (simd_double4(c.0.x, c.0.y, c.0.z, 0), simd_double4(c.1.x, c.1.y, c.1.z, 0),
+                                    simd_double4(c.2.x, c.2.y, c.2.z, 0), simd_double4(c.3.x, c.3.y, c.3.z, 1)))
+}
+
+/// The top three rows of each column.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spTruncate(_ m: simd_double4x4) -> simd_double4x3 {
+    let c = m.columns
+    return _spAffineMake(simd_double3(c.0.x, c.0.y, c.0.z), simd_double3(c.1.x, c.1.y, c.1.z),
+                         simd_double3(c.2.x, c.2.y, c.2.z), simd_double3(c.3.x, c.3.y, c.3.z))
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spIsFinite44(_ m: simd_double4x4) -> Bool {
+    let c = m.columns
+    return [c.0, c.1, c.2, c.3].allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite }
+}
+
+/// The truncation of an affine 4x4 (last row 0, 0, 0, 1 and finite entries); nil otherwise.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spTruncateChecked(_ m: simd_double4x4) -> simd_double4x3? {
+    let c = m.columns
+    guard _spIsFinite44(m), c.0.w == 0, c.1.w == 0, c.2.w == 0, c.3.w == 1 else { return nil }
+    return _spTruncate(m)
+}
+
+// MARK: 4x4 projective matrices
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spMul4(_ m: simd_double4x4, _ v: simd_double4) -> simd_double4 {
+    m.columns.0 * v.x + m.columns.1 * v.y + m.columns.2 * v.z + m.columns.3 * v.w
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spMul44(_ a: simd_double4x4, _ b: simd_double4x4) -> simd_double4x4 {
+    simd_double4x4(columns: (_spMul4(a, b.columns.0), _spMul4(a, b.columns.1), _spMul4(a, b.columns.2), _spMul4(a, b.columns.3)))
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spIdentity44() -> simd_double4x4 { _spAffineTo44(_spAffineIdentity()) }
+
+/// M * (p, 1), divided by the resulting w.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spProjPoint(_ m: simd_double4x4, _ p: simd_double3) -> simd_double3 {
+    let r = _spMul4(m, simd_double4(p.x, p.y, p.z, 1))
+    return simd_double3(r.x, r.y, r.z) / r.w
+}
+
+/// xyz of M * (v, 0).
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spProjVector(_ m: simd_double4x4, _ v: simd_double3) -> simd_double3 {
+    _spImag(_spMul4(m, simd_double4(v.x, v.y, v.z, 0)))
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spUpper(_ m: simd_double4x4) -> (simd_double3, simd_double3, simd_double3) {
+    (_spImag(m.columns.0), _spImag(m.columns.1), _spImag(m.columns.2))
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spScaleColumns44(_ m: simd_double4x4, _ s: simd_double3) -> simd_double4x4 {
+    simd_double4x4(columns: (m.columns.0 * s.x, m.columns.1 * s.y, m.columns.2 * s.z, m.columns.3))
+}
+
+/// Determinant and adjugate-over-determinant inverse (no singularity check).
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spInverse44Unchecked(_ m: simd_double4x4) -> (Double, simd_double4x4) {
+    let c = m.columns
+    let m00 = c.0.x, m10 = c.0.y, m20 = c.0.z, m30 = c.0.w
+    let m01 = c.1.x, m11 = c.1.y, m21 = c.1.z, m31 = c.1.w
+    let m02 = c.2.x, m12 = c.2.y, m22 = c.2.z, m32 = c.2.w
+    let m03 = c.3.x, m13 = c.3.y, m23 = c.3.z, m33 = c.3.w
+    let s0 = m00 * m11 - m10 * m01, s1 = m00 * m12 - m10 * m02, s2 = m00 * m13 - m10 * m03
+    let s3 = m01 * m12 - m11 * m02, s4 = m01 * m13 - m11 * m03, s5 = m02 * m13 - m12 * m03
+    let k5 = m22 * m33 - m32 * m23, k4 = m21 * m33 - m31 * m23, k3 = m21 * m32 - m31 * m22
+    let k2 = m20 * m33 - m30 * m23, k1 = m20 * m32 - m30 * m22, k0 = m20 * m31 - m30 * m21
+    let det = s0 * k5 - s1 * k4 + s2 * k3 + s3 * k2 - s4 * k1 + s5 * k0
+    let col0 = simd_double4(m11 * k5 - m12 * k4 + m13 * k3, -m10 * k5 + m12 * k2 - m13 * k1,
+                            m10 * k4 - m11 * k2 + m13 * k0, -m10 * k3 + m11 * k1 - m12 * k0)
+    let col1 = simd_double4(-m01 * k5 + m02 * k4 - m03 * k3, m00 * k5 - m02 * k2 + m03 * k1,
+                            -m00 * k4 + m01 * k2 - m03 * k0, m00 * k3 - m01 * k1 + m02 * k0)
+    let col2 = simd_double4(m31 * s5 - m32 * s4 + m33 * s3, -m30 * s5 + m32 * s2 - m33 * s1,
+                            m30 * s4 - m31 * s2 + m33 * s0, -m30 * s3 + m31 * s1 - m32 * s0)
+    let col3 = simd_double4(-m21 * s5 + m22 * s4 - m23 * s3, m20 * s5 - m22 * s2 + m23 * s1,
+                            -m20 * s4 + m21 * s2 - m23 * s0, m20 * s3 - m21 * s1 + m22 * s0)
+    return (det, simd_double4x4(columns: (col0 / det, col1 / det, col2 / det, col3 / det)))
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spInverse44(_ m: simd_double4x4) -> simd_double4x4? {
+    let (d, inv) = _spInverse44Unchecked(m)
+    guard d != 0, d.isFinite else { return nil }
+    return inv
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spNear44(_ a: simd_double4x4, _ b: simd_double4x4, _ t: Double) -> Bool {
+    _spNear4(a.columns.0, b.columns.0, t) && _spNear4(a.columns.1, b.columns.1, t)
+        && _spNear4(a.columns.2, b.columns.2, t) && _spNear4(a.columns.3, b.columns.3, t)
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spEq44(_ a: simd_double4x4, _ b: simd_double4x4) -> Bool {
+    a.columns.0 == b.columns.0 && a.columns.1 == b.columns.1 && a.columns.2 == b.columns.2 && a.columns.3 == b.columns.3
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spPoseMatrix(_ p: simd_double3, _ q: simd_double4, _ s: Double) -> simd_double4x4 {
+    _spAffineTo44(_spAffineTRS(simd_double3(s, s, s), q, p))
+}
+
+/// Position, rotation and uniform scale of a rigid (or uniformly scaled) 4x4; nil otherwise.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spDecompose(_ m: simd_double4x4, _ allowScale: Bool) -> (simd_double3, simd_double4, Double)? {
+    guard let a = _spTruncateChecked(m) else { return nil }
+    let c = a.columns
+    let s = _spLength(c.0), tol = _spTolerance()
+    guard s > 0, abs(_spLength(c.1) - s) <= tol * s, abs(_spLength(c.2) - s) <= tol * s else { return nil }
+    if !allowScale && abs(s - 1) > tol { return nil }
+    let r0 = c.0 / s, r1 = c.1 / s, r2 = c.2 / s
+    guard abs(_spDot(r0, r1)) <= tol, abs(_spDot(r0, r2)) <= tol, abs(_spDot(r1, r2)) <= tol,
+          abs(_spDet3(r0, r1, r2) - 1) <= tol else { return nil }
+    return (c.3, _spQFromColumns(r0, r1, r2), allowScale ? s : 1)
+}
+
+// MARK: boxes and rays
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spInBox(_ p: simd_double3, _ lo: simd_double3, _ hi: simd_double3) -> Bool {
+    p.x >= lo.x && p.y >= lo.y && p.z >= lo.z && p.x <= hi.x && p.y <= hi.y && p.z <= hi.z
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spBoxLo(_ o: simd_double3, _ s: simd_double3) -> simd_double3 { pointwiseMin(o, o + s) }
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spBoxHi(_ o: simd_double3, _ s: simd_double3) -> simd_double3 { pointwiseMax(o, o + s) }
+
+/// The 8 corners, x varying fastest, then y, then z, from the origin corner.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spCorners(_ o: simd_double3, _ s: simd_double3) -> [simd_double3] {
+    var out: [simd_double3] = []
+    for k in 0..<8 {
+        out.append(o + s * simd_double3(Double(k & 1), Double((k >> 1) & 1), Double((k >> 2) & 1)))
+    }
+    return out
+}
+
+/// (lo, hi) of the points; zeros for no points.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spBounds(_ pts: [simd_double3]) -> (simd_double3, simd_double3) {
+    guard var lo = pts.first else { return (simd_double3(0, 0, 0), simd_double3(0, 0, 0)) }
+    var hi = lo
+    for p in pts.dropFirst() { lo = pointwiseMin(lo, p); hi = pointwiseMax(hi, p) }
+    return (lo, hi)
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRayHitsBox(_ o: simd_double3, _ d: simd_double3, _ lo: simd_double3, _ hi: simd_double3) -> Bool {
+    var tmin: Double = 0, tmax = Double.infinity
+    for i in 0..<3 {
+        if d[i] == 0 {
+            if o[i] < lo[i] || o[i] > hi[i] { return false }
+        } else {
+            var t1 = (lo[i] - o[i]) / d[i], t2 = (hi[i] - o[i]) / d[i]
+            if t1 > t2 { swap(&t1, &t2) }
+            tmin = Swift.max(tmin, t1)
+            tmax = Swift.min(tmax, t2)
+            if tmin > tmax { return false }
+        }
+    }
+    return true
+}
+
+// MARK: value construction from raw fields
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spPoint(_ v: simd_double3) -> Point3D {
+    var r = Point3D.zero
+    r.vector = v
+    return r
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spVector(_ v: simd_double3) -> Vector3D {
+    var r = Vector3D.zero
+    r.vector = v
+    return r
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spSize(_ v: simd_double3) -> Size3D {
+    var r = Size3D.zero
+    r.vector = v
+    return r
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRot(_ q: simd_double4) -> Rotation3D {
+    var r = Rotation3D.zero
+    r.quaternion = simd_quatd(vector: q)
+    return r
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spPose(_ p: simd_double3, _ q: simd_double4) -> Pose3D {
+    var r = Pose3D()
+    r.position.vector = p
+    r.rotation = _spRot(q)
+    return r
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spScaledPose(_ p: simd_double3, _ q: simd_double4, _ s: Double) -> ScaledPose3D {
+    var r = ScaledPose3D()
+    r.position.vector = p
+    r.rotation = _spRot(q)
+    r.scale = s
+    return r
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRect(_ origin: simd_double3, _ size: simd_double3) -> Rect3D {
+    var r = Rect3D.zero
+    r.origin.vector = origin
+    r.size.vector = size
+    return r
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRectSpanning(_ lohi: (simd_double3, simd_double3)) -> Rect3D { _spRect(lohi.0, lohi.1 - lohi.0) }
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRay(_ origin: simd_double3, _ direction: simd_double3) -> Ray3D {
+    var r = Ray3D.zero
+    r.origin.vector = origin
+    r.direction.vector = direction
+    return r
+}
