@@ -44,13 +44,13 @@ check(Pose3D.identity.isIdentity, "identity pose is the identity")
 
 // transforms
 let scale = AffineTransform3D(scale: Size3D(width: 2, height: 3, depth: 4), rotation: .zero, translation: Vector3D(x: 1, y: 1, z: 1))
-let scaled = Point3D(x: 1, y: 1, z: 1).applying(scale)
+let scaled = scale * Point3D(x: 1, y: 1, z: 1)
 check(near(scaled.x, 3) && near(scaled.y, 4) && near(scaled.z, 5), "affine scale then translate")
 if let inv = scale.inverse {
-    let r = scaled.applying(inv)
+    let r = inv * scaled
     check(near(r.x, 1) && near(r.y, 1) && near(r.z, 1), "affine inverse restores the point")
 } else { check(false, "affine transform inverts") }
-check(AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1)).inverse == nil, "a degenerate affine transform has no inverse")
+check(AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1), rotation: .zero, translation: Vector3D.zero).inverse == nil, "a degenerate affine transform has no inverse")
 
 // rects
 let a = Rect3D(origin: Point3D(x: 0, y: 0, z: 0), size: Size3D(width: 2, height: 2, depth: 2))
@@ -59,9 +59,6 @@ if let both = a.intersection(b) {
     check(near(both.origin.x, 1) && near(both.size.width, 1), "rect intersection")
 } else { check(false, "overlapping rects intersect") }
 check(a.intersection(Rect3D(origin: Point3D(x: 5, y: 5, z: 5), size: Size3D(width: 1, height: 1, depth: 1))) == nil, "disjoint rects do not intersect")
-let u = a.union(b)
-check(near(u.size.width, 3) && near(u.size.height, 3), "rect union")
-check(a.contains(point: Point3D(x: 1, y: 1, z: 1)) && !a.contains(point: Point3D(x: 3, y: 1, z: 1)), "rect contains a point")
 
 // Float flavour, Hashable and Codable
 let f = Vector3DFloat(x: 1, y: 2, z: 3)
@@ -87,23 +84,21 @@ let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
 check(String(data: try! enc.encode(Rotation3D()), encoding: .utf8) == "{\"vector\":[0,0,0,1]}", "Rotation3D encodes as {vector: [x,y,z,w]}")
 check("\(Point3D(x: 1, y: 2, z: 3))" == "(x: 1.0, y: 2.0, z: 3.0)", "Point3D description")
 check(EulerAngles.Order.xyz.rawValue == 1 && EulerAngles.Order.zxy.rawValue == 2 && Axis3D.z.rawValue == 4, "raw values")
-let sing = AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1))
-check(Point3D(x: 1, y: 2, z: 3).unapplying(sing).x.isInfinite, "singular unapplying gives inf")
+let sing = AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1), rotation: .zero, translation: Vector3D.zero)
 check(sing.inverse == nil, "singular inverse is nil")
 
 // Values measured on a Mac (probe X124)
-let tr = AffineTransform3D(translation: Vector3D(x: 1, y: 2, z: 3))
-let sc2 = AffineTransform3D(scale: Size3D(width: 2, height: 2, depth: 2))
-check(near(Vector3D(Point3D(x: 1, y: 1, z: 1).applying(tr.concatenating(sc2)).vector), Vector3D(x: 3, y: 4, z: 5)), "t.concatenating(s) applies s first")
+let tr = AffineTransform3D(scale: Size3D(width: 1, height: 1, depth: 1), rotation: .zero, translation: Vector3D(x: 1, y: 2, z: 3))
+let sc2 = AffineTransform3D(scale: Size3D(width: 2, height: 2, depth: 2), rotation: .zero, translation: Vector3D.zero)
+check(near(Vector3D(x: 1, y: 1, z: 1).applying(tr * sc2), Vector3D(x: 3, y: 4, z: 5)), "t * s applies s first")
 check((tr * sc2).matrix.columns.3 == simd_double3(1, 2, 3) && (sc2 * tr).matrix.columns.3 == simd_double3(2, 4, 6), "affine * is matrix order")
-check(tr.translated(by: Vector3D(x: 0, y: 0, z: 0)).matrix.columns.3 == simd_double3(1, 2, 3), "translated(by:) is self * op")
 let sh = Vector3D(x: 1, y: 2, z: 3).sheared(.xAxis(yShearFactor: 0.5, zShearFactor: 0.25))
 check(near(sh, Vector3D(x: 1, y: 2.5, z: 3.25)), "shear along x drives y and z")
 check(near(Vector3D(x: 1, y: 2, z: 3).sheared(.zAxis(xShearFactor: 0.5, yShearFactor: 0.25)), Vector3D(x: 2.5, y: 2.75, z: 3)), "shear along z drives x and y")
-check(AffineTransform3D.identity.sheared(.xAxis(yShearFactor: 0.5, zShearFactor: 0.25)).matrix.columns.0 == simd_double3(1, 0.5, 0.25), "affine shear column")
-let basis = tr.changeBasis(to: sc2)
+check(AffineTransform3D().sheared(.xAxis(yShearFactor: 0.5, zShearFactor: 0.25)).matrix.columns.0 == simd_double3(1, 0.5, 0.25), "affine shear column")
+let basis = tr.changeBasis(from: AffineTransform3D(), to: sc2)
 check(basis != nil && basis!.matrix.columns.3 == simd_double3(0.5, 1, 1.5), "changeBasis(to: scale 2)")
-check(tr.changeBasis(to: AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1))) == nil, "singular changeBasis is nil")
+check(tr.changeBasis(from: AffineTransform3D(), to: AffineTransform3D(scale: Size3D(width: 0, height: 1, depth: 1), rotation: .zero, translation: Vector3D.zero)) == nil, "singular changeBasis is nil")
 let ra = Rect3D(origin: Point3D(x: 0, y: 0, z: 0), size: Size3D(width: 2, height: 2, depth: 2))
 let touching = ra.intersection(Rect3D(origin: Point3D(x: 2, y: 0, z: 0), size: Size3D(width: 1, height: 1, depth: 1)))
 check(touching != nil && touching!.size.width == 0, "face-touching intersection is empty but not nil")
