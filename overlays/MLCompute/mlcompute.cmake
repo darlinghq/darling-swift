@@ -8,9 +8,10 @@
 
 set(mlc_overlay "${CMAKE_CURRENT_LIST_DIR}")
 set(mlc_weak_symbols _MLCPaddingPolicyDebugDescription _MLCPoolingTypeDebugDescription)
+# The classes the overlay's code refers to (the graph classes are only messaged, never named).
 foreach(class IN ITEMS MLCTensorData MLCTensor MLCTensorDescriptor MLCEmbeddingDescriptor MLCConvolutionDescriptor
-		MLCPoolingDescriptor MLCLayer MLCPaddingLayer MLCLayerNormalizationLayer MLCSplitLayer MLCUpsampleLayer
-		MLCSliceLayer MLCReductionLayer MLCTransposeLayer MLCReshapeLayer MLCGraph MLCInferenceGraph MLCTrainingGraph)
+		MLCPoolingDescriptor MLCPaddingLayer MLCLayerNormalizationLayer MLCSplitLayer MLCUpsampleLayer MLCSliceLayer
+		MLCReductionLayer MLCTransposeLayer MLCReshapeLayer)
 	list(APPEND mlc_weak_symbols "_OBJC_CLASS_$_${class}")
 endforeach()
 # A clang response file, so that the `$` in the names reaches the linker unexpanded by make or the shell.
@@ -28,3 +29,6 @@ add_darling_swift_library(MLCompute
 	FLAGS ${overlay_shims} -Xcc "-fmodule-map-file=${mlc_overlay}/shims/module.modulemap"
 	LINK_FLAGS "@${mlc_link_file}"
 	LIBRARIES Foundation)
+if (TARGET swiftMLCompute)
+	set_property(TARGET swiftMLCompute APPEND PROPERTY LINK_DEPENDS "${mlc_link_file}")
+endif()

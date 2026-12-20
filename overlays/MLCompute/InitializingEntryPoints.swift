@@ -2,7 +2,8 @@
 // The initializing entry points (`fc`) of the overlay's convenience initializers, which macOS's libswiftMLCompute
 // exports and the Swift 6.3 compiler does not emit for convenience initializers in extensions of Objective-C classes.
 // Each takes the arguments and the allocated `self` (consumed) the way the compiler's initializing entry points do, and
-// returns the object the convenience initializer makes; the allocated `self` is released. Written for Darling from the
+// returns the object the convenience initializer makes on the extended class itself, so an allocated subclass
+// instance yields a base-class object; the allocated `self` is released. Written for Darling from the
 // macOS 26 SDK's libswiftMLCompute.tbd and MLCompute.swiftinterface. Not Apple code.
 
 import Foundation

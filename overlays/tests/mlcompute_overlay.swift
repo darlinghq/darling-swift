@@ -21,6 +21,9 @@ func exported(_ name: String) -> Bool {
 check(exported("$s9MLCompute16MLCPaddingPolicyOMn"), "MLCPaddingPolicy descriptor exported")
 check(exported("$s9MLCompute14MLCPoolingTypeO16debugDescriptionSSvg"), "MLCPoolingType.debugDescription exported")
 check(exported("$sSo9MLCTensorC9MLComputeE5shapeABSaySiG_tcfC"), "MLCTensor(shape:) exported")
+check(exported("$sSo9MLCTensorC9MLComputeE5shapeABSaySiG_tcfc"), "MLCTensor(shape:) initializing entry point exported")
+check(exported("$sSo20MLCPoolingDescriptorC9MLComputeE4type11kernelSizes7strides13dilationRates13paddingPolicyAbC0A4TypeO_Si6height_Si5widthtSi1y_Si1xtSiAM_SiANtAC010MLCPaddingK0Otcfc"),
+      "MLCPoolingDescriptor(type:...) initializing entry point exported")
 check(exported("$sSo16MLCTrainingGraphC9MLComputeE22executeOptimizerUpdate7optionsSdSo19MLCExecutionOptionsV_tYaKF"),
       "MLCTrainingGraph.executeOptimizerUpdate exported")
 
