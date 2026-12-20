@@ -21,9 +21,11 @@ check(MIDIProtocolID._1_0.rawValue == 1 && MIDIProtocolID._2_0.rawValue == 2, "M
 
 // MIDIPacketNext rounds packet ends up to 4 bytes on ARM only.
 #if arch(arm64) || arch(arm)
-let expectedSize = 48, expectedSecond = 20, expectedThird = 32
+let expectedSize = 48, expectedSecond = 20, expectedThird = 32, expectedTightSize = 20
+let expectedTrapSignal = SIGTRAP
 #else
-let expectedSize = 43, expectedSecond = 17, expectedThird = 28
+let expectedSize = 43, expectedSecond = 17, expectedThird = 28, expectedTightSize = 17
+let expectedTrapSignal = SIGILL   // a Swift trap is ud2 on x86_64
 #endif
 
 // MIDIPacket.Builder
@@ -94,7 +96,7 @@ let tightRaw = UnsafeMutableRawPointer.allocate(byteCount: 512, alignment: 8)
 tightRaw.initializeMemory(as: UInt8.self, repeating: 0, count: 512)
 var tight = UnsafeMutableMIDIPacketListPointer(tightRaw.assumingMemoryBound(to: MIDIPacketList.self), byteSize: 17)
 check(tight.append(timestamp: 1, data: [1, 2, 3]) != nil, "fits exactly")
-check(tight.append(timestamp: 2, data: [4]) == nil && tight.count == 1 && tight.listSizeInBytes == 17, "no room: nil, list unchanged")
+check(tight.append(timestamp: 2, data: [4]) == nil && tight.count == 1 && tight.listSizeInBytes == expectedTightSize, "no room: nil, list unchanged")
 tight.clear()
 check(tight.count == 0 && tight.append(timestamp: 3, data: [9]) != nil, "append after clear")
 tightRaw.deallocate()
@@ -164,7 +166,7 @@ for (wordSize, fits) in [(4, 0), (5, 0), (6, 1)] {
 }
 tightEventRaw.deallocate()
 
-// The Mac traps (SIGTRAP) in these cases (Mac probe X122); each runs in a spawned child of this binary.
+// The Mac traps (SIGTRAP on arm64, SIGILL on x86_64) in these cases (Mac probe X122); each runs in a spawned child of this binary.
 let trapCases: [String: () -> Void] = [
   "packet-list-builder-256": { _ = MIDIPacketList.Builder(byteSize: 256) },
   "event-list-builder-68": { _ = MIDIEventList.Builder(inProtocol: ._1_0, wordSize: 68) },
@@ -193,7 +195,7 @@ for name in trapCases.keys.sorted() {
   let rc = posix_spawn(&pid, CommandLine.arguments[0], nil, nil, &argv, &childEnv)
   var status: Int32 = 0
   if rc == 0 { waitpid(pid, &status, 0) }
-  check(rc == 0 && (status & 0x7f) == SIGTRAP, "\(name) traps (wait status \(status))")
+  check(rc == 0 && (status & 0x7f) == expectedTrapSignal, "\(name) traps with signal \(expectedTrapSignal) (wait status \(status))")
 }
 
 print("SWIFTOVL-COREMIDI-B91E", failures == 0 ? "PASS" : "FAIL")

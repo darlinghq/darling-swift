@@ -150,7 +150,7 @@ extension MIDIEventPacket {
     public var capacity: Int { maximumCapacity }
 
     public init(maximumNumberMIDIWords: Int) {
-      precondition(maximumNumberMIDIWords >= 0 && maximumNumberMIDIWords <= 16384, "invalid MIDIEventPacket capacity (maximum 65536 bytes)")
+      precondition(maximumNumberMIDIWords >= 0, "invalid MIDIEventPacket capacity")
       maximumCapacity = maximumNumberMIDIWords
       storageSize = max(MemoryLayout<MIDIEventPacket>.size,
                         eventPacketWordsOffset + maximumNumberMIDIWords * MemoryLayout<UInt32>.size)
@@ -320,8 +320,8 @@ extension MIDIEventList {
     private let list: UnsafeMutablePointer<MIDIEventList>
 
     public init(inProtocol: MIDIProtocolID, wordSize: Int) {
-      // The Mac traps below 69 words (probe X122); 16384 words is the documented 65536-byte maximum.
-      precondition(wordSize >= 69 && wordSize <= 16384, "invalid MIDIEventList size (69...16384 words)")
+      // The Mac traps below 69 words (probe X122), which is MemoryLayout<MIDIEventList>.size / 4.
+      precondition(wordSize >= 69, "MIDIEventList.Builder size too small")
       storageWords = wordSize
       let size = max(MemoryLayout<MIDIEventList>.size, wordSize * MemoryLayout<UInt32>.size)
       storage = .allocate(byteCount: size, alignment: 8)

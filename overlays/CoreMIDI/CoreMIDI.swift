@@ -329,8 +329,9 @@ extension MIDIPacketList {
     private let list: UnsafeMutablePointer<MIDIPacketList>
 
     public init(byteSize: Int) {
-      // The Mac traps below 512 bytes (probe X122); 65536 is the documented maximum.
-      precondition(byteSize >= 512 && byteSize <= 65536, "invalid MIDIPacketList size (512...65536 bytes)")
+      // Mac probe X122: 256 traps, 512 works; between them is unprobed, so the floor is the structure size (the event
+      // Builder's observed floor of 69 words is MemoryLayout<MIDIEventList>.size / 4).
+      precondition(byteSize >= MemoryLayout<MIDIPacketList>.size, "MIDIPacketList.Builder size too small")
       self.byteSize = byteSize
       let storageSize = max(MemoryLayout<MIDIPacketList>.size, byteSize)
       storage = .allocate(byteCount: storageSize, alignment: 8)
