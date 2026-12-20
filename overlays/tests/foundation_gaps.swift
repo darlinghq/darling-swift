@@ -37,11 +37,14 @@ check(Measurement<UnitInformationStorage>.FormatStyle(width: .wide, locale: enUS
 let volumeStyle = Measurement<UnitVolume>.FormatStyle(width: .wide, locale: enUS, usage: .asProvided)
 let usGallons = volumeStyle.format(Measurement(value: 2, unit: UnitVolume.gallons))
 let imperialGallons = volumeStyle.format(Measurement(value: 2, unit: UnitVolume.imperialGallons))
-check(usGallons == "2 gallons" && imperialGallons != usGallons && imperialGallons.contains("imperial"), "imperialGallons differs from gallons (\(usGallons) / \(imperialGallons))")
+check(usGallons == "2 gallons" && imperialGallons != usGallons && imperialGallons.lowercased().contains("imp"), "imperialGallons differs from gallons (\(usGallons) / \(imperialGallons))")
+let cubicDecimeters = volumeStyle.format(Measurement(value: 2, unit: UnitVolume.cubicDecimeters))
+check(!cubicDecimeters.lowercased().contains("liter"), "cubicDecimeters is not labelled liters (\(cubicDecimeters))")
 let styleData = try JSONEncoder().encode(abbreviated)
 check((try? JSONDecoder().decode(Measurement<UnitLength>.FormatStyle.self, from: styleData)) == abbreviated, "FormatStyle Codable round trip")
 
 // URL.ParseStrategy and URL.FormatStyle
+check((try? URL.ParseStrategy().path(.defaultValue("/a b")).parse("https://x"))?.absoluteString == "https://x/a%20b", "ParseStrategy encodes a default containing a space")
 check((try? URL.ParseStrategy().parse("https://x/a%2Fb"))?.absoluteString == "https://x/a%2Fb", "ParseStrategy keeps %2F in the path")
 check((try? URL.ParseStrategy().parse("https://x/p?a=b%26c"))?.absoluteString == "https://x/p?a=b%26c", "ParseStrategy keeps %26 in the query")
 let full = "https://user:pw@www.example.com:8080/a/b?q=1#frag"
@@ -149,25 +152,39 @@ Task {
     } catch {
         check(error is URLError, "upload(for:from:) throws URLError (\(error))")
     }
-    final class Delegate: NSObject, NSURLSessionTaskDelegate {}
+    final class Delegate: NSObject, NSURLSessionTaskDelegate {
+        let completed = DispatchSemaphore(value: 0)
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) { completed.signal() }
+    }
     let delegate = Delegate()
     // attach() fails the call with featureUnsupported exactly when the task cannot take a delegate, and
     // otherwise sets it and lets the transport error through, so the expected error is decided per task type.
     let probeURL = URL(string: "http://127.0.0.1:1/")!
-    let downloadTakesDelegate = session.downloadTask(with: probeURL).responds(to: Selector(("setDelegate:")))
-    let uploadTakesDelegate = session.uploadTask(with: URLRequest(url: probeURL), from: Data("body".utf8)).responds(to: Selector(("setDelegate:")))
+    let downloadProbe = session.downloadTask(with: probeURL)
+    let uploadProbe = session.uploadTask(with: URLRequest(url: probeURL), from: Data("body".utf8))
+    let downloadTakesDelegate = downloadProbe.responds(to: Selector(("setDelegate:")))
+    let uploadTakesDelegate = uploadProbe.responds(to: Selector(("setDelegate:")))
+    downloadProbe.cancel()
+    uploadProbe.cancel()
     do {
         _ = try await session.download(from: URL(string: "http://127.0.0.1:1/")!, delegate: delegate)
         check(false, "download with a delegate to a closed port succeeded")
     } catch {
-        if downloadTakesDelegate { check(error is URLError, "download with a delegate throws URLError (\(error))") }
+        // Relies on Darling calling task-level delegates; unverified until the guest run.
+        if downloadTakesDelegate {
+            check(error is URLError, "download with a delegate throws URLError (\(error))")
+            check(delegate.completed.wait(timeout: .now() + 5) == .success, "download delegate got didCompleteWithError")
+        }
         else { check((error as? CocoaError)?.code == .featureUnsupported, "download with an unattachable delegate throws featureUnsupported (\(error))") }
     }
     do {
         _ = try await session.upload(for: URLRequest(url: URL(string: "http://127.0.0.1:1/")!), from: Data("body".utf8), delegate: delegate)
         check(false, "upload to a closed port should throw")
     } catch {
-        if uploadTakesDelegate { check(error is URLError, "upload with a delegate throws URLError (\(error))") }
+        if uploadTakesDelegate {
+            check(error is URLError, "upload with a delegate throws URLError (\(error))")
+            check(delegate.completed.wait(timeout: .now() + 5) == .success, "upload delegate got didCompleteWithError")
+        }
         else { check((error as? CocoaError)?.code == .featureUnsupported, "upload with an unattachable delegate throws featureUnsupported (\(error))") }
     }
     semaphore.signal()
