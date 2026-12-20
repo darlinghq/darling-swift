@@ -274,18 +274,26 @@ public struct UnsafeMutableMIDIPacketListPointer: Sequence {
   fileprivate let pointer: UnsafeMutablePointer<MIDIPacketList>
   fileprivate let byteSize: Int
 
+  // The public initialisers zero numPackets of whatever buffer they are given, as on the Mac (probe X125).
   public init(_ p: UnsafeMutablePointer<MIDIPacketList>, byteSize: Int) {
     pointer = p
     self.byteSize = byteSize
+    p.pointee.numPackets = 0
   }
 
   public init?(_ p: UnsafeMutablePointer<MIDIPacketList>?, byteSize: Int) {
     guard let p else { return nil }
+    self.init(p, byteSize: byteSize)
+  }
+
+  // A view over a list that is already built: nothing is written.
+  fileprivate init(existing p: UnsafeMutablePointer<MIDIPacketList>, byteSize: Int) {
     pointer = p
     self.byteSize = byteSize
   }
 
-  public var listSizeInBytes: Int { listSize(UnsafePointer(pointer), limit: byteSize) }
+  // The buffer capacity; the used size is MIDIPacketList.sizeInBytes (probe X125).
+  public var listSizeInBytes: Int { byteSize }
 
   public var lastPacket: UnsafeMutablePointer<MIDIPacket>? {
     // An empty list answers the first packet slot, as on the Mac (probe X122).
@@ -301,7 +309,18 @@ public struct UnsafeMutableMIDIPacketListPointer: Sequence {
   public mutating func append(timestamp: MIDITimeStamp, data: [UInt8]) -> UnsafePointer<MIDIPacket>? {
     guard data.count <= Int(UInt16.max) else { return nil }
     let list = UnsafePointer(pointer)
-    let slot = packetListLast(list, limit: byteSize).map(packetNext) ?? packetListFirst(list)
+    let last = packetListLast(list, limit: byteSize)
+    // An append with the previous packet's timestamp extends that packet (probe X125).
+    if let last, last.pointee.timeStamp == timestamp {
+      let merged = Int(last.pointee.length) + data.count
+      let mergedEnd = UnsafeRawPointer(packetData(last)) + merged
+      guard merged <= Int(UInt16.max), mergedEnd - UnsafeRawPointer(list) <= byteSize else { return nil }
+      let destination = UnsafeMutablePointer(mutating: packetData(last)) + Int(last.pointee.length)
+      for (i, byte) in data.enumerated() { destination[i] = byte }
+      UnsafeMutablePointer(mutating: last).pointee.length = UInt16(merged)
+      return last
+    }
+    let slot = last.map(packetNext) ?? packetListFirst(list)
     let end = UnsafeRawPointer(slot) + packetDataOffset + data.count
     guard end - UnsafeRawPointer(list) <= byteSize else { return nil }
     let packet = UnsafeMutablePointer(mutating: slot)
@@ -329,8 +348,7 @@ extension MIDIPacketList {
     private let list: UnsafeMutablePointer<MIDIPacketList>
 
     public init(byteSize: Int) {
-      // Mac probe X122: 256 traps, 512 works; between them is unprobed, so the floor is the structure size (the event
-      // Builder's observed floor of 69 words is MemoryLayout<MIDIEventList>.size / 4).
+      // Mac probes X122 and X125: 256 and 271 trap, 272 (the structure size) works, and there is no upper limit.
       precondition(byteSize >= MemoryLayout<MIDIPacketList>.size, "MIDIPacketList.Builder size too small")
       self.byteSize = byteSize
       let storageSize = max(MemoryLayout<MIDIPacketList>.size, byteSize)
@@ -343,7 +361,7 @@ extension MIDIPacketList {
 
     @discardableResult
     public func append(timestamp: MIDITimeStamp, data: [UInt8]) -> UnsafePointer<MIDIPacket>? {
-      var view = UnsafeMutableMIDIPacketListPointer(list, byteSize: byteSize)
+      var view = UnsafeMutableMIDIPacketListPointer(existing: list, byteSize: byteSize)
       return view.append(timestamp: timestamp, data: data)
     }
 
@@ -358,7 +376,7 @@ extension MIDIPacketList {
     public func withUnsafeMutableMIDIPacketListPointer<Result>(
       _ body: (inout UnsafeMutableMIDIPacketListPointer) -> Result
     ) -> Result {
-      var view = UnsafeMutableMIDIPacketListPointer(list, byteSize: byteSize)
+      var view = UnsafeMutableMIDIPacketListPointer(existing: list, byteSize: byteSize)
       return body(&view)
     }
   }
