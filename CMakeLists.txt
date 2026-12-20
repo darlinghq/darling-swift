@@ -228,6 +228,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	if (COMPONENT_dev_gui_common)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
+	include(overlays/MLCompute/mlcompute.cmake)
 
 	add_darling_swift_library(Feedback
 		PRIVATE_FRAMEWORK
