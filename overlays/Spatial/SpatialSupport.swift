@@ -16,20 +16,20 @@ struct spSpaceError: Error, CustomStringConvertible {
 }
 
 /// The transform from `s` into the root of its ancestry.
-func __SPRootFromSpace<S: CoordinateSpace3D>(_ s: S) throws -> ProjectiveTransform3D {
+func spRootFromSpace<S: CoordinateSpace3D>(_ s: S) throws -> ProjectiveTransform3D {
     var t = try s.ancestorFromSpaceTransform()
-    if let a = s.ancestorSpace { t = try __SPRootFromSpace(a).concatenating(t) }
+    if let a = s.ancestorSpace { t = try spRootFromSpace(a).concatenating(t) }
     return t
 }
 
 /// The transform taking coordinates in `from` to coordinates in `to`.
-func __SPCoordinateSpaceTransform<A: CoordinateSpace3D, B: CoordinateSpace3D>(from: A, to: B) throws -> ProjectiveTransform3D {
-    let rootFromFrom = try __SPRootFromSpace(from)
-    guard let toFromRoot = try __SPRootFromSpace(to).inverse else { throw __SPSpaceError() }
+func spCoordinateSpaceTransform<A: CoordinateSpace3D, B: CoordinateSpace3D>(from: A, to: B) throws -> ProjectiveTransform3D {
+    let rootFromFrom = try spRootFromSpace(from)
+    guard let toFromRoot = try spRootFromSpace(to).inverse else { throw spSpaceError() }
     return toFromRoot.concatenating(rootFromFrom)
 }
 
-struct __SPTransformedCoordinateSpace<Base: CoordinateSpace3D>: CoordinateSpace3D {
+struct spTransformedCoordinateSpace<Base: CoordinateSpace3D>: CoordinateSpace3D {
     typealias AncestorCoordinateSpace = Base
     let base: Base
     let baseFromMapTransform: (Base) -> ProjectiveTransform3D
@@ -37,19 +37,19 @@ struct __SPTransformedCoordinateSpace<Base: CoordinateSpace3D>: CoordinateSpace3
     func ancestorFromSpaceTransform() throws -> ProjectiveTransform3D { baseFromMapTransform(base) }
 }
 
-func __SPRootFromSpaceFloat<S: CoordinateSpace3DFloat>(_ s: S) throws -> ProjectiveTransform3DFloat {
+func spRootFromSpaceFloat<S: CoordinateSpace3DFloat>(_ s: S) throws -> ProjectiveTransform3DFloat {
     var t = try s.ancestorFromSpaceTransformFloat()
-    if let a = s.ancestorSpace { t = try __SPRootFromSpaceFloat(a).concatenating(t) }
+    if let a = s.ancestorSpace { t = try spRootFromSpaceFloat(a).concatenating(t) }
     return t
 }
 
-func __SPCoordinateSpaceTransformFloat<A: CoordinateSpace3DFloat, B: CoordinateSpace3DFloat>(from: A, to: B) throws -> ProjectiveTransform3DFloat {
-    let rootFromFrom = try __SPRootFromSpaceFloat(from)
-    guard let toFromRoot = try __SPRootFromSpaceFloat(to).inverse else { throw __SPSpaceError() }
+func spCoordinateSpaceTransformFloat<A: CoordinateSpace3DFloat, B: CoordinateSpace3DFloat>(from: A, to: B) throws -> ProjectiveTransform3DFloat {
+    let rootFromFrom = try spRootFromSpaceFloat(from)
+    guard let toFromRoot = try spRootFromSpaceFloat(to).inverse else { throw spSpaceError() }
     return toFromRoot.concatenating(rootFromFrom)
 }
 
-struct __SPTransformedCoordinateSpaceFloat<Base: CoordinateSpace3DFloat>: CoordinateSpace3DFloat {
+struct spTransformedCoordinateSpaceFloat<Base: CoordinateSpace3DFloat>: CoordinateSpace3DFloat {
     typealias AncestorCoordinateSpace = Base
     let base: Base
     let baseFromMapTransform: (Base) -> ProjectiveTransform3DFloat

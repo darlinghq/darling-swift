@@ -26,19 +26,19 @@ return hasher.finalize()
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension ProjectiveTransform3DFloat : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode(matrix.columns.0, forKey: "column0")
-try container.encode(matrix.columns.1, forKey: "column1")
-try container.encode(matrix.columns.2, forKey: "column2")
-try container.encode(matrix.columns.3, forKey: "column3")
+var container = encoder.container(keyedBy: spCodingKey.self)
+try container.encode(matrix.columns.0, forKey: "col0")
+try container.encode(matrix.columns.1, forKey: "col1")
+try container.encode(matrix.columns.2, forKey: "col2")
+try container.encode(matrix.columns.3, forKey: "col3")
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
+let container = try decoder.container(keyedBy: spCodingKey.self)
 self.init()
-let c0 = try container.decode(simd_float4.self, forKey: "column0")
-let c1 = try container.decode(simd_float4.self, forKey: "column1")
-let c2 = try container.decode(simd_float4.self, forKey: "column2")
-let c3 = try container.decode(simd_float4.self, forKey: "column3")
+let c0 = try container.decode(simd_float4.self, forKey: "col0")
+let c1 = try container.decode(simd_float4.self, forKey: "col1")
+let c2 = try container.decode(simd_float4.self, forKey: "col2")
+let c3 = try container.decode(simd_float4.self, forKey: "col3")
 self.matrix = simd_float4x4(c0, c1, c2, c3)
   }
 }
@@ -63,7 +63,7 @@ extension ProjectiveTransform3DFloat {
   public var scaleComponent: Size3DFloat {
     get {
         
-        return __SPProjectiveTransform3DFloatGetScale(self)
+        return spProjectiveTransform3DFloat_getScale(self)
     }
   }
 }
@@ -95,16 +95,16 @@ extension Point3D : @unchecked Swift.Sendable {
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Point3D {
   public init(x: Swift.Double = 0, y: Swift.Double = 0, z: Swift.Double = 0) {
-        self = __SPPoint3DMake(x, y, z)
+        self = spPoint3D_make(x, y, z)
     }
   public init(_ xyz: simd.simd_double3) {
-        self = __SPPoint3DMakeWithVector(xyz)
+        self = spPoint3D_makeWithVector(xyz)
     }
   public init(_ xyz: Vector3D) {
-        self = __SPPoint3DMakeWithVector(xyz)
+        self = spPoint3D_makeWithVector(xyz)
     }
   public init(_ size: Size3D) {
-        self = __SPPoint3DMakeWithSize(size)
+        self = spPoint3D_makeWithSize(size)
     }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -116,10 +116,10 @@ extension Point3D {
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Point3D : Primitive3D {
   public func applying(_ pose: Pose3D) -> Point3D {
-return __SPPoint3DMakeWithVector(__SPPose3DApplyToPoint(pose, vector))
+return spPoint3D_makeWithVector(spPose3D_applyToPoint(pose, vector))
   }
   public func unapplying(_ pose: Pose3D) -> Point3D {
-return __SPPoint3DMakeWithVector(__SPPose3DUnapplyToPoint(pose, vector))
+return spPoint3D_makeWithVector(spPose3D_unapplyToPoint(pose, vector))
   }
 }
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)

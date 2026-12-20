@@ -5,108 +5,108 @@ import simd
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Vector3DFloat : @unchecked Swift.Sendable {
-  public static var right: Vector3DFloat { __SPVector3DFloatMake(1, 0, 0) }
-  public static var up: Vector3DFloat { __SPVector3DFloatMake(0, 1, 0) }
-  public static var forward: Vector3DFloat { __SPVector3DFloatMake(0, 0, 1) }
+  public static var right: Vector3DFloat { spVector3DFloat_make(1, 0, 0) }
+  public static var up: Vector3DFloat { spVector3DFloat_make(0, 1, 0) }
+  public static var forward: Vector3DFloat { spVector3DFloat_make(0, 0, 1) }
   public init(x: Swift.Float = 0, y: Swift.Float = 0, z: Swift.Float = 0) {
-        self = __SPVector3DFloatMake(x, y, z)
+        self = spVector3DFloat_make(x, y, z)
     }
   public init(_ xyz: simd.simd_float3) {
-        self = __SPVector3DFloatMakeWithVector(xyz)
+        self = spVector3DFloat_makeWithVector(xyz)
     }
   public init(_ size: Size3DFloat) {
-        self = __SPVector3DFloatMakeWithSize(size)
+        self = spVector3DFloat_makeWithSize(size)
     }
   public init(_ point: Point3DFloat) {
-        self = __SPVector3DFloatMakeWithPoint(point)
+        self = spVector3DFloat_makeWithPoint(point)
     }
   public init(_ axis: RotationAxis3DFloat) {
-        self = __SPVector3DFloatMakeWithRotationAxis(axis)
+        self = spVector3DFloat_makeWithRotationAxis(axis)
     }
   public func dot(_ other: Vector3DFloat) -> Swift.Float {
-        return __SPVector3DFloatDotProduct(self, other)
+        return spVector3DFloat_dotProduct(self, other)
     }
   public func cross(_ other: Vector3DFloat) -> Vector3DFloat {
-        return __SPVector3DFloatCrossProduct(self, other)
+        return spVector3DFloat_crossProduct(self, other)
     }
   public var normalized: Vector3DFloat {
     get {
-        return __SPVector3DFloatNormalize(self)
+        return spVector3DFloat_normalize(self)
     }
   }
   public mutating func normalize() {
-        self = __SPVector3DFloatNormalize(self)
+        self = spVector3DFloat_normalize(self)
     }
   public func projected(_ other: Vector3DFloat) -> Vector3DFloat {
-        return __SPVector3DFloatProject(self, other)
+        return spVector3DFloat_project(self, other)
     }
   public func reflected(_ normal: Vector3DFloat) -> Vector3DFloat {
-        return __SPVector3DFloatReflect(self, normal)
+        return spVector3DFloat_reflect(self, normal)
     }
   public var length: Swift.Float {
     get {
-        return __SPVector3DFloatLength(self)
+        return spVector3DFloat_length(self)
     }
   }
   public var lengthSquared: Swift.Float {
     get {
-        return __SPVector3DFloatLengthSquared(self)
+        return spVector3DFloat_lengthSquared(self)
     }
   }
   public func applying(_ transform: AffineTransform3DFloat) -> Vector3DFloat {
-        return __SPVector3DFloatApplyAffineTransform(self, transform)
+        return spVector3DFloat_applyAffineTransform(self, transform)
     }
   public func applying(_ transform: ProjectiveTransform3DFloat) -> Vector3DFloat {
-        return __SPVector3DFloatApplyProjectiveTransform(self, transform)
+        return spVector3DFloat_applyProjectiveTransform(self, transform)
     }
   public func unapplying(_ transform: AffineTransform3DFloat) -> Vector3DFloat {
-        return __SPVector3DFloatUnapplyAffineTransform(self, transform)
+        return spVector3DFloat_unapplyAffineTransform(self, transform)
     }
   public func unapplying(_ transform: ProjectiveTransform3DFloat) -> Vector3DFloat {
-        return __SPVector3DFloatUnapplyProjectiveTransform(self, transform)
+        return spVector3DFloat_unapplyProjectiveTransform(self, transform)
     }
   public func applying(_ pose: Pose3DFloat) -> Vector3DFloat {
-return __SPVector3DFloatMakeWithVector(__SPPose3DFloatApplyToDirection(pose, vector))
+return spVector3DFloat_makeWithVector(spPose3DFloat_applyToDirection(pose, vector))
   }
   public func unapplying(_ pose: Pose3DFloat) -> Vector3DFloat {
-return __SPVector3DFloatMakeWithVector(__SPPose3DFloatUnapplyToDirection(pose, vector))
+return spVector3DFloat_makeWithVector(spPose3DFloat_unapplyToDirection(pose, vector))
   }
   public func applying(_ scaledPose: ScaledPose3DFloat) -> Vector3DFloat {
-return __SPVector3DFloatMakeWithVector(__SPScaledPose3DFloatApplyToDirection(scaledPose, vector))
+return spVector3DFloat_makeWithVector(spScaledPose3DFloat_applyToDirection(scaledPose, vector))
   }
   public func unapplying(_ scaledPose: ScaledPose3DFloat) -> Vector3DFloat {
-return __SPVector3DFloatMakeWithVector(__SPScaledPose3DFloatUnapplyToDirection(scaledPose, vector))
+return spVector3DFloat_makeWithVector(spScaledPose3DFloat_unapplyToDirection(scaledPose, vector))
   }
   public func rotated(by rotation: Rotation3DFloat) -> Vector3DFloat {
-        return __SPVector3DFloatRotate(self, rotation)
+        return spVector3DFloat_rotate(self, rotation)
     }
   public func rotated(by quaternion: simd.simd_quatf) -> Vector3DFloat {
-        return __SPVector3DFloatRotateByQuaternion(self, quaternion)
+        return spVector3DFloat_rotateByQuaternion(self, quaternion)
     }
   public func rotation(to other: Vector3DFloat) -> Rotation3DFloat {
-        return __SPVector3DFloatRotationToVector(self, other)
+        return spVector3DFloat_rotationToVector(self, other)
     }
   public func scaledBy(x: Swift.Float = 1, y: Swift.Float = 1, z: Swift.Float = 1) -> Vector3DFloat {
         
-        return __SPVector3DFloatScaleBy(self, x, y, z)
+        return spVector3DFloat_scaleBy(self, x, y, z)
     }
   public func scaled(by size: Size3DFloat) -> Vector3DFloat {
         
-        return __SPVector3DFloatScaleBySize(self, size)
+        return spVector3DFloat_scaleBySize(self, size)
     }
   public func uniformlyScaled(by scale: Swift.Float) -> Vector3DFloat {
-        return __SPVector3DFloatScaleUniform(self, scale)
+        return spVector3DFloat_scaleUniform(self, scale)
     }
   public func sheared(_ shear: AxisWithFactors) -> Vector3DFloat {
         
-        return _shear(shearFunc: __SPVector3DFloatShear, shear: shear)
+        return _shear(shearFunc: spVector3DFloat_shear, shear: shear)
     }
   @usableFromInline
   internal func _shear(shearFunc: (Vector3DFloat, Axis3D, Swift.Float, Swift.Float) -> Vector3DFloat, shear: AxisWithFactors) -> Vector3DFloat {
 switch shear {
-case .xAxis(let a, let b): return shearFunc(self, __SPAxisX, Float(a), Float(b))
-case .yAxis(let a, let b): return shearFunc(self, __SPAxisY, Float(a), Float(b))
-case .zAxis(let a, let b): return shearFunc(self, __SPAxisZ, Float(a), Float(b))
+case .xAxis(let a, let b): return shearFunc(self, spAxisX, Float(a), Float(b))
+case .yAxis(let a, let b): return shearFunc(self, spAxisY, Float(a), Float(b))
+case .zAxis(let a, let b): return shearFunc(self, spAxisZ, Float(a), Float(b))
 }
   }
 }
@@ -135,13 +135,13 @@ return hasher.finalize()
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Vector3DFloat : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
+var container = encoder.container(keyedBy: spCodingKey.self)
 try container.encode(x, forKey: "x")
 try container.encode(y, forKey: "y")
 try container.encode(z, forKey: "z")
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
+let container = try decoder.container(keyedBy: spCodingKey.self)
 self.init()
 self.x = try container.decode(Float.self, forKey: "x")
 self.y = try container.decode(Float.self, forKey: "y")
@@ -167,39 +167,39 @@ return Mirror(self, children: [(label: "x", value: x as Any), (label: "y", value
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Vector3DFloat {
   public static func lerp(from: Vector3DFloat, to: Vector3DFloat, t: Vector3DFloat) -> Vector3DFloat {
-return __SPVector3DFloatMakeWithVector(from.vector + (to.vector - from.vector) * t.vector)
+return spVector3DFloat_makeWithVector(from.vector + (to.vector - from.vector) * t.vector)
   }
   public static func smoothstep(edge0: Vector3DFloat, edge1: Vector3DFloat, x: Vector3DFloat) -> Vector3DFloat {
 let t = simd_clamp((x.vector - edge0.vector) / (edge1.vector - edge0.vector), simd_float3(repeating: 0), simd_float3(repeating: 1))
-return __SPVector3DFloatMakeWithVector(t * t * (3 - 2 * t))
+return spVector3DFloat_makeWithVector(t * t * (3 - 2 * t))
   }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 @available(*, deprecated, renamed: "Axis3D.x")
-public let x: Axis3D = __SPAxisX
+public let x: Axis3D = spAxisX
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 @available(*, deprecated, renamed: "Axis3D.y")
-public let y: Axis3D = __SPAxisY
+public let y: Axis3D = spAxisY
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 @available(*, deprecated, renamed: "Axis3D.z")
-public let z: Axis3D = __SPAxisZ
+public let z: Axis3D = spAxisZ
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Rotation3D {
   @available(*, deprecated, renamed: "Rotation3D.init(angle:axis:)")
   public init(axis: RotationAxis3D, angle: Angle2D) {
-self = __SPRotation3DMakeWithQuaternion(simd_quaternion(angle.radians, simd_normalize(axis.vector)))
+self = spRotation3D_makeWithQuaternion(simd_quaternion(angle.radians, simd_normalize(axis.vector)))
   }
   @available(*, deprecated, renamed: "Rotation3D.init()")
   public init(quaternion: simd.simd_quatf) {
-self = __SPRotation3DMakeWithQuaternion(simd_quatd(vector: simd_double(quaternion.vector)))
+self = spRotation3D_makeWithQuaternion(simd_quatd(vector: simd_double(quaternion.vector)))
   }
   @available(*, deprecated, renamed: "Rotation3D.init()")
   public init(quaternion: simd.simd_quatd) {
-self = __SPRotation3DMakeWithQuaternion(quaternion)
+self = spRotation3D_makeWithQuaternion(quaternion)
   }
   @available(*, deprecated, renamed: "Rotation3D.init(position:target:up:)")
   public init(eye: Point3D, target: Point3D, up: Vector3D = Vector3D(x: 0, y: 1, z: 0)) {
-self = __SPRotation3DMakeWithQuaternion(__SPRotation3DLook(target.vector - eye.vector, up.vector))
+self = spRotation3D_makeWithQuaternion(spRotation3D_look(target.vector - eye.vector, up.vector))
   }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -248,7 +248,7 @@ extension RotationAxis3D {
 extension Size3D {
   @available(*, deprecated, renamed: "contains(anyOf:)")
   public func containsAny(of points: [Point3D]) -> Swift.Bool {
-        return __SPSize3DContainsAnyPoint(self,
+        return spSize3D_containsAnyPoint(self,
                                           points,
                                           Int32(points.count))
     }
@@ -257,7 +257,7 @@ extension Size3D {
 extension Rect3D {
   @available(*, deprecated, renamed: "contains(anyOf:)")
   public func containsAny(of points: [Point3D]) -> Swift.Bool {
-        return __SPRect3DContainsAnyPoint(self,
+        return spRect3D_containsAnyPoint(self,
                                           points,
                                           Int32(points.count))
     }
@@ -297,18 +297,14 @@ extension Pose3D {
   public func translated(by size: Size3D) -> Pose3D {
         return self.translated(by: Vector3D(size))
     }
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, renamed: "init(_:)")
   public init?(matrix: simd.simd_double4x4) {
         
         self.init(matrix)
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, renamed: "init(_:)")
   public init?(matrix: simd.simd_float4x4) {
         
         self.init(matrix)
     }
-  #endif
 }

@@ -3,32 +3,28 @@ import simd
 
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension AffineTransform3D {
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, message: "Use `AffineTransform3D.init(truncating:)` instead.")
   public init?(projectiveTransform transform: ProjectiveTransform3D) {
         
-        let affine = __SPAffineTransform3DMakeWithProjective(transform)
+        let affine = spAffineTransform3D_makeWithProjective(transform)
         
-        if __SPAffineTransform3DIsValid(affine) {
+        if spAffineTransform3D_isValid(affine) {
             self = affine
         } else {
             return nil
         }
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, message: "Use `AffineTransform3D.init(truncating:)` instead.")
   public init?(_ matrix: simd.simd_double4x4) {
 
-        let affine = __SPAffineTransform3DMakeWith4x4Matrix(matrix)
+        let affine = spAffineTransform3D_makeWith4x4Matrix(matrix)
 
-        if __SPAffineTransform3DIsValid(affine) {
+        if spAffineTransform3D_isValid(affine) {
             self = affine
         } else {
             return nil
         }
     }
-  #endif
   @available(*, deprecated, renamed: "init(offset:)", message: "Use `Vector3D` variant.")
   public init(translation: Size3D) {
         self.init(translation: Vector3D(translation))
@@ -40,65 +36,57 @@ extension AffineTransform3D {
   @available(*, deprecated, renamed: "translation")
   public var offset: Vector3D {
     get {
-            return __SPAffineTransform3DGetTranslation(self)
+            return spAffineTransform3D_getTranslation(self)
         }
     set {
-            __SPAffineTransform3DSetTranslation(&self, newValue)
+            spAffineTransform3D_setTranslation(&self, newValue)
         }
   }
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, message: "Use `AffineTransform3D.getter:inverse` instead.")
   public func inverted() -> AffineTransform3D? {
         
         return inverse
     }
-  #endif
   @available(*, deprecated, renamed: "init(_:)")
   public init(matrix: simd.simd_float4x3) {
         self.init(matrix)
     }
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, renamed: "init(_:)")
   public init?(matrix: simd.simd_float4x4) {
         self.init(matrix)
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, renamed: "init(_:)")
   public init?(matrix: simd.simd_double4x4) {
         
         self.init(matrix)
     }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, message: "Use `AffineTransform3D.init(truncating:)` instead.")
   public init?(_ matrix: simd.simd_float4x4) {
 
-        let column0 = matrix.columns.0
-        let column1 = matrix.columns.1
-        let column2 = matrix.columns.2
-        let column3 = matrix.columns.3
+        let col0 = matrix.columns.0
+        let col1 = matrix.columns.1
+        let col2 = matrix.columns.2
+        let col3 = matrix.columns.3
         
         let m = simd_double4x4([
-            simd_double4(Double(column0.x), Double(column0.y),
-                         Double(column0.z), Double(column0.w)),
-            simd_double4(Double(column1.x), Double(column1.y),
-                         Double(column1.z), Double(column1.w)),
-            simd_double4(Double(column2.x), Double(column2.y),
-                         Double(column2.z), Double(column2.w)),
-            simd_double4(Double(column3.x), Double(column3.y),
-                         Double(column3.z), Double(column3.w))
+            simd_double4(Double(col0.x), Double(col0.y),
+                         Double(col0.z), Double(col0.w)),
+            simd_double4(Double(col1.x), Double(col1.y),
+                         Double(col1.z), Double(col1.w)),
+            simd_double4(Double(col2.x), Double(col2.y),
+                         Double(col2.z), Double(col2.w)),
+            simd_double4(Double(col3.x), Double(col3.y),
+                         Double(col3.z), Double(col3.w))
         ])
         
-        let affine = __SPAffineTransform3DMakeWith4x4Matrix(m)
+        let affine = spAffineTransform3D_makeWith4x4Matrix(m)
 
-        if __SPAffineTransform3DIsValid(affine) {
+        if spAffineTransform3D_isValid(affine) {
             self = affine
         } else {
             return nil
         }
     }
-  #endif
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension ProjectiveTransform3D {
@@ -113,19 +101,17 @@ extension ProjectiveTransform3D {
   @available(*, deprecated, renamed: "translation")
   public var offset: Vector3D {
     get {
-            return __SPProjectiveTransform3DGetTranslation(self)
+            return spProjectiveTransform3D_getTranslation(self)
         }
     set {
-            __SPProjectiveTransform3DSetTranslation(&self, newValue)
+            spProjectiveTransform3D_setTranslation(&self, newValue)
         }
   }
-  #if compiler(>=5.3) && $NonescapableTypes
   @available(*, deprecated, message: "Use `ProjectiveTransform3D.getter:inverse` instead.")
   public func inverted() -> ProjectiveTransform3D? {
         
         return inverse
     }
-  #endif
   @available(*, deprecated, renamed: "init(_:)")
   public init(matrix: simd.simd_float4x4) {
         self.init(matrix)
@@ -262,100 +248,96 @@ extension ProjectiveTransform3DFloat : @unchecked Swift.Sendable {
 extension ProjectiveTransform3DFloat {
   public var translation: Vector3DFloat {
     get {
-            return __SPProjectiveTransform3DFloatGetTranslation(self)
+            return spProjectiveTransform3DFloat_getTranslation(self)
         }
     set {
-            __SPProjectiveTransform3DFloatSetTranslation(&self, newValue)
+            spProjectiveTransform3DFloat_setTranslation(&self, newValue)
         }
   }
   public init() {
-         self.init(scale: Size3DFloat(width: 1, height: 1, depth: 1))
+         self.init(scale: Size3DFloat(width: 1.0, height: 1.0, depth: 1.0))
      }
   public init(scale: Size3DFloat = Size3DFloat(width: 1.0, height: 1, depth: 1), rotation: Rotation3DFloat = .identity, translation: Vector3DFloat = .zero) {
         
         
-        self = __SPProjectiveTransform3DFloatMake(scale,
+        self = spProjectiveTransform3DFloat_make(scale,
                                              rotation,
                                              translation)
     }
   public init(pose: Pose3DFloat) {
         
-        self = __SPProjectiveTransform3DFloatMakeWithPose(pose)
+        self = spProjectiveTransform3DFloat_makeWithPose(pose)
     }
   public init(scaledPose: ScaledPose3DFloat) {
         
-        self = __SPProjectiveTransform3DFloatMakeWithScaledPose(scaledPose)
+        self = spProjectiveTransform3DFloat_makeWithScaledPose(scaledPose)
     }
   public func isApproximatelyEqual(to other: ProjectiveTransform3DFloat, tolerance: Swift.Float = sqrt(.ulpOfOne)) -> Swift.Bool {
         
-        return __SPProjectiveTransform3DFloatAlmostEqualToTransform(self, other, tolerance)
+        return spProjectiveTransform3DFloat_almostEqualToTransform(self, other, tolerance)
     }
   public func flipped(along axis: Axis3D) -> ProjectiveTransform3DFloat {
-return __SPProjectiveTransform3DFloatFlip(self, axis)
+return spProjectiveTransform3DFloat_flip(self, axis)
   }
   public mutating func flip(along axis: Axis3D) {
 self = flipped(along: axis)
   }
   public func scaledBy(x: Swift.Float, y: Swift.Float, z: Swift.Float) -> ProjectiveTransform3DFloat {
-        return __SPProjectiveTransform3DFloatScaleBy(self, x, y, z)
+        return spProjectiveTransform3DFloat_scaleBy(self, x, y, z)
     }
   public func isUniform(overDimensions: Dimension3DSet) -> Swift.Bool {
         
-        let axes = Axis3D(rawValue: UInt32(overDimensions.rawValue))
+        let axes = Axis3D(rawValue: UInt32(truncatingIfNeeded: overDimensions.rawValue))
         
-        return __SPProjectiveTransform3DFloatIsUniformOverDimensions(self,
+        return spProjectiveTransform3DFloat_isUniformOverDimensions(self,
                                                                 axes)
     }
   public init(shear: AxisWithFactorsFloat) {
         switch shear {
-            case .xAxis(let yShearFactor, let zShearFactor):
-                self = __SPProjectiveTransform3DFloatMakeShear(.x, yShearFactor, zShearFactor)
-            case .yAxis(let xShearFactor, let zShearFactor):
-                self = __SPProjectiveTransform3DFloatMakeShear(.y, xShearFactor, zShearFactor)
-            case .zAxis(let xShearFactor, let yShearFactor):
-                self = __SPProjectiveTransform3DFloatMakeShear(.z, xShearFactor, yShearFactor)
+            case .xAxis(let yAmount, let zAmount):
+                self = spProjectiveTransform3DFloat_makeShear(.x, yAmount, zAmount)
+            case .yAxis(let xAmount, let zAmount):
+                self = spProjectiveTransform3DFloat_makeShear(.y, xAmount, zAmount)
+            case .zAxis(let xAmount, let yAmount):
+                self = spProjectiveTransform3DFloat_makeShear(.z, xAmount, yAmount)
             @unknown default:
                 fatalError("Unsupported shear")
         }
     }
   public func sheared(_ shear: AxisWithFactorsFloat) -> ProjectiveTransform3DFloat {
         switch shear {
-            case .xAxis(let yShearFactor, let zShearFactor):
-                return __SPProjectiveTransform3DFloatShear(self, .x, Float(yShearFactor), Float(zShearFactor))
-            case .yAxis(let xShearFactor, let zShearFactor):
-                return __SPProjectiveTransform3DFloatShear(self, .y, Float(xShearFactor), Float(zShearFactor))
-            case .zAxis(let xShearFactor, let yShearFactor):
-                return __SPProjectiveTransform3DFloatShear(self, .z, Float(xShearFactor), Float(yShearFactor))
+            case .xAxis(let yAmount, let zAmount):
+                return spProjectiveTransform3DFloat_shear(self, .x, Float(yAmount), Float(zAmount))
+            case .yAxis(let xAmount, let zAmount):
+                return spProjectiveTransform3DFloat_shear(self, .y, Float(xAmount), Float(zAmount))
+            case .zAxis(let xAmount, let yAmount):
+                return spProjectiveTransform3DFloat_shear(self, .z, Float(xAmount), Float(yAmount))
             @unknown default:
                 fatalError("Unsupported shear")
         }
     }
-  #if compiler(>=5.3) && $NonescapableTypes
   public var rotation: Rotation3DFloat? {
     get {
         
-        let r = __SPProjectiveTransform3DFloatGetRotation(self)
+        let r = spProjectiveTransform3DFloat_getRotation(self)
         
-        if __SPRotation3DFloatIsValid(r) {
+        if spRotation3DFloat_isValid(r) {
             return r
         } else {
             return nil
         }
     }
   }
-  #endif
-  #if compiler(>=5.3) && $NonescapableTypes
   public var inverse: ProjectiveTransform3DFloat? {
     get {
         
-        let t = __SPProjectiveTransform3DFloatInverted(self)
+        let t = spProjectiveTransform3DFloat_inverted(self)
         
-        if __SPProjectiveTransform3DFloatIsValid(t) {
+        if spProjectiveTransform3DFloat_isValid(t) {
             return t
         } else {
             return nil
         }
     }
   }
-  #endif
 }
