@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Lubos Dolezel
+
+// The CoreMediaIO Clang module the overlay re-exports: Darling's CoreMediaIO headers plus the CMIOExtension classes
+// the overlay wraps (DarlingCoreMediaIOShims.h). Drop it once Darling's framework ships a module map declaring them.
+module CoreMediaIO [system] {
+  header "DarlingCoreMediaIOShims.h"
+  link framework "CoreMediaIO"
+  export *
+}
