@@ -108,7 +108,17 @@ let sphBack = Vector3D(SphericalCoordinates3D(Vector3D(x: 1, y: 0, z: -1)))
 check(near(sphBack, Vector3D(x: -1, y: 0, z: 1)), "spherical z<0 round trip gives (-x, y, -z)")
 
 check(String(data: try! enc.encode(Angle2D(radians: 1.5)), encoding: .utf8) == "1.5", "Angle2D encodes as a bare number")
-check("\(EulerAngles.Order.xyz)" == "xyz" && "\(EulerAngles.Order.zxy)" == "zxy", "EulerAngles.Order description")
+check("\(EulerAngles.Order.xyz)".hasPrefix("Pitch Yaw Roll\n1. Pitch (the x component) is the rotation about the node's x-axis.") && "\(EulerAngles.Order.zxy)".hasPrefix("Roll Pitch Yaw\n1. Roll (the z component)"), "EulerAngles.Order description is the multi-line text (X127)")
+
+// look-at (X127): +z basis is mapped onto the forward direction
+func qv(_ r: Rotation3D) -> [Double] { let v = r.quaternion.vector; return [v.x, v.y, v.z, v.w] }
+func qnear(_ r: Rotation3D, _ e: [Double]) -> Bool { zip(qv(r), e).allSatisfy { abs($0 - $1) < 1e-9 } }
+let s2 = 0.7071067811865476
+check(qnear(Rotation3D(forward: Vector3D(x: 1, y: 0, z: 0)), [0, s2, 0, s2]), "look forward +x is 90 degrees about +y")
+check(qnear(Rotation3D(forward: Vector3D(x: 0, y: 0, z: -1)), [0, 1, 0, 0]), "look forward -z is 180 degrees about +y")
+check(qnear(Rotation3D(forward: Vector3D(x: 0, y: 0, z: 1)), [0, 0, 0, 1]), "look forward +z is the identity")
+check(near(Vector3D.right.rotated(by: Rotation3D(forward: Vector3D(x: 1, y: 0, z: 0))), Vector3D(x: 0, y: 0, z: -1)), "look forward +x sends right to -z")
+check(Rotation3D(forward: Vector3D(x: 0, y: 1, z: 0)).quaternion.vector.x.isNaN, "forward parallel to up is NaN")
 check(Angle2DFloat(radians: 0.5) + Angle2DFloat(radians: 0.25) == Angle2DFloat(radians: 0.75), "Float angles add")
 
 print("SWIFTOVL-SPATIAL-9C41", failures == 0 ? "PASS" : "FAIL (\(failures))")

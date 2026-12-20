@@ -1,80 +1,11 @@
 import Darwin
 import simd
 
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Point3DFloat : Swift.Equatable {
-  public static func == (lhs: Point3DFloat, rhs: Point3DFloat) -> Swift.Bool {
-        return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Point3DFloat : Swift.Codable {
-  public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode(x, forKey: "x")
-try container.encode(y, forKey: "y")
-try container.encode(z, forKey: "z")
-  }
-  public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
-self.init()
-self.x = try container.decode(Float.self, forKey: "x")
-self.y = try container.decode(Float.self, forKey: "y")
-self.z = try container.decode(Float.self, forKey: "z")
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Point3DFloat : Swift.Hashable {
-  public func hash(into hasher: inout Swift.Hasher) {
-hasher.combine(x)
-hasher.combine(y)
-hasher.combine(z)
-  }
-  public var hashValue: Swift.Int {
-    get {
-var hasher = Hasher()
-hash(into: &hasher)
-return hasher.finalize()
-    }
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Point3DFloat : Swift.CustomStringConvertible {
-  public var description: Swift.String {
-    get {
-return "(x: \(x), y: \(y), z: \(z))"
-    }
-  }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Point3DFloat : Swift.CustomReflectable {
-  public var customMirror: Swift.Mirror {
-    get {
-return Mirror(self, children: [(label: "x", value: x as Any), (label: "y", value: y as Any), (label: "z", value: z as Any)], displayStyle: .struct)
-    }
-  }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension RotationAxis3D : @unchecked Swift.Sendable {
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension Axis3D : @unchecked Swift.Sendable {
-}
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Axis3D {
-  public static var x: Axis3D {
-    get {
-        return __SPAxisX
-    }
-  }
-  public static var y: Axis3D {
-    get {
-        return __SPAxisY
-    }
-  }
   public static var z: Axis3D {
     get {
-        return __SPAxisZ
+        return spAxisZ
     }
   }
 }
@@ -93,15 +24,15 @@ self.init(rawValue: try decoder.singleValueContainer().decode(UInt32.self))
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension RotationAxis3D {
-  public static var x: RotationAxis3D { __SPRotationAxis3DMake(1, 0, 0) }
-  public static var y: RotationAxis3D { __SPRotationAxis3DMake(0, 1, 0) }
-  public static var z: RotationAxis3D { __SPRotationAxis3DMake(0, 0, 1) }
-  public static var xy: RotationAxis3D { __SPRotationAxis3DMake(1, 1, 0) }
-  public static var yz: RotationAxis3D { __SPRotationAxis3DMake(0, 1, 1) }
-  public static var xz: RotationAxis3D { __SPRotationAxis3DMake(1, 0, 1) }
-  public static var xyz: RotationAxis3D { __SPRotationAxis3DMake(1, 1, 1) }
+  public static var x: RotationAxis3D { spRotationAxis3D_make(1, 0, 0) }
+  public static var y: RotationAxis3D { spRotationAxis3D_make(0, 1, 0) }
+  public static var z: RotationAxis3D { spRotationAxis3D_make(0, 0, 1) }
+  public static var xy: RotationAxis3D { spRotationAxis3D_make(1, 1, 0) }
+  public static var yz: RotationAxis3D { spRotationAxis3D_make(0, 1, 1) }
+  public static var xz: RotationAxis3D { spRotationAxis3D_make(1, 0, 1) }
+  public static var xyz: RotationAxis3D { spRotationAxis3D_make(1, 1, 1) }
   public init(x: Swift.Double = 0, y: Swift.Double = 0, z: Swift.Double = 0) {
-        self = __SPRotationAxis3DMake(x, y, z)
+        self = spRotationAxis3D_make(x, y, z)
     }
   public var x: Swift.Double {
     get {
@@ -128,10 +59,10 @@ extension RotationAxis3D {
         }
   }
   public init(_ xyz: simd.simd_double3) {
-        self = __SPRotationAxis3DMakeWithVector(xyz)
+        self = spRotationAxis3D_makeWithVector(xyz)
     }
   public init(_ xyz: Vector3D) {
-        self = __SPRotationAxis3DMakeWithVector(xyz)
+        self = spRotationAxis3D_makeWithVector(xyz)
     }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -158,13 +89,13 @@ return hasher.finalize()
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension RotationAxis3D : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
+var container = encoder.container(keyedBy: spCodingKey.self)
 try container.encode(x, forKey: "x")
 try container.encode(y, forKey: "y")
 try container.encode(z, forKey: "z")
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
+let container = try decoder.container(keyedBy: spCodingKey.self)
 self.init()
 self.x = try container.decode(Double.self, forKey: "x")
 self.y = try container.decode(Double.self, forKey: "y")
