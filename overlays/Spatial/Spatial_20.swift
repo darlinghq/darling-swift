@@ -202,3 +202,101 @@ let d = try container.decode(Vector3DFloat.self, forKey: "direction")
 self.init(origin: o, direction: d)
   }
 }
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Ray3DFloat : Swift.CustomStringConvertible {
+  public var description: Swift.String {
+    get {
+return "(origin: \(origin), direction: \(direction))"
+    }
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Ray3DFloat : Swift.CustomReflectable {
+  public var customMirror: Swift.Mirror {
+    get {
+return Mirror(self, children: [(label: "origin", value: origin as Any), (label: "direction", value: direction as Any)], displayStyle: .struct)
+    }
+  }
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Pose3DFloat {
+  public init(position: Point3DFloat = .zero, rotation: Rotation3DFloat) {
+        
+        self = spPose3DFloat_make(position, rotation)
+    }
+  public init(position: simd.simd_float3 = .zero, rotation: simd.simd_quatf) {
+        
+        self = spPose3DFloat_makeWithVector(position, rotation)
+    }
+  public init(position: Point3DFloat = .zero, target: Point3DFloat, up: Vector3DFloat = Vector3DFloat(x: 0, y: 1, z: 0)) {
+        
+        self = spPose3DFloat_makeLookAt(position, target, up)
+    }
+  public init(forward: Vector3DFloat, up: Vector3DFloat = Vector3DFloat(x: 0, y: 1, z: 0)) {
+        
+        self = spPose3DFloat_makeLookAt(forward, up)
+    }
+  public init?(transform: AffineTransform3DFloat) {
+        
+        let p = spPose3DFloat_makeWithAffineTransform(transform)
+        
+        if spPose3DFloat_isValid(p) {
+            self = p
+        } else {
+            return nil
+        }
+    }
+  public init?(transform: ProjectiveTransform3DFloat) {
+        
+        let t = spPose3DFloat_makeWithProjectiveTransform(transform)
+        
+        if spPose3DFloat_isValid(t) {
+            self = t
+        } else {
+            return nil
+        }
+    }
+  public init?(_ matrix: simd.simd_float4x4) {
+        
+        let p = spPose3DFloat_makeWith4x4Matrix(matrix)
+        
+        if spPose3DFloat_isValid(p) {
+            self = p
+        } else {
+            return nil
+        }
+    }
+  public var matrix: simd.simd_float4x4 {
+    get {
+        return spPose3DFloat_get4x4Matrix(self)
+    }
+  }
+  public var inverse: Pose3DFloat {
+    get {
+        return spPose3DFloat_getInverse(self)
+    }
+  }
+  public func concatenating(_ transform: Pose3DFloat) -> Pose3DFloat {
+        return spPose3DFloat_concatenation(self, transform)
+    }
+  public static var identity: Pose3DFloat {
+    get {
+        return spPose3DFloat_identity
+    }
+  }
+  public func flipped(along axis: Axis3D) -> Pose3DFloat {
+        return spPose3DFloat_flip(self, axis)
+    }
+  public mutating func flip(along axis: Axis3D) {
+self = flipped(along: axis)
+  }
+  public func translated(by offset: Vector3DFloat) -> Pose3DFloat {
+        return spPose3DFloat_translate(self, offset)
+    }
+  public func rotated(by rotation: Rotation3DFloat) -> Pose3DFloat {
+        return spPose3DFloat_rotate(self, rotation)
+    }
+  public func rotated(by quaternion: simd.simd_quatf) -> Pose3DFloat {
+        return spPose3DFloat_rotateByQuaternion(self, quaternion)
+    }
+}
