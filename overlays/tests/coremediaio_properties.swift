@@ -61,8 +61,14 @@ for (type, property) in [("29CMIOExtensionDevicePropertiesC", "9suspendedSbSg"),
 
 @objc(CMIOExtensionStreamFormat) public class StandInStreamFormat: NSObject {
     @objc public var validFrameDurations: [NSDictionary]?
+    public let formatDescription: CMFormatDescription
+    public let maxFrameDuration: CMTime
+    public let minFrameDuration: CMTime
     @objc public init(formatDescription: CMFormatDescription, maxFrameDuration: CMTime, minFrameDuration: CMTime,
                       validFrameDurations: [NSDictionary]?) {
+        self.formatDescription = formatDescription
+        self.maxFrameDuration = maxFrameDuration
+        self.minFrameDuration = minFrameDuration
         self.validFrameDurations = validFrameDurations
     }
 }
@@ -147,6 +153,11 @@ func streamProperties() {
     check(fake.frameDuration == nil && fake.sinkEndOfData == nil, "stream: nil clears the Objective-C properties")
 }
 
+func isZero(_ time: CMTime) -> Bool {
+    let value: Bool = time.value == 0 && time.timescale == 0
+    return value && time.flags.rawValue == 0 && time.epoch == 0
+}
+
 @inline(never)
 func streamFormat() {
     var created: CMVideoFormatDescription?
@@ -162,6 +173,9 @@ func streamFormat() {
     check(durations?.count == 2 && same(durations?[0], thirtieth) && same(durations?[1], sixtieth),
           "format: validFrameDurations round trip in order")
     let standIn = unsafeBitCast(format, to: StandInStreamFormat.self)
+    check(standIn.formatDescription === description && same(standIn.maxFrameDuration, thirtieth)
+              && same(standIn.minFrameDuration, sixtieth),
+          "format: the designated initializer receives the description, max and min in order")
     check(standIn.validFrameDurations.map { $0.map { CMTimeMakeFromDictionary($0 as CFDictionary) } }
               .map { $0.count == 2 && same($0[0], thirtieth) && same($0[1], sixtieth) } == true,
           "format: the initializer passes CMTime dictionaries")
@@ -175,13 +189,19 @@ func streamFormat() {
     let invalid = CMIOExtensionStreamFormat(formatDescription: description, maxFrameDuration: kCMTimeInvalid,
                                             minFrameDuration: kCMTimeInvalid,
                                             validFrameDurations: [kCMTimeInvalid, CMTimeMake(value: 1, timescale: 0)])
+    let invalidStandIn = unsafeBitCast(invalid, to: StandInStreamFormat.self)
+    check(isZero(invalidStandIn.maxFrameDuration) && isZero(invalidStandIn.minFrameDuration),
+          "format: invalid max and min reach the designated initializer as the all-zero invalid time")
     let zero = invalid.validFrameDurations
-    check(zero?.count == 2 && zero!.allSatisfy { $0.value == 0 && $0.timescale == 0 && $0.flags.rawValue == 0 && $0.epoch == 0 },
+    check(zero?.count == 2 && zero!.allSatisfy(isZero),
           "format: invalid times read back as the all-zero invalid time")
 
     // X129: a subclass keeps its type through the overlay's initializer.
     let sub = StreamFormatSubclass(description: description, durations: [sixtieth])
     check(object_getClass(sub) == StreamFormatSubclass.self, "format: a subclass initializer keeps the subclass")
+    let subStandIn = unsafeBitCast(sub, to: StandInStreamFormat.self)
+    check(subStandIn.formatDescription === description && same(subStandIn.maxFrameDuration, thirtieth)
+              && same(subStandIn.minFrameDuration, sixtieth), "format: the subclass receives the description, max and min")
     check(sub.validFrameDurations?.count == 1 && same(sub.validFrameDurations?[0], sixtieth),
           "format: the subclass is initialized by the designated initializer")
 }
