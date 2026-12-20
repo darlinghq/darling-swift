@@ -2,89 +2,19 @@ import Darwin
 import simd
 
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension Vector3D {
-  public init(_ xyz: simd.simd_float3) {
-        self.init(simd_double3(Double(xyz.x),
-                               Double(xyz.y),
-                               Double(xyz.z)))
-    }
-  public init<T>(x: T, y: T, z: T) where T : Swift.BinaryFloatingPoint {
-        self.init(x: Double(x),
-                  y: Double(y),
-                  z: Double(z))
-    }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension Swift.SIMD3 where Scalar == Swift.Float {
-  public init(_ vector: Vector3D) {
-        self.init(x: Float(vector.x),
-                  y: Float(vector.y),
-                  z: Float(vector.z))
-    }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension Size3D {
-  public init(_ xyz: simd.simd_float3) {
-        self.init(simd_double3(Double(xyz.x),
-                               Double(xyz.y),
-                               Double(xyz.z)))
-    }
-  public init<T>(width: T, height: T, depth: T) where T : Swift.BinaryFloatingPoint {
-        self.init(width: Double(width),
-                  height: Double(height),
-                  depth: Double(depth))
-    }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension Swift.SIMD3 where Scalar == Swift.Float {
-  public init(_ size: Size3D) {
-        self.init(x: Float(size.width),
-                  y: Float(size.height),
-                  z: Float(size.depth))
-    }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension Rect3D {
-  public init(origin: simd.simd_float3 = .zero, size: simd.simd_float3) {
-        
-        let o = simd_double3(Double(origin.x),
-                             Double(origin.y),
-                             Double(origin.z))
-        
-        let s = simd_double3(Double(size.x),
-                             Double(size.y),
-                             Double(size.z))
-        
-        self = __SPRect3DMakeAtOriginWithVector(o, s)
-    }
-  public init(center: simd.simd_float3 = .zero, size: simd.simd_float3) {
-        
-        let c = simd_double3(Double(center.x),
-                             Double(center.y),
-                             Double(center.z))
-        
-        let s = simd_double3(Double(size.x),
-                             Double(size.y),
-                             Double(size.z))
-        
-        
-        self = __SPRect3DMakeAtCenterWithVector(c, s)
-    }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension AffineTransform3D {
   public init(_ matrix: simd.simd_float4x3) {
         
-        let column0 = matrix.columns.0
-        let column1 = matrix.columns.1
-        let column2 = matrix.columns.2
-        let column3 = matrix.columns.3
+        let col0 = matrix.columns.0
+        let col1 = matrix.columns.1
+        let col2 = matrix.columns.2
+        let col3 = matrix.columns.3
         
         let m = simd_double4x3([
-            simd_double3(Double(column0.x), Double(column0.y), Double(column0.z)),
-            simd_double3(Double(column1.x), Double(column1.y), Double(column1.z)),
-            simd_double3(Double(column2.x), Double(column2.y), Double(column2.z)),
-            simd_double3(Double(column3.x), Double(column3.y), Double(column3.z))
+            simd_double3(Double(col0.x), Double(col0.y), Double(col0.z)),
+            simd_double3(Double(col1.x), Double(col1.y), Double(col1.z)),
+            simd_double3(Double(col2.x), Double(col2.y), Double(col2.z)),
+            simd_double3(Double(col3.x), Double(col3.y), Double(col3.z))
         ])
         
         self.init(m)
@@ -107,16 +37,16 @@ extension AffineTransform3D {
 extension simd.simd_float4x3 {
   public init(_ affineTransform: AffineTransform3D) {
         
-        let column0 = affineTransform.matrix.columns.0
-        let column1 = affineTransform.matrix.columns.1
-        let column2 = affineTransform.matrix.columns.2
-        let column3 = affineTransform.matrix.columns.3
+        let col0 = affineTransform.matrix.columns.0
+        let col1 = affineTransform.matrix.columns.1
+        let col2 = affineTransform.matrix.columns.2
+        let col3 = affineTransform.matrix.columns.3
         
         self.init([
-            simd_float3(Float(column0.x), Float(column0.y), Float(column0.z)),
-            simd_float3(Float(column1.x), Float(column1.y), Float(column1.z)),
-            simd_float3(Float(column2.x), Float(column2.y), Float(column2.z)),
-            simd_float3(Float(column3.x), Float(column3.y), Float(column3.z))
+            simd_float3(Float(col0.x), Float(col0.y), Float(col0.z)),
+            simd_float3(Float(col1.x), Float(col1.y), Float(col1.z)),
+            simd_float3(Float(col2.x), Float(col2.y), Float(col2.z)),
+            simd_float3(Float(col3.x), Float(col3.y), Float(col3.z))
         ])
     }
 }
@@ -124,23 +54,23 @@ extension simd.simd_float4x3 {
 extension ProjectiveTransform3D {
   public init(_ matrix: simd.simd_float4x4) {
         
-        let column0 = matrix.columns.0
-        let column1 = matrix.columns.1
-        let column2 = matrix.columns.2
-        let column3 = matrix.columns.3
+        let col0 = matrix.columns.0
+        let col1 = matrix.columns.1
+        let col2 = matrix.columns.2
+        let col3 = matrix.columns.3
         
         let m = simd_double4x4([
-            simd_double4(Double(column0.x), Double(column0.y),
-                         Double(column0.z), Double(column0.w)),
+            simd_double4(Double(col0.x), Double(col0.y),
+                         Double(col0.z), Double(col0.w)),
             
-            simd_double4(Double(column1.x), Double(column1.y),
-                         Double(column1.z), Double(column1.w)),
+            simd_double4(Double(col1.x), Double(col1.y),
+                         Double(col1.z), Double(col1.w)),
             
-            simd_double4(Double(column2.x), Double(column2.y),
-                         Double(column2.z), Double(column2.w)),
+            simd_double4(Double(col2.x), Double(col2.y),
+                         Double(col2.z), Double(col2.w)),
             
-            simd_double4(Double(column3.x), Double(column3.y),
-                         Double(column3.z), Double(column3.w))
+            simd_double4(Double(col3.x), Double(col3.y),
+                         Double(col3.z), Double(col3.w))
         ])
         
         self.init(m)
@@ -176,13 +106,13 @@ extension Ray3D {
 self.init()
 self.origin = origin
 let d = direction.vector, n = simd_length(d)
-self.direction = __SPVector3DMakeWithVector(n > 0 ? d / n : d)
+self.direction = spVector3D_makeWithVector(n > 0 ? d / n : d)
   }
   public init(origin: simd.simd_double3 = .zero, direction: simd.simd_double3) {
-self.init(origin: __SPPoint3DMakeWithVector(origin), direction: __SPVector3DMakeWithVector(direction))
+self.init(origin: spPoint3D_makeWithVector(origin), direction: spVector3D_makeWithVector(direction))
   }
   public init(origin: simd.simd_float3 = .zero, direction: simd.simd_float3) {
-self.init(origin: __SPPoint3DMakeWithVector(simd_double(origin)), direction: __SPVector3DMakeWithVector(simd_double(direction)))
+self.init(origin: spPoint3D_makeWithVector(simd_double(origin)), direction: spVector3D_makeWithVector(simd_double(direction)))
   }
   public func intersects(_ rect: Rect3D) -> Swift.Bool {
 let lo = rect.origin.vector, hi = rect.origin.vector + rect.size.vector
@@ -198,7 +128,7 @@ tmin = max(tmin, min(t1, t2)); tmax = min(tmax, max(t1, t2))
 return tmax >= max(tmin, 0)
   }
   public func applying(_ pose: Pose3D) -> Ray3D {
-return Ray3D(origin: __SPPoint3DMakeWithVector(__SPPose3DApplyToPoint(pose, origin.vector)), direction: __SPVector3DMakeWithVector(__SPPose3DApplyToDirection(pose, direction.vector)))
+return Ray3D(origin: spPoint3D_makeWithVector(spPose3D_applyToPoint(pose, origin.vector)), direction: spVector3D_makeWithVector(spPose3D_applyToDirection(pose, direction.vector)))
   }
   public mutating func apply(_ pose: Pose3D) {
 self = applying(pose)
@@ -207,40 +137,40 @@ self = applying(pose)
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension Ray3D {
   public func unapplying(_ scaledPose: ScaledPose3D) -> Ray3D {
-return Ray3D(origin: __SPPoint3DMakeWithVector(__SPScaledPose3DUnapplyToPoint(scaledPose, origin.vector)), direction: __SPVector3DMakeWithVector(__SPScaledPose3DUnapplyToDirection(scaledPose, direction.vector)))
+return Ray3D(origin: spPoint3D_makeWithVector(spScaledPose3D_unapplyToPoint(scaledPose, origin.vector)), direction: spVector3D_makeWithVector(spScaledPose3D_unapplyToDirection(scaledPose, direction.vector)))
   }
   public func applying(_ scaledPose: ScaledPose3D) -> Ray3D {
-return Ray3D(origin: __SPPoint3DMakeWithVector(__SPScaledPose3DApplyToPoint(scaledPose, origin.vector)), direction: __SPVector3DMakeWithVector(__SPScaledPose3DApplyToDirection(scaledPose, direction.vector)))
+return Ray3D(origin: spPoint3D_makeWithVector(spScaledPose3D_applyToPoint(scaledPose, origin.vector)), direction: spVector3D_makeWithVector(spScaledPose3D_applyToDirection(scaledPose, direction.vector)))
   }
 }
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
 extension Ray3D : Primitive3D {
   public func applying(_ transform: AffineTransform3D) -> Ray3D {
-let p0 = { __SPAffineTransform3DApplyToPoint(transform, $0) }(origin.vector)
-let p1 = { __SPAffineTransform3DApplyToPoint(transform, $0) }(origin.vector + direction.vector)
-return Ray3D(origin: __SPPoint3DMakeWithVector(p0), direction: __SPVector3DMakeWithVector(p1 - p0))
+let p0 = { spAffineTransform3D_applyToPoint(transform, $0) }(origin.vector)
+let p1 = { spAffineTransform3D_applyToPoint(transform, $0) }(origin.vector + direction.vector)
+return Ray3D(origin: spPoint3D_makeWithVector(p0), direction: spVector3D_makeWithVector(p1 - p0))
   }
   public func unapplying(_ transform: AffineTransform3D) -> Ray3D {
-let inv = __SPAffineTransform3DInverted(transform)
+let inv = spAffineTransform3D_inverted(transform)
 return applying(inv)
   }
   public func applying(_ transform: ProjectiveTransform3D) -> Ray3D {
-let p0 = { __SPProjectiveTransform3DApplyToPoint(transform, $0, 1) }(origin.vector)
-let p1 = { __SPProjectiveTransform3DApplyToPoint(transform, $0, 1) }(origin.vector + direction.vector)
-return Ray3D(origin: __SPPoint3DMakeWithVector(p0), direction: __SPVector3DMakeWithVector(p1 - p0))
+let p0 = { spProjectiveTransform3D_applyToPoint(transform, $0, 1) }(origin.vector)
+let p1 = { spProjectiveTransform3D_applyToPoint(transform, $0, 1) }(origin.vector + direction.vector)
+return Ray3D(origin: spPoint3D_makeWithVector(p0), direction: spVector3D_makeWithVector(p1 - p0))
   }
   public func unapplying(_ transform: ProjectiveTransform3D) -> Ray3D {
-let inv = __SPProjectiveTransform3DInverted(transform)
+let inv = spProjectiveTransform3D_inverted(transform)
 return applying(inv)
   }
   public func unapplying(_ pose: Pose3D) -> Ray3D {
-return Ray3D(origin: __SPPoint3DMakeWithVector(__SPPose3DUnapplyToPoint(pose, origin.vector)), direction: __SPVector3DMakeWithVector(__SPPose3DUnapplyToDirection(pose, direction.vector)))
+return Ray3D(origin: spPoint3D_makeWithVector(spPose3D_unapplyToPoint(pose, origin.vector)), direction: spVector3D_makeWithVector(spPose3D_unapplyToDirection(pose, direction.vector)))
   }
   public func rotated(by rotation: Rotation3D, around pivot: Point3D) -> Ray3D {
 return rotated(by: rotation.quaternion, around: pivot)
   }
   public func rotated(by quaternion: simd.simd_quatd, around pivot: Point3D) -> Ray3D {
-return Ray3D(origin: __SPPoint3DMakeWithVector(simd_act(quaternion, origin.vector - pivot.vector) + pivot.vector), direction: __SPVector3DMakeWithVector(simd_act(quaternion, direction.vector)))
+return Ray3D(origin: spPoint3D_makeWithVector(simd_act(quaternion, origin.vector - pivot.vector) + pivot.vector), direction: spVector3D_makeWithVector(simd_act(quaternion, direction.vector)))
   }
   public var isNaN: Swift.Bool {
     get {

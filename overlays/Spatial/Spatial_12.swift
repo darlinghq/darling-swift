@@ -1,69 +1,12 @@
 import Darwin
 import simd
 
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension ProjectiveTransform3D : Swift.Equatable {
-  public static func == (lhs: ProjectiveTransform3D, rhs: ProjectiveTransform3D) -> Swift.Bool {
-        return lhs.matrix == rhs.matrix
-    }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension ProjectiveTransform3D : Swift.Hashable {
-  public func hash(into hasher: inout Swift.Hasher) {
-hasher.combine(matrix.columns.0)
-hasher.combine(matrix.columns.1)
-hasher.combine(matrix.columns.2)
-hasher.combine(matrix.columns.3)
-  }
-  public var hashValue: Swift.Int {
-    get {
-var hasher = Hasher()
-hash(into: &hasher)
-return hasher.finalize()
-    }
-  }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension ProjectiveTransform3D : Swift.Codable {
-  public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
-try container.encode(matrix.columns.0, forKey: "column0")
-try container.encode(matrix.columns.1, forKey: "column1")
-try container.encode(matrix.columns.2, forKey: "column2")
-try container.encode(matrix.columns.3, forKey: "column3")
-  }
-  public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
-self.init()
-let c0 = try container.decode(simd_double4.self, forKey: "column0")
-let c1 = try container.decode(simd_double4.self, forKey: "column1")
-let c2 = try container.decode(simd_double4.self, forKey: "column2")
-let c3 = try container.decode(simd_double4.self, forKey: "column3")
-self.matrix = simd_double4x4(c0, c1, c2, c3)
-  }
-}
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension ProjectiveTransform3D : Swift.CustomStringConvertible {
-  public var description: Swift.String {
-    get {
-return "(matrix: simd_double4x4([[\(matrix.columns.0.x), \(matrix.columns.0.y), \(matrix.columns.0.z), \(matrix.columns.0.w)], [\(matrix.columns.1.x), \(matrix.columns.1.y), \(matrix.columns.1.z), \(matrix.columns.1.w)], [\(matrix.columns.2.x), \(matrix.columns.2.y), \(matrix.columns.2.z), \(matrix.columns.2.w)], [\(matrix.columns.3.x), \(matrix.columns.3.y), \(matrix.columns.3.z), \(matrix.columns.3.w)]]))"
-    }
-  }
-}
-@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
-extension ProjectiveTransform3D : Swift.CustomReflectable {
-  public var customMirror: Swift.Mirror {
-    get {
-return Mirror(self, children: [(label: "matrix", value: matrix as Any)], displayStyle: .struct)
-    }
-  }
-}
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
 extension ProjectiveTransform3D {
   public var scaleComponent: Size3D {
     get {
         
-        return __SPProjectiveTransform3DGetScale(self)
+        return spProjectiveTransform3D_getScale(self)
     }
   }
 }
@@ -74,9 +17,9 @@ extension Rect3D : @unchecked Swift.Sendable {
 extension Rect3D : Primitive3D {
   public func unapplying(_ transform: AffineTransform3D) -> Rect3D {
         
-        let unapplied = __SPRect3DUnapplyAffineTransform(self, transform)
+        let unapplied = spRect3D_unapplyAffineTransform(self, transform)
         
-        if __SPRect3DIsNull(unapplied) {
+        if spRect3D_isNull(unapplied) {
             return self
         } else {
             return unapplied
@@ -84,28 +27,28 @@ extension Rect3D : Primitive3D {
     }
   public func unapplying(_ transform: ProjectiveTransform3D) -> Rect3D {
         
-        let unapplied = __SPRect3DUnapplyProjectiveTransform(self, transform)
+        let unapplied = spRect3D_unapplyProjectiveTransform(self, transform)
         
-        if __SPRect3DIsNull(unapplied) {
+        if spRect3D_isNull(unapplied) {
             return self
         } else {
             return unapplied
         }
     }
   public func applying(_ pose: Pose3D) -> Rect3D {
-return __SPRect3DBounds(self) { __SPPose3DApplyToPoint(pose, $0) }
+return spRect3D_bounds(self) { spPose3D_applyToPoint(pose, $0) }
   }
   public func unapplying(_ pose: Pose3D) -> Rect3D {
-return __SPRect3DBounds(self) { __SPPose3DUnapplyToPoint(pose, $0) }
+return spRect3D_bounds(self) { spPose3D_unapplyToPoint(pose, $0) }
   }
 }
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension Rect3D {
   public func applying(_ scaledPose: ScaledPose3D) -> Rect3D {
-return __SPRect3DBounds(self) { __SPScaledPose3DApplyToPoint(scaledPose, $0) }
+return spRect3D_bounds(self) { spScaledPose3D_applyToPoint(scaledPose, $0) }
   }
   public func unapplying(_ scaledPose: ScaledPose3D) -> Rect3D {
-return __SPRect3DBounds(self) { __SPScaledPose3DUnapplyToPoint(scaledPose, $0) }
+return spRect3D_bounds(self) { spScaledPose3D_unapplyToPoint(scaledPose, $0) }
   }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -115,7 +58,7 @@ extension Rect3D : Translatable3D {
 extension Rect3D : Scalable3D {
   public func scaledBy(x: Swift.Double = 1, y: Swift.Double = 1, z: Swift.Double = 1) -> Rect3D {
         
-        return __SPRect3DScaleBy(self, x, y, z)
+        return spRect3D_scaleBy(self, x, y, z)
     }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
@@ -125,14 +68,14 @@ extension Rect3D : Rotatable3D {
 extension Rect3D : Shearable3D {
   public func sheared(_ shear: AxisWithFactors) -> Rect3D {
         
-        return _shear(shearFunc: __SPRect3DShear,
+        return _shear(shearFunc: spRect3D_shear,
                       shear: shear)
     }
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Rect3D : Volumetric {
   public func contains(anyOf points: [Point3D]) -> Swift.Bool {
-        return __SPRect3DContainsAnyPoint(self,
+        return spRect3D_containsAnyPoint(self,
                                           points,
                                           Int32(points.count))
     }
@@ -140,9 +83,8 @@ extension Rect3D : Volumetric {
         
         self = self.inset(by: dXYZ)
     }
-  #if compiler(>=5.3) && $NonescapableTypes
   public func intersection(_ other: Rect3D) -> Rect3D? {
-        let intersection = __SPRect3DIntersection(self, other)
+        let intersection = spRect3D_intersection(self, other)
         
         if intersection.origin.isFinite {
             return intersection
@@ -150,7 +92,6 @@ extension Rect3D : Volumetric {
             return nil
         }
     }
-  #endif
 }
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Rect3D : Swift.Equatable {
@@ -175,12 +116,12 @@ return hasher.finalize()
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Rect3D : Swift.Codable {
   public func encode(to encoder: any Swift.Encoder) throws {
-var container = encoder.container(keyedBy: __SPCodingKey.self)
+var container = encoder.container(keyedBy: spCodingKey.self)
 try container.encode(origin, forKey: "origin")
 try container.encode(size, forKey: "size")
   }
   public init(from decoder: any Swift.Decoder) throws {
-let container = try decoder.container(keyedBy: __SPCodingKey.self)
+let container = try decoder.container(keyedBy: spCodingKey.self)
 self.init()
 self.origin = try container.decode(Point3D.self, forKey: "origin")
 self.size = try container.decode(Size3D.self, forKey: "size")
@@ -189,27 +130,27 @@ self.size = try container.decode(Size3D.self, forKey: "size")
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Rect3D {
   public init(origin: simd.simd_double3 = .zero, size: simd.simd_double3) {
-self = __SPRect3DMakeAtOriginWithVector(origin, size)
+self = spRect3D_makeAtOriginWithVector(origin, size)
   }
   public init(origin: Vector3D = .zero, size: Vector3D) {
-self = __SPRect3DMakeAtOriginWithVector(origin.vector, size.vector)
+self = spRect3D_makeAtOriginWithVector(origin.vector, size.vector)
   }
   public init(center: simd.simd_double3 = .zero, size: simd.simd_double3) {
-self = __SPRect3DMakeAtCenterWithVector(center, size)
+self = spRect3D_makeAtCenterWithVector(center, size)
   }
   public init(center: Vector3D = .zero, size: Vector3D) {
-self = __SPRect3DMakeAtCenterWithVector(center.vector, size.vector)
+self = spRect3D_makeAtCenterWithVector(center.vector, size.vector)
   }
   public init(points: [Point3D]) {
-guard let first = points.first else { self = __SPRect3DMakeAtOriginWithVector(.zero, .zero); return }
+guard let first = points.first else { self = spRect3D_makeAtOriginWithVector(.zero, .zero); return }
 var lo = first.vector, hi = first.vector
 for p in points { lo = simd_min(lo, p.vector); hi = simd_max(hi, p.vector) }
-self = __SPRect3DMakeAtOriginWithVector(lo, hi - lo)
+self = spRect3D_makeAtOriginWithVector(lo, hi - lo)
   }
   public var cornerPoints: [Point3D] {
     get {
 let o = origin.vector, s = size.vector
-return (0..<8).map { i in __SPPoint3DMakeWithVector(o + simd_double3((i & 1) != 0 ? s.x : 0, (i & 2) != 0 ? s.y : 0, (i & 4) != 0 ? s.z : 0)) }
+return (0..<8).map { i in spPoint3D_makeWithVector(o + simd_double3((i & 1) != 0 ? s.x : 0, (i & 2) != 0 ? s.y : 0, (i & 4) != 0 ? s.z : 0)) }
     }
   }
 }
@@ -295,5 +236,75 @@ extension Swift.SIMD3 where Scalar == Swift.Float {
         self.init(x: Float(point.x),
                   y: Float(point.y),
                   z: Float(point.z))
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Vector3D {
+  public init(_ xyz: simd.simd_float3) {
+        self.init(simd_double3(Double(xyz.x),
+                               Double(xyz.y),
+                               Double(xyz.z)))
+    }
+  public init<T>(x: T, y: T, z: T) where T : Swift.BinaryFloatingPoint {
+        self.init(x: Double(x),
+                  y: Double(y),
+                  z: Double(z))
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Swift.SIMD3 where Scalar == Swift.Float {
+  public init(_ vector: Vector3D) {
+        self.init(x: Float(vector.x),
+                  y: Float(vector.y),
+                  z: Float(vector.z))
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Size3D {
+  public init(_ xyz: simd.simd_float3) {
+        self.init(simd_double3(Double(xyz.x),
+                               Double(xyz.y),
+                               Double(xyz.z)))
+    }
+  public init<T>(width: T, height: T, depth: T) where T : Swift.BinaryFloatingPoint {
+        self.init(width: Double(width),
+                  height: Double(height),
+                  depth: Double(depth))
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Swift.SIMD3 where Scalar == Swift.Float {
+  public init(_ size: Size3D) {
+        self.init(x: Float(size.width),
+                  y: Float(size.height),
+                  z: Float(size.depth))
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Rect3D {
+  public init(origin: simd.simd_float3 = .zero, size: simd.simd_float3) {
+        
+        let o = simd_double3(Double(origin.x),
+                             Double(origin.y),
+                             Double(origin.z))
+        
+        let s = simd_double3(Double(size.x),
+                             Double(size.y),
+                             Double(size.z))
+        
+        self = spRect3D_makeAtOriginWithVector(o, s)
+    }
+  public init(center: simd.simd_float3 = .zero, size: simd.simd_float3) {
+        
+        let c = simd_double3(Double(center.x),
+                             Double(center.y),
+                             Double(center.z))
+        
+        let s = simd_double3(Double(size.x),
+                             Double(size.y),
+                             Double(size.z))
+        
+        
+        self = spRect3D_makeAtCenterWithVector(c, s)
     }
 }
