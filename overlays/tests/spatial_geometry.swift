@@ -109,8 +109,8 @@ let touching = ra.intersection(Rect3D(origin: Point3D(x: 2, y: 0, z: 0), size: S
 check(touching != nil && touching!.size.width == 0, "face-touching intersection is empty but not nil")
 var rb = ra; rb.formIntersection(Rect3D(origin: Point3D(x: 10, y: 10, z: 10), size: Size3D(width: 1, height: 1, depth: 1)))
 check(rb == ra, "formIntersection with a disjoint rect leaves self")
-let back = Vector3D(SphericalCoordinates3D(Vector3D(x: 1, y: 0, z: -1)))
-check(near(back, Vector3D(x: -1, y: 0, z: 1)), "spherical z<0 round trip gives (-x, y, -z)")
+let sphBack = Vector3D(SphericalCoordinates3D(Vector3D(x: 1, y: 0, z: -1)))
+check(near(sphBack, Vector3D(x: -1, y: 0, z: 1)), "spherical z<0 round trip gives (-x, y, -z)")
 
 print("SWIFTOVL-SPATIAL-9C41", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)

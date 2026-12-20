@@ -109,4 +109,12 @@ SP_DEFINE_PRIMITIVES(float, simd_float3, simd_float4, "Float", Float)
 SP_DEFINE_MORE(, "")
 SP_DEFINE_MORE(Float, "Float")
 
+// Double-only members the SDK header provides to Swift: Angle2D.degrees and Rotation3D(angle:axis:).
+static inline double SPAngleGetDegrees(SPAngle a) SP_SWIFT_NAME("getter:Angle2D.degrees(self:)");
+static inline double SPAngleGetDegrees(SPAngle a) { return a.radians * 180.0 / M_PI; }
+static inline SPRotation3D SPRotation3DMakeWithAngleAxis(SPAngle angle, SPRotationAxis3D axis) SP_SWIFT_NAME("Rotation3D.init(angle:axis:)");
+static inline SPRotation3D SPRotation3DMakeWithAngleAxis(SPAngle angle, SPRotationAxis3D axis) {
+    SPRotation3D r; r.quaternion = simd_quaternion(angle.radians, simd_normalize(axis.vector)); return r;
+}
+
 #endif
