@@ -2,110 +2,19 @@ import Darwin
 import simd
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Point3DFloat {
-  public init(_ xyz: simd.simd_double3) {
-        self.init(simd_float3(Float(xyz.x),
-                              Float(xyz.y),
-                              Float(xyz.z)))
-    }
-  public init<T>(x: T, y: T, z: T) where T : Swift.BinaryFloatingPoint {
-        self.init(x: Float(x),
-                  y: Float(y),
-                  z: Float(z))
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Swift.SIMD3 where Scalar == Swift.Double {
-  public init(_ point: Point3DFloat) {
-        self.init(x: Double(point.x),
-                  y: Double(point.y),
-                  z: Double(point.z))
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Vector3DFloat {
-  public init(_ xyz: simd.simd_double3) {
-        self.init(simd_float3(Float(xyz.x),
-                              Float(xyz.y),
-                              Float(xyz.z)))
-    }
-  public init<T>(x: T, y: T, z: T) where T : Swift.BinaryFloatingPoint {
-        self.init(x: Float(x),
-                  y: Float(y),
-                  z: Float(z))
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Swift.SIMD3 where Scalar == Swift.Double {
-  public init(_ vector: Vector3DFloat) {
-        self.init(x: Double(vector.x),
-                  y: Double(vector.y),
-                  z: Double(vector.z))
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Size3DFloat {
-  public init(_ xyz: simd.simd_double3) {
-        self.init(simd_float3(Float(xyz.x),
-                              Float(xyz.y),
-                              Float(xyz.z)))
-    }
-  public init<T>(width: T, height: T, depth: T) where T : Swift.BinaryFloatingPoint {
-        self.init(width: Float(width),
-                  height: Float(height),
-                  depth: Float(depth))
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Swift.SIMD3 where Scalar == Swift.Double {
-  public init(_ size: Size3DFloat) {
-        self.init(x: Double(size.width),
-                  y: Double(size.height),
-                  z: Double(size.depth))
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension Rect3DFloat {
-  public init(origin: simd.simd_double3 = .zero, size: simd.simd_double3) {
-        
-        let o = simd_float3(Float(origin.x),
-                            Float(origin.y),
-                            Float(origin.z))
-        
-        let s = simd_float3(Float(size.x),
-                            Float(size.y),
-                            Float(size.z))
-        
-        self = __SPRect3DFloatMakeAtOriginWithVector(o, s)
-    }
-  public init(center: simd.simd_double3 = .zero, size: simd.simd_double3) {
-        
-        let c = simd_float3(Float(center.x),
-                            Float(center.y),
-                            Float(center.z))
-        
-        let s = simd_float3(Float(size.x),
-                            Float(size.y),
-                            Float(size.z))
-        
-        
-        self = __SPRect3DFloatMakeAtCenterWithVector(c, s)
-    }
-}
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension AffineTransform3DFloat {
   public init(_ matrix: simd.simd_double4x3) {
         
-        let column0 = matrix.columns.0
-        let column1 = matrix.columns.1
-        let column2 = matrix.columns.2
-        let column3 = matrix.columns.3
+        let col0 = matrix.columns.0
+        let col1 = matrix.columns.1
+        let col2 = matrix.columns.2
+        let col3 = matrix.columns.3
         
         let m = simd_float4x3([
-            simd_float3(Float(column0.x), Float(column0.y), Float(column0.z)),
-            simd_float3(Float(column1.x), Float(column1.y), Float(column1.z)),
-            simd_float3(Float(column2.x), Float(column2.y), Float(column2.z)),
-            simd_float3(Float(column3.x), Float(column3.y), Float(column3.z))
+            simd_float3(Float(col0.x), Float(col0.y), Float(col0.z)),
+            simd_float3(Float(col1.x), Float(col1.y), Float(col1.z)),
+            simd_float3(Float(col2.x), Float(col2.y), Float(col2.z)),
+            simd_float3(Float(col3.x), Float(col3.y), Float(col3.z))
         ])
         
         self.init(m)
@@ -128,16 +37,16 @@ extension AffineTransform3DFloat {
 extension simd.simd_double4x3 {
   public init(_ affineTransform: AffineTransform3DFloat) {
         
-        let column0 = affineTransform.matrix.columns.0
-        let column1 = affineTransform.matrix.columns.1
-        let column2 = affineTransform.matrix.columns.2
-        let column3 = affineTransform.matrix.columns.3
+        let col0 = affineTransform.matrix.columns.0
+        let col1 = affineTransform.matrix.columns.1
+        let col2 = affineTransform.matrix.columns.2
+        let col3 = affineTransform.matrix.columns.3
         
         self.init([
-            simd_double3(Double(column0.x), Double(column0.y), Double(column0.z)),
-            simd_double3(Double(column1.x), Double(column1.y), Double(column1.z)),
-            simd_double3(Double(column2.x), Double(column2.y), Double(column2.z)),
-            simd_double3(Double(column3.x), Double(column3.y), Double(column3.z))
+            simd_double3(Double(col0.x), Double(col0.y), Double(col0.z)),
+            simd_double3(Double(col1.x), Double(col1.y), Double(col1.z)),
+            simd_double3(Double(col2.x), Double(col2.y), Double(col2.z)),
+            simd_double3(Double(col3.x), Double(col3.y), Double(col3.z))
         ])
     }
 }
@@ -145,23 +54,23 @@ extension simd.simd_double4x3 {
 extension ProjectiveTransform3DFloat {
   public init(_ matrix: simd.simd_double4x4) {
         
-        let column0 = matrix.columns.0
-        let column1 = matrix.columns.1
-        let column2 = matrix.columns.2
-        let column3 = matrix.columns.3
+        let col0 = matrix.columns.0
+        let col1 = matrix.columns.1
+        let col2 = matrix.columns.2
+        let col3 = matrix.columns.3
         
         let m = simd_float4x4([
-            simd_float4(Float(column0.x), Float(column0.y),
-                        Float(column0.z), Float(column0.w)),
+            simd_float4(Float(col0.x), Float(col0.y),
+                        Float(col0.z), Float(col0.w)),
             
-            simd_float4(Float(column1.x), Float(column1.y),
-                        Float(column1.z), Float(column1.w)),
+            simd_float4(Float(col1.x), Float(col1.y),
+                        Float(col1.z), Float(col1.w)),
             
-            simd_float4(Float(column2.x), Float(column2.y),
-                        Float(column2.z), Float(column2.w)),
+            simd_float4(Float(col2.x), Float(col2.y),
+                        Float(col2.z), Float(col2.w)),
             
-            simd_float4(Float(column3.x), Float(column3.y),
-                        Float(column3.z), Float(column3.w))
+            simd_float4(Float(col3.x), Float(col3.y),
+                        Float(col3.z), Float(col3.w))
         ])
         
         self.init(m)
@@ -261,40 +170,145 @@ return Mirror(self, children: [(label: "radians", value: radians as Any)], displ
 extension Angle2DFloat {
   public var normalized: Angle2DFloat {
     get {
-        return __SPAngleFloatNormalize(self)
+        return spAngleFloat_normalize(self)
     }
   }
   public static func acos(_ x: Swift.Float) -> Angle2DFloat {
-        return __SPAngleFloatAcos(x)
+        return spAngleFloat_acos(x)
     }
   public static func asin(_ x: Swift.Float) -> Angle2DFloat {
-        return __SPAngleFloatAsin(x)
+        return spAngleFloat_asin(x)
     }
   public static func atan(_ x: Swift.Float) -> Angle2DFloat {
-        return __SPAngleFloatAtan(x)
+        return spAngleFloat_atan(x)
     }
   public static func acosh(_ x: Swift.Float) -> Angle2DFloat {
-        return __SPAngleFloatAcosh(x)
+        return spAngleFloat_acosh(x)
     }
   public static func asinh(_ x: Swift.Float) -> Angle2DFloat {
-        return __SPAngleFloatAsinh(x)
+        return spAngleFloat_asinh(x)
     }
   public static func atanh(_ x: Swift.Float) -> Angle2DFloat {
-        return __SPAngleFloatAtanh(x)
+        return spAngleFloat_atanh(x)
     }
   public static func atan2(y: Swift.Float, x: Swift.Float) -> Angle2DFloat {
-        return __SPAngleFloatAtan2(y, x)
+        return spAngleFloat_atan2(y, x)
     }
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 public func cos(_ angle: Angle2DFloat) -> Swift.Float {
-    return __SPAngleFloatCos(angle)
+    return spAngleFloat_cos(angle)
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 public func sin(_ angle: Angle2DFloat) -> Swift.Float {
-    return __SPAngleFloatSin(angle)
+    return spAngleFloat_sin(angle)
 }
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 public func tan(_ angle: Angle2DFloat) -> Swift.Float {
-    return __SPAngleFloatTan(angle)
+    return spAngleFloat_tan(angle)
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+public func cosh(_ angle: Angle2DFloat) -> Swift.Float {
+    return spAngleFloat_cosh(angle)
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+public func sinh(_ angle: Angle2DFloat) -> Swift.Float {
+    return spAngleFloat_sinh(angle)
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+public func tanh(_ angle: Angle2DFloat) -> Swift.Float {
+    return spAngleFloat_tanh(angle)
+}
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+extension Angle2DFloat : Swift.Comparable {
+  public static func < (lhs: Angle2DFloat, rhs: Angle2DFloat) -> Swift.Bool {
+return lhs.radians < rhs.radians
+  }
+}
+@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+extension Angle2D {
+  public static func radians(_ radians: Swift.Double) -> Angle2D {
+        return Angle2D(radians: radians)
+    }
+  public static func degrees(_ degrees: Swift.Double) -> Angle2D {
+        return Angle2D(degrees: degrees)
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Angle2D : @unchecked Swift.Sendable {
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Angle2D : Swift.Equatable {
+  public static func == (lhs: Angle2D, rhs: Angle2D) -> Swift.Bool {
+        return lhs.radians == rhs.radians
+    }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Angle2D : Swift.Hashable {
+  public func hash(into hasher: inout Swift.Hasher) {
+hasher.combine(radians)
+  }
+  public var hashValue: Swift.Int {
+    get {
+var hasher = Hasher()
+hash(into: &hasher)
+return hasher.finalize()
+    }
+  }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Angle2D : Swift.Codable {
+  public func encode(to encoder: any Swift.Encoder) throws {
+var container = encoder.singleValueContainer()
+try container.encode(radians)
+  }
+  public init(from decoder: any Swift.Decoder) throws {
+let container = try decoder.singleValueContainer()
+self.init(radians: try container.decode(Double.self))
+  }
+}
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+extension Angle2D : Swift.CustomStringConvertible {
+  public var description: Swift.String {
+    get {
+return "(radians: \(radians))"
+    }
+  }
+}
+@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+extension Angle2D : Swift.CustomReflectable {
+  public var customMirror: Swift.Mirror {
+    get {
+return Mirror(self, children: [(label: "radians", value: radians as Any)], displayStyle: .struct)
+    }
+  }
+}
+@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
+extension Angle2D {
+  public var normalized: Angle2D {
+    get {
+        return spAngle_normalize(self)
+    }
+  }
+  public static func acos(_ x: Swift.Double) -> Angle2D {
+        return spAngle_acos(x)
+    }
+  public static func asin(_ x: Swift.Double) -> Angle2D {
+        return spAngle_asin(x)
+    }
+  public static func atan(_ x: Swift.Double) -> Angle2D {
+        return spAngle_atan(x)
+    }
+  public static func acosh(_ x: Swift.Double) -> Angle2D {
+        return spAngle_acosh(x)
+    }
+  public static func asinh(_ x: Swift.Double) -> Angle2D {
+        return spAngle_asinh(x)
+    }
+  public static func atanh(_ x: Swift.Double) -> Angle2D {
+        return spAngle_atanh(x)
+    }
+  public static func atan2(y: Swift.Double, x: Swift.Double) -> Angle2D {
+        return spAngle_atan2(y, x)
+    }
 }
