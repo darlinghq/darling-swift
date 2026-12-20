@@ -204,6 +204,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	include(overlays/CoreMediaIO/coremediaio.cmake)
 	if (COMPONENT_dev_gui_common)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
