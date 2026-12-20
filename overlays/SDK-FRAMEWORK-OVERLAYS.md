@@ -28,3 +28,22 @@ The imported call labels and Boolean conversions match Darling's CoreMedia heade
 `_CMTimebaseInitTrampoline` protocols and the `CMTimebase` initializers (`sourceClock:`, `sourceTimebase:` and the
 deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTimebaseCreateWithSourceTimebase`.
 The prebuilt library remains the fallback for installations built without Swift.
+
+## MLCompute
+
+`overlays/MLCompute` (`mlcompute.cmake`) is written for Darling from the macOS 26 SDK's `MLCompute.swiftinterface`,
+`libswiftMLCompute.tbd` and MLCompute headers; it exports the arm64 names of the SDK's .tbd. Darling has no MLCompute
+framework, so its Clang module (`shims/MLComputeOverlay.h`) is a minimal declaration of only what the Swift API refers
+to: the enums it names (`MLCPaddingPolicy` and `MLCPoolingType` refined for Swift), `MLCGraphCompletionHandler`, the two
+debug description functions, and the classes with just the `NS_REFINED_FOR_SWIFT` members and completion handler
+methods the overlay wraps. It is not a usable MLCompute API and has no `link framework`.
+
+- Every class and function there is `weak_import`, and the link leaves them to dynamic lookup (`-U`), so the library
+  loads without MLCompute; its refinements and `debugDescription` need an MLCompute framework loaded in the process.
+- The async `MLCInferenceGraph.execute` and `MLCTrainingGraph.executeForward`/`executeGradient`/
+  `executeOptimizerUpdate` resume when the completion handler runs, throwing its error if it has one. Not known from
+  public sources (Mac probe pending): what they do when the Objective-C method returns `NO` without calling the
+  handler, which this version waits on.
+
+`tests/mlcompute_overlay.swift` covers the exports and the Swift enums, and the descriptor and layer round trips when
+an MLCompute framework is loaded.
