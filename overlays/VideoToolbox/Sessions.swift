@@ -53,10 +53,10 @@ private typealias _VTMEEstimate = @convention(c) (
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, visionOS 26.0, *)
 @available(watchOS, unavailable)
 public final class VTMotionEstimationSession: Sendable {
-  // GUESS: the raw values are not documented; declaration order (0, 1) is used. Asked as a Mac probe.
+  // The raw values are the vector sizes, from a macOS 26.1 probe (X130): 16 and 4; 0 to 3 make no case.
   public enum BlockSize: Int, Sendable {
-    case blockSize16x16
-    case blockSize4x4
+    case blockSize16x16 = 16
+    case blockSize4x4 = 4
   }
 
   public struct FrameFlags: OptionSet, Sendable {
@@ -89,6 +89,8 @@ public final class VTMotionEstimationSession: Sendable {
     width: UInt32, height: UInt32, motionVectorSize: VTMotionEstimationSession.BlockSize = .blockSize16x16,
     useMultiPassSearch: Bool = false, label: String? = nil
   ) throws {
+    // macOS 26.1 throws kVTParameterErr for a 0x0 session (X130).
+    guard width > 0, height > 0 else { throw _vtError(kVTParameterErr) }
     guard let create = _vtFunction("VTMotionEstimationSessionCreate", as: _VTMECreate.self) else {
       throw _vtError(kVTCouldNotCreateInstanceErr)
     }
@@ -102,7 +104,7 @@ public final class VTMotionEstimationSession: Sendable {
         throw _vtError(kVTCouldNotCreateInstanceErr)
       }
     }
-    try set("kVTMotionEstimationSessionCreationOption_MotionVectorSize", motionVectorSize == .blockSize4x4 ? 4 : 16,
+    try set("kVTMotionEstimationSessionCreationOption_MotionVectorSize", motionVectorSize.rawValue,
             requested: motionVectorSize != .blockSize16x16)
     try set("kVTMotionEstimationSessionCreationOption_UseMultiPassSearch", useMultiPassSearch,
             requested: useMultiPassSearch)
@@ -175,14 +177,16 @@ private typealias _VTHDRAttach = @convention(c) (UnsafeMutableRawPointer, CVPixe
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, visionOS 2.0, *)
 @available(watchOS, unavailable)
 public class VTHDRPerFrameMetadataGenerationSession {
-  // GUESS: raw value 0 for the only case; asked as a Mac probe.
+  // The raw value is 1, from a macOS 26.1 probe (X130); 0 and 2 make no case.
   public enum HDRFormat: Int, Sendable {
-    case dolbyVision
+    case dolbyVision = 1
   }
 
   private let session: AnyObject
 
   public init(framesPerSecond: Float, hdrFormats: [VTHDRPerFrameMetadataGenerationSession.HDRFormat]? = nil) throws {
+    // macOS 26.1 throws kVTParameterErr for 0 and -1 frames per second (X130).
+    guard framesPerSecond > 0 else { throw _vtError(kVTParameterErr) }
     guard let create = _vtFunction("VTHDRPerFrameMetadataGenerationSessionCreate", as: _VTHDRCreate.self) else {
       throw _vtError(kVTCouldNotCreateInstanceErr)
     }

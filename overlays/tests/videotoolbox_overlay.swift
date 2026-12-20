@@ -27,10 +27,28 @@ let flags = VTMotionEstimationSession.FrameFlags.currentBufferWillBeNextReferenc
 check(flags.rawValue == 1, "FrameFlags.currentBufferWillBeNextReferenceBuffer is 1 << 0")
 check(VTMotionEstimationSession.FrameFlags(rawValue: 3).contains(flags), "FrameFlags is an OptionSet")
 check(VTMotionEstimationSession.FrameFlags().isEmpty, "FrameFlags() is empty")
-check(VTMotionEstimationSession.BlockSize(rawValue: VTMotionEstimationSession.BlockSize.blockSize4x4.rawValue)
-      == .blockSize4x4, "BlockSize round-trips its raw value")
-check(VTMotionEstimationSession.BlockSize(rawValue: 2) == nil, "BlockSize has two cases")
-check(VTHDRPerFrameMetadataGenerationSession.HDRFormat(rawValue: 1) == nil, "HDRFormat has one case")
+// Known answers from macOS 26.1 (X130).
+check(VTMotionEstimationSession.BlockSize.blockSize16x16.rawValue == 16
+      && VTMotionEstimationSession.BlockSize.blockSize4x4.rawValue == 4, "BlockSize raw values are 16 and 4")
+check((0...3).allSatisfy { VTMotionEstimationSession.BlockSize(rawValue: $0) == nil }, "BlockSize(rawValue:) 0...3 is nil")
+check(VTHDRPerFrameMetadataGenerationSession.HDRFormat.dolbyVision.rawValue == 1
+      && VTHDRPerFrameMetadataGenerationSession.HDRFormat(rawValue: 0) == nil
+      && VTHDRPerFrameMetadataGenerationSession.HDRFormat(rawValue: 2) == nil, "HDRFormat.dolbyVision is 1, its only case")
+
+do {
+    _ = try VTMotionEstimationSession(width: 0, height: 0)
+    check(false, "VTMotionEstimationSession(width: 0, height: 0) throws")
+} catch {
+    check(status(of: error) == Int(kVTParameterErr), "VTMotionEstimationSession 0x0 throws kVTParameterErr: \(error)")
+}
+for fps: Float in [0, -1] {
+    do {
+        _ = try VTHDRPerFrameMetadataGenerationSession(framesPerSecond: fps)
+        check(false, "VTHDRPerFrameMetadataGenerationSession(framesPerSecond: \(fps)) throws")
+    } catch {
+        check(status(of: error) == Int(kVTParameterErr), "HDR session at \(fps) fps throws kVTParameterErr: \(error)")
+    }
+}
 
 // Sessions over C functions Darling does not export
 if exported("VTMotionEstimationSessionCreate") {
@@ -81,7 +99,7 @@ if let format {
             _ = try VTRAWProcessingSession(formatDescription: format, outputPixelBufferAttributes: [:])
             check(false, "VTRAWProcessingSession init throws")
         } catch {
-            check(status(of: error) == Int(kVTCouldNotFindExtensionErr), "VTRAWProcessingSession init: \(error)")
+            check(status(of: error) == Int(kVTCouldNotCreateInstanceErr), "VTRAWProcessingSession init: \(error)")
         }
     }
     check((VTRAWProcessingSession.self as Any) is any _VTRAWProcessingSessionInitTrampoline.Type,

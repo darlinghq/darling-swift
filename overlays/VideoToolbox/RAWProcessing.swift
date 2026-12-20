@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // VTRAWProcessingSession's Swift API, written for Darling from the public macOS 26 SDK (VideoToolbox.swiftinterface,
 // VTRAWProcessingSession.h, VTRAWProcessingProperties.h). Not Apple code. Darling does not export
-// VTRAWProcessingSessionCreate yet, so creating a session throws kVTCouldNotFindExtensionErr. Turning the C
+// VTRAWProcessingSessionCreate yet, so creating a session throws kVTCouldNotCreateInstanceErr, which macOS 26.1 throws for a
+// format no RAW processor handles (X130). Turning the C
 // parameter dictionaries into Parameter values is not implemented: processingParameters throws
 // kVTPropertyNotSupportedErr and parameters() finishes without elements.
 
@@ -134,7 +135,7 @@ private typealias _VTRAWSetParameters = @convention(c) (VTRAWProcessingSession, 
 extension _VTRAWProcessingSessionInitTrampoline {
   public init(formatDescription: CMFormatDescription, outputPixelBufferAttributes: [String: any Sendable]) throws {
     guard let create = _vtFunction("VTRAWProcessingSessionCreate", as: _VTRAWCreate.self) else {
-      throw _vtError(kVTCouldNotFindExtensionErr)
+      throw _vtError(kVTCouldNotCreateInstanceErr)
     }
     var created: Unmanaged<VTRAWProcessingSession>?
     let status = create(nil, formatDescription, outputPixelBufferAttributes as CFDictionary, nil, &created)

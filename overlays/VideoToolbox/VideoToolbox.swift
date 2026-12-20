@@ -30,8 +30,7 @@ internal func _vtConstant(_ name: String) -> CFString? {
   return symbol.assumingMemoryBound(to: Unmanaged<CFString>?.self).pointee?.takeUnretainedValue()
 }
 
-// GUESS: the error type the Swift API throws is not documented; an NSError in NSOSStatusErrorDomain carries the
-// OSStatus, as in the CoreMedia overlay.
+// The session initializers throw an NSError in NSOSStatusErrorDomain carrying the OSStatus, as macOS 26.1 does (X130).
 internal func _vtError(_ status: OSStatus) -> Error {
   return NSError(domain: NSOSStatusErrorDomain, code: Int(status), userInfo: nil)
 }

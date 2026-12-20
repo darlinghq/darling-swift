@@ -50,7 +50,10 @@ headers, which import the refined members unrefined.
 - `VTMotionEstimationSession`, `VTHDRPerFrameMetadataGenerationSession`, `VTRAWProcessingSession`'s initializer,
   `process(frame:)` and `updateParameter(values:)` (`kVTInvalidSessionErr`), and `VTVideoDecoderExtensionProperties`/
   `VTRAWProcessorExtensionProperties` look their C functions and keys up with `dlsym`: Darling does not export them, so
-  they throw `kVTCouldNotCreateInstanceErr` or `kVTCouldNotFindExtensionErr` (an `NSError` in `NSOSStatusErrorDomain`).
+  they throw `kVTCouldNotCreateInstanceErr` or `kVTCouldNotFindExtensionErr` (an `NSError` in `NSOSStatusErrorDomain`,
+  the type macOS 26.1 throws; X130). As on macOS 26.1, a 0x0 motion estimation session and an HDR session at 0 or fewer
+  frames per second throw `kVTParameterErr`, and a RAW session for a format no processor handles throws
+  `kVTCouldNotCreateInstanceErr`.
   `processingParameters` throws `kVTPropertyNotSupportedErr` and `parameters()` finishes at once: turning the C
   parameter dictionaries into `Parameter` values is not implemented.
 - `VTDecompressionSessionCreate(allocator:...)` passes no output callback; `VTDecompressionSessionDecodeFrame(_:...)`
@@ -63,8 +66,7 @@ headers, which import the refined members unrefined.
   (so a module that imports CoreVideo after it is built sees these declarations too); the overlay weak-links the five
   names it binds (`-U` through a clang response file), and `VTMotionEstimationSession.Motion` and
   `VTFrameProcessorFrame.ReadOnlyFrame` values cannot be made until CoreVideo provides them.
-- Not known from public sources (Mac probe pending): the raw values of `BlockSize` and `HDRFormat` (declaration order is
-  used), which frame `process(parameters:)` yields for each output time, and the thrown error types.
+- The raw values of `BlockSize` (16, 4) and `HDRFormat` (`dolbyVision` is 1) come from a macOS 26.1 probe (X130).
 
 `tests/videotoolbox_overlay.swift` covers the value types, the frame processor refinements (through test classes,
 since Darling's frame processor configurations report unsupported), the multi-image encode status and the failing
