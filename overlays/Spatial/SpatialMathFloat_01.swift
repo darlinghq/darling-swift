@@ -299,21 +299,3 @@ func __SPProjectiveTransform3DFloatMatricesClose(_ a: simd_float4x4, _ b: simd_f
 @inline(__always) func __SPProjectiveTransform3DFloatMake(_ scale: Size3DFloat, _ rotation: Rotation3DFloat, _ translation: Vector3DFloat) -> ProjectiveTransform3DFloat {
     __SPProjectiveTransform3DFloatMakeWithMatrix(__SPProjectiveTransform3DFloatCompose(scale.vector, rotation.quaternion, translation.vector))
 }
-@inline(__always) func __SPProjectiveTransform3DFloatMakeWithPose(_ p: Pose3DFloat) -> ProjectiveTransform3DFloat { __SPProjectiveTransform3DFloatMakeWithMatrix(__SPPose3DFloatGet4x4Matrix(p)) }
-@inline(__always) func __SPProjectiveTransform3DFloatMakeWithScaledPose(_ p: ScaledPose3DFloat) -> ProjectiveTransform3DFloat { __SPProjectiveTransform3DFloatMakeWithMatrix(__SPScaledPose3DFloatGet4x4Matrix(p)) }
-@inline(__always) func __SPProjectiveTransform3DFloatIsValid(_ t: ProjectiveTransform3DFloat) -> Bool { __SPProjectiveTransform3DFloatMatrixIsFinite(t.matrix) }
-func __SPProjectiveTransform3DFloatInverted(_ t: ProjectiveTransform3DFloat) -> ProjectiveTransform3DFloat {
-    if __SPProjectiveTransform3DFloatMatrixIsFinite(t.matrix), abs(simd_determinant(t.matrix)) > 0 { return __SPProjectiveTransform3DFloatMakeWithMatrix(simd_inverse(t.matrix)) }
-    return __SPProjectiveTransform3DFloatMakeWithMatrix(__SPProjectiveTransform3DFloatInvalidMatrix())
-}
-@inline(__always) func __SPProjectiveTransform3DFloatGetTranslation(_ t: ProjectiveTransform3DFloat) -> Vector3DFloat {
-    let c = t.matrix.columns.3
-    return __SPVector3DFloatMake(c.x, c.y, c.z)
-}
-@inline(__always) func __SPProjectiveTransform3DFloatSetTranslation(_ t: inout ProjectiveTransform3DFloat, _ v: Vector3DFloat) {
-    t.matrix.columns.3 = simd_float4(v.vector, t.matrix.columns.3.w)
-}
-func __SPProjectiveTransform3DFloatGetRotation(_ t: ProjectiveTransform3DFloat) -> Rotation3DFloat {
-    if let d = __SPProjectiveTransform3DFloatDecompose(t.matrix) { return __SPRotation3DFloatMakeWithQuaternion(d.rotation) }
-    return __SPRotation3DFloatMakeWithQuaternion(simd_quatf(vector: simd_float4(repeating: .nan)))
-}

@@ -1,6 +1,24 @@
 import Darwin
 import simd
 
+@inline(__always) func __SPProjectiveTransform3DFloatMakeWithPose(_ p: Pose3DFloat) -> ProjectiveTransform3DFloat { __SPProjectiveTransform3DFloatMakeWithMatrix(__SPPose3DFloatGet4x4Matrix(p)) }
+@inline(__always) func __SPProjectiveTransform3DFloatMakeWithScaledPose(_ p: ScaledPose3DFloat) -> ProjectiveTransform3DFloat { __SPProjectiveTransform3DFloatMakeWithMatrix(__SPScaledPose3DFloatGet4x4Matrix(p)) }
+@inline(__always) func __SPProjectiveTransform3DFloatIsValid(_ t: ProjectiveTransform3DFloat) -> Bool { __SPProjectiveTransform3DFloatMatrixIsFinite(t.matrix) }
+func __SPProjectiveTransform3DFloatInverted(_ t: ProjectiveTransform3DFloat) -> ProjectiveTransform3DFloat {
+    if __SPProjectiveTransform3DFloatMatrixIsFinite(t.matrix), abs(simd_determinant(t.matrix)) > 0 { return __SPProjectiveTransform3DFloatMakeWithMatrix(simd_inverse(t.matrix)) }
+    return __SPProjectiveTransform3DFloatMakeWithMatrix(__SPProjectiveTransform3DFloatInvalidMatrix())
+}
+@inline(__always) func __SPProjectiveTransform3DFloatGetTranslation(_ t: ProjectiveTransform3DFloat) -> Vector3DFloat {
+    let c = t.matrix.columns.3
+    return __SPVector3DFloatMake(c.x, c.y, c.z)
+}
+@inline(__always) func __SPProjectiveTransform3DFloatSetTranslation(_ t: inout ProjectiveTransform3DFloat, _ v: Vector3DFloat) {
+    t.matrix.columns.3 = simd_float4(v.vector, t.matrix.columns.3.w)
+}
+func __SPProjectiveTransform3DFloatGetRotation(_ t: ProjectiveTransform3DFloat) -> Rotation3DFloat {
+    if let d = __SPProjectiveTransform3DFloatDecompose(t.matrix) { return __SPRotation3DFloatMakeWithQuaternion(d.rotation) }
+    return __SPRotation3DFloatMakeWithQuaternion(simd_quatf(vector: simd_float4(repeating: .nan)))
+}
 func __SPProjectiveTransform3DFloatGetScale(_ t: ProjectiveTransform3DFloat) -> Size3DFloat {
     if let d = __SPProjectiveTransform3DFloatDecompose(t.matrix) { return __SPSize3DFloatMakeWithVector(simd_abs(d.scale)) }
     return __SPSize3DFloatMakeWithVector(simd_float3(repeating: .nan))
@@ -30,11 +48,11 @@ func __SPProjectiveTransform3DFloatFlip(_ t: ProjectiveTransform3DFloat, _ axis:
 @inline(__always) func __SPVector3DFloatApplyProjectiveTransform(_ v: Vector3DFloat, _ t: ProjectiveTransform3DFloat) -> Vector3DFloat { __SPVector3DFloatMakeWithVector(__SPProjectiveTransform3DFloatApplyToPoint(t, v.vector, 0)) }
 func __SPVector3DFloatUnapplyAffineTransform(_ v: Vector3DFloat, _ t: AffineTransform3DFloat) -> Vector3DFloat {
     let inv = __SPAffineTransform3DFloatInverted(t)
-    return __SPAffineTransform3DFloatIsValid(inv) ? __SPVector3DFloatApplyAffineTransform(v, inv) : v
+    return __SPVector3DFloatApplyAffineTransform(v, inv)
 }
 func __SPVector3DFloatUnapplyProjectiveTransform(_ v: Vector3DFloat, _ t: ProjectiveTransform3DFloat) -> Vector3DFloat {
     let inv = __SPProjectiveTransform3DFloatInverted(t)
-    return __SPProjectiveTransform3DFloatIsValid(inv) ? __SPVector3DFloatApplyProjectiveTransform(v, inv) : v
+    return __SPVector3DFloatApplyProjectiveTransform(v, inv)
 }
 func __SPSize3DFloatUnapplyAffineTransform(_ s: Size3DFloat, _ t: AffineTransform3DFloat) -> Size3DFloat {
     let inv = __SPAffineTransform3DFloatInverted(t)
@@ -93,11 +111,11 @@ func __SPPose3DFloatGetInverse(_ p: Pose3DFloat) -> Pose3DFloat {
 }
 /// `a` then `b`.
 @inline(__always) func __SPPose3DFloatConcatenation(_ a: Pose3DFloat, _ b: Pose3DFloat) -> Pose3DFloat {
-    __SPPose3DFloatMakeWithVector(simd_act(b.rotation.quaternion, a.position.vector) + b.position.vector, simd_mul(b.rotation.quaternion, a.rotation.quaternion))
+    __SPPose3DFloatMakeWithVector(a.position.vector + simd_act(a.rotation.quaternion, b.position.vector), simd_mul(a.rotation.quaternion, b.rotation.quaternion))
 }
 @inline(__always) func __SPPose3DFloatTranslate(_ p: Pose3DFloat, _ v: Vector3DFloat) -> Pose3DFloat { __SPPose3DFloatMakeWithVector(p.position.vector + v.vector, p.rotation.quaternion) }
 @inline(__always) func __SPPose3DFloatRotateByQuaternion(_ p: Pose3DFloat, _ q: simd_quatf) -> Pose3DFloat {
-    __SPPose3DFloatMakeWithVector(simd_act(q, p.position.vector), simd_mul(q, p.rotation.quaternion))
+    __SPPose3DFloatMakeWithVector(p.position.vector, simd_mul(q, p.rotation.quaternion))
 }
 @inline(__always) func __SPPose3DFloatRotate(_ p: Pose3DFloat, _ r: Rotation3DFloat) -> Pose3DFloat { __SPPose3DFloatRotateByQuaternion(p, r.quaternion) }
 func __SPPose3DFloatFlip(_ p: Pose3DFloat, _ axis: Axis3D) -> Pose3DFloat {
@@ -142,10 +160,10 @@ func __SPScaledPose3DFloatGetInverse(_ p: ScaledPose3DFloat) -> ScaledPose3DFloa
     let qi = simd_inverse(p.rotation.quaternion)
     return __SPScaledPose3DFloatMakeWithVector(simd_act(qi, -p.position.vector) / p.scale, qi, 1 / p.scale)
 }
-/// `a` then `b`.
+/// Matrix order a * b: `b` is expressed in the frame of `a`.
 @inline(__always) func __SPScaledPose3DFloatConcatenation(_ a: ScaledPose3DFloat, _ b: ScaledPose3DFloat) -> ScaledPose3DFloat {
-    __SPScaledPose3DFloatMakeWithVector(simd_act(b.rotation.quaternion, a.position.vector * b.scale) + b.position.vector,
-                                   simd_mul(b.rotation.quaternion, a.rotation.quaternion), a.scale * b.scale)
+    __SPScaledPose3DFloatMakeWithVector(a.position.vector + simd_act(a.rotation.quaternion, b.position.vector * a.scale),
+                                   simd_mul(a.rotation.quaternion, b.rotation.quaternion), a.scale * b.scale)
 }
 @inline(__always) func __SPScaledPose3DFloatConcatenation(_ a: ScaledPose3DFloat, _ b: Pose3DFloat) -> ScaledPose3DFloat {
     __SPScaledPose3DFloatConcatenation(a, __SPScaledPose3DFloatMakeWithVector(b.position.vector, b.rotation.quaternion, 1))
@@ -155,7 +173,7 @@ func __SPScaledPose3DFloatGetInverse(_ p: ScaledPose3DFloat) -> ScaledPose3DFloa
 }
 @inline(__always) func __SPScaledPose3DFloatTranslate(_ p: ScaledPose3DFloat, _ v: Vector3DFloat) -> ScaledPose3DFloat { __SPScaledPose3DFloatMakeWithVector(p.position.vector + v.vector, p.rotation.quaternion, p.scale) }
 @inline(__always) func __SPScaledPose3DFloatRotateByQuaternion(_ p: ScaledPose3DFloat, _ q: simd_quatf) -> ScaledPose3DFloat {
-    __SPScaledPose3DFloatMakeWithVector(simd_act(q, p.position.vector), simd_mul(q, p.rotation.quaternion), p.scale)
+    __SPScaledPose3DFloatMakeWithVector(p.position.vector, simd_mul(q, p.rotation.quaternion), p.scale)
 }
 @inline(__always) func __SPScaledPose3DFloatRotate(_ p: ScaledPose3DFloat, _ r: Rotation3DFloat) -> ScaledPose3DFloat { __SPScaledPose3DFloatRotateByQuaternion(p, r.quaternion) }
 func __SPScaledPose3DFloatFlip(_ p: ScaledPose3DFloat, _ axis: Axis3D) -> ScaledPose3DFloat {
@@ -246,11 +264,11 @@ extension Point3DFloat {
     public func applying(_ transform: ProjectiveTransform3DFloat) -> Point3DFloat { __SPPoint3DFloatMakeWithVector(__SPProjectiveTransform3DFloatApplyToPoint(transform, vector, 1)) }
     public func unapplying(_ transform: AffineTransform3DFloat) -> Point3DFloat {
         let inv = __SPAffineTransform3DFloatInverted(transform)
-        return __SPAffineTransform3DFloatIsValid(inv) ? applying(inv) : self
+        return applying(inv)
     }
     public func unapplying(_ transform: ProjectiveTransform3DFloat) -> Point3DFloat {
         let inv = __SPProjectiveTransform3DFloatInverted(transform)
-        return __SPProjectiveTransform3DFloatIsValid(inv) ? applying(inv) : self
+        return applying(inv)
     }
     public func translated(by offset: Vector3DFloat) -> Point3DFloat { __SPPoint3DFloatMakeWithVector(vector + offset.vector) }
     public func rotated(by rotation: Rotation3DFloat) -> Point3DFloat { rotated(by: rotation.quaternion) }

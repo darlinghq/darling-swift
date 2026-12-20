@@ -299,21 +299,3 @@ func __SPProjectiveTransform3DMatricesClose(_ a: simd_double4x4, _ b: simd_doubl
 @inline(__always) func __SPProjectiveTransform3DMake(_ scale: Size3D, _ rotation: Rotation3D, _ translation: Vector3D) -> ProjectiveTransform3D {
     __SPProjectiveTransform3DMakeWithMatrix(__SPProjectiveTransform3DCompose(scale.vector, rotation.quaternion, translation.vector))
 }
-@inline(__always) func __SPProjectiveTransform3DMakeWithPose(_ p: Pose3D) -> ProjectiveTransform3D { __SPProjectiveTransform3DMakeWithMatrix(__SPPose3DGet4x4Matrix(p)) }
-@inline(__always) func __SPProjectiveTransform3DMakeWithScaledPose(_ p: ScaledPose3D) -> ProjectiveTransform3D { __SPProjectiveTransform3DMakeWithMatrix(__SPScaledPose3DGet4x4Matrix(p)) }
-@inline(__always) func __SPProjectiveTransform3DIsValid(_ t: ProjectiveTransform3D) -> Bool { __SPProjectiveTransform3DMatrixIsFinite(t.matrix) }
-func __SPProjectiveTransform3DInverted(_ t: ProjectiveTransform3D) -> ProjectiveTransform3D {
-    if __SPProjectiveTransform3DMatrixIsFinite(t.matrix), abs(simd_determinant(t.matrix)) > 0 { return __SPProjectiveTransform3DMakeWithMatrix(simd_inverse(t.matrix)) }
-    return __SPProjectiveTransform3DMakeWithMatrix(__SPProjectiveTransform3DInvalidMatrix())
-}
-@inline(__always) func __SPProjectiveTransform3DGetTranslation(_ t: ProjectiveTransform3D) -> Vector3D {
-    let c = t.matrix.columns.3
-    return __SPVector3DMake(c.x, c.y, c.z)
-}
-@inline(__always) func __SPProjectiveTransform3DSetTranslation(_ t: inout ProjectiveTransform3D, _ v: Vector3D) {
-    t.matrix.columns.3 = simd_double4(v.vector, t.matrix.columns.3.w)
-}
-func __SPProjectiveTransform3DGetRotation(_ t: ProjectiveTransform3D) -> Rotation3D {
-    if let d = __SPProjectiveTransform3DDecompose(t.matrix) { return __SPRotation3DMakeWithQuaternion(d.rotation) }
-    return __SPRotation3DMakeWithQuaternion(simd_quatd(vector: simd_double4(repeating: .nan)))
-}

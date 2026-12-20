@@ -1,6 +1,24 @@
 import Darwin
 import simd
 
+@inline(__always) func __SPProjectiveTransform3DMakeWithPose(_ p: Pose3D) -> ProjectiveTransform3D { __SPProjectiveTransform3DMakeWithMatrix(__SPPose3DGet4x4Matrix(p)) }
+@inline(__always) func __SPProjectiveTransform3DMakeWithScaledPose(_ p: ScaledPose3D) -> ProjectiveTransform3D { __SPProjectiveTransform3DMakeWithMatrix(__SPScaledPose3DGet4x4Matrix(p)) }
+@inline(__always) func __SPProjectiveTransform3DIsValid(_ t: ProjectiveTransform3D) -> Bool { __SPProjectiveTransform3DMatrixIsFinite(t.matrix) }
+func __SPProjectiveTransform3DInverted(_ t: ProjectiveTransform3D) -> ProjectiveTransform3D {
+    if __SPProjectiveTransform3DMatrixIsFinite(t.matrix), abs(simd_determinant(t.matrix)) > 0 { return __SPProjectiveTransform3DMakeWithMatrix(simd_inverse(t.matrix)) }
+    return __SPProjectiveTransform3DMakeWithMatrix(__SPProjectiveTransform3DInvalidMatrix())
+}
+@inline(__always) func __SPProjectiveTransform3DGetTranslation(_ t: ProjectiveTransform3D) -> Vector3D {
+    let c = t.matrix.columns.3
+    return __SPVector3DMake(c.x, c.y, c.z)
+}
+@inline(__always) func __SPProjectiveTransform3DSetTranslation(_ t: inout ProjectiveTransform3D, _ v: Vector3D) {
+    t.matrix.columns.3 = simd_double4(v.vector, t.matrix.columns.3.w)
+}
+func __SPProjectiveTransform3DGetRotation(_ t: ProjectiveTransform3D) -> Rotation3D {
+    if let d = __SPProjectiveTransform3DDecompose(t.matrix) { return __SPRotation3DMakeWithQuaternion(d.rotation) }
+    return __SPRotation3DMakeWithQuaternion(simd_quatd(vector: simd_double4(repeating: .nan)))
+}
 func __SPProjectiveTransform3DGetScale(_ t: ProjectiveTransform3D) -> Size3D {
     if let d = __SPProjectiveTransform3DDecompose(t.matrix) { return __SPSize3DMakeWithVector(simd_abs(d.scale)) }
     return __SPSize3DMakeWithVector(simd_double3(repeating: .nan))
@@ -30,11 +48,11 @@ func __SPProjectiveTransform3DFlip(_ t: ProjectiveTransform3D, _ axis: Axis3D) -
 @inline(__always) func __SPVector3DApplyProjectiveTransform(_ v: Vector3D, _ t: ProjectiveTransform3D) -> Vector3D { __SPVector3DMakeWithVector(__SPProjectiveTransform3DApplyToPoint(t, v.vector, 0)) }
 func __SPVector3DUnapplyAffineTransform(_ v: Vector3D, _ t: AffineTransform3D) -> Vector3D {
     let inv = __SPAffineTransform3DInverted(t)
-    return __SPAffineTransform3DIsValid(inv) ? __SPVector3DApplyAffineTransform(v, inv) : v
+    return __SPVector3DApplyAffineTransform(v, inv)
 }
 func __SPVector3DUnapplyProjectiveTransform(_ v: Vector3D, _ t: ProjectiveTransform3D) -> Vector3D {
     let inv = __SPProjectiveTransform3DInverted(t)
-    return __SPProjectiveTransform3DIsValid(inv) ? __SPVector3DApplyProjectiveTransform(v, inv) : v
+    return __SPVector3DApplyProjectiveTransform(v, inv)
 }
 func __SPSize3DUnapplyAffineTransform(_ s: Size3D, _ t: AffineTransform3D) -> Size3D {
     let inv = __SPAffineTransform3DInverted(t)
@@ -93,11 +111,11 @@ func __SPPose3DGetInverse(_ p: Pose3D) -> Pose3D {
 }
 /// `a` then `b`.
 @inline(__always) func __SPPose3DConcatenation(_ a: Pose3D, _ b: Pose3D) -> Pose3D {
-    __SPPose3DMakeWithVector(simd_act(b.rotation.quaternion, a.position.vector) + b.position.vector, simd_mul(b.rotation.quaternion, a.rotation.quaternion))
+    __SPPose3DMakeWithVector(a.position.vector + simd_act(a.rotation.quaternion, b.position.vector), simd_mul(a.rotation.quaternion, b.rotation.quaternion))
 }
 @inline(__always) func __SPPose3DTranslate(_ p: Pose3D, _ v: Vector3D) -> Pose3D { __SPPose3DMakeWithVector(p.position.vector + v.vector, p.rotation.quaternion) }
 @inline(__always) func __SPPose3DRotateByQuaternion(_ p: Pose3D, _ q: simd_quatd) -> Pose3D {
-    __SPPose3DMakeWithVector(simd_act(q, p.position.vector), simd_mul(q, p.rotation.quaternion))
+    __SPPose3DMakeWithVector(p.position.vector, simd_mul(q, p.rotation.quaternion))
 }
 @inline(__always) func __SPPose3DRotate(_ p: Pose3D, _ r: Rotation3D) -> Pose3D { __SPPose3DRotateByQuaternion(p, r.quaternion) }
 func __SPPose3DFlip(_ p: Pose3D, _ axis: Axis3D) -> Pose3D {
@@ -142,10 +160,10 @@ func __SPScaledPose3DGetInverse(_ p: ScaledPose3D) -> ScaledPose3D {
     let qi = simd_inverse(p.rotation.quaternion)
     return __SPScaledPose3DMakeWithVector(simd_act(qi, -p.position.vector) / p.scale, qi, 1 / p.scale)
 }
-/// `a` then `b`.
+/// Matrix order a * b: `b` is expressed in the frame of `a`.
 @inline(__always) func __SPScaledPose3DConcatenation(_ a: ScaledPose3D, _ b: ScaledPose3D) -> ScaledPose3D {
-    __SPScaledPose3DMakeWithVector(simd_act(b.rotation.quaternion, a.position.vector * b.scale) + b.position.vector,
-                                   simd_mul(b.rotation.quaternion, a.rotation.quaternion), a.scale * b.scale)
+    __SPScaledPose3DMakeWithVector(a.position.vector + simd_act(a.rotation.quaternion, b.position.vector * a.scale),
+                                   simd_mul(a.rotation.quaternion, b.rotation.quaternion), a.scale * b.scale)
 }
 @inline(__always) func __SPScaledPose3DConcatenation(_ a: ScaledPose3D, _ b: Pose3D) -> ScaledPose3D {
     __SPScaledPose3DConcatenation(a, __SPScaledPose3DMakeWithVector(b.position.vector, b.rotation.quaternion, 1))
@@ -155,7 +173,7 @@ func __SPScaledPose3DGetInverse(_ p: ScaledPose3D) -> ScaledPose3D {
 }
 @inline(__always) func __SPScaledPose3DTranslate(_ p: ScaledPose3D, _ v: Vector3D) -> ScaledPose3D { __SPScaledPose3DMakeWithVector(p.position.vector + v.vector, p.rotation.quaternion, p.scale) }
 @inline(__always) func __SPScaledPose3DRotateByQuaternion(_ p: ScaledPose3D, _ q: simd_quatd) -> ScaledPose3D {
-    __SPScaledPose3DMakeWithVector(simd_act(q, p.position.vector), simd_mul(q, p.rotation.quaternion), p.scale)
+    __SPScaledPose3DMakeWithVector(p.position.vector, simd_mul(q, p.rotation.quaternion), p.scale)
 }
 @inline(__always) func __SPScaledPose3DRotate(_ p: ScaledPose3D, _ r: Rotation3D) -> ScaledPose3D { __SPScaledPose3DRotateByQuaternion(p, r.quaternion) }
 func __SPScaledPose3DFlip(_ p: ScaledPose3D, _ axis: Axis3D) -> ScaledPose3D {
@@ -248,11 +266,11 @@ extension Point3D {
     public func applying(_ transform: ProjectiveTransform3D) -> Point3D { __SPPoint3DMakeWithVector(__SPProjectiveTransform3DApplyToPoint(transform, vector, 1)) }
     public func unapplying(_ transform: AffineTransform3D) -> Point3D {
         let inv = __SPAffineTransform3DInverted(transform)
-        return __SPAffineTransform3DIsValid(inv) ? applying(inv) : self
+        return applying(inv)
     }
     public func unapplying(_ transform: ProjectiveTransform3D) -> Point3D {
         let inv = __SPProjectiveTransform3DInverted(transform)
-        return __SPProjectiveTransform3DIsValid(inv) ? applying(inv) : self
+        return applying(inv)
     }
     public func translated(by offset: Vector3D) -> Point3D { __SPPoint3DMakeWithVector(vector + offset.vector) }
     public func rotated(by rotation: Rotation3D) -> Point3D { rotated(by: rotation.quaternion) }

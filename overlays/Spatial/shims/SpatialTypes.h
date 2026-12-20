@@ -23,8 +23,8 @@ typedef enum : uint32_t {
 
 // EulerAngles.Order (the Swift side names the cases).
 typedef enum : int32_t {
-    SPEulerAngleOrderXYZ = 0,
-    SPEulerAngleOrderZXY = 1,
+    SPEulerAngleOrderXYZ = 1,
+    SPEulerAngleOrderZXY = 2,
 } SPEulerAngleOrder SP_SWIFT_PRIVATE;
 
 #define SP_DEFINE_TYPES(SCALAR, V3, QUAT, SUFFIX, M43, M44, SFX)                                                    \
