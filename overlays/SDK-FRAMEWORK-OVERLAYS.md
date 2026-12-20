@@ -32,8 +32,11 @@ The prebuilt library remains the fallback for installations built without Swift.
 ## VideoToolbox
 
 `overlays/VideoToolbox` (`videotoolbox.cmake`) is written for Darling from the macOS 26 SDK's
-`VideoToolbox.swiftinterface`, `libswiftVideoToolbox.tbd` and VideoToolbox headers; it exports the arm64 names of the
-SDK's .tbd. Its Clang module (`shims/`) includes Darling's C headers and declares the frame processor classes and
+`VideoToolbox.swiftinterface`, `libswiftVideoToolbox.tbd` and VideoToolbox headers; it exports 259 of the 261 arm64
+names of the SDK's .tbd. The two missing are the initializing entry points (`fc`) of the
+`VTFrameRateConversionParameters` and `VTLowLatencyFrameInterpolationParameters` convenience initializers, which
+Swift 6.3.3 does not emit for a convenience initializer in an extension of an Objective-C class; only a subclass
+delegating to them binds them. Its Clang module (`shims/`) includes Darling's C headers and declares the frame processor classes and
 protocols with the SDK's Swift names (`NS_REFINED_FOR_SWIFT` members, `VTFrameRateConversionParameters.SubmissionMode`)
 plus `VTRAWProcessingSessionRef` and `VTExtensionPropertiesKey`; it replaces Darling's Objective-C frame processor
 headers, which import the refined members unrefined.
@@ -42,9 +45,10 @@ headers, which import the refined members unrefined.
   `nextFrameCount` and the other optional requirements as optionals, `supportedScaleFactors`) forward to the
   Objective-C members. `VTFrameProcessor.process(parameters:)` wraps `processWithParameters:frameOutputHandler:`;
   without that method, or without CoreVideo's Swift `CVReadOnlyPixelBuffer`, the sequence throws
-  `VTFrameProcessorProcessingError`.
+  `VTFrameProcessorProcessingError`, and an output that matches no destination frame throws
+  `VTFrameProcessorInvalidParameterError`.
 - `VTMotionEstimationSession`, `VTHDRPerFrameMetadataGenerationSession`, `VTRAWProcessingSession`'s initializer,
-  `process(frame:)` and `updateParameter(values:)`, and `VTVideoDecoderExtensionProperties`/
+  `process(frame:)` and `updateParameter(values:)` (`kVTInvalidSessionErr`), and `VTVideoDecoderExtensionProperties`/
   `VTRAWProcessorExtensionProperties` look their C functions and keys up with `dlsym`: Darling does not export them, so
   they throw `kVTCouldNotCreateInstanceErr` or `kVTCouldNotFindExtensionErr` (an `NSError` in `NSOSStatusErrorDomain`).
   `processingParameters` throws `kVTPropertyNotSupportedErr` and `parameters()` finishes at once: turning the C
@@ -55,11 +59,13 @@ headers, which import the refined members unrefined.
   no `CMTaggedBuffer`, so these two declare the tagged buffer arrays as `[Never]` (the same calling convention) under
   the SDK's mangled names (`@_silgen_name`).
 - `CVReadOnlyPixelBuffer` is part of CoreVideo.framework's Swift module on macOS, which Darling lacks.
-  `CoreVideo.swiftinterface` declares the members the overlay uses; the overlay weak-links them (`-U` through a clang
-  response file), and `VTMotionEstimationSession.Motion` and `VTFrameProcessorFrame.ReadOnlyFrame` values cannot be
-  made until CoreVideo provides them.
+  `CoreVideo.swiftinterface` declares the members the overlay uses and is compiled into the Swift module directory
+  (so a module that imports CoreVideo after it is built sees these declarations too); the overlay weak-links the five
+  names it binds (`-U` through a clang response file), and `VTMotionEstimationSession.Motion` and
+  `VTFrameProcessorFrame.ReadOnlyFrame` values cannot be made until CoreVideo provides them.
 - Not known from public sources (Mac probe pending): the raw values of `BlockSize` and `HDRFormat` (declaration order is
   used), which frame `process(parameters:)` yields for each output time, and the thrown error types.
 
-`tests/videotoolbox_overlay.swift` covers the value types, the frame processor refinements and the failing session
-paths.
+`tests/videotoolbox_overlay.swift` covers the value types, the frame processor refinements (through test classes,
+since Darling's frame processor configurations report unsupported), the multi-image encode status and the failing
+session paths. `VTDecompressionSessionDecodeFrame(_:sampleBuffer:...)` is not exercised: it needs encoded sample data.

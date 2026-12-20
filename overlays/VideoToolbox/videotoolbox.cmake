@@ -4,18 +4,18 @@
 # libswiftVideoToolbox, written for Darling from the macOS 26 SDK's VideoToolbox.swiftinterface (see
 # overlays/SDK-FRAMEWORK-OVERLAYS.md). Its Clang module is overlays/VideoToolbox/shims. CVReadOnlyPixelBuffer, which
 # its API names, belongs to the Swift part of CoreVideo.framework, which Darling does not have: CoreVideo.swiftinterface
-# declares it, compiled here into a module only this overlay sees, and the overlay weak-links its symbols (-U).
+# declares it, compiled here into <module dir>/<arch>/CoreVideo.swiftmodule (so the overlay's compile depends on it and
+# clients that import VideoToolbox find it), and the overlay weak-links its symbols (-U).
 
 set(vt_overlay "${CMAKE_CURRENT_LIST_DIR}")
-set(vt_corevideo_dir "${CMAKE_CURRENT_BINARY_DIR}/videotoolbox-corevideo")
 set(vt_corevideo_modules)
 _darling_swift_resource_dir(vt_resource_dir)
 _darling_swift_archs(vt_archs)
 foreach(arch IN LISTS vt_archs)
-	set(module "${vt_corevideo_dir}/CoreVideo.swiftmodule/${arch}-apple-macos.swiftmodule")
+	set(module "${DARLING_SWIFT_MODULE_DIR}/${arch}/CoreVideo.swiftmodule")
+	file(MAKE_DIRECTORY "${DARLING_SWIFT_MODULE_DIR}/${arch}")
 	add_custom_command(
 		OUTPUT "${module}"
-		COMMAND "${CMAKE_COMMAND}" -E make_directory "${vt_corevideo_dir}/CoreVideo.swiftmodule"
 		COMMAND "${SWIFT_COMPILER}" -frontend -compile-module-from-interface "${vt_overlay}/CoreVideo.swiftinterface"
 			-module-name CoreVideo -target "${arch}-apple-macosx${DARLING_SWIFT_DEPLOYMENT_TARGET}"
 			-sdk "${DARLING_SWIFT_SDK}" -resource-dir "${vt_resource_dir}" -I "${DARLING_SWIFT_STDLIB_MODULES}"
@@ -46,8 +46,8 @@ file(WRITE "${vt_link_file}" "${vt_link_options}")
 add_darling_swift_library(VideoToolbox
 	SOURCES "${vt_overlay}/VideoToolbox.swift" "${vt_overlay}/FrameProcessor.swift" "${vt_overlay}/Sessions.swift"
 		"${vt_overlay}/RAWProcessing.swift"
-	MODULES CoreMedia Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims} -I "${vt_corevideo_dir}" -Xcc "-fmodule-map-file=${vt_overlay}/shims/module.modulemap"
+	MODULES CoreVideo CoreMedia Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims} -Xcc "-fmodule-map-file=${vt_overlay}/shims/module.modulemap"
 	LINK_FLAGS "@${vt_link_file}"
 	LIBRARIES VideoToolbox CoreMedia CoreVideo Metal Foundation)
 if (TARGET swiftVideoToolbox)

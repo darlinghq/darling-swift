@@ -225,7 +225,10 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
-	include(overlays/VideoToolbox/videotoolbox.cmake)
+	# links the VideoToolbox, CoreVideo and Metal frameworks
+	if (COMPONENT_dev_gui_common AND COMPONENT_dev_gui_stubs_common)
+		include(overlays/VideoToolbox/videotoolbox.cmake)
+	endif()
 	if (COMPONENT_dev_gui_common)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
