@@ -23,6 +23,7 @@ file(WRITE "${mlc_link_file}" "${mlc_link_options}")
 
 add_darling_swift_library(MLCompute
 	SOURCES "${mlc_overlay}/MLCompute.swift" "${mlc_overlay}/Layers.swift"
+		"${mlc_overlay}/InitializingEntryPoints.swift"
 	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims} -Xcc "-fmodule-map-file=${mlc_overlay}/shims/module.modulemap"
 	LINK_FLAGS "@${mlc_link_file}"
