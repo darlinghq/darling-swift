@@ -9,6 +9,7 @@ final class Store: @unchecked Sendable {
     private var invalidations: [String: Tips.InvalidationReason] = [:]
     private var listeners: [UUID: Listener] = [:]
     private var history = History()
+    private var generation = 0
     private static let donationLimit = 1000
 
     private struct History: Codable {
@@ -16,15 +17,19 @@ final class Store: @unchecked Sendable {
     }
 
     private struct Listener {
-        let id: String
-        let eligible: Bool
+        let tip: any Tip
+        var last: Tips.Status?
         let stream: AsyncStream<Tips.Status>.Continuation
     }
 
     func configure(directory: URL) throws {
+        if try load(directory) { refresh() }
+    }
+
+    private func load(_ directory: URL) throws -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard location == nil else { return }
+        guard location == nil else { return false }
         guard directory.isFileURL else { throw CocoaError(.fileWriteUnsupportedScheme) }
         let storeDirectory = directory.appendingPathComponent(".tipkit", isDirectory: true)
         try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
@@ -46,9 +51,8 @@ final class Store: @unchecked Sendable {
         invalidations = stored
         location = file
         saveHistory()
-        for listener in listeners.values {
-            listener.stream.yield(currentStatus(listener.id, eligible: listener.eligible))
-        }
+        generation += 1
+        return true
     }
 
     func donations(_ event: String) -> [Data] {
@@ -59,9 +63,11 @@ final class Store: @unchecked Sendable {
 
     func donate(_ event: String, _ donation: Data) {
         lock.lock()
-        defer { lock.unlock() }
         history.donations[event] = Array((history.donations[event, default: []] + [donation]).suffix(Self.donationLimit))
         saveHistory()
+        generation += 1
+        lock.unlock()
+        refresh()
     }
 
     private func saveHistory() {
@@ -74,35 +80,63 @@ final class Store: @unchecked Sendable {
         }
     }
 
-    func status(_ id: String, eligible: Bool) -> Tips.Status {
-        lock.lock()
-        defer { lock.unlock() }
-        return currentStatus(id, eligible: eligible)
+    func status(_ tip: any Tip) -> Tips.Status {
+        withStatus(of: tip) { $0 }
     }
 
-    func updates(_ id: String, eligible: Bool) -> AsyncStream<Tips.Status> {
+    func updates(_ tip: any Tip) -> AsyncStream<Tips.Status> {
         AsyncStream { stream in
             let key = UUID()
             lock.lock()
-            listeners[key] = Listener(id: id, eligible: eligible, stream: stream)
-            stream.yield(currentStatus(id, eligible: eligible))
+            listeners[key] = Listener(tip: tip, stream: stream)
             lock.unlock()
             stream.onTermination = { [weak self] _ in
                 self?.removeListener(key)
             }
+            refresh([key])
         }
     }
 
     func invalidate(_ id: String, reason: Tips.InvalidationReason) {
         lock.lock()
-        defer { lock.unlock() }
-        guard let location, invalidations[id] == nil else { return }
+        guard let location, invalidations[id] == nil else { return lock.unlock() }
         invalidations[id] = reason
         if let data = try? JSONEncoder().encode(invalidations) {
             try? data.write(to: location, options: .atomic)
         }
-        for listener in listeners.values where listener.id == id {
-            listener.stream.yield(.invalidated(reason))
+        generation += 1
+        lock.unlock()
+        refresh()
+    }
+
+    /// Calls `body` with the lock held, on a status computed from unchanged state.
+    /// Rules read the store, so they are evaluated without the lock.
+    private func withStatus<T>(of tip: any Tip, _ body: (Tips.Status) -> T) -> T {
+        let id = tip.id
+        while true {
+            lock.lock()
+            let seen = generation
+            lock.unlock()
+            let eligible = tip.rules.allSatisfy { $0.isSatisfied }
+            lock.lock()
+            if seen == generation {
+                defer { lock.unlock() }
+                return body(currentStatus(id, eligible: eligible))
+            }
+            lock.unlock()
+        }
+    }
+
+    private func refresh(_ keys: [UUID]? = nil) {
+        lock.lock()
+        let targets = (keys ?? Array(listeners.keys)).compactMap { key in listeners[key].map { (key, $0.tip) } }
+        lock.unlock()
+        for (key, tip) in targets {
+            withStatus(of: tip) { status in
+                guard let listener = listeners[key], listener.last != status else { return }
+                listeners[key]?.last = status
+                listener.stream.yield(status)
+            }
         }
     }
 

@@ -34,7 +34,24 @@ import SwiftUI
             }
         }
 
+        public init<Donation>(_ event: Tips.Event<Donation>,
+                              _ eventBuilder: (PredicateExpressions.Variable<Tips.Event<Donation>>)
+                                  -> any EventPredicateExpression<Bool>)
+        where Donation: Decodable, Donation: Encodable, Donation: Sendable {
+            let variable = PredicateExpressions.Variable<Tips.Event<Donation>>()
+            let expression = UncheckedExpression(value: eventBuilder(variable))
+            evaluate = {
+                // A rule that throws (for example on a missing value) is not satisfied.
+                (try? expression.value.evaluate(PredicateBindings((variable, event)))) ?? false
+            }
+        }
+
         var isSatisfied: Bool { evaluate() }
+    }
+
+    // Predicate expressions are immutable values that are not declared Sendable.
+    private struct UncheckedExpression: @unchecked Sendable {
+        let value: any PredicateExpression<Bool>
     }
 
     public struct Action: Identifiable {
@@ -119,13 +136,13 @@ extension Tip {
     public var options: [any TipOption] { [] }
 
     public var status: Status {
-        Store.shared.status(id, eligible: rules.allSatisfy { $0.isSatisfied })
+        Store.shared.status(self)
     }
 
     public var shouldDisplay: Bool { status == .available }
 
     public var statusUpdates: AsyncStream<Status> {
-        Store.shared.updates(id, eligible: rules.allSatisfy { $0.isSatisfied })
+        Store.shared.updates(self)
     }
 
     public var shouldDisplayUpdates: AsyncMapSequence<AsyncStream<Status>, Bool> {
