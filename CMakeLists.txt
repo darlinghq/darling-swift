@@ -350,10 +350,6 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	if (DARLING_OPENSWIFTUI_ENABLED)
 		include(overlays/OpenSwiftUI/openswiftui.cmake)
 	endif()
-
-	# AsyncAlgorithmsInternal.framework (private): apple/swift-async-algorithms (overlays/AsyncAlgorithmsInternal/
-	# PROVENANCE.md). Last, because it links CollectionsInternal, which must be a target by now.
-	include(overlays/AsyncAlgorithmsInternal/async-algorithms.cmake)
 endif()
 
 # Newer SDKs split parts of the Darwin overlay out of libswiftDarwin.dylib into
