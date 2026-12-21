@@ -1,5 +1,5 @@
 // Spatial's value types through the libswiftSpatial overlay: known-answer checks of rotations, poses, transforms,
-// rects and angles. Marker: SWIFTOVL-SPATIAL-CR-8E3C.
+// rects and angles. Marker: SWIFTOVL-SPATIAL-CR-9F4D.
 // SPI import: this test builds against the overlay's own .swiftmodule, which carries the SPI requirement
 // CoordinateSpace3D.coordinateSpaceID; clients of the SDK interface never see it.
 @_spi(SpatialInternal) import Spatial
@@ -247,5 +247,28 @@ check(unRot.origin.x == .infinity && unRot.size == Size3D.zero, "unapplying a no
 check(ScaledPose3D(position: .zero, rotation: Rotation3D(), scale: 0).inverse.scale == .infinity, "inverse of a zero-scale pose is invalid (SPScaledPose3D.h:508)")
 check(Size3D(width: -2, height: 2, depth: 2).intersection(Size3D(width: 1, height: 1, depth: 1)) == Size3D(width: 0, height: 1, depth: 1), "size intersection works on standardised boxes (SPSize3D.h:397)")
 
-print("SWIFTOVL-SPATIAL-CR-8E3C", failures == 0 ? "PASS" : "FAIL (\(failures))")
+// Mac probe X132 (macOS 26.1)
+check("\(EulerAngles.Order(rawValue: 99))" == "Unsupported order." && "\(EulerAngles.Order(rawValue: 0))" == "Unsupported order.", "X132 P13: unknown Euler order description")
+check("\(ScaledPose3D(position: Point3D(x: 1, y: 2, z: 3), rotation: Rotation3D(), scale: 2))" == "(position: (x: 1.0, y: 2.0, z: 3.0), rotation: (quaternion: simd_quatd(real: 1.0, imag: SIMD3<Double>(0.0, 0.0, 0.0))), scale: 2.0", "X132 P14: ScaledPose3D description has no closing parenthesis")
+check(SIMD4<Double>(Point3D(x: 1, y: 2, z: 3)) == SIMD4(1, 2, 3, 1) && SIMD4<Double>(Vector3D(x: 1, y: 2, z: 3)) == SIMD4(1, 2, 3, 0), "X132 P16: SIMD4 of a point has w 1, of a vector w 0")
+let sph2 = SphericalCoordinates3D(radius: 2, inclination: Angle2D(radians: 0.5), azimuth: Angle2D(radians: 0.25))
+check(SIMD4<Double>(sph2) == SIMD4(2, 0.5, 0.25, 1), "X132 P16: SIMD4 of spherical coordinates has w 1")
+check(qnear(Vector3D(x: 1, y: 0, z: 0).rotation(to: Vector3D(x: -1, y: 0, z: 0)), [0, 0, 1, 0]), "X132 P4: antiparallel rotation is 180 degrees about +z")
+let edge = Vector3D(x: 1, y: 1, z: 1)
+check(Vector3D.smoothstep(edge0: edge, edge1: edge, x: Vector3D(x: 0, y: 1, z: 2)) == Vector3D(x: 0, y: 0, z: 1), "X132 P5: smoothstep with equal edges")
+let negScale = AffineTransform3D(scale: Size3D(width: -1, height: -2, depth: 3))
+check(negScale.rotation != nil && qnear(negScale.rotation!, [0, 0, 1, 0]), "X132 P15: two negative scales read as 180 degrees about z")
+check(Vector3D(x: 1, y: 2, z: 3).sheared(.xAxis(yShearFactor: 1, zShearFactor: 2)) == Vector3D(x: 1, y: 3, z: 5) && Vector3D(x: 1, y: 2, z: 3).sheared(.zAxis(xShearFactor: 1, yShearFactor: 2)) == Vector3D(x: 4, y: 8, z: 3), "X132 P17: vector shear")
+func conversionError(_ body: () throws -> Void) -> String {
+    do { try body(); return "no error" } catch { return "\(type(of: error)).\(error)" }
+}
+struct ZeroSpace: CoordinateSpace3D {
+    var ancestorSpace: WorldReferenceCoordinateSpace? { .worldReference }
+    func ancestorFromSpaceTransform() throws -> ProjectiveTransform3D { ProjectiveTransform3D(scale: Size3D(width: 0, height: 0, depth: 0)) }
+}
+check(conversionError { _ = try ShiftedSpace().transform(from: OtherRoot()) } == "SpatialCoordinateConversionError.noSharedAncestor", "X132 P18: different roots")
+check(conversionError { _ = try WorldReferenceCoordinateSpace.worldReference.convert(value: Point3D.zero, from: ZeroSpace()) } == "SpatialCoordinateConversionError.nonInvertibleTransform", "X132 P18: singular space to world")
+check(conversionError { _ = try WorldReferenceCoordinateSpace.worldReference.convert(value: Point3D.zero, to: ZeroSpace()) } == "SpatialCoordinateConversionError.nonInvertibleTransform", "X132 P18: world to singular space")
+
+print("SWIFTOVL-SPATIAL-CR-9F4D", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)

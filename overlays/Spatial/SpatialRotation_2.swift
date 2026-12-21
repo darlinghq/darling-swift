@@ -62,7 +62,7 @@ extension Spatial.__SPEulerAngleOrder : Swift.CustomStringConvertible {
       case 2:
           return "Roll Pitch Yaw\n1. Roll (the z component) is the rotation about the node's z-axis.\n2. Pitch (the x component) is the rotation about the node's x-axis.\n3. Yaw (the y component) is the rotation about the node's y-axis."
       default:
-          return "EulerAngles.Order(rawValue: \(rawValue))"
+          return "Unsupported order."
       }
   }
 }

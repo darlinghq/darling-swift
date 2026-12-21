@@ -272,13 +272,6 @@ extension Spatial.CoordinateSpace3DFloat {
   }
 }
 
-// Coordinate-space chains: mapped spaces and root-from-space transforms.
-
-/// Thrown when two coordinate spaces share no root, or the target space's root transform is singular.
-internal enum __SPSpaceError: Error {
-    case unrelatedSpaces
-}
-
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 internal struct __SPMappedSpace<Base: CoordinateSpace3D>: CoordinateSpace3D {
     let base: Base
@@ -307,7 +300,8 @@ internal func __spRootFrom<S: CoordinateSpace3D>(_ s: S) throws -> (ProjectiveTr
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 internal func __spTransform<A: CoordinateSpace3D, B: CoordinateSpace3D>(_ a: A, from b: B) throws -> ProjectiveTransform3D {
     let ra = try __spRootFrom(a), rb = try __spRootFrom(b)
-    guard ra.1 == rb.1, let inverse = ra.0.inverse else { throw __SPSpaceError.unrelatedSpaces }
+    guard ra.1 == rb.1 else { throw SpatialCoordinateConversionError.noSharedAncestor }
+    guard let inverse = ra.0.inverse, rb.0.inverse != nil else { throw SpatialCoordinateConversionError.nonInvertibleTransform }
     return inverse * rb.0
 }
 
@@ -321,7 +315,8 @@ internal func __spRootFromFloat<S: CoordinateSpace3DFloat>(_ s: S) throws -> (Pr
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 internal func __spTransformFloat<A: CoordinateSpace3DFloat, B: CoordinateSpace3DFloat>(_ a: A, from b: B) throws -> ProjectiveTransform3DFloat {
     let ra = try __spRootFromFloat(a), rb = try __spRootFromFloat(b)
-    guard ra.1 == rb.1, let inverse = ra.0.inverse else { throw __SPSpaceError.unrelatedSpaces }
+    guard ra.1 == rb.1 else { throw SpatialCoordinateConversionError.noSharedAncestor }
+    guard let inverse = ra.0.inverse, rb.0.inverse != nil else { throw SpatialCoordinateConversionError.nonInvertibleTransform }
     return inverse * rb.0
 }
 

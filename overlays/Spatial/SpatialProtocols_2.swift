@@ -184,6 +184,14 @@ extension Spatial.ProjectiveTransformable3DFloat {
   }
 }
 
+// Coordinate-space chains: mapped spaces and root-from-space transforms.
+
+/// Conversion failures, named as Mac probe X132 P18 observed them (the type is not exported by the SDK dylib).
+internal enum SpatialCoordinateConversionError: Error {
+    case noSharedAncestor
+    case nonInvertibleTransform
+}
+
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 public struct WorldReferenceCoordinateSpace : Spatial.CoordinateSpace3D {
   public var ancestorSpace: Swift.Never? {

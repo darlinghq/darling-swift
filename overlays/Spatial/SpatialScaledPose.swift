@@ -247,7 +247,8 @@ extension Spatial.ScaledPose3D : Swift.Codable {
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension Spatial.ScaledPose3D : Swift.CustomStringConvertible {
   public var description: Swift.String {
-      return "(position: \(position), rotation: \(rotation), scale: \(scale))"
+      // Mac probe X132 P14: the SDK text has no closing parenthesis.
+      return "(position: \(position), rotation: \(rotation), scale: \(scale)"
   }
 }
 
@@ -300,7 +301,8 @@ extension Spatial.ScaledPose3DFloat : Swift.Codable {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Spatial.ScaledPose3DFloat : Swift.CustomStringConvertible {
   public var description: Swift.String {
-      return "(position: \(position), rotation: \(rotation), scale: \(scale))"
+      // Mac probe X132 P14: the SDK text has no closing parenthesis.
+      return "(position: \(position), rotation: \(rotation), scale: \(scale)"
   }
 }
 

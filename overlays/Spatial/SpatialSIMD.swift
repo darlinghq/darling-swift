@@ -66,7 +66,7 @@ extension simd.simd_float4x4 {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Swift.SIMD4 where Scalar == Swift.Float {
   public init(_ point: Spatial.Point3DFloat) {
-      self.init(point.x, point.y, point.z, 0)
+      self.init(point.x, point.y, point.z, 1)
   }
   public init(_ vector: Spatial.Vector3DFloat) {
       self.init(vector.x, vector.y, vector.z, 0)
@@ -75,7 +75,7 @@ extension Swift.SIMD4 where Scalar == Swift.Float {
       self.init(size.width, size.height, size.depth, 0)
   }
   public init(_ point: Spatial.SphericalCoordinates3DFloat) {
-      self.init(point.radius, point.inclination.radians, point.azimuth.radians, 0)
+      self.init(point.radius, point.inclination.radians, point.azimuth.radians, 1)
   }
   public init(_ point: Spatial.Rotation3DFloat) {
       self = point.quaternion.vector
@@ -88,7 +88,7 @@ extension Swift.SIMD4 where Scalar == Swift.Float {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Swift.SIMD4 where Scalar == Swift.Double {
   public init(_ point: Spatial.Point3D) {
-      self.init(point.x, point.y, point.z, 0)
+      self.init(point.x, point.y, point.z, 1)
   }
   public init(_ vector: Spatial.Vector3D) {
       self.init(vector.x, vector.y, vector.z, 0)
@@ -97,7 +97,7 @@ extension Swift.SIMD4 where Scalar == Swift.Double {
       self.init(size.width, size.height, size.depth, 0)
   }
   public init(_ point: Spatial.SphericalCoordinates3D) {
-      self.init(point.radius, point.inclination.radians, point.azimuth.radians, 0)
+      self.init(point.radius, point.inclination.radians, point.azimuth.radians, 1)
   }
   public init(_ point: Spatial.Rotation3D) {
       self = point.quaternion.vector
