@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import Foundation
+
+public struct ColumnSlice<WrappedElement>: OptionalColumnProtocol {
+	public typealias Element = WrappedElement?
+	public typealias Index = Int
+
+	var slice: Slice<Column<WrappedElement>>
+
+	public var name: String {
+		get { slice.base.name }
+		set {
+			var newBase = slice.base
+			newBase.name = newValue
+			slice = Slice(base: newBase, bounds: slice.startIndex ..< slice.endIndex)
+		}
+	}
+
+	public var wrappedElementType: any Any.Type { WrappedElement.self }
+
+	public var prototype: any AnyColumnPrototype { ColumnPrototype<WrappedElement>(name: name) }
+
+	init(_ slice: Slice<Column<WrappedElement>>) {
+		self.slice = slice
+	}
+
+	init(base: Column<WrappedElement>, bounds: Range<Int>) {
+		self.slice = Slice(base: base, bounds: bounds)
+	}
+
+	public init(_ column: Column<WrappedElement>) {
+		self.init(base: column, bounds: 0 ..< column.count)
+	}
+
+	public func map<T>(_ transform: (ColumnSlice<WrappedElement>.Element) throws -> T?) rethrows -> Column<T> {
+		try Column<T>(name: name, contents: slice.map(transform))
+	}
+
+	public func filter(_ isIncluded: (ColumnSlice<WrappedElement>.Element) throws -> Bool) rethrows -> DiscontiguousColumnSlice<WrappedElement> {
+		var kept = [Int]()
+		for index in slice.indices where try isIncluded(slice.base[index]) { kept.append(index) }
+		return DiscontiguousColumnSlice(column: slice.base, rangeMap: RangeMap(indices: kept))
+	}
+
+	public func eraseToAnyColumn() -> AnyColumnSlice {
+		AnyColumnSlice(DiscontiguousColumnSlice(column: slice.base, rangeMap: RangeMap([slice.startIndex ..< slice.endIndex])))
+	}
+
+	public typealias Indices = Range<ColumnSlice<WrappedElement>.Index>
+	public typealias Iterator = IndexingIterator<ColumnSlice<WrappedElement>>
+	public typealias SubSequence = ColumnSlice<WrappedElement>
+}
+
+extension ColumnSlice: Sendable where WrappedElement: Sendable {}
+
+extension ColumnSlice: RandomAccessCollection, MutableCollection {
+	public var startIndex: Int { slice.startIndex }
+	public var endIndex: Int { slice.endIndex }
+
+	public func index(after i: Int) -> Int { slice.index(after: i) }
+	public func index(before i: Int) -> Int { slice.index(before: i) }
+
+	public var count: Int { slice.count }
+
+	public var missingCount: Int { indices.filter { slice.base.isNil(at: $0) }.count }
+
+	public subscript(position: Int) -> WrappedElement? {
+		get { slice[position] }
+		set { slice[position] = newValue }
+	}
+
+	public func isNil(at index: Int) -> Bool { slice.base.isNil(at: index) }
+
+	public subscript(range: Range<Int>) -> ColumnSlice<WrappedElement> {
+		get { ColumnSlice(slice[range]) }
+		set { slice[range] = newValue.slice }
+	}
+}
+
+extension ColumnSlice: Equatable where WrappedElement: Equatable {
+	public static func == (lhs: ColumnSlice<WrappedElement>, rhs: ColumnSlice<WrappedElement>) -> Bool {
+		lhs.name == rhs.name && lhs.elementsEqual(rhs)
+	}
+}
+
+extension ColumnSlice: Hashable where WrappedElement: Hashable {
+	public func hash(into hasher: inout Hasher) {
+		hasher.combine(name)
+		hasher.combine(count)
+		for element in self { hasher.combine(element) }
+	}
+
+	public func distinct() -> DiscontiguousColumnSlice<WrappedElement> {
+		var seen = Set<WrappedElement?>()
+		var kept = [Int]()
+		for index in indices where seen.insert(slice.base[index]).inserted { kept.append(index) }
+		return DiscontiguousColumnSlice(column: slice.base, rangeMap: RangeMap(indices: kept))
+	}
+
+	public var hashValue: Int {
+		var hasher = Hasher()
+		hash(into: &hasher)
+		return hasher.finalize()
+	}
+}
+
+public struct DiscontiguousColumnSlice<WrappedElement>: OptionalColumnProtocol {
+	public typealias Element = WrappedElement?
+	public typealias Index = Int
+
+	var column: Column<WrappedElement>
+	var rangeMap: RangeMap
+
+	public var name: String {
+		get { column.name }
+		set { column.name = newValue }
+	}
+
+	public var wrappedElementType: any Any.Type { WrappedElement.self }
+
+	public var prototype: any AnyColumnPrototype { ColumnPrototype<WrappedElement>(name: name) }
+
+	init(column: Column<WrappedElement>, rangeMap: RangeMap) {
+		self.column = column
+		self.rangeMap = rangeMap
+	}
+
+	public init(_ column: Column<WrappedElement>) {
+		self.init(column: column, rangeMap: RangeMap([0 ..< column.count]))
+	}
+
+	public init(column: Column<WrappedElement>, ranges: [Range<Int>]) {
+		for range in ranges {
+			precondition(range.lowerBound >= 0 && range.upperBound <= column.count, "Range out of bounds")
+		}
+		self.init(column: column, rangeMap: RangeMap(ranges))
+	}
+
+	public func map<T>(_ transform: (DiscontiguousColumnSlice<WrappedElement>.Element) throws -> T?) rethrows -> Column<T> {
+		try Column<T>(name: name, contents: lazy.map { try transform($0) }.map { $0 })
+	}
+
+	public func filter(_ isIncluded: (DiscontiguousColumnSlice<WrappedElement>.Element) throws -> Bool) rethrows -> DiscontiguousColumnSlice<WrappedElement> {
+		var kept = [Int]()
+		for position in 0 ..< count where try isIncluded(self[position]) { kept.append(rangeMap.base(position)) }
+		return DiscontiguousColumnSlice(column: column, rangeMap: RangeMap(indices: kept))
+	}
+
+	public func eraseToAnyColumn() -> AnyColumnSlice {
+		AnyColumnSlice(self)
+	}
+}
+
+extension DiscontiguousColumnSlice: Sendable where WrappedElement: Sendable {}
+
+extension DiscontiguousColumnSlice: BidirectionalCollection, MutableCollection {
+	public var startIndex: Int { 0 }
+	public var endIndex: Int { rangeMap.count }
+
+	public func index(after i: Int) -> Int { i + 1 }
+	public func index(before i: Int) -> Int { i - 1 }
+
+	public var count: Int { rangeMap.count }
+
+	public var missingCount: Int { (0 ..< count).reduce(0) { $0 + (isNil(at: $1) ? 1 : 0) } }
+
+	public subscript(position: Int) -> WrappedElement? {
+		get { column[rangeMap.base(position)] }
+		set { column[rangeMap.base(position)] = newValue }
+	}
+
+	public func isNil(at index: Int) -> Bool { column.isNil(at: rangeMap.base(index)) }
+
+	public subscript(range: Range<Int>) -> DiscontiguousColumnSlice<WrappedElement> {
+		get { DiscontiguousColumnSlice(column: column, rangeMap: rangeMap.sub(range)) }
+		set {
+			precondition(newValue.count == range.count, "A column slice can only be replaced by one of the same length")
+			for (offset, value) in newValue.enumerated() { self[range.lowerBound + offset] = value }
+		}
+	}
+
+	public subscript<R>(range: R) -> DiscontiguousColumnSlice<WrappedElement> where R: RangeExpression, R.Bound == Int {
+		get { self[range.relative(to: self)] }
+		set { self[range.relative(to: self)] = newValue }
+	}
+
+	public subscript(range: (UnboundedRange_) -> Void) -> DiscontiguousColumnSlice<WrappedElement> {
+		get { self }
+		set { self = newValue }
+	}
+
+	public typealias Indices = DefaultIndices<DiscontiguousColumnSlice<WrappedElement>>
+	public typealias Iterator = IndexingIterator<DiscontiguousColumnSlice<WrappedElement>>
+	public typealias SubSequence = DiscontiguousColumnSlice<WrappedElement>
+}
+
+extension DiscontiguousColumnSlice: Equatable where WrappedElement: Equatable {
+	public static func == (lhs: DiscontiguousColumnSlice<WrappedElement>, rhs: DiscontiguousColumnSlice<WrappedElement>) -> Bool {
+		lhs.name == rhs.name && lhs.elementsEqual(rhs)
+	}
+}
+
+extension DiscontiguousColumnSlice: Hashable where WrappedElement: Hashable {
+	public func hash(into hasher: inout Hasher) {
+		hasher.combine(name)
+		hasher.combine(count)
+		for element in self { hasher.combine(element) }
+	}
+
+	public func distinct() -> DiscontiguousColumnSlice<WrappedElement> {
+		var seen = Set<WrappedElement?>()
+		var kept = [Int]()
+		for position in 0 ..< count where seen.insert(self[position]).inserted { kept.append(rangeMap.base(position)) }
+		return DiscontiguousColumnSlice(column: column, rangeMap: RangeMap(indices: kept))
+	}
+
+	public var hashValue: Int {
+		var hasher = Hasher()
+		hash(into: &hasher)
+		return hasher.finalize()
+	}
+}
