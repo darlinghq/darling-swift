@@ -29,11 +29,13 @@ static inline void DarlingCoreDataPerform(NSManagedObjectContext *context, void 
 	[context performBlock:block];
 }
 
-// The coordinator methods under names Swift cannot clash with the overlay's: +metadataForPersistentStoreOfType:URL:options:error:,
+// The coordinator methods under names Swift cannot clash with the overlay's: +metadataForPersistentStoreOfType:URL:error:,
 // -destroyPersistentStoreAtURL:withType:options:error: and -replacePersistentStoreAtURL:...:error:.
 static inline NSDictionary *_Nullable DarlingCoreDataStoreMetadata(NSString *type, NSURL *url,
 	NSDictionary *_Nullable options, NSError *_Nullable *_Nullable error) {
-	return [NSPersistentStoreCoordinator metadataForPersistentStoreOfType:type URL:url options:options error:error];
+	// options are ignored until cocotron grows the options variant.
+	(void)options;
+	return [NSPersistentStoreCoordinator metadataForPersistentStoreOfType:type URL:url error:error];
 }
 
 static inline BOOL DarlingCoreDataDestroyStore(NSPersistentStoreCoordinator *coordinator, NSURL *url, NSString *type,

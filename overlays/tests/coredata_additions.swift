@@ -30,12 +30,26 @@ check(attribute.attributeType() == NSAttributeType(rawValue: 700), "AttributeTyp
 check(attribute.type == .string, "AttributeType getter")
 
 let keys: [(NSManagedObjectContext.NotificationKey, String)] = [
-	(.invalidatedAllObjects, "invalidatedAll"), (.insertedObjects, "inserted"), (.updatedObjects, "updated"),
-	(.deletedObjects, "deleted"), (.refreshedObjects, "refreshed"), (.invalidatedObjects, "invalidated"),
-	(.insertedObjectIDs, "inserted_objectIDs"), (.updatedObjectIDs, "updated_objectIDs"),
-	(.deletedObjectIDs, "deleted_objectIDs"), (.refreshedObjectIDs, "refreshed_objectIDs"),
-	(.invalidatedObjectIDs, "invalidated_objectIDs"),
+	(.invalidatedAllObjects, NSInvalidatedAllObjectsKey), (.insertedObjects, NSInsertedObjectsKey),
+	(.updatedObjects, NSUpdatedObjectsKey), (.deletedObjects, NSDeletedObjectsKey),
+	(.refreshedObjects, NSRefreshedObjectsKey), (.invalidatedObjects, NSInvalidatedObjectsKey),
+	(.insertedObjectIDs, NSInsertedObjectIDsKey), (.updatedObjectIDs, NSUpdatedObjectIDsKey),
+	(.deletedObjectIDs, NSDeletedObjectIDsKey), (.refreshedObjectIDs, NSRefreshedObjectIDsKey),
+	(.invalidatedObjectIDs, NSInvalidatedObjectIDsKey),
 ]
 for (key, raw) in keys { check(key.rawValue == raw, "NotificationKey \(raw)") }
+
+// The changed call paths, on a store that does not exist: both must throw rather than crash or succeed.
+let missing = URL(fileURLWithPath: "/nonexistent/darling-coredata-additions.sqlite")
+var metadataThrew = false
+do { _ = try NSPersistentStoreCoordinator.metadataForPersistentStore(type: .sqlite, at: missing) } catch { metadataThrew = true }
+check(metadataThrew, "metadataForPersistentStore(type:at:options:) throws for a missing store")
+
+var migrateThrew = false
+do {
+	let manager = NSMigrationManager(sourceModel: NSManagedObjectModel(), destinationModel: NSManagedObjectModel())
+	try manager.migrateStore(from: missing, type: .sqlite, mapping: NSMappingModel(), to: missing, type: .sqlite)
+} catch { migrateThrew = true }
+check(migrateThrew, "migrateStore with defaulted options throws for a missing store")
 
 exit(failures == 0 ? 0 : 1)
