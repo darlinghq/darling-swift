@@ -4,6 +4,11 @@
 # (apple/swift tag swift-5.2.2-RELEASE, stdlib/public/Darwin/<Framework>). Included from the parent CMakeLists.txt
 # when the Swift toolchain was found, so ${OVERLAYS} and ${overlay_shims} are set.
 
+# Darling names in DARLING_SWIFT_SDK_OVERLAYS the modules whose framework headers and implementation it carries.
+if (NOT DEFINED DARLING_SWIFT_SDK_OVERLAYS)
+	message(STATUS "DARLING_SWIFT_SDK_OVERLAYS is not set (older darling): the overlays it would list stay prebuilt")
+endif()
+
 add_darling_swift_library(IOKit
 	SOURCES "${OVERLAYS}/IOKit/IOReturn.swift"
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
@@ -117,3 +122,33 @@ add_darling_swift_library(Accelerate
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
 	LIBRARIES Accelerate)
+
+# CloudKit: the 5.2.2 sources (stdlib/public/Darwin/CloudKit), with body edits in two files (see
+# SDK-FRAMEWORK-OVERLAYS.md). It imports the CoreLocation overlay (CLLocation is a record value) and its objects
+# autolink it, so this block must follow the CoreLocation overlay: add_darling_swift_library orders a parallel clean
+# build after the targets that already exist.
+if (CloudKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	if (TARGET swiftCoreLocation)
+		add_darling_swift_library(CloudKit
+			SOURCES "${OVERLAYS}/CloudKit/NestedNames.swift"
+				"${OVERLAYS}/CloudKit/TypealiasStrings.swift"
+				"${OVERLAYS}/CloudKit/CKError.swift"
+				"${OVERLAYS}/CloudKit/CKFetchRecordZoneChangesOperation.swift"
+				"${OVERLAYS}/CloudKit/CKRecord.swift"
+				"${OVERLAYS}/CloudKit/CKRecordZone_ID.swift"
+				"${OVERLAYS}/CloudKit/CKRecord_ID.swift"
+				"${OVERLAYS}/CloudKit/CKRecord_Reference.swift"
+				"${OVERLAYS}/CloudKit/CKShare.swift"
+				"${OVERLAYS}/CloudKit/CKShare_Participant.swift"
+				"${OVERLAYS}/CloudKit/CKSubscription_NotificationInfo.swift"
+				"${OVERLAYS}/CloudKit/CKRecordValue.swift"
+				"${OVERLAYS}/CloudKit/DefaultParameters.swift"
+			MODULES CoreLocation Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
+			WEAK_MODULES Combine
+			FLAGS ${overlay_shims}
+			LIBRARIES CloudKit CoreLocation Foundation)
+	else()
+		message(WARNING "CloudKit is in DARLING_SWIFT_SDK_OVERLAYS but there is no swiftCoreLocation target: "
+			"libswiftCloudKit is not built from source and the prebuilt is kept")
+	endif()
+endif()
