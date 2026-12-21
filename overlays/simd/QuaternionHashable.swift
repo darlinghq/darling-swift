@@ -1,14 +1,8 @@
-// simd overlay: the Equatable and Hashable conformances of simd_quatf and simd_quatd, following the
-// SDK's simd.swiftinterface. A quaternion hashes and compares by its four-lane vector. The rest of the SDK's quaternion
-// API (initialisers, arithmetic) is not here: no surveyed binary binds it from this library.
+// simd overlay: the Hashable conformances of simd_quatf and simd_quatd, following the SDK's simd.swiftinterface.
+// The Swift 5.2.2 overlay (Quaternion.swift) has none. A quaternion hashes by its four-lane vector, which is also
+// what its == compares.
 
 @_exported import simd // Clang module
-
-extension simd_quatf: Equatable {
-    @_transparent public static func == (lhs: simd_quatf, rhs: simd_quatf) -> Bool {
-        return lhs.vector == rhs.vector
-    }
-}
 
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
 extension simd_quatf: Hashable {
