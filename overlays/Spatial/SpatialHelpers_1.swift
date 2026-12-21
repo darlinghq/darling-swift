@@ -66,7 +66,8 @@ internal func _spQAxisAngle(_ axis: simd_double3, _ angle: Double) -> simd_doubl
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQAngle(_ q: simd_double4) -> Double { 2 * acos(Swift.min(Swift.max(q.w, -1), 1)) }
 
-/// The unit rotation axis; zero when it is not finite, as for the identity (SPRotation3D.h:413).
+/// The unit rotation axis: the quaternion's vector part normalised (axis-angle extraction); zero when that is
+/// not finite, as for the identity (SPRotation3D.h:413).
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQAxis(_ q: simd_double4) -> simd_double3 {
     let a = _spImag(q) / _spLength(_spImag(q))
@@ -172,7 +173,7 @@ internal func _spSquad(_ q0: simd_double4, _ q1: simd_double4, _ q2: simd_double
     return _spSlerp(_spSlerp(q1, q2, t, 2), _spSlerp(s1, s2, t, 2), 2 * t * (1 - t), 2)
 }
 
-/// self = swing * twist, twist about the axis.
+/// Swing-twist decomposition by projecting the quaternion's vector part onto the axis: self = swing * twist.
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spSwingTwist(_ q: simd_double4, _ axis: simd_double3) -> (simd_double4, simd_double4) {
     let n = _spNormalize(axis)
@@ -256,72 +257,4 @@ internal func _spToSpherical(_ v: simd_double3) -> simd_double3 {
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spFromSpherical(_ r: Double, _ inclination: Double, _ azimuth: Double) -> simd_double3 {
     simd_double3(r * cos(inclination) * sin(azimuth), r * sin(inclination), r * cos(inclination) * cos(azimuth))
-}
-
-// MARK: 3x3 linear parts
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spDet3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Double { _spDot(c0, _spCross(c1, c2)) }
-
-/// Rows of the inverse (adjugate over determinant, no singularity check).
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spInvRows3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> (simd_double3, simd_double3, simd_double3) {
-    let d = _spDet3(c0, c1, c2)
-    return (_spCross(c1, c2) / d, _spCross(c2, c0) / d, _spCross(c0, c1) / d)
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spInvApply3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ v: simd_double3) -> simd_double3 {
-    if _spDet3(c0, c1, c2) == 0 { return simd_double3(repeating: .nan) }
-    let r = _spInvRows3(c0, c1, c2)
-    return simd_double3(_spDot(r.0, v), _spDot(r.1, v), _spDot(r.2, v))
-}
-
-/// Column lengths, all negated unless the determinant is >= 0 (SPAffineTransform3D.h:931).
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spScaleComponent(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> simd_double3 {
-    let s = simd_double3(_spLength(c0), _spLength(c1), _spLength(c2))
-    return _spDet3(c0, c1, c2) >= 0 ? s : -s
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spIsUniform(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ mask: UInt32) -> Bool {
-    if !_spIsRectilinear(c0, c1, c2) { return false }
-    let s = _spScaleComponent(c0, c1, c2)
-    var picked: [Double] = []
-    if mask & 1 != 0 { picked.append(s.x) }
-    if mask & 2 != 0 { picked.append(s.y) }
-    if mask & 4 != 0 { picked.append(s.z) }
-    return picked.allSatisfy { $0 == picked[0] }
-}
-
-/// The rotation angle of the linear part is a multiple of 90 degrees (SPAffineTransform3D.h:841).
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spIsRectilinear(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Bool {
-    let q = _spQFromColumns(c0, c1, c2)
-    let angle = 2 * atan2(_spLength(_spImag(q)), q.w)
-    return abs(remainder(angle, Double.pi / 2)) < Double.ulpOfOne.squareRoot()
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spIsIdentity3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Bool {
-    c0 == simd_double3(1, 0, 0) && c1 == simd_double3(0, 1, 0) && c2 == simd_double3(0, 0, 1)
-}
-
-/// The rotation of a linear part: columns over the signed scale, Gram-Schmidt orthonormalised; nil when the
-/// quaternion is NaN (SPAffineTransform3D.h:945).
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spRotationOf(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> simd_double4? {
-    let s = _spScaleComponent(c0, c1, c2)
-    let a = c0 / s.x, b = c1 / s.y, c = c2 / s.z
-    func along(_ v: simd_double3, _ u: simd_double3) -> simd_double3 { u * (_spDot(v, u) / _spDot(u, u)) }
-    let b1 = b - along(b, a), c1 = c - along(c, a) - along(c, b1)
-    let q = _spQFromColumns(_spNormalize(a), _spNormalize(b1), _spNormalize(c1))
-    if q.x.isNaN || q.y.isNaN || q.z.isNaN || q.w.isNaN { return nil }
-    return q / (q * q).sum().squareRoot()
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spRotationColumns(_ q: simd_double4) -> (simd_double3, simd_double3, simd_double3) {
-    (_spQAct(q, simd_double3(1, 0, 0)), _spQAct(q, simd_double3(0, 1, 0)), _spQAct(q, simd_double3(0, 0, 1)))
 }

@@ -79,7 +79,8 @@ internal func _spQAxisAngleF(_ axis: simd_float3, _ angle: Float) -> simd_float4
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQAngleF(_ q: simd_float4) -> Float { 2 * acos(Swift.min(Swift.max(q.w, -1), 1)) }
 
-/// The unit rotation axis; zero when it is not finite, as for the identity (SPRotation3D.h:413).
+/// The unit rotation axis: the quaternion's vector part normalised (axis-angle extraction); zero when that is
+/// not finite, as for the identity (SPRotation3D.h:413).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQAxisF(_ q: simd_float4) -> simd_float3 {
@@ -195,7 +196,7 @@ internal func _spSquadF(_ q0: simd_float4, _ q1: simd_float4, _ q2: simd_float4,
     return _spSlerpF(_spSlerpF(q1, q2, t, 2), _spSlerpF(s1, s2, t, 2), 2 * t * (1 - t), 2)
 }
 
-/// self = swing * twist, twist about the axis.
+/// Swing-twist decomposition by projecting the quaternion's vector part onto the axis: self = swing * twist.
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spSwingTwistF(_ q: simd_float4, _ axis: simd_float3) -> (simd_float4, simd_float4) {

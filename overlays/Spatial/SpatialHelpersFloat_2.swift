@@ -23,7 +23,8 @@ internal func _spInvApply3F(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_flo
     return simd_float3(_spDotF(r.0, v), _spDotF(r.1, v), _spDotF(r.2, v))
 }
 
-/// Column lengths, all negated unless the determinant is >= 0 (SPAffineTransform3D.h:931).
+/// Scale extraction as column norms of the linear part (polar-decomposition stretch for an unsheared matrix),
+/// all negated unless the determinant is >= 0 (SPAffineTransform3D.h:931).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spScaleComponentF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3) -> simd_float3 {
@@ -43,13 +44,23 @@ internal func _spIsUniformF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_flo
     return picked.allSatisfy { $0 == picked[0] }
 }
 
-/// The rotation angle of the linear part is a multiple of 90 degrees (SPAffineTransform3D.h:841).
+/// Axis-permuting test: after dividing each column by its length, every column has one entry within tol of +-1
+/// and the others within tol of 0, in distinct rows, so the linear part maps each axis onto an axis. tol is
+/// sqrt(ulpOfOne) of the scalar type: it absorbs the rounding of rotations built from degrees (cos 90 degrees is
+/// about 6e-17 in Float, 4e-8 in Float) and still rejects any real tilt.
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spIsRectilinearF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3) -> Bool {
-    let q = _spQFromColumnsF(c0, c1, c2)
-    let angle = 2 * atan2(_spLengthF(_spImagF(q)), q.w)
-    return abs(remainder(angle, Float.pi / 2)) < Float.ulpOfOne.squareRoot()
+    let tol = Float.ulpOfOne.squareRoot()
+    var used = [false, false, false]
+    for c in [c0, c1, c2] {
+        let u = c / _spLengthF(c)
+        let big = (0..<3).filter { abs(abs(u[$0]) - 1) <= tol }
+        let small = (0..<3).filter { abs(u[$0]) <= tol }
+        guard big.count == 1, small.count == 2, !used[big[0]] else { return false }
+        used[big[0]] = true
+    }
+    return true
 }
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
@@ -58,17 +69,18 @@ internal func _spIsIdentity3F(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_f
     c0 == simd_float3(1, 0, 0) && c1 == simd_float3(0, 1, 0) && c2 == simd_float3(0, 0, 1)
 }
 
-/// The rotation of a linear part: columns over the signed scale, Gram-Schmidt orthonormalised; nil when the
-/// quaternion is NaN (SPAffineTransform3D.h:945).
+/// The rotation of a linear part: each column normalised to unit length, all three negated when the determinant
+/// is negative, then converted with Shepperd's trace-based method (_spQFromColumnsF). Nil for a singular or
+/// non-finite linear part.
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spRotationOfF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3) -> simd_float4? {
-    let s = _spScaleComponentF(c0, c1, c2)
-    let a = c0 / s.x, b = c1 / s.y, c = c2 / s.z
-    func along(_ v: simd_float3, _ u: simd_float3) -> simd_float3 { u * (_spDotF(v, u) / _spDotF(u, u)) }
-    let b1 = b - along(b, a), c1 = c - along(c, a) - along(c, b1)
-    let q = _spQFromColumnsF(_spNormalizeF(a), _spNormalizeF(b1), _spNormalizeF(c1))
-    if q.x.isNaN || q.y.isNaN || q.z.isNaN || q.w.isNaN { return nil }
+    var r = [c0 / _spLengthF(c0), c1 / _spLengthF(c1), c2 / _spLengthF(c2)]
+    let det = _spDet3F(r[0], r[1], r[2])
+    guard det.isFinite, det != 0 else { return nil }
+    if det < 0 { r = r.map { -$0 } }
+    let q = _spQFromColumnsF(r[0], r[1], r[2])
+    guard q.x.isFinite, q.y.isFinite, q.z.isFinite, q.w.isFinite else { return nil }
     return q / (q * q).sum().squareRoot()
 }
 
@@ -281,6 +293,7 @@ internal func _spPoseMatrixF(_ p: simd_float3, _ q: simd_float4, _ s: Float) -> 
     _spAffineTo44F(_spAffineTRSF(simd_float3(s, s, s), q, p))
 }
 
+/// TRS decomposition (translation column, rotation and scale of the linear part).
 /// Position, rotation and (with allowScale) the uniform scale of a 4x4 read as a projective transform: nil when
 /// no rotation can be extracted or the scale is not uniform within sqrt(ulpOfOne) (SPPose3D.h:288,
 /// SPScaledPose3D.h:330). The bottom row is not checked.

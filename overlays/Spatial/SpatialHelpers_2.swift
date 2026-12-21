@@ -1,6 +1,86 @@
 import Darwin
 import simd
 
+// MARK: 3x3 linear parts
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spDet3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Double { _spDot(c0, _spCross(c1, c2)) }
+
+/// Rows of the inverse (adjugate over determinant, no singularity check).
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spInvRows3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> (simd_double3, simd_double3, simd_double3) {
+    let d = _spDet3(c0, c1, c2)
+    return (_spCross(c1, c2) / d, _spCross(c2, c0) / d, _spCross(c0, c1) / d)
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spInvApply3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ v: simd_double3) -> simd_double3 {
+    if _spDet3(c0, c1, c2) == 0 { return simd_double3(repeating: .nan) }
+    let r = _spInvRows3(c0, c1, c2)
+    return simd_double3(_spDot(r.0, v), _spDot(r.1, v), _spDot(r.2, v))
+}
+
+/// Scale extraction as column norms of the linear part (polar-decomposition stretch for an unsheared matrix),
+/// all negated unless the determinant is >= 0 (SPAffineTransform3D.h:931).
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spScaleComponent(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> simd_double3 {
+    let s = simd_double3(_spLength(c0), _spLength(c1), _spLength(c2))
+    return _spDet3(c0, c1, c2) >= 0 ? s : -s
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spIsUniform(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ mask: UInt32) -> Bool {
+    if !_spIsRectilinear(c0, c1, c2) { return false }
+    let s = _spScaleComponent(c0, c1, c2)
+    var picked: [Double] = []
+    if mask & 1 != 0 { picked.append(s.x) }
+    if mask & 2 != 0 { picked.append(s.y) }
+    if mask & 4 != 0 { picked.append(s.z) }
+    return picked.allSatisfy { $0 == picked[0] }
+}
+
+/// Axis-permuting test: after dividing each column by its length, every column has one entry within tol of +-1
+/// and the others within tol of 0, in distinct rows, so the linear part maps each axis onto an axis. tol is
+/// sqrt(ulpOfOne) of the scalar type: it absorbs the rounding of rotations built from degrees (cos 90 degrees is
+/// about 6e-17 in Double, 4e-8 in Float) and still rejects any real tilt.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spIsRectilinear(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Bool {
+    let tol = Double.ulpOfOne.squareRoot()
+    var used = [false, false, false]
+    for c in [c0, c1, c2] {
+        let u = c / _spLength(c)
+        let big = (0..<3).filter { abs(abs(u[$0]) - 1) <= tol }
+        let small = (0..<3).filter { abs(u[$0]) <= tol }
+        guard big.count == 1, small.count == 2, !used[big[0]] else { return false }
+        used[big[0]] = true
+    }
+    return true
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spIsIdentity3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Bool {
+    c0 == simd_double3(1, 0, 0) && c1 == simd_double3(0, 1, 0) && c2 == simd_double3(0, 0, 1)
+}
+
+/// The rotation of a linear part: each column normalised to unit length, all three negated when the determinant
+/// is negative, then converted with Shepperd's trace-based method (_spQFromColumns). Nil for a singular or
+/// non-finite linear part.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRotationOf(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> simd_double4? {
+    var r = [c0 / _spLength(c0), c1 / _spLength(c1), c2 / _spLength(c2)]
+    let det = _spDet3(r[0], r[1], r[2])
+    guard det.isFinite, det != 0 else { return nil }
+    if det < 0 { r = r.map { -$0 } }
+    let q = _spQFromColumns(r[0], r[1], r[2])
+    guard q.x.isFinite, q.y.isFinite, q.z.isFinite, q.w.isFinite else { return nil }
+    return q / (q * q).sum().squareRoot()
+}
+
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRotationColumns(_ q: simd_double4) -> (simd_double3, simd_double3, simd_double3) {
+    (_spQAct(q, simd_double3(1, 0, 0)), _spQAct(q, simd_double3(0, 1, 0)), _spQAct(q, simd_double3(0, 0, 1)))
+}
+
 // MARK: 4x3 affine matrices
 
 @usableFromInline @_alwaysEmitIntoClient
@@ -177,6 +257,7 @@ internal func _spPoseMatrix(_ p: simd_double3, _ q: simd_double4, _ s: Double) -
     _spAffineTo44(_spAffineTRS(simd_double3(s, s, s), q, p))
 }
 
+/// TRS decomposition (translation column, rotation and scale of the linear part).
 /// Position, rotation and (with allowScale) the uniform scale of a 4x4 read as a projective transform: nil when
 /// no rotation can be extracted or the scale is not uniform within sqrt(ulpOfOne) (SPPose3D.h:288,
 /// SPScaledPose3D.h:330). The bottom row is not checked.
@@ -246,70 +327,4 @@ internal func _spRayHitsBox(_ o: simd_double3, _ d: simd_double3, _ lo: simd_dou
         }
     }
     return true
-}
-
-// MARK: value construction from raw fields
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spPoint(_ v: simd_double3) -> Point3D {
-    var r = Point3D.zero
-    r.vector = v
-    return r
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spVector(_ v: simd_double3) -> Vector3D {
-    var r = Vector3D.zero
-    r.vector = v
-    return r
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spSize(_ v: simd_double3) -> Size3D {
-    var r = Size3D.zero
-    r.vector = v
-    return r
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spRot(_ q: simd_double4) -> Rotation3D {
-    var r = Rotation3D.zero
-    r.quaternion = simd_quatd(vector: q)
-    return r
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spPose(_ p: simd_double3, _ q: simd_double4) -> Pose3D {
-    var r = Pose3D()
-    r.position.vector = p
-    r.rotation = _spRot(q)
-    return r
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spScaledPose(_ p: simd_double3, _ q: simd_double4, _ s: Double) -> ScaledPose3D {
-    var r = ScaledPose3D()
-    r.position.vector = p
-    r.rotation = _spRot(q)
-    r.scale = s
-    return r
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spRect(_ origin: simd_double3, _ size: simd_double3) -> Rect3D {
-    var r = Rect3D.zero
-    r.origin.vector = origin
-    r.size.vector = size
-    return r
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spRectSpanning(_ lohi: (simd_double3, simd_double3)) -> Rect3D { _spRect(lohi.0, lohi.1 - lohi.0) }
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spRay(_ origin: simd_double3, _ direction: simd_double3) -> Ray3D {
-    var r = Ray3D.zero
-    r.origin.vector = origin
-    r.direction.vector = direction
-    return r
 }
