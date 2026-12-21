@@ -28,3 +28,9 @@ The imported call labels and Boolean conversions match Darling's CoreMedia heade
 `_CMTimebaseInitTrampoline` protocols and the `CMTimebase` initializers (`sourceClock:`, `sourceTimebase:` and the
 deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTimebaseCreateWithSourceTimebase`.
 The prebuilt library remains the fallback for installations built without Swift.
+
+## Contacts
+
+`CNError.affectedRecords`, `affectedRecordIdentifiers` and `keyPaths`, unmodified.
+Sources: `stdlib/public/Darwin/Contacts` at the tag above (Apache License 2.0 with Runtime Library Exception), headers kept. Built only when the main repository lists
+`Contacts` in `DARLING_SWIFT_SDK_OVERLAYS`. `tests/contacts.swift` and `tests/contacts.exports` cover it.
