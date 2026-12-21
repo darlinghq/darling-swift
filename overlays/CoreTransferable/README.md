@@ -34,7 +34,7 @@ Measured against the 282 export names of the macOS cache library (count refreshe
 The earlier measure used the iOS simulator `.tbd`, which lacks the SPI that 71 cache images (AppKit, SwiftUI, SwiftUICore,
 AppIntents, WebKit, LinkPresentation and others) link. Implemented from the names: the hidden
 `TransferRepresentation._decomposedTransferRepresentation(_:inputs:)` requirement (dispatch thunk and method descriptor
-follow from it being a requirement), `ResolvedTransferRepresentation`, `TransferableCurrency`, `TransferableError`,
+follow from it being a requirement), `ResolvedTransferRepresentation`, `TransferableCurrency`, `TransferableError` (its two `noConformingContentTypes*` cases carry a labeled payload; the label spelling is probe data),
 `_TransferRepresentationInputs/Outputs/Value`, `DataTransferRepresentation`, `FileTransferRepresentation`,
 `ProxyTransferRepresentation`, `CodableTransferRepresentation`, `data(contentType:)`, `init(data:contentType:)`,
 `file(contentType:fileHandler:)`, `readableContentTypes`, `writableContentTypes`, `exportedData/FileContentTypes(visibility:)`,
@@ -44,14 +44,12 @@ Not implemented, with the reason:
 
 - `__callVisitTransferRepresentationType1`, `__transferRepresentationDescriptor`: the names carry no type or signature.
 - `_CoreTransferableVersionString`, `_CoreTransferableVersionNumber`: the values cannot be derived; a placeholder would be a guess.
-- Protocol witness tables and conformance descriptors that the compiler emits only for some conformance shapes
-  (`WP` of Data/SentTransferredFile/ReceivedTransferredFile to `TransferableCurrency` follow from the conformances above).
 - `$ld$previous$` entries (SwiftUI move on older systems; this build emits `$ld$hide$` for macOS).
 - Extra exports: names this build exports that the cache does not (reported per build in the PR body).
 
 The `body` witness of the Never-bodied representations is `@_spi(CoreTransferable) @_alwaysEmitIntoClient`: the public
-interface declares none, and this exports no symbol. Whether an SPI witness satisfies the requirement for client
-modules is a compile-time check (pending a build).
+interface declares none, and this exports no symbol. The module builds with it at -O2. Whether a separate client module sees
+it as satisfying the requirement is checked by the guest run; the fallback is a public per-struct `body`.
 
 ## Probe data needed
 
