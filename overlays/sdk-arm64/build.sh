@@ -37,6 +37,17 @@ export SWIFT_BACKTRACE
 
 SWIFT_522_COMMIT=d66af16429153d81a8f5791a6da9d9b3d4b61bc7
 
+# Deployment targets of the dylibs this script replaces: the x86_64 prebuilts carry LC_VERSION_MIN_MACOSX 10.9 (sdk
+# 10.15.4; llvm-objdump --macho --private-headers), and arm64 macOS starts at 11.0. A higher target would make every
+# bind to a symbol newer than it strong, so a Mac older than the target fails at load instead of at the call. The SDK
+# version in the load commands stays that of the SDK in use.
+deployment_target() {
+	case "$1" in
+		arm64) echo 11.0 ;;
+		x86_64) echo 10.9 ;;
+	esac
+}
+
 # Topological order so -I "$OUT/<arch>/modules" sees upstream overlays before dependents (independent of prior runs).
 ALL=(
 	simd Metal CoreMedia CoreAudio CoreLocation CoreData CoreImage
@@ -123,7 +134,9 @@ for m in "${MODULES[@]}"; do
 done
 
 # The 5.2.2 CloudKit overlay names the C types that the SDK has since renamed (CKShare_Participant_Role is now
-# CKShare.ParticipantRole, ...); the aliases it declares are the same API.
+# CKShare.ParticipantRole, ...); the aliases it declares are the same API. The renames follow the SDK's headers, not
+# the deployment target, so they are needed whatever target is used. CKShare_Participant_ParticipantType became
+# CKShare.ParticipantRole (the type was renamed Role in the SDK).
 patch_cloudkit() {
 	mkdir -p "$OUT/patched/CloudKit" || return 1
 	cp "$SRC"/CloudKit/*.swift "$OUT/patched/CloudKit/" || return 1
@@ -169,7 +182,7 @@ build_slice() {
 		simd) link_args=() ;;
 		CoreData)
 			# The NSFetchRequestResult conformances of NSNumber and friends, as the 5.2.2 source has them.
-			clang -target "$arch-apple-macosx26.0" -isysroot "$MACOS_SDK" -fobjc-arc -O2 -x objective-c \
+			clang -target "$arch-apple-macosx$(deployment_target "$arch")" -isysroot "$MACOS_SDK" -fobjc-arc -O2 -x objective-c \
 				-c "$SRC/CoreData/CoreData.mm" -o "$obj/CoreData.mm.o" || return 1
 			native_args=("$obj/CoreData.mm.o") ;;
 	esac
@@ -181,7 +194,7 @@ build_slice() {
 
 	# Library evolution, like Apple's overlays, so binaries built against the macOS SDK use the same access patterns.
 	swiftc -frontend -c "${srcs[@]}" \
-		-target "$arch-apple-macosx26.0" -sdk "$MACOS_SDK" -resource-dir "$SWIFT_RESOURCE_DIR" \
+		-target "$arch-apple-macosx$(deployment_target "$arch")" -sdk "$MACOS_SDK" -resource-dir "$SWIFT_RESOURCE_DIR" \
 		-I "$OUT/$arch/modules" \
 		-module-cache-path "$OUT/module-cache" -swift-version 5 \
 		-module-name "$m" -module-link-name "swift$m" -autolink-force-load \
@@ -190,7 +203,7 @@ build_slice() {
 		-emit-module-path "$OUT/$arch/modules/$m.swiftmodule" -o "$obj/$m.o" > "$logs/$m.swiftc.log" 2>&1 \
 		|| { echo "$m ($arch): swiftc failed, see $logs/$m.swiftc.log" >&2; return 1; }
 
-	"$LD64_LLD" -dylib -arch "$arch" -platform_version macos 26.0 26.0 -syslibroot "$MACOS_SDK" \
+	"$LD64_LLD" -dylib -arch "$arch" -platform_version macos "$(deployment_target "$arch")" 26.0 -syslibroot "$MACOS_SDK" \
 		-install_name "/usr/lib/swift/libswift$m.dylib" -compatibility_version 1.0.0 -current_version 1.0.0 \
 		-L "$MACOS_SDK/usr/lib/swift" \
 		"$obj/$m.o" "${native_args[@]}" -lSystem -lswiftCore "${link_args[@]}" -framework Foundation \
