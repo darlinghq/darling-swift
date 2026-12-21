@@ -22,14 +22,6 @@ extension ColumnProtocol where Self.Element: AdditiveArithmetic {
 		checkSameCount(lhs.count, rhs.count)
 		return Column<Self.Element>(name: lhs.name, contents: zip(lhs, rhs).map { $0 + $1 })
 	}
-
-	public static func + (lhs: Self, rhs: Self.Element) -> Column<Self.Element> {
-		Column<Self.Element>(name: lhs.name, contents: lhs.map { $0 + rhs })
-	}
-
-	public static func + (lhs: Self.Element, rhs: Self) -> Column<Self.Element> {
-		Column<Self.Element>(name: rhs.name, contents: rhs.map { lhs + $0 })
-	}
 }
 
 extension OptionalColumnProtocol where Self.WrappedElement: AdditiveArithmetic {
@@ -39,14 +31,6 @@ extension OptionalColumnProtocol where Self.WrappedElement: AdditiveArithmetic {
 			guard let left, let right else { return nil }
 			return left + right
 		})
-	}
-
-	public static func + (lhs: Self, rhs: Self.WrappedElement) -> Column<Self.WrappedElement> {
-		Column<Self.WrappedElement>(name: lhs.name, contents: lhs.map { $0.map { $0 + rhs } })
-	}
-
-	public static func + (lhs: Self.WrappedElement, rhs: Self) -> Column<Self.WrappedElement> {
-		Column<Self.WrappedElement>(name: rhs.name, contents: rhs.map { $0.map { lhs + $0 } })
 	}
 }
 
@@ -67,14 +51,6 @@ extension ColumnProtocol where Self.Element: AdditiveArithmetic {
 		checkSameCount(lhs.count, rhs.count)
 		return Column<Self.Element>(name: lhs.name, contents: zip(lhs, rhs).map { $0 - $1 })
 	}
-
-	public static func - (lhs: Self, rhs: Self.Element) -> Column<Self.Element> {
-		Column<Self.Element>(name: lhs.name, contents: lhs.map { $0 - rhs })
-	}
-
-	public static func - (lhs: Self.Element, rhs: Self) -> Column<Self.Element> {
-		Column<Self.Element>(name: rhs.name, contents: rhs.map { lhs - $0 })
-	}
 }
 
 extension OptionalColumnProtocol where Self.WrappedElement: AdditiveArithmetic {
@@ -85,14 +61,61 @@ extension OptionalColumnProtocol where Self.WrappedElement: AdditiveArithmetic {
 			return left - right
 		})
 	}
+}
 
-	public static func - (lhs: Self, rhs: Self.WrappedElement) -> Column<Self.WrappedElement> {
+extension ColumnProtocol {
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static func + (lhs: Self, rhs: Self.Element) -> Column<Self.Element> where Self.Element: AdditiveArithmetic {
+		Column<Self.Element>(name: lhs.name, contents: lhs.map { $0 + rhs })
+	}
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static func + (lhs: Self.Element, rhs: Self) -> Column<Self.Element> where Self.Element: AdditiveArithmetic {
+		Column<Self.Element>(name: rhs.name, contents: rhs.map { lhs + $0 })
+	}
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static func - (lhs: Self, rhs: Self.Element) -> Column<Self.Element> where Self.Element: AdditiveArithmetic {
+		Column<Self.Element>(name: lhs.name, contents: lhs.map { $0 - rhs })
+	}
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static func - (lhs: Self.Element, rhs: Self) -> Column<Self.Element> where Self.Element: AdditiveArithmetic {
+		Column<Self.Element>(name: rhs.name, contents: rhs.map { lhs - $0 })
+	}
+}
+extension OptionalColumnProtocol {
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static func + (lhs: Self, rhs: Self.WrappedElement) -> Column<Self.WrappedElement> where Self.WrappedElement: AdditiveArithmetic {
+		Column<Self.WrappedElement>(name: lhs.name, contents: lhs.map { $0.map { $0 + rhs } })
+	}
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static func + (lhs: Self.WrappedElement, rhs: Self) -> Column<Self.WrappedElement> where Self.WrappedElement: AdditiveArithmetic {
+		Column<Self.WrappedElement>(name: rhs.name, contents: rhs.map { $0.map { lhs + $0 } })
+	}
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static func - (lhs: Self, rhs: Self.WrappedElement) -> Column<Self.WrappedElement> where Self.WrappedElement: AdditiveArithmetic {
 		Column<Self.WrappedElement>(name: lhs.name, contents: lhs.map { $0.map { $0 - rhs } })
 	}
-
-	public static func - (lhs: Self.WrappedElement, rhs: Self) -> Column<Self.WrappedElement> {
+	@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+	public static func - (lhs: Self.WrappedElement, rhs: Self) -> Column<Self.WrappedElement> where Self.WrappedElement: AdditiveArithmetic {
 		Column<Self.WrappedElement>(name: rhs.name, contents: rhs.map { $0.map { lhs - $0 } })
 	}
+}
+
+// MARK: Comparison with a scalar
+
+@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+extension ColumnProtocol where Self.Element: Comparable {
+	public static func < (lhs: Self, rhs: Self.Element) -> [Bool] { lhs.map { $0 < rhs } }
+	public static func < (lhs: Self.Element, rhs: Self) -> [Bool] { rhs.map { lhs < $0 } }
+	public static func <= (lhs: Self, rhs: Self.Element) -> [Bool] { lhs.map { $0 <= rhs } }
+	public static func <= (lhs: Self.Element, rhs: Self) -> [Bool] { rhs.map { lhs <= $0 } }
+	public static func > (lhs: Self, rhs: Self.Element) -> [Bool] { lhs.map { $0 > rhs } }
+	public static func > (lhs: Self.Element, rhs: Self) -> [Bool] { rhs.map { lhs > $0 } }
+	public static func >= (lhs: Self, rhs: Self.Element) -> [Bool] { lhs.map { $0 >= rhs } }
+	public static func >= (lhs: Self.Element, rhs: Self) -> [Bool] { rhs.map { lhs >= $0 } }
+	public static func == (lhs: Self, rhs: Self.Element) -> [Bool] { lhs.map { $0 == rhs } }
+	public static func == (lhs: Self.Element, rhs: Self) -> [Bool] { rhs.map { lhs == $0 } }
+	public static func != (lhs: Self, rhs: Self.Element) -> [Bool] { lhs.map { $0 != rhs } }
+	public static func != (lhs: Self.Element, rhs: Self) -> [Bool] { rhs.map { lhs != $0 } }
 }
 
 // MARK: * on Numeric

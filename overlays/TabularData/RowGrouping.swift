@@ -52,7 +52,7 @@ public struct RowGrouping<GroupingKey>: RowGroupingProtocol where GroupingKey: H
 			}
 		}
 		if GroupingKey.self == AnyHashable.self {
-			return [makeAnyColumn(name: keyColumnNames[0], values: keys.map { ($0 as! AnyHashable?)?.base })]
+			return [makeAnyColumn(name: keyColumnNames[0], values: keys.map { $0.map { AnyHashable($0).base } })]
 		}
 		return [Column<GroupingKey>(name: keyColumnNames[0], contents: keys).eraseToAnyColumn()]
 	}

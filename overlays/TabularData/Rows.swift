@@ -63,19 +63,30 @@ extension DataFrame {
 		}
 
 		public subscript<T>(position: Int, type: T.Type) -> T? {
-			frame.columns[position].assumingType(T.self)[index]
+			get { frame.columns[position].assumingType(T.self)[index] }
+			set { frame.storage[position][index] = newValue }
 		}
 
 		public subscript<T>(columnName: String, type: T.Type) -> T? {
-			frame[columnName, T.self][index]
+			get { frame[columnName, T.self][index] }
+			set { frame.storage[requireColumn(columnName)][index] = newValue }
 		}
 
 		public subscript(columnName: String) -> Any? {
-			frame[columnName][index]
+			get { frame[columnName][index] }
+			set { frame.storage[requireColumn(columnName)][index] = newValue }
 		}
 
 		public subscript<T>(columnID: ColumnID<T>) -> T? {
-			frame[columnID][index]
+			get { frame[columnID][index] }
+			set { frame.storage[requireColumn(columnID.name)][index] = newValue }
+		}
+
+		func requireColumn(_ name: String) -> Int {
+			guard let position = frame.indexOfColumn(name) else {
+				fatalError("There is no column named '\(name)' in the DataFrame.")
+			}
+			return position
 		}
 	}
 
@@ -143,7 +154,10 @@ extension DataFrame.Row: RandomAccessCollection, MutableCollection {
 		set { frame.storage[position][index] = newValue }
 	}
 
-	public subscript(bounds: Range<Int>) -> Slice<DataFrame.Row> { Slice(base: self, bounds: bounds) }
+	public subscript(bounds: Range<Int>) -> Slice<DataFrame.Row> {
+		get { Slice(base: self, bounds: bounds) }
+		set { for (offset, value) in newValue.enumerated() { self[bounds.lowerBound + offset] = value } }
+	}
 
 	public typealias Element = Any?
 	public typealias Index = Int
