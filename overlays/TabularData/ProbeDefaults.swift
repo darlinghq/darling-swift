@@ -4,6 +4,7 @@ import Foundation
 
 // Every default below is a placeholder for a value that has to be measured on a Mac; none is known. Each is used from a
 // single place, so a probe answer changes one line here. The ids refer to ~/.claude/handovers/cl-xcode-mac-requests.md.
+@usableFromInline
 enum ProbeDefaults {
 	// X140: names given to the columns of a CSV file without a header row.
 	static func generatedColumnName(at index: Int) -> String { "Column \(index)" }
@@ -62,9 +63,9 @@ enum ProbeDefaults {
 
 	// X155: the defaults of FormattingOptions, and the text used for a missing value and for a cut-off cell.
 	static let maximumLineWidth = 240
-	static let maximumCellWidth = 50
-	static let maximumRowCount = 20
-	static let includesColumnTypes = true
+	@usableFromInline static let maximumCellWidth = 50
+	@usableFromInline static let maximumRowCount = 20
+	@usableFromInline static let includesColumnTypes = true
 	static let includesRowIndices = true
 	static let includesRowAndColumnCounts = true
 	static var floatingPointFormatStyle: FloatingPointFormatStyle<Double> { FloatingPointFormatStyle<Double>() }
