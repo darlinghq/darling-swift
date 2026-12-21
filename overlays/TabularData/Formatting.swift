@@ -25,26 +25,26 @@ public struct FormattingOptions {
 	}
 
 	public init(locale: Locale) {
-		self.init(maximumLineWidth: 240, maximumCellWidth: 50, maximumRowCount: 20, includesColumnTypes: true)
+		self.init(maximumLineWidth: ProbeDefaults.maximumLineWidth, maximumCellWidth: ProbeDefaults.maximumCellWidth, maximumRowCount: ProbeDefaults.maximumRowCount, includesColumnTypes: ProbeDefaults.includesColumnTypes)
 		self.locale = locale
 	}
 
-	public init(maximumLineWidth: Int, maximumCellWidth: Int = 50, maximumRowCount: Int = 20, includesColumnTypes: Bool = true) {
+	public init(maximumLineWidth: Int, maximumCellWidth: Int = ProbeDefaults.maximumCellWidth, maximumRowCount: Int = ProbeDefaults.maximumRowCount, includesColumnTypes: Bool = ProbeDefaults.includesColumnTypes) {
 		self.maximumLineWidth = maximumLineWidth
 		self.maximumCellWidth = maximumCellWidth
 		self.maximumRowCount = maximumRowCount
 		self.includesColumnTypes = includesColumnTypes
-		self.includesRowIndices = true
-		self.includesRowAndColumnCounts = true
-		self.floatingPointFormatStyle = FloatingPointFormatStyle<Double>()
-		self.integerFormatStyle = IntegerFormatStyle<Int>()
-		self.dateFormatStyle = Date.FormatStyle(date: .numeric, time: .standard)
+		self.includesRowIndices = ProbeDefaults.includesRowIndices
+		self.includesRowAndColumnCounts = ProbeDefaults.includesRowAndColumnCounts
+		self.floatingPointFormatStyle = ProbeDefaults.floatingPointFormatStyle
+		self.integerFormatStyle = ProbeDefaults.integerFormatStyle
+		self.dateFormatStyle = ProbeDefaults.dateFormatStyle
 		self.locale = .autoupdatingCurrent
 	}
 
 	func text(for value: Any?) -> String {
 		switch value {
-		case nil: return "nil"
+		case nil: return ProbeDefaults.missingValueText
 		case let value as Int: return value.formatted(integerFormatStyle)
 		case let value as Double: return value.formatted(floatingPointFormatStyle)
 		case let value as Float: return Double(value).formatted(floatingPointFormatStyle)
@@ -56,7 +56,7 @@ public struct FormattingOptions {
 	func fit(_ text: String) -> String {
 		let flat = text.replacingOccurrences(of: "\n", with: " ")
 		guard flat.count > maximumCellWidth, maximumCellWidth > 1 else { return flat }
-		return String(flat.prefix(maximumCellWidth - 1)) + "…"
+		return String(flat.prefix(maximumCellWidth - 1)) + ProbeDefaults.truncationMarker
 	}
 }
 
@@ -79,7 +79,7 @@ func formatTable(names: [String], types: [String], cells: [[String]], rowIndices
 			result += "| " + cell + String(repeating: " ", count: widths[index] - cell.count) + " "
 		}
 		var text = result + "|"
-		if text.count > options.maximumLineWidth, options.maximumLineWidth > 1 { text = String(text.prefix(options.maximumLineWidth - 1)) + "…" }
+		if text.count > options.maximumLineWidth, options.maximumLineWidth > 1 { text = String(text.prefix(options.maximumLineWidth - 1)) + ProbeDefaults.truncationMarker }
 		return text
 	}
 	var lines = [line(header)]

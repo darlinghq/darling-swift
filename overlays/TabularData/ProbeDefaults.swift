@@ -24,7 +24,7 @@ enum ProbeDefaults {
 	// X143: the quantile of already sorted values, and the deviation of a single value.
 	// Linear interpolation between order statistics at position (n - 1) * p.
 	static func quantile<T: BinaryFloatingPoint>(_ sorted: [T], _ p: T) -> T {
-		guard !sorted.isEmpty else { return 0 }
+		guard !sorted.isEmpty else { return emptyQuantile() }
 		let position = T(sorted.count - 1) * p
 		let lower = Int(position.rounded(.down))
 		let upper = Swift.min(lower + 1, sorted.count - 1)
@@ -37,6 +37,60 @@ enum ProbeDefaults {
 	static func aggregateColumnName(_ function: String, of column: String) -> String { "\(function)(\(column))" }
 	static let groupCountColumnName = "count"
 
-	// X144: appended to a right-hand join column whose name is already taken.
-	static let joinNameSuffix = ".1"
+	// X153: the quantile of no values, and the summary of a column with no present values.
+	static func emptyQuantile<T: BinaryFloatingPoint>() -> T { 0 }
+
+	static func emptyNumericSummary<T: BinaryFloatingPoint>(noneCount: Int) -> NumericSummary<T> {
+		NumericSummary(someCount: 0, noneCount: noneCount, mean: 0, standardDeviation: 0, min: 0, max: 0, median: 0, firstQuartile: 0, thirdQuartile: 0)
+	}
+
+	// X154: the names of the columns of a summary frame.
+	enum SummaryColumnNames {
+		static let columnName = "Column"
+		static let mean = "Mean"
+		static let standardDeviation = "Standard Deviation"
+		static let minimum = "Minimum"
+		static let maximum = "Maximum"
+		static let median = "Median"
+		static let firstQuartile = "First Quartile"
+		static let thirdQuartile = "Third Quartile"
+		static let mode = "Mode"
+		static let uniqueCount = "Unique Items Count"
+		static let noneCount = "None Count"
+		static let someCount = "Some Count"
+	}
+
+	// X155: the defaults of FormattingOptions, and the text used for a missing value and for a cut-off cell.
+	static let maximumLineWidth = 240
+	static let maximumCellWidth = 50
+	static let maximumRowCount = 20
+	static let includesColumnTypes = true
+	static let includesRowIndices = true
+	static let includesRowAndColumnCounts = true
+	static var floatingPointFormatStyle: FloatingPointFormatStyle<Double> { FloatingPointFormatStyle<Double>() }
+	static var integerFormatStyle: IntegerFormatStyle<Int> { IntegerFormatStyle<Int>() }
+	static var dateFormatStyle: Date.FormatStyle { Date.FormatStyle(date: .numeric, time: .standard) }
+	static let missingValueText = "nil"
+	static let truncationMarker = "\u{2026}"
+
+	// X156: the order in which CSV column types are tried, and whether the literals nan and inf read as floating point.
+	enum CSVInferenceStep { case integer, floatingPoint, boolean, date }
+	static let csvInferenceOrder: [CSVInferenceStep] = [.integer, .floatingPoint, .boolean, .date]
+	static let csvReadsNonFiniteLiterals = false
+
+	// X157: the stored value of a cell in a column read as the data type.
+	static func csvDataValue(_ text: String) -> Data { Data(text.utf8) }
+
+	// X158: whether missing values sort before present ones in the given order.
+	static func missingValuesSortFirst(_ order: Order) -> Bool { order == .ascending }
+
+	// X159: the key of a joined row that only the right side has, and the name of a right-hand join column whose name is
+	// taken. Open question: does Apple prefix the two sides ("left." and "right.")? Not implemented until probed.
+	static func joinedKeyValue(left: Any?, right: Any?) -> Any? { left ?? right }
+
+	static func joinedRightColumnName(_ name: String, isTaken: (String) -> Bool) -> String {
+		var candidate = name
+		repeat { candidate += ".1" } while isTaken(candidate)
+		return candidate
+	}
 }

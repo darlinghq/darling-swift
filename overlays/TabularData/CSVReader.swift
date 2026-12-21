@@ -109,19 +109,24 @@ enum CSVReader {
 	static func parseInteger(_ text: String) -> Int? { Int(text) }
 
 	static func parseFloatingPoint(_ text: String) -> Double? {
+		if ProbeDefaults.csvReadsNonFiniteLiterals, let value = Double(text), !value.isFinite { return value }
 		guard let first = text.utf8.first, first == 0x2B || first == 0x2D || first == 0x2E || (first >= 0x30 && first <= 0x39) else { return nil }
 		guard text.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || $0 == 0x2B || $0 == 0x2D || $0 == 0x2E || $0 == 0x65 || $0 == 0x45 }) else { return nil }
 		return Double(text)
 	}
 
-	// The first type, in the order integer, floating point, boolean, date, string, that parses every non-missing cell.
+	// The first step of ProbeDefaults.csvInferenceOrder that parses every non-missing cell, else string.
 	static func inferType(_ cells: [String?], options: CSVReadingOptions) -> CSVType {
 		let present = cells.compactMap { $0 }
 		guard !present.isEmpty else { return .string }
-		if present.allSatisfy({ parseInteger($0) != nil }) { return .integer }
-		if present.allSatisfy({ parseFloatingPoint($0) != nil }) { return options.floatingPointType == .float ? .float : .double }
-		if present.allSatisfy({ options.trueEncodings.contains($0) || options.falseEncodings.contains($0) }) { return .boolean }
-		if present.allSatisfy({ text in options.dateParsers.contains { $0(text) != nil } }) { return .date }
+		for step in ProbeDefaults.csvInferenceOrder {
+			switch step {
+			case .integer: if present.allSatisfy({ parseInteger($0) != nil }) { return .integer }
+			case .floatingPoint: if present.allSatisfy({ parseFloatingPoint($0) != nil }) { return options.floatingPointType == .float ? .float : .double }
+			case .boolean: if present.allSatisfy({ options.trueEncodings.contains($0) || options.falseEncodings.contains($0) }) { return .boolean }
+			case .date: if present.allSatisfy({ text in options.dateParsers.contains { $0(text) != nil } }) { return .date }
+			}
+		}
 		return .string
 	}
 
@@ -156,7 +161,7 @@ enum CSVReader {
 				return nil
 			}
 		case .string: return try convert { $0 }
-		case .data: return try convert { Data($0.utf8) }
+		case .data: return try convert(ProbeDefaults.csvDataValue)
 		}
 	}
 }

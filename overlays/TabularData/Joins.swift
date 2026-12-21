@@ -21,8 +21,8 @@ extension DataFrameProtocol {
 
 	// Rows pair up where the key columns hold equal values; a missing key never matches. Inner and left joins keep the left
 	// row order, right joins the right row order, and a full join appends the unmatched right rows. A right column whose
-	// name is already taken gets ProbeDefaults.joinNameSuffix. When both sides use one key name the result has a single key column that
-	// takes the right value for rows only the right side has.
+	// name is already taken is renamed by ProbeDefaults.joinedRightColumnName. When both sides use one key name the result has a
+	// single key column whose value for right-only rows comes from ProbeDefaults.joinedKeyValue.
 	func join<R: DataFrameProtocol>(_ other: R, left leftName: String, right rightName: String, kind: JoinKind, sharesKey: Bool) -> DataFrame {
 		let leftFrame = frameValue
 		let rightFrame = other.frameValue
@@ -64,7 +64,7 @@ extension DataFrameProtocol {
 			var gathered = column.gather(leftGather)
 			if sharesKey, index == leftIndex, pairs.contains(where: { $0.left == nil }) {
 				let fromRight = rightFrame.columns[rightIndex].gather(rightGather)
-				gathered = makeAnyColumn(name: column.name, values: (0 ..< pairs.count).map { gathered[$0] ?? fromRight[$0] })
+				gathered = makeAnyColumn(name: column.name, values: (0 ..< pairs.count).map { ProbeDefaults.joinedKeyValue(left: gathered[$0], right: fromRight[$0]) })
 				if gathered.wrappedElementType != column.wrappedElementType { gathered = column.gather(leftGather) }
 			}
 			result.append(column: gathered)
@@ -72,7 +72,7 @@ extension DataFrameProtocol {
 		for (index, column) in rightFrame.columns.enumerated() where !(sharesKey && index == rightIndex) {
 			var gathered = column.gather(rightGather)
 			var name = column.name
-			while result.indexOfColumn(name) != nil { name += ProbeDefaults.joinNameSuffix }
+			if result.indexOfColumn(name) != nil { name = ProbeDefaults.joinedRightColumnName(name, isTaken: { result.indexOfColumn($0) != nil }) }
 			gathered.name = name
 			result.append(column: gathered)
 		}

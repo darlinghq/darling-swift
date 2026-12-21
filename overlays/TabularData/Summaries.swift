@@ -133,18 +133,18 @@ public struct NumericSummary<Element>: Hashable, CustomDebugStringConvertible wh
 extension NumericSummary: Sendable where Element: Sendable {}
 
 public enum SummaryColumnIDs: Sendable {
-	public static let columnName = ColumnID("Column", String.self)
-	public static let mean = ColumnID("Mean", Double.self)
-	public static let standardDeviation = ColumnID("Standard Deviation", Double.self)
-	public static let minimum = ColumnID("Minimum", Double.self)
-	public static let maximum = ColumnID("Maximum", Double.self)
-	public static let median = ColumnID("Median", Double.self)
-	public static let firstQuartile = ColumnID("First Quartile", Double.self)
-	public static let thirdQuartile = ColumnID("Third Quartile", Double.self)
-	public static let mode = ColumnID("Mode", [Any].self)
-	public static let uniqueCount = ColumnID("Unique Items Count", Int.self)
-	public static let noneCount = ColumnID("None Count", Int.self)
-	public static let someCount = ColumnID("Some Count", Int.self)
+	public static let columnName = ColumnID(ProbeDefaults.SummaryColumnNames.columnName, String.self)
+	public static let mean = ColumnID(ProbeDefaults.SummaryColumnNames.mean, Double.self)
+	public static let standardDeviation = ColumnID(ProbeDefaults.SummaryColumnNames.standardDeviation, Double.self)
+	public static let minimum = ColumnID(ProbeDefaults.SummaryColumnNames.minimum, Double.self)
+	public static let maximum = ColumnID(ProbeDefaults.SummaryColumnNames.maximum, Double.self)
+	public static let median = ColumnID(ProbeDefaults.SummaryColumnNames.median, Double.self)
+	public static let firstQuartile = ColumnID(ProbeDefaults.SummaryColumnNames.firstQuartile, Double.self)
+	public static let thirdQuartile = ColumnID(ProbeDefaults.SummaryColumnNames.thirdQuartile, Double.self)
+	public static let mode = ColumnID(ProbeDefaults.SummaryColumnNames.mode, [Any].self)
+	public static let uniqueCount = ColumnID(ProbeDefaults.SummaryColumnNames.uniqueCount, Int.self)
+	public static let noneCount = ColumnID(ProbeDefaults.SummaryColumnNames.noneCount, Int.self)
+	public static let someCount = ColumnID(ProbeDefaults.SummaryColumnNames.someCount, Int.self)
 }
 
 func categoricalSummary<T: Hashable>(_ values: [T?]) -> CategoricalSummary<T> {
@@ -162,7 +162,7 @@ func categoricalSummary<T: Hashable>(_ values: [T?]) -> CategoricalSummary<T> {
 
 func numericSummary<T: BinaryFloatingPoint>(_ values: [T?]) -> NumericSummary<T> {
 	let present = values.compactMap { $0 }.sorted()
-	guard !present.isEmpty else { return NumericSummary(someCount: 0, noneCount: values.count, mean: 0, standardDeviation: 0, min: 0, max: 0, median: 0, firstQuartile: 0, thirdQuartile: 0) }
+	guard !present.isEmpty else { return ProbeDefaults.emptyNumericSummary(noneCount: values.count) }
 	let mean = present.reduce(0, +) / T(present.count)
 	let deviation: T = present.count > 1 ? (present.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / T(present.count - 1)).squareRoot() : ProbeDefaults.standardDeviationOfOneValue()
 	return NumericSummary(

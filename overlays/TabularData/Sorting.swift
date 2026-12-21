@@ -34,13 +34,12 @@ extension DataFrameProtocol {
 		return DataFrame(DataFrame.Slice(base: frame, rangeMap: RangeMap(indices: order)))
 	}
 
-	// Missing values come first in ascending order and last in descending order.
 	func rowPrecedes<T>(_ column: Column<T>, order: Order, _ areOrdered: @escaping (T, T) throws -> Bool) -> (Int, Int) throws -> Bool {
 		{ left, right in
 			switch (column[left], column[right]) {
 			case (nil, nil): return false
-			case (nil, _?): return order == .ascending
-			case (_?, nil): return order == .descending
+			case (nil, _?): return ProbeDefaults.missingValuesSortFirst(order)
+			case (_?, nil): return !ProbeDefaults.missingValuesSortFirst(order)
 			case let (l?, r?):
 				switch order {
 				case .ascending: return try areOrdered(l, r)
@@ -56,8 +55,8 @@ extension DataFrameProtocol {
 		return sortedRows { left, right in
 			switch (column[left], column[right]) {
 			case (nil, nil): return false
-			case (nil, _?): return order == .ascending
-			case (_?, nil): return order == .descending
+			case (nil, _?): return ProbeDefaults.missingValuesSortFirst(order)
+			case (_?, nil): return !ProbeDefaults.missingValuesSortFirst(order)
 			case let (l?, r?):
 				guard let less = lessThanAny(l, r) else { fatalError("The values of column '\(columnName)' (\(column.wrappedElementType)) are not comparable.") }
 				return order == .ascending ? less : (lessThanAny(r, l) ?? false)
