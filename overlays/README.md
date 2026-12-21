@@ -21,6 +21,7 @@ Swift.org toolchains stopped shipping the Darwin SDK overlays, so the copies in 
 | `libswiftContacts` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/Contacts`, unmodified | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `SDK-FRAMEWORK-OVERLAYS.md` |
 | `libswiftCoreLocation` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/CoreLocation`, one edit | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `SDK-FRAMEWORK-OVERLAYS.md` |
 | `libswiftCryptoTokenKit` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/CryptoTokenKit`, unmodified | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `SDK-FRAMEWORK-OVERLAYS.md` |
+| `libswiftOpenCL` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/OpenCL`, unmodified | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `SDK-FRAMEWORK-OVERLAYS.md` |
 
 Sources from the Swift project are licensed under the Apache License v2.0 with Runtime Library Exception. `os/`, `XPC/`, `Dispatch/Darling+NewerSDK.swift`, `Dispatch/include/swift/Runtime/Debug.h` and `tests/` were written for Darling.
 

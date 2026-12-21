@@ -138,6 +138,15 @@ if (CryptoTokenKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES CryptoTokenKit Foundation)
 endif()
 
+# OpenCL: clSetKernelArgsListAPPLE, the variadic form over the va_list function.
+if (OpenCL IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(OpenCL
+		SOURCES "${OVERLAYS}/OpenCL/OpenCL.swift"
+		MODULES Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES OpenCL)
+endif()
+
 # simd: the Equatable and Hashable conformances of simd_quatf and simd_quatd (the rest of the simd Swift API is inlined
 # from the SDK's headers and needs no library). Written from the public simd.swiftinterface.
 add_darling_swift_library(simd
