@@ -1681,3 +1681,355 @@ public func reduce_min(_ x: SIMD2<Int32>) -> Int32 {
 public func reduce_max(_ x: SIMD2<Int32>) -> Int32 {
   return simd_reduce_max(x)
 }
+
+
+@available(swift, deprecated: 5.1, message: "Use SIMD3<Int32>")
+public typealias int3 = SIMD3<Int32>
+
+/// Elementwise absolute value of a vector.  The result is a vector of the same
+/// length with all elements positive.
+@_transparent
+public func abs(_ x: SIMD3<Int32>) -> SIMD3<Int32> {
+  return simd_abs(x)
+}
+
+/// Elementwise minimum of two vectors.  Each component of the result is the
+/// smaller of the corresponding component of the inputs.
+@_transparent
+public func min(_ x: SIMD3<Int32>, _ y: SIMD3<Int32>) -> SIMD3<Int32> {
+  return simd_min(x, y)
+}
+
+/// Elementwise maximum of two vectors.  Each component of the result is the
+/// larger of the corresponding component of the inputs.
+@_transparent
+public func max(_ x: SIMD3<Int32>, _ y: SIMD3<Int32>) -> SIMD3<Int32> {
+  return simd_max(x, y)
+}
+
+/// Vector-scalar minimum.  Each component of the result is the minimum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func min(_ vector: SIMD3<Int32>, _ scalar: Int32) -> SIMD3<Int32> {
+  return min(vector, SIMD3<Int32>(repeating: scalar))
+}
+
+/// Vector-scalar maximum.  Each component of the result is the maximum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func max(_ vector: SIMD3<Int32>, _ scalar: Int32) -> SIMD3<Int32> {
+  return max(vector, SIMD3<Int32>(repeating: scalar))
+}
+
+/// Each component of the result is the corresponding element of `x` clamped to
+/// the range formed by the corresponding elements of `min` and `max`.  Any
+/// lanes of `x` that contain NaN will end up with the `min` value.
+@_transparent
+public func clamp(_ x: SIMD3<Int32>, min: SIMD3<Int32>, max: SIMD3<Int32>)
+  -> SIMD3<Int32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Clamp each element of `x` to the range [`min`, max].  If any lane of `x` is
+/// NaN, the corresponding lane of the result is `min`.
+@_transparent
+public func clamp(_ x: SIMD3<Int32>, min: Int32, max: Int32)
+  -> SIMD3<Int32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Sum of the elements of the vector.
+@_transparent
+public func reduce_add(_ x: SIMD3<Int32>) -> Int32 {
+  return simd_reduce_add(x)
+}
+
+/// Minimum element of the vector.
+@_transparent
+public func reduce_min(_ x: SIMD3<Int32>) -> Int32 {
+  return simd_reduce_min(x)
+}
+
+/// Maximum element of the vector.
+@_transparent
+public func reduce_max(_ x: SIMD3<Int32>) -> Int32 {
+  return simd_reduce_max(x)
+}
+
+
+@available(swift, deprecated: 5.1, message: "Use SIMD4<Int32>")
+public typealias int4 = SIMD4<Int32>
+
+/// Elementwise absolute value of a vector.  The result is a vector of the same
+/// length with all elements positive.
+@_transparent
+public func abs(_ x: SIMD4<Int32>) -> SIMD4<Int32> {
+  return simd_abs(x)
+}
+
+/// Elementwise minimum of two vectors.  Each component of the result is the
+/// smaller of the corresponding component of the inputs.
+@_transparent
+public func min(_ x: SIMD4<Int32>, _ y: SIMD4<Int32>) -> SIMD4<Int32> {
+  return simd_min(x, y)
+}
+
+/// Elementwise maximum of two vectors.  Each component of the result is the
+/// larger of the corresponding component of the inputs.
+@_transparent
+public func max(_ x: SIMD4<Int32>, _ y: SIMD4<Int32>) -> SIMD4<Int32> {
+  return simd_max(x, y)
+}
+
+/// Vector-scalar minimum.  Each component of the result is the minimum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func min(_ vector: SIMD4<Int32>, _ scalar: Int32) -> SIMD4<Int32> {
+  return min(vector, SIMD4<Int32>(repeating: scalar))
+}
+
+/// Vector-scalar maximum.  Each component of the result is the maximum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func max(_ vector: SIMD4<Int32>, _ scalar: Int32) -> SIMD4<Int32> {
+  return max(vector, SIMD4<Int32>(repeating: scalar))
+}
+
+/// Each component of the result is the corresponding element of `x` clamped to
+/// the range formed by the corresponding elements of `min` and `max`.  Any
+/// lanes of `x` that contain NaN will end up with the `min` value.
+@_transparent
+public func clamp(_ x: SIMD4<Int32>, min: SIMD4<Int32>, max: SIMD4<Int32>)
+  -> SIMD4<Int32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Clamp each element of `x` to the range [`min`, max].  If any lane of `x` is
+/// NaN, the corresponding lane of the result is `min`.
+@_transparent
+public func clamp(_ x: SIMD4<Int32>, min: Int32, max: Int32)
+  -> SIMD4<Int32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Sum of the elements of the vector.
+@_transparent
+public func reduce_add(_ x: SIMD4<Int32>) -> Int32 {
+  return simd_reduce_add(x)
+}
+
+/// Minimum element of the vector.
+@_transparent
+public func reduce_min(_ x: SIMD4<Int32>) -> Int32 {
+  return simd_reduce_min(x)
+}
+
+/// Maximum element of the vector.
+@_transparent
+public func reduce_max(_ x: SIMD4<Int32>) -> Int32 {
+  return simd_reduce_max(x)
+}
+
+
+@available(swift, deprecated: 5.1, message: "Use SIMD2<UInt32>")
+public typealias uint2 = SIMD2<UInt32>
+
+
+/// Elementwise minimum of two vectors.  Each component of the result is the
+/// smaller of the corresponding component of the inputs.
+@_transparent
+public func min(_ x: SIMD2<UInt32>, _ y: SIMD2<UInt32>) -> SIMD2<UInt32> {
+  return simd_min(x, y)
+}
+
+/// Elementwise maximum of two vectors.  Each component of the result is the
+/// larger of the corresponding component of the inputs.
+@_transparent
+public func max(_ x: SIMD2<UInt32>, _ y: SIMD2<UInt32>) -> SIMD2<UInt32> {
+  return simd_max(x, y)
+}
+
+/// Vector-scalar minimum.  Each component of the result is the minimum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func min(_ vector: SIMD2<UInt32>, _ scalar: UInt32) -> SIMD2<UInt32> {
+  return min(vector, SIMD2<UInt32>(repeating: scalar))
+}
+
+/// Vector-scalar maximum.  Each component of the result is the maximum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func max(_ vector: SIMD2<UInt32>, _ scalar: UInt32) -> SIMD2<UInt32> {
+  return max(vector, SIMD2<UInt32>(repeating: scalar))
+}
+
+/// Each component of the result is the corresponding element of `x` clamped to
+/// the range formed by the corresponding elements of `min` and `max`.  Any
+/// lanes of `x` that contain NaN will end up with the `min` value.
+@_transparent
+public func clamp(_ x: SIMD2<UInt32>, min: SIMD2<UInt32>, max: SIMD2<UInt32>)
+  -> SIMD2<UInt32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Clamp each element of `x` to the range [`min`, max].  If any lane of `x` is
+/// NaN, the corresponding lane of the result is `min`.
+@_transparent
+public func clamp(_ x: SIMD2<UInt32>, min: UInt32, max: UInt32)
+  -> SIMD2<UInt32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Sum of the elements of the vector.
+@_transparent
+public func reduce_add(_ x: SIMD2<UInt32>) -> UInt32 {
+  return simd_reduce_add(x)
+}
+
+/// Minimum element of the vector.
+@_transparent
+public func reduce_min(_ x: SIMD2<UInt32>) -> UInt32 {
+  return simd_reduce_min(x)
+}
+
+/// Maximum element of the vector.
+@_transparent
+public func reduce_max(_ x: SIMD2<UInt32>) -> UInt32 {
+  return simd_reduce_max(x)
+}
+
+
+@available(swift, deprecated: 5.1, message: "Use SIMD3<UInt32>")
+public typealias uint3 = SIMD3<UInt32>
+
+
+/// Elementwise minimum of two vectors.  Each component of the result is the
+/// smaller of the corresponding component of the inputs.
+@_transparent
+public func min(_ x: SIMD3<UInt32>, _ y: SIMD3<UInt32>) -> SIMD3<UInt32> {
+  return simd_min(x, y)
+}
+
+/// Elementwise maximum of two vectors.  Each component of the result is the
+/// larger of the corresponding component of the inputs.
+@_transparent
+public func max(_ x: SIMD3<UInt32>, _ y: SIMD3<UInt32>) -> SIMD3<UInt32> {
+  return simd_max(x, y)
+}
+
+/// Vector-scalar minimum.  Each component of the result is the minimum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func min(_ vector: SIMD3<UInt32>, _ scalar: UInt32) -> SIMD3<UInt32> {
+  return min(vector, SIMD3<UInt32>(repeating: scalar))
+}
+
+/// Vector-scalar maximum.  Each component of the result is the maximum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func max(_ vector: SIMD3<UInt32>, _ scalar: UInt32) -> SIMD3<UInt32> {
+  return max(vector, SIMD3<UInt32>(repeating: scalar))
+}
+
+/// Each component of the result is the corresponding element of `x` clamped to
+/// the range formed by the corresponding elements of `min` and `max`.  Any
+/// lanes of `x` that contain NaN will end up with the `min` value.
+@_transparent
+public func clamp(_ x: SIMD3<UInt32>, min: SIMD3<UInt32>, max: SIMD3<UInt32>)
+  -> SIMD3<UInt32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Clamp each element of `x` to the range [`min`, max].  If any lane of `x` is
+/// NaN, the corresponding lane of the result is `min`.
+@_transparent
+public func clamp(_ x: SIMD3<UInt32>, min: UInt32, max: UInt32)
+  -> SIMD3<UInt32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Sum of the elements of the vector.
+@_transparent
+public func reduce_add(_ x: SIMD3<UInt32>) -> UInt32 {
+  return simd_reduce_add(x)
+}
+
+/// Minimum element of the vector.
+@_transparent
+public func reduce_min(_ x: SIMD3<UInt32>) -> UInt32 {
+  return simd_reduce_min(x)
+}
+
+/// Maximum element of the vector.
+@_transparent
+public func reduce_max(_ x: SIMD3<UInt32>) -> UInt32 {
+  return simd_reduce_max(x)
+}
+
+
+@available(swift, deprecated: 5.1, message: "Use SIMD4<UInt32>")
+public typealias uint4 = SIMD4<UInt32>
+
+
+/// Elementwise minimum of two vectors.  Each component of the result is the
+/// smaller of the corresponding component of the inputs.
+@_transparent
+public func min(_ x: SIMD4<UInt32>, _ y: SIMD4<UInt32>) -> SIMD4<UInt32> {
+  return simd_min(x, y)
+}
+
+/// Elementwise maximum of two vectors.  Each component of the result is the
+/// larger of the corresponding component of the inputs.
+@_transparent
+public func max(_ x: SIMD4<UInt32>, _ y: SIMD4<UInt32>) -> SIMD4<UInt32> {
+  return simd_max(x, y)
+}
+
+/// Vector-scalar minimum.  Each component of the result is the minimum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func min(_ vector: SIMD4<UInt32>, _ scalar: UInt32) -> SIMD4<UInt32> {
+  return min(vector, SIMD4<UInt32>(repeating: scalar))
+}
+
+/// Vector-scalar maximum.  Each component of the result is the maximum of the
+/// corresponding element of the input vector and the scalar.
+@_transparent
+public func max(_ vector: SIMD4<UInt32>, _ scalar: UInt32) -> SIMD4<UInt32> {
+  return max(vector, SIMD4<UInt32>(repeating: scalar))
+}
+
+/// Each component of the result is the corresponding element of `x` clamped to
+/// the range formed by the corresponding elements of `min` and `max`.  Any
+/// lanes of `x` that contain NaN will end up with the `min` value.
+@_transparent
+public func clamp(_ x: SIMD4<UInt32>, min: SIMD4<UInt32>, max: SIMD4<UInt32>)
+  -> SIMD4<UInt32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Clamp each element of `x` to the range [`min`, max].  If any lane of `x` is
+/// NaN, the corresponding lane of the result is `min`.
+@_transparent
+public func clamp(_ x: SIMD4<UInt32>, min: UInt32, max: UInt32)
+  -> SIMD4<UInt32> {
+  return simd.min(simd.max(x, min), max)
+}
+
+/// Sum of the elements of the vector.
+@_transparent
+public func reduce_add(_ x: SIMD4<UInt32>) -> UInt32 {
+  return simd_reduce_add(x)
+}
+
+/// Minimum element of the vector.
+@_transparent
+public func reduce_min(_ x: SIMD4<UInt32>) -> UInt32 {
+  return simd_reduce_min(x)
+}
+
+/// Maximum element of the vector.
+@_transparent
+public func reduce_max(_ x: SIMD4<UInt32>) -> UInt32 {
+  return simd_reduce_max(x)
+}
