@@ -4,6 +4,11 @@
 # (apple/swift tag swift-5.2.2-RELEASE, stdlib/public/Darwin/<Framework>). Included from the parent CMakeLists.txt
 # when the Swift toolchain was found, so ${OVERLAYS} and ${overlay_shims} are set.
 
+# Darling names in DARLING_SWIFT_SDK_OVERLAYS the modules whose framework headers and implementation it carries.
+if (NOT DEFINED DARLING_SWIFT_SDK_OVERLAYS)
+	message(STATUS "DARLING_SWIFT_SDK_OVERLAYS is not set (older darling): the overlays it would list stay prebuilt")
+endif()
+
 add_darling_swift_library(IOKit
 	SOURCES "${OVERLAYS}/IOKit/IOReturn.swift"
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
@@ -117,3 +122,21 @@ add_darling_swift_library(Accelerate
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
 	LIBRARIES Accelerate)
+
+# AVFoundation: the Swift 5.2.2 sources (stdlib/public/Darwin/AVFoundation), with one edit in
+# AVCaptureVideoDataOutput.swift and NSValue.swift.gyb expanded. Its objects autolink the overlays in MODULES, so it
+# follows CoreText and QuartzCore.
+if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(AVFoundation
+		SOURCES "${OVERLAYS}/AVFoundation/AVCaptureDevice.swift"
+			"${OVERLAYS}/AVFoundation/AVCapturePhotoOutput.swift"
+			"${OVERLAYS}/AVFoundation/AVCaptureSynchronizedDataCollection.swift"
+			"${OVERLAYS}/AVFoundation/AVCaptureVideoDataOutput.swift"
+			"${OVERLAYS}/AVFoundation/AVError.swift"
+			"${OVERLAYS}/AVFoundation/AVMetadataObject.swift"
+			"${OVERLAYS}/AVFoundation/NSValue.swift"
+		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText QuartzCore UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES AVFoundation CoreMedia Foundation)
+endif()
