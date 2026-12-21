@@ -77,9 +77,28 @@ check(literal.shape.rows == 3 && literal["x"].wrappedElementType == Int.self, "d
 literal.rows[1] = literal.rows[0]
 check(literal["y"][1] as? String == "p", "row assignment")
 check(literal == literal && literal.hashValue == literal.hashValue, "hashable")
-var first = literal[0 ..< 2]
+var first = literal[1 ..< 3]
 first.rows[0] = first.rows[1]
-check(first.base["x"][0] as? Int == 1 || first.base["x"][0] as? Int == 1, "slice row write goes through the base")
+check(first.base["x"][1] as? Int == 3, "slice row write goes through the base at the mapped row")
+
+// Row subscripts with setters
+var rowFrame: DataFrame = ["n": [1, 2, 3], "s": ["a", "b", "c"]]
+var row = rowFrame.rows[1]
+row["n", Int.self] = 20
+row[1, String.self] = nil
+row["s"] = "z"
+rowFrame.rows[1] = row
+check(rowFrame["n"][1] as? Int == 20 && rowFrame["s"][1] as? String == "z", "row subscript setters")
+let rowN = ColumnID("n", Int.self)
+row[rowN] = nil
+check(row["n"] == nil, "row ColumnID setter")
+
+// Scalar operators
+let nums = Column(name: "n", contents: [1, 2, nil, 4])
+check(Array(nums + 1) == [2, 3, nil, 5] && Array(10 - nums) == [9, 8, nil, 6], "scalar + and - on an optional column")
+let ints = Column(name: "i", contents: [1, 5, 3]).filled(with: 0)
+check((ints < 4) == [true, false, true] && (3 == ints) == [false, false, true], "scalar comparison")
+check((ints >= 3) == [false, true, true] && (4 > ints) == [true, false, true], "scalar comparison, other side")
 
 print(failures == 0 ? "tabulardata_core: ok" : "tabulardata_core: \(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // CSV reading and writing. Build the overlay module, then: swiftc tabulardata_csv.swift -I <module dir> -L <lib dir> -lTabularData
+// Run as: tabulardata_csv <scratch dir>; the file round trip writes into that directory.
 
 import Foundation
 import TabularData
@@ -31,13 +32,23 @@ check((frame["when", Date.self][1])?.timeIntervalSince1970 == 1_614_938_400, "da
 let messy = try csv("\u{FEFF}a,b\r\n1,\"x\ny\"\r\n\r\n2,z\r")
 check(messy.shape.rows == 2 && messy["b"][0] as? String == "x\ny" && messy["b"][1] as? String == "z", "CRLF, BOM, blank line and embedded newline")
 
+// Blank lines
+let blank = try csv("a\n1\n\n3\n")
+check(blank.shape.rows == 2 && blank["a"][1] as? Int == 3, "blank lines are skipped by default")
+let blankKept = try csv("a\n1\n\n3\n", options: CSVReadingOptions(ignoresEmptyLines: false))
+check(blankKept.shape.rows == 3 && blankKept["a"][1] == nil && blankKept["a"][2] as? Int == 3, "ignoresEmptyLines false keeps a blank line as a missing cell")
+let blankCRLF = try csv("a\r\n1\r\n\r\n3\r\n")
+check(blankCRLF.shape.rows == 2 && blankCRLF["a"][1] as? Int == 3, "CRLF blank line is skipped by default")
+let blankCRLFKept = try csv("a\r\n1\r\n\r\n3\r\n", options: CSVReadingOptions(ignoresEmptyLines: false))
+check(blankCRLFKept.shape.rows == 3 && blankCRLFKept["a"][1] == nil, "CRLF blank line kept with ignoresEmptyLines false")
+
 // Options
 var semicolon = CSVReadingOptions(delimiter: ";")
 semicolon.hasHeaderRow = false
 let plain = try csv("1;2\n3;4\n", options: semicolon)
 check(plain.indexOfColumn("Column 0") == 0 && plain["Column 1"][1] as? Int == 4, "no header, semicolon delimiter")
 let escaped = try csv("a\nx\\,y\n", options: CSVReadingOptions(usesEscaping: true))
-check(escaped["a"][0] as? String == "x,y" || escaped.shape.columns == 1, "escaped delimiter")
+check(escaped.shape.columns == 1 && escaped["a"][0] as? String == "x,y", "escaped delimiter")
 let selected = try csv("a,b,c\n1,2,3\n4,5,6\n7,8,9\n", columns: ["c", "a"], rows: 1 ..< 3)
 check(selected.columns.map(\.name) == ["c", "a"] && selected.shape.rows == 2 && selected["c"][0] as? Int == 6, "column and row selection")
 let typed = try csv("a\n007\n", types: ["a": .string])
@@ -59,7 +70,7 @@ func error(_ text: String, types: [String: CSVType] = [:], columns: [String]? = 
 if case .wrongNumberOfColumns(let row, let count, let expected)? = error("a,b\n1\n") { check(row == 1 && count == 1 && expected == 2, "wrong column count values") } else { check(false, "wrong column count") }
 if case .misplacedQuote? = error("a\nx\"y\n") {} else { check(false, "misplaced quote") }
 if case .misplacedQuote? = error("a\n\"x\n") {} else { check(false, "unterminated quote") }
-if case .failedToParse(_, let column, let type, _)? = error("a,b\n1,x\n", types: ["b": .integer]) { check(column == 1 && type == .integer, "failedToParse") } else { check(false, "failedToParse") }
+if case .failedToParse(let row, let column, let type, _)? = error("a,b\n1,x\n", types: ["b": .integer]) { check(row == 1 && column == 1 && type == .integer, "failedToParse row \(row)") } else { check(false, "failedToParse") }
 if case .missingColumn(let missing)? = error("a\n1\n", columns: ["zz"]) { check(missing == "zz", "missingColumn") } else { check(false, "missingColumn") }
 if case .outOfBounds(let requested, let actual)? = error("a\n1\n", rows: 0 ..< 5) { check(requested == 5 && actual == 1, "outOfBounds") } else { check(false, "outOfBounds") }
 check(error("a\n\u{0}\n") == nil, "a control character is data")
@@ -88,7 +99,8 @@ let noHeaderText = String(decoding: try out.csvRepresentation(options: noHeader)
 check(noHeaderText.hasPrefix("1;a,b;yes;D\r\n"), "writing options")
 let prefixText = String(decoding: try out.prefix(1).csvRepresentation(), as: UTF8.self)
 check(prefixText == "n,s,b,d\n1,\"a,b\",true,1970-01-01T00:00:00Z\n", "slice writes its rows")
-let path = NSTemporaryDirectory() + "tabulardata-\(ProcessInfo.processInfo.processIdentifier).csv"
+guard CommandLine.arguments.count > 1 else { fatalError("usage: tabulardata_csv <scratch dir>") }
+let path = CommandLine.arguments[1] + "/tabulardata-\(ProcessInfo.processInfo.processIdentifier).csv"
 try out.writeCSV(to: URL(fileURLWithPath: path))
 let fileFrame = try DataFrame(contentsOfCSVFile: URL(fileURLWithPath: path))
 check(fileFrame.shape.rows == 3, "file round trip")
