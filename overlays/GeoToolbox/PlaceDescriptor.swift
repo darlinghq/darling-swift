@@ -38,8 +38,8 @@ public struct PlaceDescriptor: Sendable, Equatable {
 		}
 	}
 
-	public let representations: [PlaceRepresentation]
 	public let commonName: String?
+	public let representations: [PlaceRepresentation]
 	public let supportingRepresentations: [SupportingPlaceRepresentation]
 
 	public init(representations: [PlaceRepresentation], commonName: String?,

@@ -27,7 +27,7 @@ Apple's documentation of `init(representations:commonName:supportingRepresentati
 
 ## Not implemented
 
-46 of the 77 names that the macOS library exports are missing. An image that binds one of them strongly fails to
+31 of the 62 unique names that the macOS library exports (per GeoToolbox.tbd of SDK 26.2) are missing, and 31 are implemented. An image that binds one of them strongly fails to
 load from disk against this library; a weak bind resolves to null instead. What an image in the macOS cache gets, whose
 binds the cache builder has already resolved, has not been tested.
 
