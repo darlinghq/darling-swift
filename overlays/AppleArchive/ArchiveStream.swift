@@ -76,6 +76,31 @@ public class ArchiveHeader {
     }
 
     public typealias EntryFilter = (EntryMessage, FilePath, EntryFilterData?) -> EntryMessageStatus
+
+    /// An ordered set of the three-letter field keys that an archive entry records (for example "TYP,PAT,DAT").
+    public class FieldKeySet: CustomStringConvertible {
+        public private(set) var keys: [FieldKey]
+
+        /// Parses a comma-separated list of field keys; nil when an element is not a field key.
+        public init?(_ string: String) {
+            var keys: [FieldKey] = []
+            for element in string.split(separator: ",", omittingEmptySubsequences: true) {
+                guard element.utf8.count == 3, !element.utf8.contains(0) else { return nil }
+                let key = FieldKey(String(element))
+                if !keys.contains(key) { keys.append(key) }
+            }
+            self.keys = keys
+        }
+
+        /// The keys of an entry written by an archive-creating tool by default: type, path, link target, device,
+        /// data, owner, group, mode, flags and the modification, birth and change times. (The original's default
+        /// set is not documented in terms of keys; this is the usual set for a file tree.)
+        public static var defaultForArchive: FieldKeySet {
+            FieldKeySet("TYP,PAT,LNK,DEV,DAT,UID,GID,MOD,FLG,MTM,BTM,CTM")!
+        }
+
+        public var description: String { keys.map(\.description).joined(separator: ",") }
+    }
 }
 
 @available(macOS 11.0, *)
@@ -136,6 +161,29 @@ public class ArchiveStream {
             input, callback?.pointer, callback == nil ? nil : EntryFilterContext.invoke, flags.rawValue, threads
         ) else { return nil }
         return ArchiveStream(result, source: stream, filter: callback)
+    }
+
+    /// Not implemented: Darling cannot create archives yet, so this returns nil, as when the original cannot open
+    /// the stream. Reading (decodeStream), extraction and processing work.
+    public static func encodeStream(
+        writingTo stream: ArchiveByteStream,
+        selectUsing filter: ArchiveHeader.EntryFilter? = nil,
+        flags: ArchiveFlags = [],
+        threadCount: Int = 0
+    ) -> ArchiveStream? {
+        nil
+    }
+
+    /// Not implemented, see encodeStream: always throws.
+    public final func writeDirectoryContents(
+        archiveFrom directory: FilePath,
+        path: FilePath? = nil,
+        keySet: ArchiveHeader.FieldKeySet,
+        selectUsing filter: ArchiveHeader.EntryFilter? = nil,
+        flags: ArchiveFlags = [],
+        threadCount: Int = 0
+    ) throws {
+        throw ArchiveError.invalidValue
     }
 
     public static func extractStream(

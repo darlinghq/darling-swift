@@ -30,6 +30,14 @@ extension URLSession {
             transfer.cancel()
         })
     }
+
+    public func data(
+        from url: URL,
+        delegate: (any URLSessionTaskDelegate)? = nil
+    ) async throws -> (Data, URLResponse) {
+        return try await data(for: URLRequest(url: url), delegate: delegate)
+    }
+
 }
 
 private final class AsyncURLSessionTransfer: @unchecked Sendable {

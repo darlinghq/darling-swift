@@ -31,6 +31,23 @@ public struct ArchiveFlags: OptionSet {
 }
 
 @available(macOS 11.0, *)
+public struct ArchiveCompression: Hashable, RawRepresentable {
+    public var rawValue: UInt32
+
+    public init(rawValue: UInt32) {
+        self.rawValue = rawValue
+    }
+
+    public static var none: ArchiveCompression { ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_NONE)) }
+    public static var lz4: ArchiveCompression { ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_LZ4)) }
+    public static var zlib: ArchiveCompression { ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_ZLIB)) }
+    public static var lzbitmap: ArchiveCompression { ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_LZBITMAP)) }
+    public static var lzma: ArchiveCompression { ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_LZMA)) }
+    /// The only algorithm the compression streams write (the others make them return nil).
+    public static var lzfse: ArchiveCompression { ArchiveCompression(rawValue: UInt32(AA_COMPRESSION_ALGORITHM_LZFSE)) }
+}
+
+@available(macOS 11.0, *)
 public class ArchiveByteStream {
     private var handle: AAByteStream?
     private var source: ArchiveByteStream?
@@ -73,6 +90,49 @@ public class ArchiveByteStream {
         guard let source = compressedStream.openHandle,
               let threads = CInt(exactly: threadCount),
               let stream = AADecompressionInputStreamOpen(source, flags.rawValue, threads) else {
+            return nil
+        }
+        return ArchiveByteStream(stream, source: compressedStream)
+    }
+
+    public static func withFileStream<Result>(
+        fd: FileDescriptor,
+        automaticClose: Bool = true,
+        _ body: (ArchiveByteStream) throws -> Result
+    ) throws -> Result {
+        guard let stream = fileStream(fd: fd, automaticClose: automaticClose) else { throw ArchiveError.ioError }
+        defer { try? stream.close() }
+        return try body(stream)
+    }
+
+    /// Writes a compressed stream: blocks of `blockSize` bytes, each compressed with `algorithm` and stored as
+    /// they are when that does not make them smaller. The destination stays open and is closed by the caller
+    /// after this stream, which writes the last block when it is closed.
+    public static func compressionStream(
+        using algorithm: ArchiveCompression,
+        writingTo compressedStream: ArchiveByteStream,
+        blockSize: Int = 1 << 20,
+        flags: ArchiveFlags = [],
+        threadCount: Int = 0
+    ) -> ArchiveByteStream? {
+        guard let destination = compressedStream.openHandle,
+              let threads = CInt(exactly: threadCount),
+              blockSize >= 0,
+              let stream = AACompressionOutputStreamOpen(destination, algorithm.rawValue, blockSize, flags.rawValue, threads) else {
+            return nil
+        }
+        return ArchiveByteStream(stream, source: compressedStream)
+    }
+
+    /// Resumes writing to a compressed stream that an earlier compression stream wrote to the same destination.
+    public static func compressionStream(
+        appendingTo compressedStream: ArchiveByteStream,
+        flags: ArchiveFlags = [],
+        threadCount: Int = 0
+    ) -> ArchiveByteStream? {
+        guard let destination = compressedStream.openHandle,
+              let threads = CInt(exactly: threadCount),
+              let stream = AACompressionOutputStreamOpenExisting(destination, flags.rawValue, threads) else {
             return nil
         }
         return ArchiveByteStream(stream, source: compressedStream)
