@@ -118,6 +118,16 @@ if (Contacts IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES Contacts Foundation)
 endif()
 
+# CoreLocation: CLLocationCoordinate2D bridging to NSValue. NSValue.swift is expanded from the gyb source.
+if (CoreLocation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(CoreLocation
+		SOURCES "${OVERLAYS}/CoreLocation/CLError.swift" "${OVERLAYS}/CoreLocation/NSValue.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES CoreLocation Foundation)
+endif()
+
 # simd: the Equatable and Hashable conformances of simd_quatf and simd_quatd (the rest of the simd Swift API is inlined
 # from the SDK's headers and needs no library). Written from the public simd.swiftinterface.
 add_darling_swift_library(simd
