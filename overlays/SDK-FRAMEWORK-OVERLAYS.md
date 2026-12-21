@@ -35,3 +35,9 @@ The `PHProjectChangeRequest.removeAssets` overloads, unmodified. `PHChange.swift
 Sources: `stdlib/public/Darwin/Photos` at the tag above (Apache License 2.0 with Runtime Library Exception), headers kept. Built only when the main repository lists
 `Photos` in `DARLING_SWIFT_SDK_OVERLAYS`. The test calls nothing: it looks the mangled names up with `dlsym`, since calls bind lazily. `tests/photos.exports` lists the exports. A program that imports both Photos and Foundation does not compile until
 Darling's `Photos/NSProgressReporting.h` stops redeclaring Foundation's protocol, so the test does not compile yet.
+
+## Vision
+
+`VNFaceLandmarkRegion2D.normalizedPoints` and `pointsInImage(imageSize:)`, unmodified.
+Sources: `stdlib/public/Darwin/Vision` at the tag above (Apache License 2.0 with Runtime Library Exception), headers kept. Built only when the main repository lists
+`Vision` in `DARLING_SWIFT_SDK_OVERLAYS`. The test calls nothing: it looks the mangled names up with `dlsym`, since calls bind lazily. `tests/vision.exports` lists the exports.

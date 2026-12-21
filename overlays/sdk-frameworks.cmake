@@ -106,6 +106,16 @@ if (Photos IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES Photos Foundation)
 endif()
 
+# Vision: the VNFaceLandmarkRegion2D point arrays.
+if (Vision IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(Vision
+		SOURCES "${OVERLAYS}/Vision/Vision.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES Vision Foundation)
+endif()
+
 # CoreData: NSManagedObjectContext.fetch(_:) and count(for:) for NSFetchRequest<T> (typed results), the CocoaError
 # codes of CoreData and the NSFetchRequestResult conformances of NSNumber, NSDictionary, NSManagedObject and
 # NSManagedObjectID. CocoaError.swift and CoreData.mm are the 5.2.2 sources (stdlib/public/Darwin/CoreData),
