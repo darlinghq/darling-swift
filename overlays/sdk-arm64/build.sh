@@ -136,8 +136,10 @@ done
 
 # The 5.2.2 CloudKit overlay names the C types that the SDK has since renamed (CKShare_Participant_Role is now
 # CKShare.ParticipantRole, ...); the aliases it declares are the same API. The renames follow the SDK's headers, not
-# the deployment target, so they are needed whatever target is used. CKShare.ParticipantType is still declared by the
-# SDK (CloudKit.apinotes), so it needs no rewrite.
+# the deployment target, so they are needed whatever target is used. The overlay's ParticipantType alias
+# (CKShare_Participant.swift:34) names CKShare_Participant_ParticipantType, which the SDK lacks; CloudKit.apinotes maps
+# CKShareParticipantType to CKShare.ParticipantType. That type is obsoleted only at macOS 16.0, above our 10.13/11.0 targets.
+# (ParticipantRole, the old rewrite target, is a different enum.)
 patch_cloudkit() {
 	mkdir -p "$OUT/patched/CloudKit" || return 1
 	cp "$SRC"/CloudKit/*.swift "$OUT/patched/CloudKit/" || return 1
@@ -147,7 +149,8 @@ patch_cloudkit() {
 		-e 's/CKRecord_Reference_Action/CKRecord.ReferenceAction/g' \
 		-e 's/CKShare_Participant_AcceptanceStatus/CKShare.ParticipantAcceptanceStatus/g' \
 		-e 's/CKShare_Participant_Permission/CKShare.ParticipantPermission/g' \
-		-e 's/CKShare_Participant_Role/CKShare.ParticipantRole/g' "$OUT"/patched/CloudKit/*.swift || return 1
+		-e 's/CKShare_Participant_Role/CKShare.ParticipantRole/g' \
+		-e 's/CKShare_Participant_ParticipantType/CKShare.ParticipantType/g' "$OUT"/patched/CloudKit/*.swift || return 1
 }
 
 # Copies overlays/<m>/*.swift under a Darling prefix (the frontend rejects two sources with one basename, and the 5.2.2
