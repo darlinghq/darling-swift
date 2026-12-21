@@ -50,14 +50,6 @@ extension Locale {
 // Locale.Language.languageCode, Locale.Language.script and Locale.LanguageCode.isoLanguageCodes come from
 // swift-foundation's Locale+Components_ICU.swift, which this overlay compiles.
 
-@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
-extension Locale.LanguageCode {
-    /// The two-letter ISO 639 language codes, and the codes of languages that have no two-letter code, from ICU.
-    public static var isoLanguageCodes: [Locale.LanguageCode] {
-        return Locale.isoLanguageCodes.map { Locale.LanguageCode($0) }
-    }
-}
-
 // The accessors below are ported from swift-foundation's
 // FoundationInternationalization/Locale/Locale+Components_ICU.swift and Locale_ICU.swift, and call
 // Darling's ICU 66 (libicucore) through `_FoundationICU` exactly as upstream does.
