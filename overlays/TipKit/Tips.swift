@@ -92,6 +92,15 @@ import SwiftUI
         }
     }
 
+    /// Call before configure().
+    public static func resetDatastore() throws {
+        try Store.shared.reset()
+    }
+
+    public static func showAllTipsForTesting() {
+        Store.shared.showAll()
+    }
+
     public static func configure(_ configuration: [ConfigurationOption] = []) throws {
         let custom = configuration.last?.store.directory
         let base = try custom ?? FileManager.default.url(for: .applicationSupportDirectory,
@@ -160,4 +169,15 @@ public struct AnyTip: Tip {
     public var actions: [Action] { tip.actions }
     public var rules: [Rule] { tip.rules }
     public var options: [any TipOption] { tip.options }
+}
+
+public struct TipKitError: Error, LocalizedError, Hashable {
+    private let message: String
+    public var description: String { message }
+    public var errorDescription: String? { message }
+    public static let tipsDatastoreAlreadyConfigured = TipKitError(message: "The tips datastore is already configured.")
+
+    public static func ~= (lhs: TipKitError, rhs: any Error) -> Bool {
+        rhs as? TipKitError == lhs
+    }
 }

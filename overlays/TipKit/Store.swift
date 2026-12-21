@@ -10,6 +10,8 @@ final class Store: @unchecked Sendable {
     private var listeners: [UUID: Listener] = [:]
     private var history = History()
     private var generation = 0
+    private var showsAll = false
+    private var pendingReset = false
     private var onScreen: [String: Int] = [:]
     private static let donationLimit = 1000
 
@@ -19,6 +21,7 @@ final class Store: @unchecked Sendable {
     }
 
     private struct Listener {
+        let id: String
         let tip: any Tip
         var last: Tips.Status?
         let stream: AsyncStream<Tips.Status>.Continuation
@@ -36,13 +39,18 @@ final class Store: @unchecked Sendable {
         let storeDirectory = directory.appendingPathComponent(".tipkit", isDirectory: true)
         try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
         let file = storeDirectory.appendingPathComponent("tip-status.json")
+        let historyFile = storeDirectory.appendingPathComponent("tip-events.json")
+        if pendingReset {
+            for own in [file, historyFile] where FileManager.default.fileExists(atPath: own.path) {
+                try FileManager.default.removeItem(at: own)
+            }
+        }
         var stored: [String: Tips.InvalidationReason] = [:]
         if FileManager.default.fileExists(atPath: file.path) {
             stored = try JSONDecoder().decode([String: Tips.InvalidationReason].self, from: Data(contentsOf: file))
         } else {
             try Data("{}".utf8).write(to: file, options: .atomic)
         }
-        let historyFile = storeDirectory.appendingPathComponent("tip-events.json")
         var loaded = History()
         if FileManager.default.fileExists(atPath: historyFile.path) {
             loaded = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
@@ -54,8 +62,26 @@ final class Store: @unchecked Sendable {
         invalidations = stored
         location = file
         saveHistory()
+        pendingReset = false
         generation += 1
         return true
+    }
+
+    func reset() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard location == nil else { throw TipKitError.tipsDatastoreAlreadyConfigured }
+        invalidations = [:]
+        history = History()
+        pendingReset = true
+    }
+
+    func showAll() {
+        lock.lock()
+        showsAll = true
+        generation += 1
+        lock.unlock()
+        refresh()
     }
 
     func donations(_ event: String) -> [Data] {
@@ -108,8 +134,9 @@ final class Store: @unchecked Sendable {
     func updates(_ tip: any Tip) -> AsyncStream<Tips.Status> {
         AsyncStream { stream in
             let key = UUID()
+            let id = tip.id
             lock.lock()
-            listeners[key] = Listener(tip: tip, stream: stream)
+            listeners[key] = Listener(id: id, tip: tip, stream: stream)
             lock.unlock()
             stream.onTermination = { [weak self] _ in
                 self?.removeListener(key)
@@ -120,12 +147,21 @@ final class Store: @unchecked Sendable {
 
     func invalidate(_ id: String, reason: Tips.InvalidationReason) {
         lock.lock()
-        guard let location, invalidations[id] == nil else { return lock.unlock() }
-        invalidations[id] = reason
-        if let data = try? JSONEncoder().encode(invalidations) {
-            try? data.write(to: location, options: .atomic)
+        // With showAllTipsForTesting() the tip stays available, so every invalidation is reported.
+        guard let location, invalidations[id] == nil || showsAll else { return lock.unlock() }
+        if invalidations[id] == nil {
+            invalidations[id] = reason
+            if let data = try? JSONEncoder().encode(invalidations) {
+                try? data.write(to: location, options: .atomic)
+            }
         }
         generation += 1
+        if showsAll, let first = invalidations[id] {
+            for (key, listener) in listeners where listener.id == id {
+                listeners[key]?.last = .invalidated(first)
+                listener.stream.yield(.invalidated(first))
+            }
+        }
         lock.unlock()
         refresh()
     }
@@ -163,6 +199,9 @@ final class Store: @unchecked Sendable {
     }
 
     private func currentStatus(_ id: String, eligible: Bool, limit: Int?) -> Tips.Status {
+        if showsAll, location != nil {
+            return .available
+        }
         if let reason = invalidations[id] {
             return .invalidated(reason)
         }
