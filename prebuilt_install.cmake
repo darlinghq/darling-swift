@@ -31,6 +31,16 @@ if (TARGET swiftNaturalLanguage)
 	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftNaturalLanguage.dylib")
 endif()
 
+# x86Sim: the QuartzCore, Accelerate and simd overlays are built from source only with the Swift toolchain. A build
+# without it (SWIFT_TOOLCHAIN=OFF) installs the prebuilt ones instead, which the other prebuilt overlays (AVFoundation,
+# SceneKit, MetalKit, Photos, XCTest, ...) load from /usr/lib/swift. They are kept in a directory of their own, out of
+# the -L search path of the overlays built from source (see the history of libswiftQuartzCore.dylib).
+foreach(overlay QuartzCore Accelerate simd)
+	if (NOT TARGET swift${overlay})
+		list(APPEND DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt-without-toolchain/libswift${overlay}.dylib")
+	endif()
+endforeach()
+
 # Names (after libswift) of libraries an overlay may name through @rpath: the prebuilt ones and the ones built from source.
 # CoreData is built from source (overlays/sdk-frameworks.cmake) but the prebuilt GLKit, MapKit, SceneKit, ... overlays
 # name it, so it is listed here.
