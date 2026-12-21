@@ -16,7 +16,7 @@ check(Set([rect, flipped, .zero]).count == 2, "Set dedupes equal rects")
 
 // draw(_:in:byTiling:) with byTiling false draws the image like draw(_:in:).
 let space = CGColorSpaceCreateDeviceRGB()
-let premultipliedLast: UInt32 = 1
+let premultipliedLast = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
 let source = CGBitmapContextCreate(nil, 1, 1, 8, 4, space, premultipliedLast)!.takeRetainedValue()
 CGContextSetRGBFillColor(source, 1, 0, 0, 1)
 CGContextFillRect(source, CGRect(x: 0, y: 0, width: 1, height: 1))

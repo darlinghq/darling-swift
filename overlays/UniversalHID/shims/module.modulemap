@@ -1,0 +1,4 @@
+module _UniversalHIDShims [system] {
+  header "UniversalHIDShims.h"
+  export *
+}

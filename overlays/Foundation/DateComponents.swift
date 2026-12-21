@@ -134,9 +134,13 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable {
     /// Set to true if these components represent a leap month.
     public var isLeapMonth: Bool?
 
-    // Internal until Calendar.Component has a dayOfYear case; the ISO 8601 styles read and write it,
-    // and Calendar.date(from:) honours it.
-    internal var dayOfYear: Int?
+    /// A day of the year (1-based). Calendar.date(from:) honours it when no day is set.
+    @available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
+    public var dayOfYear: Int?
+
+    /// Set to true if these components represent a repeated day.
+    @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+    public var isRepeatedDay: Bool?
 
     /// Returns a `Date` calculated from the current components using the `calendar` property.
     public var date: Date? {
@@ -169,7 +173,8 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable {
         case .weekOfYear: weekOfYear = value
         case .yearForWeekOfYear: yearForWeekOfYear = value
         case .nanosecond: nanosecond = value
-        case .calendar, .timeZone: break
+        case .dayOfYear: dayOfYear = value
+        case .calendar, .timeZone, .isLeapMonth, .isRepeatedDay: break
         }
     }
 
@@ -193,7 +198,8 @@ public struct DateComponents : ReferenceConvertible, Hashable, Equatable {
         case .weekOfYear: return weekOfYear
         case .yearForWeekOfYear: return yearForWeekOfYear
         case .nanosecond: return nanosecond
-        case .calendar, .timeZone: return nil
+        case .dayOfYear: return dayOfYear
+        case .calendar, .timeZone, .isLeapMonth, .isRepeatedDay: return nil
         }
     }
 
@@ -270,6 +276,7 @@ extension DateComponents : CustomStringConvertible, CustomDebugStringConvertible
         if let r = weekOfYear { c.append((label: "weekOfYear", value: r)) }
         if let r = yearForWeekOfYear { c.append((label: "yearForWeekOfYear", value: r)) }
         if let r = isLeapMonth { c.append((label: "isLeapMonth", value: r)) }
+        if let r = isRepeatedDay { c.append((label: "isRepeatedDay", value: r)) }
         return Mirror(self, children: c, displayStyle: Mirror.DisplayStyle.struct)
     }
 }
@@ -425,5 +432,66 @@ extension DateComponents : Codable {
         try container.encodeIfPresent(self.weekOfMonth, forKey: .weekOfMonth)
         try container.encodeIfPresent(self.weekOfYear, forKey: .weekOfYear)
         try container.encodeIfPresent(self.yearForWeekOfYear, forKey: .yearForWeekOfYear)
+    }
+}
+
+extension DateComponents {
+    // From FoundationEssentials/Calendar/DateComponents.swift.
+    /// A copy with the fields that can be scaled multiplied by `value`.
+    internal func scaled(by value: Int) -> DateComponents {
+        var dc = self
+        if let era = era { dc.era = era * value }
+        if let year = year { dc.year = year * value }
+        if let month = month { dc.month = month * value }
+        if let day = day { dc.day = day * value }
+        if let hour = hour { dc.hour = hour * value }
+        if let minute = minute { dc.minute = minute * value }
+        if let second = second { dc.second = second * value }
+        if let nanosecond = nanosecond { dc.nanosecond = nanosecond * value }
+        if let quarter = quarter { dc.quarter = quarter * value }
+        if let weekOfMonth = weekOfMonth { dc.weekOfMonth = weekOfMonth * value }
+        if let weekOfYear = weekOfYear { dc.weekOfYear = weekOfYear * value }
+        if let yearForWeekOfYear = yearForWeekOfYear { dc.yearForWeekOfYear = yearForWeekOfYear * value }
+        return dc
+    }
+}
+
+extension DateComponents {
+    // From FoundationEssentials/Calendar/DateComponents.swift. isLeapMonth nil and false are equal, as upstream's
+    // enumeration relies on it: Calendar.dateComponents reports false for a requested month, and a component set that
+    // never mentions isLeapMonth must still compare equal to it. The hash treats nil as false so it agrees with ==.
+    public static func == (lhs: DateComponents, rhs: DateComponents) -> Bool {
+        return lhs.calendar == rhs.calendar && lhs.timeZone == rhs.timeZone
+            && lhs.era == rhs.era && lhs.year == rhs.year && lhs.month == rhs.month && lhs.day == rhs.day
+            && lhs.hour == rhs.hour && lhs.minute == rhs.minute && lhs.second == rhs.second
+            && lhs.nanosecond == rhs.nanosecond && lhs.weekday == rhs.weekday
+            && lhs.weekdayOrdinal == rhs.weekdayOrdinal && lhs.quarter == rhs.quarter
+            && lhs.weekOfMonth == rhs.weekOfMonth && lhs.weekOfYear == rhs.weekOfYear
+            && lhs.yearForWeekOfYear == rhs.yearForWeekOfYear && lhs.dayOfYear == rhs.dayOfYear
+            && (lhs.isLeapMonth ?? false) == (rhs.isLeapMonth ?? false)
+            && lhs.isRepeatedDay == rhs.isRepeatedDay
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(calendar)
+        hasher.combine(timeZone)
+        hasher.combine(era)
+        hasher.combine(year)
+        hasher.combine(month)
+        hasher.combine(day)
+        hasher.combine(hour)
+        hasher.combine(minute)
+        hasher.combine(second)
+        hasher.combine(nanosecond)
+        hasher.combine(weekday)
+        hasher.combine(weekdayOrdinal)
+        hasher.combine(quarter)
+        hasher.combine(weekOfMonth)
+        hasher.combine(weekOfYear)
+        hasher.combine(yearForWeekOfYear)
+        // Deliberately `?? false`, not the raw optional upstream hashes, so the hash agrees with == (nil equals false).
+        hasher.combine(isLeapMonth ?? false)
+        hasher.combine(isRepeatedDay)
+        hasher.combine(dayOfYear)
     }
 }
