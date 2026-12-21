@@ -39,6 +39,13 @@ internal func _spQMul(_ a: simd_double4, _ b: simd_double4) -> simd_double4 {
     return simd_double4(v.x, v.y, v.z, a.w * b.w - _spDot(av, bv))
 }
 
+/// q and -q are the same rotation: the representative whose last nonzero lane (w, then z, y, x) is positive.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spQCanon(_ q: simd_double4) -> simd_double4 {
+    let s = q.w != 0 ? q.w : q.z != 0 ? q.z : q.y != 0 ? q.y : q.x
+    return s < 0 ? -q : q
+}
+
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQInv(_ q: simd_double4) -> simd_double4 {
     simd_double4(-q.x, -q.y, -q.z, q.w) / (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)

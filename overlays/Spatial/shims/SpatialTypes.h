@@ -83,7 +83,7 @@ SP_DEFINE_TYPES(float, simd_float3, simd_quatf, "Float", simd_float4x3, simd_flo
     static inline SPRect3D##SFX SPRect3D##SFX##GetZero(void) SP_SWIFT_NAME("getter:Rect3D" SUFFIX ".zero()");           \
     static inline SPRect3D##SFX SPRect3D##SFX##GetZero(void) { SPRect3D##SFX r; r.origin = SPPoint3D##SFX##GetZero(); r.size = SPSize3D##SFX##GetZero(); return r; } \
     static inline SPRect3D##SFX SPRect3D##SFX##GetInfinity(void) SP_SWIFT_NAME("getter:Rect3D" SUFFIX ".infinity()");   \
-    static inline SPRect3D##SFX SPRect3D##SFX##GetInfinity(void) { SPRect3D##SFX r; r.origin.vector = (V3){-INFINITY, -INFINITY, -INFINITY}; r.size = SPSize3D##SFX##GetInfinity(); return r; } \
+    static inline SPRect3D##SFX SPRect3D##SFX##GetInfinity(void) { SPRect3D##SFX r; r.origin = SPPoint3D##SFX##GetInfinity(); r.size = SPSize3D##SFX##GetInfinity(); return r; } \
     static inline bool SPRect3D##SFX##IsZero(SPRect3D##SFX v) SP_SWIFT_NAME("getter:Rect3D" SUFFIX ".isZero(self:)");   \
     static inline bool SPRect3D##SFX##IsZero(SPRect3D##SFX v) { return SPPoint3D##SFX##IsZero(v.origin) && SPSize3D##SFX##IsZero(v.size); } \
     static inline bool SPRect3D##SFX##IsFinite(SPRect3D##SFX v) SP_SWIFT_NAME("getter:Rect3D" SUFFIX ".isFinite(self:)"); \
@@ -107,9 +107,9 @@ SP_DEFINE_PRIMITIVES(float, simd_float3, simd_float4, "Float", Float)
 SP_DEFINE_MORE(, "")
 SP_DEFINE_MORE(Float, "Float")
 
-// Rect3DFloat.isNull (a rect with a non-finite origin). The Double Rect3D has no isNull.
+// Rect3DFloat.isNull (zero size and a non-finite origin, StructuresFloat.h:785). The Double Rect3D has no isNull.
 static inline bool SPRect3DFloatGetIsNull(SPRect3DFloat r) SP_SWIFT_NAME("getter:Rect3DFloat.isNull(self:)");
-static inline bool SPRect3DFloatGetIsNull(SPRect3DFloat r) { return !SPPoint3DFloatIsFinite(r.origin); }
+static inline bool SPRect3DFloatGetIsNull(SPRect3DFloat r) { return SPSize3DFloatIsZero(r.size) && !SPPoint3DFloatIsFinite(r.origin); }
 
 // Double-only members the SDK header provides to Swift: Angle2D.degrees and Rotation3D(angle:axis:).
 static inline double SPAngleGetDegrees(SPAngle a) SP_SWIFT_NAME("getter:Angle2D.degrees(self:)");

@@ -4,14 +4,14 @@ import simd
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Spatial.Rotation3D : Swift.Equatable {
   @inlinable public static func == (lhs: Spatial.Rotation3D, rhs: Spatial.Rotation3D) -> Swift.Bool {
-      return lhs.quaternion.vector == rhs.quaternion.vector
+      return lhs.quaternion.vector == rhs.quaternion.vector || lhs.quaternion.vector == -rhs.quaternion.vector
   }
 }
 
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Spatial.Rotation3D : Swift.Hashable {
   public func hash(into hasher: inout Swift.Hasher) {
-      let v = quaternion.vector
+      let v = _spQCanon(quaternion.vector)
       hasher.combine(v.x)
       hasher.combine(v.y)
       hasher.combine(v.z)
@@ -70,7 +70,7 @@ extension Spatial.__SPEulerAngleOrder : Swift.CustomStringConvertible {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Spatial.Rotation3DFloat : Swift.Equatable {
   @inlinable public static func == (lhs: Spatial.Rotation3DFloat, rhs: Spatial.Rotation3DFloat) -> Swift.Bool {
-      return lhs.quaternion.vector == rhs.quaternion.vector
+      return lhs.quaternion.vector == rhs.quaternion.vector || lhs.quaternion.vector == -rhs.quaternion.vector
   }
   @inlinable public func isApproximatelyEqual(to other: Spatial.Rotation3DFloat, tolerance: Swift.Float = sqrt(.ulpOfOne)) -> Swift.Bool {
       let a = quaternion.vector, b = other.quaternion.vector
@@ -81,7 +81,7 @@ extension Spatial.Rotation3DFloat : Swift.Equatable {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Spatial.Rotation3DFloat : Swift.Hashable {
   public func hash(into hasher: inout Swift.Hasher) {
-      let v = quaternion.vector
+      let v = _spQCanonF(quaternion.vector)
       hasher.combine(v.x)
       hasher.combine(v.y)
       hasher.combine(v.z)

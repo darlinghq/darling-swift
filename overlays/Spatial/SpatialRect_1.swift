@@ -13,7 +13,10 @@ extension Rect3D {
     @_alwaysEmitIntoClient public func scaled(by size: Size3D) -> Rect3D { _spRect(origin.vector * size.vector, self.size.vector * size.vector) }
     @_alwaysEmitIntoClient public func uniformlyScaled(by scale: Double) -> Rect3D { _spRect(origin.vector * scale, size.vector * scale) }
     @_alwaysEmitIntoClient public func translated(by vector: Vector3D) -> Rect3D { _spRect(origin.vector + vector.vector, size.vector) }
-    @_alwaysEmitIntoClient public func inset(by size: Size3D) -> Rect3D { _spRect(origin.vector + size.vector, self.size.vector - 2 * size.vector) }
+    @_alwaysEmitIntoClient public func inset(by size: Size3D) -> Rect3D {
+        let lo = _spBoxLo(origin.vector, self.size.vector), hi = _spBoxHi(origin.vector, self.size.vector)
+        return _spRect(lo + size.vector, hi - lo - 2 * size.vector)
+    }
     @_alwaysEmitIntoClient public func union(_ other: Rect3D) -> Rect3D {
         _spRectSpanning((pointwiseMin(_spBoxLo(origin.vector, size.vector), _spBoxLo(other.origin.vector, other.size.vector)),
                          pointwiseMax(_spBoxHi(origin.vector, size.vector), _spBoxHi(other.origin.vector, other.size.vector))))
@@ -45,7 +48,10 @@ extension Rect3DFloat {
     @_alwaysEmitIntoClient public func scaled(by size: Size3DFloat) -> Rect3DFloat { _spRectF(origin.vector * size.vector, self.size.vector * size.vector) }
     @_alwaysEmitIntoClient public func uniformlyScaled(by scale: Float) -> Rect3DFloat { _spRectF(origin.vector * scale, size.vector * scale) }
     @_alwaysEmitIntoClient public func translated(by vector: Vector3DFloat) -> Rect3DFloat { _spRectF(origin.vector + vector.vector, size.vector) }
-    @_alwaysEmitIntoClient public func inset(by size: Size3DFloat) -> Rect3DFloat { _spRectF(origin.vector + size.vector, self.size.vector - 2 * size.vector) }
+    @_alwaysEmitIntoClient public func inset(by size: Size3DFloat) -> Rect3DFloat {
+        let lo = _spBoxLoF(origin.vector, self.size.vector), hi = _spBoxHiF(origin.vector, self.size.vector)
+        return _spRectF(lo + size.vector, hi - lo - 2 * size.vector)
+    }
     @_alwaysEmitIntoClient public func union(_ other: Rect3DFloat) -> Rect3DFloat {
         _spRectSpanningF((pointwiseMin(_spBoxLoF(origin.vector, size.vector), _spBoxLoF(other.origin.vector, other.size.vector)),
                          pointwiseMax(_spBoxHiF(origin.vector, size.vector), _spBoxHiF(other.origin.vector, other.size.vector))))

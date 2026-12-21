@@ -47,6 +47,14 @@ internal func _spQMulF(_ a: simd_float4, _ b: simd_float4) -> simd_float4 {
     return simd_float4(v.x, v.y, v.z, a.w * b.w - _spDotF(av, bv))
 }
 
+/// q and -q are the same rotation: the representative whose last nonzero lane (w, then z, y, x) is positive.
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spQCanonF(_ q: simd_float4) -> simd_float4 {
+    let s = q.w != 0 ? q.w : q.z != 0 ? q.z : q.y != 0 ? q.y : q.x
+    return s < 0 ? -q : q
+}
+
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQInvF(_ q: simd_float4) -> simd_float4 {
