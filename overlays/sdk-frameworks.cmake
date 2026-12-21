@@ -106,7 +106,7 @@ add_darling_swift_library(CoreData
 # simd: the Swift overlay of the Swift 5.2.2 release (overlays/DARLING-CHANGES.md), and the Equatable and Hashable
 # conformances of the quaternions, written from the public simd.swiftinterface.
 add_darling_swift_library(simd
-	SOURCES "${OVERLAYS}/simd/simd.swift" "${OVERLAYS}/simd/Quaternion.swift"
+	SOURCES "${OVERLAYS}/simd/simd.swift" "${OVERLAYS}/simd/QuaternionHashable.swift"
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims})
 
