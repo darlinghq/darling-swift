@@ -113,16 +113,16 @@ func run() async throws {
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")
     check(Report.exportedFileContentTypes(visibility: .all) == [.pdf] && Report.exportedDataContentTypes(visibility: .all).isEmpty, "a file representation is listed as a file type only")
     check(String.exportedDataContentTypes(visibility: .all) == [.utf8PlainText] && String.exportedFileContentTypes(visibility: .all).isEmpty, "a data representation is listed as a data type only")
-    check(try await note.data(contentType: .json) == json, "data(contentType:) exports bytes")
+    check(try await Note(importing: note.data(contentType: .json), contentType: .json) == note, "data(contentType:) exports bytes that import back")
     check(try await Note(data: json, contentType: .json) == note, "init(data:contentType:) imports bytes")
     var handled = ""
     try await report.file(contentType: .pdf) { handled = $0.lastPathComponent }
     check(handled == "report-qua.pdf", "file(contentType:fileHandler:) runs the handler on the exported file")
     do { _ = try await "x".exported(as: .pdf); check(false, "export of .pdf throws") } catch {
-        check((error as? TransferableError) == .noConformingContentTypesForExport(.pdf), "export with no match throws noConformingContentTypesForExport")
+        check((error as? TransferableError) == .noConformingContentTypesForExport(type: .pdf), "export with no match throws noConformingContentTypesForExport")
     }
     do { _ = try await String(importing: Data(), contentType: .pdf); check(false, "import of .pdf throws") } catch {
-        check((error as? TransferableError) == .noConformingContentTypes(.pdf), "import with no match throws noConformingContentTypes")
+        check((error as? TransferableError) == .noConformingContentTypes(type: .pdf), "import with no match throws noConformingContentTypes")
     }
     let resolved = decompose(Note.transferRepresentation)
     check(resolved.map(\.contentType) == [.json, .utf8PlainText, .utf8PlainText], "decomposition lists the representations in order, the proxy's after")

@@ -19,9 +19,9 @@ extension NSItemProvider {
 		}
 	}
 
-	/// Exports the item now, once per exporting entry, and registers the results. The autoclosure is not escaping, so
-	/// the item cannot be produced later.
-	@_spi(CoreTransferable) public func registerTransferable<T>(_ transferable: @autoclosure @Sendable () -> T) async where T: Transferable {
+	/// Exports the item now, once per exporting entry, and registers the results. The autoclosure is declared escaping
+	/// to match the existing symbol, but it is evaluated before the first suspension.
+	@_spi(CoreTransferable) public func registerTransferable<T>(_ transferable: @autoclosure @escaping @Sendable () -> T) async where T: Transferable {
 		let item = transferable()
 		for entry in T._allEntries() where entry.exporting != nil && entry.accepts(item) {
 			let result: Result<_SentPayload, any Error>
@@ -92,7 +92,7 @@ extension NSItemProvider {
 		if entry.isFile {
 			// The provider removes the file it hands over when this handler returns, so the item reads a copy.
 			let load: @Sendable (URL?, Bool, (any Error)?) -> Void = { url, isInPlace, error in
-				guard let url else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(entry.contentType))) }
+				guard let url else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(type: entry.contentType))) }
 				if isInPlace { return finish(.file(ReceivedTransferredFile(file: url, isOriginalFile: true)), nil) }
 				do {
 					let directory = try _makeScratchDirectory()
@@ -114,7 +114,7 @@ extension NSItemProvider {
 			return loadFileRepresentation(forTypeIdentifier: type) { url, error in load(url, false, error) }
 		}
 		return loadDataRepresentation(forTypeIdentifier: type) { data, error in
-			guard let data else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(entry.contentType))) }
+			guard let data else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(type: entry.contentType))) }
 			finish(.data(data), nil)
 		}
 	}

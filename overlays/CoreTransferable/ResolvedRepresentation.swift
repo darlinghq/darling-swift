@@ -97,9 +97,9 @@ extension ResolvedTransferRepresentation {
 public enum TransferableError: Error, Hashable, CustomStringConvertible, Sendable {
 	case exportFailed
 	case importFailed
-	case noConformingContentTypes(UTType)
+	case noConformingContentTypes(type: UTType)
 	case coordinatedFileReadingFailed(URL)
-	case noConformingContentTypesForExport(UTType)
+	case noConformingContentTypesForExport(type: UTType)
 
 	public var description: String {
 		switch self {

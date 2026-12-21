@@ -29,8 +29,8 @@ enum _TransferError: Error, CustomStringConvertible {
 }
 
 extension TransferableError {
-	static func _noExport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypesForExport($0) } ?? .exportFailed }
-	static func _noImport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypes($0) } ?? .importFailed }
+	static func _noExport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypesForExport(type: $0) } ?? .exportFailed }
+	static func _noImport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypes(type: $0) } ?? .importFailed }
 }
 
 func _decompose<R: TransferRepresentation>(_ representation: R, inputs: _TransferRepresentationInputs = _TransferRepresentationInputs()) -> [ResolvedTransferRepresentation] {
