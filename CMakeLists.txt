@@ -336,6 +336,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			-Xcc -I${DARLING_TOP_DIRECTORY}/src/frameworks/CoreServices/include
 		LIBRARIES Foundation)
 
+	include(overlays/TabularData/tabulardata.cmake)
+
 	# Symbols.framework (macOS 14+): the public API shape that the symbols apps bind imply, as an opaque shim (see
 	# overlays/README.md). Library evolution, which every overlay is built with, is what makes swiftc emit those names.
 	add_darling_swift_library(Symbols
