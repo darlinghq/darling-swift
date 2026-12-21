@@ -41,3 +41,11 @@ Darling's `Photos/NSProgressReporting.h` stops redeclaring Foundation's protocol
 `VNFaceLandmarkRegion2D.normalizedPoints` and `pointsInImage(imageSize:)`, unmodified.
 Sources: `stdlib/public/Darwin/Vision` at the tag above (Apache License 2.0 with Runtime Library Exception), headers kept. Built only when the main repository lists
 `Vision` in `DARLING_SWIFT_SDK_OVERLAYS`. The test calls nothing: it looks the mangled names up with `dlsym`, since calls bind lazily. `tests/vision.exports` lists the exports.
+
+## GLKit
+
+Element subscripts of the GLKit vector, matrix and quaternion types.
+Sources: `stdlib/public/Darwin/GLKit` at the tag above (Apache License 2.0 with Runtime Library Exception), headers kept. Built only when the main repository lists
+`GLKit` in `DARLING_SWIFT_SDK_OVERLAYS`. `GLKMath.swift` is `GLKMath.swift.gyb` expanded with
+`utils/gyb.py --line-directive ''` of the same tag and not edited. `tests/glkit.swift` reads every element of every
+type; `tests/glkit.exports` lists the exports.

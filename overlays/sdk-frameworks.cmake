@@ -116,6 +116,16 @@ if (Vision IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES Vision Foundation)
 endif()
 
+# GLKit: subscripts of the vector, matrix and quaternion unions. GLKMath.swift is expanded from the gyb source.
+if (GLKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(GLKit
+		SOURCES "${OVERLAYS}/GLKit/GLKMath.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES GLKit Foundation)
+endif()
+
 # CoreData: NSManagedObjectContext.fetch(_:) and count(for:) for NSFetchRequest<T> (typed results), the CocoaError
 # codes of CoreData and the NSFetchRequestResult conformances of NSNumber, NSDictionary, NSManagedObject and
 # NSManagedObjectID. CocoaError.swift and CoreData.mm are the 5.2.2 sources (stdlib/public/Darwin/CoreData),
