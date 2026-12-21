@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import Foundation
+
+extension CSVType {
+	// The CSV type that stores a Swift value type, or nil when no CSV type does.
+	static func forValueType(_ type: Any.Type) -> CSVType? {
+		switch type {
+		case is Int.Type: return .integer
+		case is Bool.Type: return .boolean
+		case is Float.Type: return .float
+		case is Double.Type: return .double
+		case is Date.Type: return .date
+		case is String.Type: return .string
+		case is Data.Type: return .data
+		default: return nil
+		}
+	}
+}
+
+extension DataFrame {
+	public init(contentsOfCSVFile url: URL, columns: [String]? = nil, rows: Range<Int>? = nil, types: [String: CSVType] = [:], options: CSVReadingOptions = .init()) throws {
+		try self.init(csvData: try Data(contentsOf: url), columns: columns, rows: rows, types: types, options: options)
+	}
+
+	public init(csvData data: Data, columns: [String]? = nil, rows: Range<Int>? = nil, types: [String: CSVType] = [:], options: CSVReadingOptions = .init()) throws {
+		let records = try CSVParser(options: options).parse(data)
+		let headerOffset = options.hasHeaderRow ? 1 : 0
+		let expected = records.first?.count ?? 0
+		for (row, record) in records.enumerated() where record.count != expected {
+			throw CSVReadingError.wrongNumberOfColumns(row: ProbeDefaults.csvErrorRow(record: row), columns: record.count, expected: expected)
+		}
+
+		var names = [String]()
+		if let header = records.first, options.hasHeaderRow {
+			for (column, cell) in header.enumerated() {
+				guard let name = String(data: cell, encoding: .utf8) else {
+					throw CSVReadingError.badEncoding(row: 0, column: column, cellContents: cell)
+				}
+				names.append(name)
+			}
+		} else {
+			names = (0 ..< expected).map { ProbeDefaults.generatedColumnName(at: $0) }
+		}
+
+		let dataRecords = Array(records.dropFirst(headerOffset))
+		let rowRange = rows ?? 0 ..< dataRecords.count
+		guard rowRange.lowerBound >= 0, rowRange.upperBound <= dataRecords.count else {
+			throw CSVReadingError.outOfBounds(requested: rowRange.upperBound, actual: dataRecords.count)
+		}
+
+		var selected = [Int]()
+		if let columns {
+			for name in columns {
+				guard let index = names.firstIndex(of: name) else { throw CSVReadingError.missingColumn(columnName: name) }
+				selected.append(index)
+			}
+		} else {
+			selected = Array(names.indices)
+		}
+		for name in types.keys where !names.contains(name) { throw CSVReadingError.missingColumn(columnName: name) }
+
+		self.init()
+		for columnIndex in selected {
+			var cells = [String?]()
+			cells.reserveCapacity(rowRange.count)
+			for rowIndex in rowRange {
+				let raw = dataRecords[rowIndex][columnIndex]
+				guard let text = String(data: raw, encoding: .utf8) else {
+					throw CSVReadingError.badEncoding(row: ProbeDefaults.csvErrorRow(record: rowIndex + headerOffset), column: columnIndex, cellContents: raw)
+				}
+				cells.append(options.nilEncodings.contains(text) ? nil : text)
+			}
+			let name = names[columnIndex]
+			let type = types[name] ?? CSVReader.inferType(cells, options: options)
+			append(column: try CSVReader.makeColumn(
+				name: name, type: type, cells: cells, options: options,
+				location: { (ProbeDefaults.csvErrorRow(record: rowRange.lowerBound + $0 + headerOffset), columnIndex) }))
+		}
+	}
+
+	public init<each T>(contentsOfCSVFile url: URL, columns: repeat ColumnID<each T>, rows: Range<Int>? = nil, options: CSVReadingOptions = .init()) throws {
+		try self.init(csvData: try Data(contentsOf: url), columns: repeat each columns, rows: rows, options: options)
+	}
+
+	public init<each T>(csvData data: Data, columns: repeat ColumnID<each T>, rows: Range<Int>? = nil, options: CSVReadingOptions = .init()) throws {
+		var names = [String]()
+		var types = [String: CSVType]()
+		var index = 0
+		for (name, type) in CSVReader.pack(repeat each columns) {
+			guard let csvType = CSVType.forValueType(type) else {
+				throw CSVReadingError.unsupportedColumnType(columnIndex: index, columnName: name, type: String(describing: type))
+			}
+			names.append(name)
+			types[name] = csvType
+			index += 1
+		}
+		try self.init(csvData: data, columns: names, rows: rows, types: types, options: options)
+	}
+}
+
+enum CSVReader {
+	static func pack<each T>(_ ids: repeat ColumnID<each T>) -> [(String, Any.Type)] {
+		var result = [(String, Any.Type)]()
+		repeat result.append(((each ids).name, (each T).self))
+		return result
+	}
+
+	static func parseInteger(_ text: String) -> Int? { Int(text) }
+
+	static func parseFloatingPoint(_ text: String) -> Double? {
+		guard let first = text.utf8.first, first == 0x2B || first == 0x2D || first == 0x2E || (first >= 0x30 && first <= 0x39) else { return nil }
+		guard text.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || $0 == 0x2B || $0 == 0x2D || $0 == 0x2E || $0 == 0x65 || $0 == 0x45 }) else { return nil }
+		return Double(text)
+	}
+
+	// The first type, in the order integer, floating point, boolean, date, string, that parses every non-missing cell.
+	static func inferType(_ cells: [String?], options: CSVReadingOptions) -> CSVType {
+		let present = cells.compactMap { $0 }
+		guard !present.isEmpty else { return .string }
+		if present.allSatisfy({ parseInteger($0) != nil }) { return .integer }
+		if present.allSatisfy({ parseFloatingPoint($0) != nil }) { return options.floatingPointType == .float ? .float : .double }
+		if present.allSatisfy({ options.trueEncodings.contains($0) || options.falseEncodings.contains($0) }) { return .boolean }
+		if present.allSatisfy({ text in options.dateParsers.contains { $0(text) != nil } }) { return .date }
+		return .string
+	}
+
+	static func makeColumn(name: String, type: CSVType, cells: [String?], options: CSVReadingOptions, location: (Int) -> (row: Int, column: Int)) throws -> AnyColumn {
+		func convert<T>(_ parse: (String) -> T?) throws -> AnyColumn {
+			var values = [T?]()
+			values.reserveCapacity(cells.count)
+			for (offset, cell) in cells.enumerated() {
+				guard let cell else { values.append(nil); continue }
+				guard let value = parse(cell) else {
+					let place = location(offset)
+					throw CSVReadingError.failedToParse(row: place.row, column: place.column, type: type, cellContents: Data(cell.utf8))
+				}
+				values.append(value)
+			}
+			return Column<T>(name: name, contents: values).eraseToAnyColumn()
+		}
+
+		switch type {
+		case .integer: return try convert(parseInteger)
+		case .float: return try convert { parseFloatingPoint($0).map { Float($0) } }
+		case .double: return try convert(parseFloatingPoint)
+		case .boolean:
+			return try convert { text in
+				if options.trueEncodings.contains(text) { return true }
+				if options.falseEncodings.contains(text) { return false }
+				return nil
+			}
+		case .date:
+			return try convert { text in
+				for parser in options.dateParsers { if let date = parser(text) { return date } }
+				return nil
+			}
+		case .string: return try convert { $0 }
+		case .data: return try convert { Data($0.utf8) }
+		}
+	}
+}
