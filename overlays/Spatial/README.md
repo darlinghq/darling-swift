@@ -5,7 +5,7 @@ Pose3D, ScaledPose3D, SphericalCoordinates3D, AffineTransform3D, ProjectiveTrans
 protocols and the coordinate spaces.
 
 Sources: a body-free specification (every declaration with its attributes and signature, plus a behavioural
-description), black-box Mac probes X123, X124, X127 and X131, Apple's public documentation, and the documented
+description), black-box Mac probes X123, X124, X127, X131 and X132, Apple's public documentation, and the documented
 semantics of the SDK's public C headers (`usr/include/Spatial/*.h`, cited as file:line; no inline body was copied). The SDK swiftinterface
 was not read, and no Apple binary or private source was read.
 
@@ -27,17 +27,19 @@ The specification marks each item below UNSPECIFIED. Where a public C header or 
 cites it and the overlay follows it; the rest keep the plain mathematical answer and are listed at the end.
 Header paths are relative to `usr/include/Spatial/`; Float twins follow the Double headers.
 
-1. `Axis3D` Codable: the raw value as a single integer.
-2. Unknown `AxisWithFactors` cases trap with "Unsupported shear".
+1. `Axis3D` Codable: the raw value as a single integer. Mac probe X132 P1.
+2. `AxisWithFactors` has exactly the three cases; each shears the other two coordinates by the factors times the
+   named one (sizes as vectors, rects by origin and size, transforms as columns). Mac probe X132 P17.
 3. `Angle2D.normalized` of a non-finite angle: NaN. header: SPAngle.h:360.
-4. Hash feeding order (every type): the stored components in declaration order; `-0.0` and `0.0` hash equal.
-5. `customMirror` children (every type except the probed `Point3D` and `Rotation3D`): the stored fields.
-6. `Vector3D.normalized` / `normalize()` of the zero vector: NaN components.
-7. `Vector3D.projected(_:)` onto the zero vector: NaN.
+4. Hash (every type) agrees with `==`, including q and -q. Mac probe X132 P6.
+5. `customMirror` children: the stored fields (`x, y, z`; `width, height, depth`; `origin, size`; `position,
+   rotation` (`, scale`); `matrix`; `origin, direction`; EulerAngles `angles, order`). Mac probe X132 P7.
+6. `Vector3D.normalized` / `normalize()` of the zero vector: NaN components. Mac probe X132 P2.
+7. `Vector3D.projected(_:)` onto the zero vector: NaN. Mac probe X132 P3.
 8. `Vector3D.reflected(_:)`: the normal is used as given. header: SPVector3D.h:430.
-9. `Vector3D.rotation(to:)` for parallel, antiparallel or zero vectors: identity, a half turn about a perpendicular
-   axis, NaN.
-10. `Vector3D.smoothstep` with equal edges: the formula as written.
+9. `Vector3D.rotation(to:)`: identity for parallel vectors, 180 degrees about +z for (1,0,0) to (-1,0,0), NaN for a
+   zero vector. Mac probe X132 P4.
+10. `Vector3D.smoothstep` with equal edges: 0 at and below the edge, 1 above it. Mac probe X132 P5.
 11. Projective transforms act on vectors and sizes through M * (v, 0), no divide. header: SPVector3D.h:148,
     SPSize3D.h:343.
 12. `unapplying` a singular transform from a vector or size: every lane NaN (the inverse is all +inf).
@@ -50,22 +52,26 @@ Header paths are relative to `usr/include/Spatial/`; Float twins follow the Doub
     header: SPSize3D.h:397.
 17. `isApproximatelyEqual`: absolute per-component test with a strict `<`; rotations do not accept the negated
     quaternion. header: Base.h:8, SPRotation3D.h:650.
-18. Float description and JSON shapes mirror the Double ones.
+18. Float description and JSON shapes mirror the Double ones. Mac probe X132 P8.
 19. `RotationAxis3D` is stored as given; `.xy`, `.yz`, `.xz`, `.xyz` are the normalized sums. header (storage):
     SPRotationAxis3D.h:64.
 20. `init(_ source: simd_packed_double4)`: Rotation3D takes x, y, z, w; the axis takes lanes 0..2.
     header: StructuresPackedDouble.h:176,217.
-21. `RotationAxis3D` and `SphericalCoordinates3D` Hashable/Codable/description follow Vector3D's pattern.
+21. `RotationAxis3D` and `SphericalCoordinates3D` description and JSON follow Vector3D's pattern; spherical JSON keys
+    `radius`, `inclination`, `azimuth` with plain radians. Mac probe X132 P9.
 22. `Rotation3D` initializers store the quaternion as given. header: SPRotation3D.h:72.
-23. `Rotation3D.axis`: zero when the unit axis is not finite (the identity). header: SPRotation3D.h:413. The range
-    of `angle`, [0, 2pi], is still open.
-24. `Rotation3D.slerp(along: .automatic)`: the quaternions are interpolated as given.
-25. `Rotation3D.spline`: standard squad.
+23. `Rotation3D.axis`: zero when the unit axis is not finite (the identity). header: SPRotation3D.h:413. `angle` is in
+    [0, 2pi] (270 degrees reads as 270). Mac probe X132 P10.
+24. `Rotation3D.slerp(along: .automatic)`: the quaternions are interpolated as given, so a negated endpoint goes the
+    long way. Mac probe X132 P11.
+25. `Rotation3D.spline`: standard squad. Mac probe X132 P12 has three samples; its inputs are not in the output, so
+    they are not yet a test.
 26. `Rotation3D.swingTwist`: twist = normalize((projection of the imaginary part onto the axis, w)); swing =
     normalize(self * twist^-1). header: SPRotation3D.h:598-633.
 27. `Rotation3D` (and Pose3D, ScaledPose3D) `==`: q and -q are equal; the hash uses a sign-canonical quaternion.
     header: SPRotation3D.h:106-110.
-28. `EulerAngles.Order.description` for other raw values: `EulerAngles.Order(rawValue: N)`.
+28. `EulerAngles.Order(rawValue:)` is not failable; any value other than 1 and 2 describes as "Unsupported order.".
+    Mac probe X132 P13.
 29. `Rect3D(points: [])` is `Rect3D.zero`. header: SPRect3D.h:664.
 30. `Rect3D.cornerPoints`: from the origin (not standardised): origin, +y, +x+y, +x, then the same with +z.
     header: SPRect3D.h:680-714.
@@ -92,7 +98,7 @@ Header paths are relative to `usr/include/Spatial/`; Float twins follow the Doub
 44. `ScaledPose3D.rotated(by:)` keeps position and scale. header: SPScaledPose3D.h:396.
 45. `Pose3D` / `ScaledPose3D` `flipped(along:)`: for one axis, the mirror F * pose * F; any other value returns
     the pose unchanged. header: SPPose3D.h:511, SPScaledPose3D.h:537.
-46. `ScaledPose3D.description`: the Pose3D text with `, scale: S` before the closing parenthesis.
+46. `ScaledPose3D.description`: the Pose3D text with `, scale: S` and no closing parenthesis. Mac probe X132 P14.
 47. `SphericalCoordinates3D(_ source: simd_packed_double4)`: radius, inclination, azimuth from lanes 0, 1, 2.
     header: StructuresPackedDouble.h:130.
 48. Transform `init(scale:rotation:translation:)` composes T * R * S. header: SPAffineTransform3D.h:721.
@@ -101,7 +107,7 @@ Header paths are relative to `usr/include/Spatial/`; Float twins follow the Doub
 50. `ProjectiveTransform3D.translation` reads and writes xyz of column 3 without dividing by w.
     header: SPProjectiveTransform3D.h:1097.
 51. `scaleComponent`: column lengths, all negated when the determinant is negative. header:
-    SPAffineTransform3D.h:931. The deprecated `scale` is nil when any factor is non-finite (still open).
+    SPAffineTransform3D.h:931. Mac probe X132 P15: (-1, 2, 3) reads as (-1, -2, -3) with a half turn about x.
 52. `rotation` of a transform: the linear columns orthonormalised by classical Gram-Schmidt in x, y, z order
     (negated for a negative determinant), then Shepperd's trace-based matrix-to-quaternion conversion; nil for
     a singular or non-finite linear part, so a sheared transform still has a rotation.
@@ -109,15 +115,15 @@ Header paths are relative to `usr/include/Spatial/`; Float twins follow the Doub
     header: SPAffineTransform3D.h:1098-1127.
 54. `isUniform(overDimensions:)`: rectilinear first, then exact equality of the scale components.
     header: SPAffineTransform3D.h:808.
-55. `ProjectiveTransform3D.description`: `(matrix: simd_double4x4(...))`.
+55. `ProjectiveTransform3D.description`: `(matrix: simd_double4x4(...))`. Mac probe X132 P14.
 56. `isRectilinear`: the rotation angle of the linear part is a multiple of 90 degrees (Apple's documented rule).
     The angle comes from the orthonormalised matrix's trace, cos(theta) = (trace - 1) / 2, within 16
     sqrt(ulpOfOne) radians (2.4e-7 in Double; in Float about 5.5e-3 radians, roughly 0.3 degrees,
     so a Float transform within 0.3 degrees of a quarter turn counts as rectilinear).
-57. `SIMD4(_:)` from Point/Vector/Size/SphericalCoordinates/RotationAxis: lane 3 is 0. The header's packed
-    conversion of a point uses 1.0 (StructuresPackedDouble.h:39), but it is not this Swift initializer.
-58. Coordinate spaces whose chains reach different roots, or whose root transform is singular, throw an internal
-    error (`__SPSpaceError.unrelatedSpaces`); the root's own transform is not applied.
+57. `SIMD4(_:)`: lane 3 is 1 for Point3D and SphericalCoordinates3D, 0 for Vector3D, Size3D and RotationAxis3D. Mac
+    probe X132 P16.
+58. Coordinate-space conversion throws the internal `SpatialCoordinateConversionError`: `.noSharedAncestor` when the
+    chains reach different roots, `.nonInvertibleTransform` when either root transform is singular. The type has
+    no exported symbol in the SDK dylib. Mac probe X132 P18.
 
-Still open (no header or probe settles them): 1, 2, 4, 5, 6, 7, 9, 10, 18, 21, 23 (angle range), 24, 25, 28,
-46, 51 (deprecated `scale`), 55, 57, 58.
+Still open: none; item 25's X132 samples need their inputs before they become a test.
