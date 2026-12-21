@@ -493,3 +493,5 @@ tag (`--line-directive ''`), with the licence header kept, and these changes:
 
 - `SIMD2`, `SIMD3` and `SIMD4` `_descriptionAsArray` are `@inlinable internal`, as the macOS SDK's
   `simd.swiftinterface` declares them.
+- `Quaternion.swift` is unchanged. Darling's `QuaternionHashable.swift` adds the `Hashable` conformances of
+  `simd_quatf` and `simd_quatd`, which the 5.2.2 overlay does not have.

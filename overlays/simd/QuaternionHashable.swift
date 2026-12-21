@@ -16,12 +16,6 @@ extension simd_quatf: Hashable {
     }
 }
 
-extension simd_quatd: Equatable {
-    @_transparent public static func == (lhs: simd_quatd, rhs: simd_quatd) -> Bool {
-        return lhs.vector == rhs.vector
-    }
-}
-
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
 extension simd_quatd: Hashable {
     public func hash(into hasher: inout Hasher) {
