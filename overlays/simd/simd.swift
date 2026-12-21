@@ -2493,6 +2493,222 @@ public func matrix_equal(_ lhs: simd_float3x2, _ rhs: simd_float3x2) -> Bool {
 
 public typealias float4x2 = simd_float4x2
 
+extension simd_float4x2 {
+
+  /// Initialize matrix to have `scalar` on main diagonal, zeros elsewhere.
+  public init(_ scalar: Float) {
+    self.init(diagonal: SIMD2<Float>(repeating: scalar))
+  }
+
+  /// Initialize matrix to have specified `diagonal`, and zeros elsewhere.
+  public init(diagonal: SIMD2<Float>) {
+    self.init()
+    self.columns.0.x = diagonal.x
+    self.columns.1.y = diagonal.y
+  }
+
+  /// Initialize matrix to have specified `columns`.
+  public init(_ columns: [SIMD2<Float>]) {
+    precondition(columns.count == 4, "Requires array of 4 vectors")
+    self.init()
+    self.columns.0 = columns[0]
+    self.columns.1 = columns[1]
+    self.columns.2 = columns[2]
+    self.columns.3 = columns[3]
+  }
+
+  /// Initialize matrix to have specified `rows`.
+  public init(rows: [SIMD4<Float>]) {
+    precondition(rows.count == 2, "Requires array of 2 vectors")
+    self = float2x4(rows).transpose
+  }
+
+  /// Initialize matrix to have specified `columns`.
+  public init(_ col0: SIMD2<Float>, _ col1: SIMD2<Float>, _ col2: SIMD2<Float>, _ col3: SIMD2<Float>) {
+    self.init()
+      self.columns.0 = col0
+      self.columns.1 = col1
+      self.columns.2 = col2
+      self.columns.3 = col3
+  }
+
+  /// Initialize matrix from corresponding C matrix type.
+  @available(swift, deprecated: 4, message: "This conversion is no longer necessary; use `cmatrix` directly.")
+  @_transparent
+  public init(_ cmatrix: simd_float4x2) {
+    self = cmatrix
+  }
+
+  /// Get the matrix as the corresponding C matrix type.
+  @available(swift, deprecated: 4, message: "This property is no longer needed; use the matrix itself.")
+  @_transparent
+  public var cmatrix: simd_float4x2 {
+    return self
+  }
+
+  /// Access to individual columns.
+  public subscript(column: Int) -> SIMD2<Float> {
+    get {
+      switch(column) {
+      case 0: return columns.0
+      case 1: return columns.1
+      case 2: return columns.2
+      case 3: return columns.3
+      default: preconditionFailure("Column index out of range")
+      }
+    }
+    set (value) {
+      switch(column) {
+      case 0: columns.0 = value
+      case 1: columns.1 = value
+      case 2: columns.2 = value
+      case 3: columns.3 = value
+      default: preconditionFailure("Column index out of range")
+      }
+    }
+  }
+
+  /// Access to individual elements.
+  public subscript(column: Int, row: Int) -> Float {
+    get { return self[column][row] }
+    set (value) { self[column][row] = value }
+  }
+}
+
+extension simd_float4x2 : CustomDebugStringConvertible {
+  public var debugDescription: String {
+    return "simd_float4x2([\(columns.0._descriptionAsArray), \(columns.1._descriptionAsArray), \(columns.2._descriptionAsArray), \(columns.3._descriptionAsArray)])"
+  }
+}
+
+extension simd_float4x2 : Equatable {
+  @_transparent
+  public static func ==(lhs: simd_float4x2, rhs: simd_float4x2) -> Bool {
+    return simd_equal(lhs, rhs)
+  }
+}
+
+extension simd_float4x2 {
+
+  /// Transpose of the matrix.
+  @_transparent
+  public var transpose: float2x4 {
+    return simd_transpose(self)
+  }
+
+
+  /// Sum of two matrices.
+  @_transparent
+  public static func +(lhs: simd_float4x2, rhs: simd_float4x2) -> simd_float4x2 {
+    return simd_add(lhs, rhs)
+  }
+
+  /// Negation of a matrix.
+  @_transparent
+  public static prefix func -(rhs: simd_float4x2) -> simd_float4x2 {
+    return simd_float4x2() - rhs
+  }
+
+  /// Difference of two matrices.
+  @_transparent
+  public static func -(lhs: simd_float4x2, rhs: simd_float4x2) -> simd_float4x2 {
+    return simd_sub(lhs, rhs)
+  }
+
+  @_transparent
+  public static func +=(lhs: inout simd_float4x2, rhs: simd_float4x2) -> Void {
+    lhs = lhs + rhs
+  }
+
+  @_transparent
+  public static func -=(lhs: inout simd_float4x2, rhs: simd_float4x2) -> Void {
+    lhs = lhs - rhs
+  }
+
+  /// Scalar-Matrix multiplication.
+  @_transparent
+  public static func *(lhs: Float, rhs: simd_float4x2) -> simd_float4x2 {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Matrix-Scalar multiplication.
+  @_transparent
+  public static func *(lhs: simd_float4x2, rhs: Float) -> simd_float4x2 {
+    return rhs*lhs
+  }
+
+  @_transparent
+  public static func *=(lhs: inout simd_float4x2, rhs: Float) -> Void {
+    lhs = lhs*rhs
+  }
+
+  /// Matrix-Vector multiplication.  Keep in mind that matrix types are named
+  /// `FloatNxM` where `N` is the number of *columns* and `M` is the number of
+  /// *rows*, so we multiply a `Float3x2 * Float3` to get a `Float2`, for
+  /// example.
+  @_transparent
+  public static func *(lhs: simd_float4x2, rhs: SIMD4<Float>) -> SIMD2<Float> {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Vector-Matrix multiplication.
+  @_transparent
+  public static func *(lhs: SIMD2<Float>, rhs: simd_float4x2) -> SIMD4<Float> {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Matrix multiplication (the "usual" matrix product, not the elementwise
+  /// product).
+  @_transparent
+  public static func *(lhs: simd_float4x2, rhs: float2x4) -> float2x2 {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Matrix multiplication (the "usual" matrix product, not the elementwise
+  /// product).
+  @_transparent
+  public static func *(lhs: simd_float4x2, rhs: float3x4) -> float3x2 {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Matrix multiplication (the "usual" matrix product, not the elementwise
+  /// product).
+  @_transparent
+  public static func *(lhs: simd_float4x2, rhs: float4x4) -> float4x2 {
+    return simd_mul(lhs, rhs)
+  }
+
+
+  /// Matrix multiplication (the "usual" matrix product, not the elementwise
+  /// product).
+  @_transparent
+  public static func *=(lhs: inout simd_float4x2, rhs: float4x4) -> Void {
+    lhs = lhs*rhs
+  }
+}
+
+// Make old-style C free functions with the `matrix_` prefix available but
+// deprecated in Swift 4.
+
+@available(swift, deprecated: 4, renamed: "simd_float4x2")
+public func matrix_from_columns(_ col0: SIMD2<Float>, _ col1: SIMD2<Float>, _ col2: SIMD2<Float>, _ col3: SIMD2<Float>) -> simd_float4x2 {
+  return simd_float4x2(col0, col1, col2, col3)
+}
+
+public func matrix_from_rows(_ row0: SIMD4<Float>, _ row1: SIMD4<Float>) -> simd_float4x2 {
+  return float2x4(row0, row1).transpose
+}
+
+@available(swift, deprecated: 4, message: "Use the .transpose property instead.")
+public func matrix_transpose(_ x: simd_float4x2) -> float2x4 {
+  return x.transpose
+}
+
+@available(swift, deprecated: 4, renamed: "==")
+public func matrix_equal(_ lhs: simd_float4x2, _ rhs: simd_float4x2) -> Bool {
+  return lhs == rhs
+}
+
 
 public typealias float2x3 = simd_float2x3
 
@@ -2712,6 +2928,179 @@ public typealias float4x3 = simd_float4x3
 
 
 public typealias float2x4 = simd_float2x4
+
+extension simd_float2x4 {
+
+  /// Initialize matrix to have `scalar` on main diagonal, zeros elsewhere.
+  public init(_ scalar: Float) {
+    self.init(diagonal: SIMD2<Float>(repeating: scalar))
+  }
+
+  /// Initialize matrix to have specified `diagonal`, and zeros elsewhere.
+  public init(diagonal: SIMD2<Float>) {
+    self.init()
+    self.columns.0.x = diagonal.x
+    self.columns.1.y = diagonal.y
+  }
+
+  /// Initialize matrix to have specified `columns`.
+  public init(_ columns: [SIMD4<Float>]) {
+    precondition(columns.count == 2, "Requires array of 2 vectors")
+    self.init()
+    self.columns.0 = columns[0]
+    self.columns.1 = columns[1]
+  }
+
+  /// Initialize matrix to have specified `rows`.
+  public init(rows: [SIMD2<Float>]) {
+    precondition(rows.count == 4, "Requires array of 4 vectors")
+    self = float4x2(rows).transpose
+  }
+
+  /// Initialize matrix to have specified `columns`.
+  public init(_ col0: SIMD4<Float>, _ col1: SIMD4<Float>) {
+    self.init()
+      self.columns.0 = col0
+      self.columns.1 = col1
+  }
+
+  /// Initialize matrix from corresponding C matrix type.
+  @available(swift, deprecated: 4, message: "This conversion is no longer necessary; use `cmatrix` directly.")
+  @_transparent
+  public init(_ cmatrix: simd_float2x4) {
+    self = cmatrix
+  }
+
+  /// Get the matrix as the corresponding C matrix type.
+  @available(swift, deprecated: 4, message: "This property is no longer needed; use the matrix itself.")
+  @_transparent
+  public var cmatrix: simd_float2x4 {
+    return self
+  }
+
+  /// Access to individual columns.
+  public subscript(column: Int) -> SIMD4<Float> {
+    get {
+      switch(column) {
+      case 0: return columns.0
+      case 1: return columns.1
+      default: preconditionFailure("Column index out of range")
+      }
+    }
+    set (value) {
+      switch(column) {
+      case 0: columns.0 = value
+      case 1: columns.1 = value
+      default: preconditionFailure("Column index out of range")
+      }
+    }
+  }
+
+  /// Access to individual elements.
+  public subscript(column: Int, row: Int) -> Float {
+    get { return self[column][row] }
+    set (value) { self[column][row] = value }
+  }
+}
+
+extension simd_float2x4 {
+
+  /// Transpose of the matrix.
+  @_transparent
+  public var transpose: float4x2 {
+    return simd_transpose(self)
+  }
+
+
+  /// Sum of two matrices.
+  @_transparent
+  public static func +(lhs: simd_float2x4, rhs: simd_float2x4) -> simd_float2x4 {
+    return simd_add(lhs, rhs)
+  }
+
+  /// Negation of a matrix.
+  @_transparent
+  public static prefix func -(rhs: simd_float2x4) -> simd_float2x4 {
+    return simd_float2x4() - rhs
+  }
+
+  /// Difference of two matrices.
+  @_transparent
+  public static func -(lhs: simd_float2x4, rhs: simd_float2x4) -> simd_float2x4 {
+    return simd_sub(lhs, rhs)
+  }
+
+  @_transparent
+  public static func +=(lhs: inout simd_float2x4, rhs: simd_float2x4) -> Void {
+    lhs = lhs + rhs
+  }
+
+  @_transparent
+  public static func -=(lhs: inout simd_float2x4, rhs: simd_float2x4) -> Void {
+    lhs = lhs - rhs
+  }
+
+  /// Scalar-Matrix multiplication.
+  @_transparent
+  public static func *(lhs: Float, rhs: simd_float2x4) -> simd_float2x4 {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Matrix-Scalar multiplication.
+  @_transparent
+  public static func *(lhs: simd_float2x4, rhs: Float) -> simd_float2x4 {
+    return rhs*lhs
+  }
+
+  @_transparent
+  public static func *=(lhs: inout simd_float2x4, rhs: Float) -> Void {
+    lhs = lhs*rhs
+  }
+
+  /// Matrix-Vector multiplication.  Keep in mind that matrix types are named
+  /// `FloatNxM` where `N` is the number of *columns* and `M` is the number of
+  /// *rows*, so we multiply a `Float3x2 * Float3` to get a `Float2`, for
+  /// example.
+  @_transparent
+  public static func *(lhs: simd_float2x4, rhs: SIMD2<Float>) -> SIMD4<Float> {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Vector-Matrix multiplication.
+  @_transparent
+  public static func *(lhs: SIMD4<Float>, rhs: simd_float2x4) -> SIMD2<Float> {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Matrix multiplication (the "usual" matrix product, not the elementwise
+  /// product).
+  @_transparent
+  public static func *(lhs: simd_float2x4, rhs: float2x2) -> float2x4 {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Matrix multiplication (the "usual" matrix product, not the elementwise
+  /// product).
+  @_transparent
+  public static func *(lhs: simd_float2x4, rhs: float3x2) -> float3x4 {
+    return simd_mul(lhs, rhs)
+  }
+
+  /// Matrix multiplication (the "usual" matrix product, not the elementwise
+  /// product).
+  @_transparent
+  public static func *(lhs: simd_float2x4, rhs: float4x2) -> float4x4 {
+    return simd_mul(lhs, rhs)
+  }
+
+
+  /// Matrix multiplication (the "usual" matrix product, not the elementwise
+  /// product).
+  @_transparent
+  public static func *=(lhs: inout simd_float2x4, rhs: float2x2) -> Void {
+    lhs = lhs*rhs
+  }
+}
 
 
 public typealias float3x4 = simd_float3x4
