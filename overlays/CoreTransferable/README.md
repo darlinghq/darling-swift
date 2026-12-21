@@ -48,7 +48,7 @@ Not implemented, with the reason:
 - Extra exports: names this build exports that the cache does not (reported per build in the PR body).
 
 The `body` witness of the Never-bodied representations is `@_spi(CoreTransferable) @_alwaysEmitIntoClient`: the public
-interface declares none, and this exports no symbol. The module builds with it at -O2. Whether a separate client module sees
+interface declares none. Its property descriptor is exported; nothing else is. The module builds with it at -O2. Whether a separate client module sees
 it as satisfying the requirement is checked by the guest run; the fallback is a public per-struct `body`.
 
 ## Probe data needed
@@ -80,7 +80,7 @@ Behaviour that public documentation does not fix; the overlay picks the plain ch
 18. `readableContentTypes` = imported types, `writableContentTypes` = exported types at `.all`; `data(contentType:)` =
     `exported(as:)`; `file(contentType:fileHandler:)` = `withExportedFile`; `exportedDataContentTypes` and
     `exportedFileContentTypes` split the exported types by data or file.
-19. `registerTransferable` exports eagerly (its autoclosure does not escape) and registers the results; a temporary sent
+19. `registerTransferable` exports eagerly (its autoclosure is declared `@escaping`, as the cache mangling `yYbXA` shows, but is evaluated before the first suspension) and registers the results; a temporary sent
     file is not removed there (it answers every load), and `register(_:)` removes it after the load completion returns
     (does the provider copy the file before then?).
 20. `_TransferRepresentationInputs` members, `TransferableCurrency` requirements and the members of `CTAttributedStringWrapper`
