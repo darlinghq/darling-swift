@@ -99,7 +99,8 @@ func alphaChannel(_ image: CGImage) -> [UInt8] {
     var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
     bytes.withUnsafeMutableBytes { buffer in
         let context = CGBitmapContextCreate(buffer.baseAddress, image.width, image.height, 8, image.width * 4,
-                                            CGColorSpaceCreateDeviceRGB()!, CGImageAlphaInfo.premultipliedLast.rawValue)!.takeRetainedValue()
+                                            CGColorSpaceCreateDeviceRGB()!,
+                                            CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))!.takeRetainedValue()
         CGContextDrawImage(context, CGRect(x: 0, y: 0, width: image.width, height: image.height), image)
     }
     return stride(from: 3, to: bytes.count, by: 4).map { bytes[$0] }

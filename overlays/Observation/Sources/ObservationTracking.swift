@@ -185,6 +185,14 @@ fileprivate func generateAccessList<T>(_ apply: () -> T) -> (T, ObservationTrack
   return (result, accessList)
 }
 
+// Darling: the SwiftUI SPI that collects the Observation accesses made while a closure runs, without installing any tracking.
+// It exposes generateAccessList, which withObservationTracking uses, to modules that import Observation with @_spi(SwiftUI).
+@available(SwiftStdlib 5.9, *)
+@_spi(SwiftUI)
+public func _collectObservationAccesses<T>(_ apply: () -> T) -> (T, ObservationTracking._AccessList?) {
+  generateAccessList(apply)
+}
+
 /// Tracks access to properties.
 ///
 /// This method tracks access to any property within the `apply` closure, and
