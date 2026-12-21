@@ -17,16 +17,24 @@ internal func _spBoxLoF(_ o: simd_float3, _ s: simd_float3) -> simd_float3 { poi
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spBoxHiF(_ o: simd_float3, _ s: simd_float3) -> simd_float3 { pointwiseMax(o, o + s) }
 
-/// The 8 corners, x varying fastest, then y, then z, from the origin corner.
+/// The 8 corners from the origin: front face (z = 0) origin, +y, +x+y, +x, then the back face (+z) in the same
+/// order (SPRect3D.h:680).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spCornersF(_ o: simd_float3, _ s: simd_float3) -> [simd_float3] {
-    var out: [simd_float3] = []
-    for k in 0..<8 {
-        out.append(o + s * simd_float3(Float(k & 1), Float((k >> 1) & 1), Float((k >> 2) & 1)))
-    }
-    return out
+    let face: [simd_float3] = [simd_float3(0, 0, 0), simd_float3(0, 1, 0), simd_float3(1, 1, 0), simd_float3(1, 0, 0)]
+    return (face + face.map { $0 + simd_float3(0, 0, 1) }).map { o + s * $0 }
 }
+
+/// A ray direction: normalised unless it is zero, which stays zero (SPRay3D.h:28).
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRayDirF(_ v: simd_float3) -> simd_float3 { v == simd_float3(0, 0, 0) ? v : _spNormalizeF(v) }
+
+/// The invalid rect: origin +inf, size 0 (Structures.h:540).
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRectNullVectorsF() -> (simd_float3, simd_float3) { (simd_float3(repeating: .infinity), simd_float3(0, 0, 0)) }
 
 /// (lo, hi) of the points; zeros for no points.
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)

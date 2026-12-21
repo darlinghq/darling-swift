@@ -83,11 +83,12 @@ internal func _spIsFinite44(_ m: simd_double4x4) -> Bool {
     return [c.0, c.1, c.2, c.3].allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite }
 }
 
-/// The truncation of an affine 4x4 (last row 0, 0, 0, 1 and finite entries); nil otherwise.
+/// The truncation of an affine 4x4 whose last row is (0, 0, 0, 1) within sqrt(ulpOfOne); nil otherwise
+/// (SPAffineTransform3D.h:612).
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spTruncateChecked(_ m: simd_double4x4) -> simd_double4x3? {
-    let c = m.columns
-    guard _spIsFinite44(m), c.0.w == 0, c.1.w == 0, c.2.w == 0, c.3.w == 1 else { return nil }
+    let c = m.columns, t = Double.ulpOfOne.squareRoot()
+    guard abs(c.0.w) < t, abs(c.1.w) < t, abs(c.2.w) < t, abs(c.3.w - 1) < t else { return nil }
     return _spTruncate(m)
 }
 
@@ -176,18 +177,20 @@ internal func _spPoseMatrix(_ p: simd_double3, _ q: simd_double4, _ s: Double) -
     _spAffineTo44(_spAffineTRS(simd_double3(s, s, s), q, p))
 }
 
-/// Position, rotation and uniform scale of a rigid (or uniformly scaled) 4x4; nil otherwise.
+/// Position, rotation and (with allowScale) the uniform scale of a 4x4 read as a projective transform: nil when
+/// no rotation can be extracted or the scale is not uniform within sqrt(ulpOfOne) (SPPose3D.h:288,
+/// SPScaledPose3D.h:330). The bottom row is not checked.
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spDecompose(_ m: simd_double4x4, _ allowScale: Bool) -> (simd_double3, simd_double4, Double)? {
-    guard let a = _spTruncateChecked(m) else { return nil }
-    let c = a.columns
-    let s = _spLength(c.0), tol = _spTolerance()
-    guard s > 0, abs(_spLength(c.1) - s) <= tol * s, abs(_spLength(c.2) - s) <= tol * s else { return nil }
-    if !allowScale && abs(s - 1) > tol { return nil }
-    let r0 = c.0 / s, r1 = c.1 / s, r2 = c.2 / s
-    guard abs(_spDot(r0, r1)) <= tol, abs(_spDot(r0, r2)) <= tol, abs(_spDot(r1, r2)) <= tol,
-          abs(_spDet3(r0, r1, r2) - 1) <= tol else { return nil }
-    return (c.3, _spQFromColumns(r0, r1, r2), allowScale ? s : 1)
+    let c0 = simd_double3(m.columns.0.x, m.columns.0.y, m.columns.0.z)
+    let c1 = simd_double3(m.columns.1.x, m.columns.1.y, m.columns.1.z)
+    let c2 = simd_double3(m.columns.2.x, m.columns.2.y, m.columns.2.z)
+    guard let q = _spRotationOf(c0, c1, c2) else { return nil }
+    let p = simd_double3(m.columns.3.x, m.columns.3.y, m.columns.3.z)
+    if !allowScale { return (p, q, 1) }
+    let s = _spScaleComponent(c0, c1, c2), t = Double.ulpOfOne.squareRoot()
+    guard abs(s.x - s.y) < t, abs(s.z - s.y) < t else { return nil }
+    return (p, q, s.x)
 }
 
 // MARK: boxes and rays
@@ -203,15 +206,21 @@ internal func _spBoxLo(_ o: simd_double3, _ s: simd_double3) -> simd_double3 { p
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spBoxHi(_ o: simd_double3, _ s: simd_double3) -> simd_double3 { pointwiseMax(o, o + s) }
 
-/// The 8 corners, x varying fastest, then y, then z, from the origin corner.
+/// The 8 corners from the origin: front face (z = 0) origin, +y, +x+y, +x, then the back face (+z) in the same
+/// order (SPRect3D.h:680).
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spCorners(_ o: simd_double3, _ s: simd_double3) -> [simd_double3] {
-    var out: [simd_double3] = []
-    for k in 0..<8 {
-        out.append(o + s * simd_double3(Double(k & 1), Double((k >> 1) & 1), Double((k >> 2) & 1)))
-    }
-    return out
+    let face: [simd_double3] = [simd_double3(0, 0, 0), simd_double3(0, 1, 0), simd_double3(1, 1, 0), simd_double3(1, 0, 0)]
+    return (face + face.map { $0 + simd_double3(0, 0, 1) }).map { o + s * $0 }
 }
+
+/// A ray direction: normalised unless it is zero, which stays zero (SPRay3D.h:28).
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRayDir(_ v: simd_double3) -> simd_double3 { v == simd_double3(0, 0, 0) ? v : _spNormalize(v) }
+
+/// The invalid rect: origin +inf, size 0 (Structures.h:540).
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spRectNullVectors() -> (simd_double3, simd_double3) { (simd_double3(repeating: .infinity), simd_double3(0, 0, 0)) }
 
 /// (lo, hi) of the points; zeros for no points.
 @usableFromInline @_alwaysEmitIntoClient

@@ -232,7 +232,7 @@ extension Spatial.Rotation3D {
 extension Spatial.Rotation3D {
   @inlinable public func isApproximatelyEqual(to other: Spatial.Rotation3D, tolerance: Swift.Double = sqrt(.ulpOfOne)) -> Swift.Bool {
       let a = quaternion.vector, b = other.quaternion.vector
-      return _spNear4(a, b, tolerance) || _spNear4(a, -b, tolerance)
+      return _spNear4(a, b, tolerance)
   }
 }
 

@@ -14,19 +14,19 @@ extension Ray3DFloat {
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Spatial.Ray3D {
   public init(origin: Spatial.Point3D = .zero, direction: Spatial.Vector3D) {
-      self = _spRay(origin.vector, _spNormalize(direction.vector))
+      self = _spRay(origin.vector, _spRayDir(direction.vector))
   }
   public init(origin: simd.simd_double3 = .zero, direction: simd.simd_double3) {
-      self = _spRay(origin, _spNormalize(direction))
+      self = _spRay(origin, _spRayDir(direction))
   }
   public init(origin: simd.simd_float3 = .zero, direction: simd.simd_float3) {
-      self = _spRay(simd_double3(origin), _spNormalize(simd_double3(direction)))
+      self = _spRay(simd_double3(origin), _spRayDir(simd_double3(direction)))
   }
   public func intersects(_ rect: Spatial.Rect3D) -> Swift.Bool {
       return _spRayHitsBox(origin.vector, direction.vector, _spBoxLo(rect.origin.vector, rect.size.vector), _spBoxHi(rect.origin.vector, rect.size.vector))
   }
   public func applying(_ pose: Spatial.Pose3D) -> Spatial.Ray3D {
-      return _spRay(origin.applying(pose).vector, _spNormalize(direction.applying(pose).vector))
+      return _spRay(origin.applying(pose).vector, _spRayDir(direction.applying(pose).vector))
   }
   public mutating func apply(_ pose: Spatial.Pose3D) {
       self = applying(pose)
@@ -50,40 +50,40 @@ extension Spatial.Ray3DFloat {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Spatial.Ray3DFloat {
   public init(origin: Spatial.Point3DFloat = .zero, direction: Spatial.Vector3DFloat) {
-      self = _spRayF(origin.vector, _spNormalizeF(direction.vector))
+      self = _spRayF(origin.vector, _spRayDirF(direction.vector))
   }
   public init(origin: simd.simd_float3 = .zero, direction: simd.simd_float3) {
-      self = _spRayF(origin, _spNormalizeF(direction))
+      self = _spRayF(origin, _spRayDirF(direction))
   }
   public func intersects(_ rect: Spatial.Rect3DFloat) -> Swift.Bool {
       return _spRayHitsBoxF(origin.vector, direction.vector, _spBoxLoF(rect.origin.vector, rect.size.vector), _spBoxHiF(rect.origin.vector, rect.size.vector))
   }
   public func applying(_ pose: Spatial.Pose3DFloat) -> Spatial.Ray3DFloat {
-      return _spRayF(origin.applying(pose).vector, _spNormalizeF(direction.applying(pose).vector))
+      return _spRayF(origin.applying(pose).vector, _spRayDirF(direction.applying(pose).vector))
   }
   public mutating func apply(_ pose: Spatial.Pose3DFloat) {
       self = applying(pose)
   }
   public func unapplying(_ scaledPose: Spatial.ScaledPose3DFloat) -> Spatial.Ray3DFloat {
-      return _spRayF(origin.unapplying(scaledPose).vector, _spNormalizeF(direction.unapplying(scaledPose).vector))
+      return _spRayF(origin.unapplying(scaledPose).vector, _spRayDirF(direction.unapplying(scaledPose).vector))
   }
   public func applying(_ scaledPose: Spatial.ScaledPose3DFloat) -> Spatial.Ray3DFloat {
-      return _spRayF(origin.applying(scaledPose).vector, _spNormalizeF(direction.applying(scaledPose).vector))
+      return _spRayF(origin.applying(scaledPose).vector, _spRayDirF(direction.applying(scaledPose).vector))
   }
   public func applying(_ transform: Spatial.AffineTransform3DFloat) -> Spatial.Ray3DFloat {
-      return _spRayF(origin.applying(transform).vector, _spNormalizeF(direction.applying(transform).vector))
+      return _spRayF(origin.applying(transform).vector, _spRayDirF(direction.applying(transform).vector))
   }
   public func unapplying(_ transform: Spatial.AffineTransform3DFloat) -> Spatial.Ray3DFloat {
-      return _spRayF(origin.unapplying(transform).vector, _spNormalizeF(direction.unapplying(transform).vector))
+      return _spRayF(origin.unapplying(transform).vector, _spRayDirF(direction.unapplying(transform).vector))
   }
   public func applying(_ transform: Spatial.ProjectiveTransform3DFloat) -> Spatial.Ray3DFloat {
-      return _spRayF(origin.applying(transform).vector, _spNormalizeF(direction.applying(transform).vector))
+      return _spRayF(origin.applying(transform).vector, _spRayDirF(direction.applying(transform).vector))
   }
   public func unapplying(_ transform: Spatial.ProjectiveTransform3DFloat) -> Spatial.Ray3DFloat {
-      return _spRayF(origin.unapplying(transform).vector, _spNormalizeF(direction.unapplying(transform).vector))
+      return _spRayF(origin.unapplying(transform).vector, _spRayDirF(direction.unapplying(transform).vector))
   }
   public func unapplying(_ pose: Spatial.Pose3DFloat) -> Spatial.Ray3DFloat {
-      return _spRayF(origin.unapplying(pose).vector, _spNormalizeF(direction.unapplying(pose).vector))
+      return _spRayF(origin.unapplying(pose).vector, _spRayDirF(direction.unapplying(pose).vector))
   }
   public func rotated(by rotation: Spatial.Rotation3DFloat, around pivot: Spatial.Point3DFloat) -> Spatial.Ray3DFloat {
       let q = rotation.quaternion.vector
@@ -121,29 +121,29 @@ extension Spatial.Ray3D {
 @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
 extension Spatial.Ray3D {
   public func unapplying(_ scaledPose: Spatial.ScaledPose3D) -> Spatial.Ray3D {
-      return _spRay(origin.unapplying(scaledPose).vector, _spNormalize(direction.unapplying(scaledPose).vector))
+      return _spRay(origin.unapplying(scaledPose).vector, _spRayDir(direction.unapplying(scaledPose).vector))
   }
   public func applying(_ scaledPose: Spatial.ScaledPose3D) -> Spatial.Ray3D {
-      return _spRay(origin.applying(scaledPose).vector, _spNormalize(direction.applying(scaledPose).vector))
+      return _spRay(origin.applying(scaledPose).vector, _spRayDir(direction.applying(scaledPose).vector))
   }
 }
 
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
 extension Spatial.Ray3D {
   public func applying(_ transform: Spatial.AffineTransform3D) -> Spatial.Ray3D {
-      return _spRay(origin.applying(transform).vector, _spNormalize(direction.applying(transform).vector))
+      return _spRay(origin.applying(transform).vector, _spRayDir(direction.applying(transform).vector))
   }
   public func unapplying(_ transform: Spatial.AffineTransform3D) -> Spatial.Ray3D {
-      return _spRay(origin.unapplying(transform).vector, _spNormalize(direction.unapplying(transform).vector))
+      return _spRay(origin.unapplying(transform).vector, _spRayDir(direction.unapplying(transform).vector))
   }
   public func applying(_ transform: Spatial.ProjectiveTransform3D) -> Spatial.Ray3D {
-      return _spRay(origin.applying(transform).vector, _spNormalize(direction.applying(transform).vector))
+      return _spRay(origin.applying(transform).vector, _spRayDir(direction.applying(transform).vector))
   }
   public func unapplying(_ transform: Spatial.ProjectiveTransform3D) -> Spatial.Ray3D {
-      return _spRay(origin.unapplying(transform).vector, _spNormalize(direction.unapplying(transform).vector))
+      return _spRay(origin.unapplying(transform).vector, _spRayDir(direction.unapplying(transform).vector))
   }
   public func unapplying(_ pose: Spatial.Pose3D) -> Spatial.Ray3D {
-      return _spRay(origin.unapplying(pose).vector, _spNormalize(direction.unapplying(pose).vector))
+      return _spRay(origin.unapplying(pose).vector, _spRayDir(direction.unapplying(pose).vector))
   }
   public func rotated(by rotation: Spatial.Rotation3D, around pivot: Spatial.Point3D) -> Spatial.Ray3D {
       let q = rotation.quaternion.vector

@@ -74,7 +74,7 @@ extension Spatial.Rotation3DFloat : Swift.Equatable {
   }
   @inlinable public func isApproximatelyEqual(to other: Spatial.Rotation3DFloat, tolerance: Swift.Float = sqrt(.ulpOfOne)) -> Swift.Bool {
       let a = quaternion.vector, b = other.quaternion.vector
-      return _spNear4F(a, b, tolerance) || _spNear4F(a, -b, tolerance)
+      return _spNear4F(a, b, tolerance)
   }
 }
 

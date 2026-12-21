@@ -12,7 +12,10 @@ extension Point3D {
     @_alwaysEmitIntoClient public func applying(_ transform: AffineTransform3D) -> Point3D { _spPoint(_spAffinePoint(transform.matrix, vector)) }
     @_alwaysEmitIntoClient public func applying(_ transform: ProjectiveTransform3D) -> Point3D { _spPoint(_spProjPoint(transform.matrix, vector)) }
     @_alwaysEmitIntoClient public func unapplying(_ transform: AffineTransform3D) -> Point3D {
-        guard let inverse = _spAffineInverse(transform.matrix) else { return .infinity }
+        guard let inverse = _spAffineInverse(transform.matrix) else {
+            let lane = (simd_double3(repeating: .infinity) * vector).sum() + .infinity
+            return _spPoint(simd_double3(repeating: lane))
+        }
         return _spPoint(_spAffinePoint(inverse, vector))
     }
     @_alwaysEmitIntoClient public func unapplying(_ transform: ProjectiveTransform3D) -> Point3D {
@@ -33,7 +36,10 @@ extension Point3DFloat {
     @_alwaysEmitIntoClient public func applying(_ transform: AffineTransform3DFloat) -> Point3DFloat { _spPointF(_spAffinePointF(transform.matrix, vector)) }
     @_alwaysEmitIntoClient public func applying(_ transform: ProjectiveTransform3DFloat) -> Point3DFloat { _spPointF(_spProjPointF(transform.matrix, vector)) }
     @_alwaysEmitIntoClient public func unapplying(_ transform: AffineTransform3DFloat) -> Point3DFloat {
-        guard let inverse = _spAffineInverseF(transform.matrix) else { return .infinity }
+        guard let inverse = _spAffineInverseF(transform.matrix) else {
+            let lane = (simd_float3(repeating: .infinity) * vector).sum() + .infinity
+            return _spPointF(simd_float3(repeating: lane))
+        }
         return _spPointF(_spAffinePointF(inverse, vector))
     }
     @_alwaysEmitIntoClient public func unapplying(_ transform: ProjectiveTransform3DFloat) -> Point3DFloat {

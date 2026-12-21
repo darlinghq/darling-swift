@@ -136,8 +136,7 @@ extension Spatial.Size3DFloat {
       return points.contains { _spInBoxF($0.vector, lo, hi) }
   }
   @inlinable public func intersection(_ other: Spatial.Size3DFloat) -> Spatial.Size3DFloat? {
-      let m = pointwiseMin(vector, other.vector)
-      return m.x >= 0 && m.y >= 0 && m.z >= 0 ? _spSizeF(m) : nil
+      return Rect3DFloat(origin: .zero, size: self).intersection(Rect3DFloat(origin: .zero, size: other))?.size
   }
 }
 
@@ -262,8 +261,7 @@ extension Spatial.Size3D {
       return points.contains { _spInBox($0.vector, lo, hi) }
   }
   @inlinable public func intersection(_ other: Spatial.Size3D) -> Spatial.Size3D? {
-      let m = pointwiseMin(vector, other.vector)
-      return m.x >= 0 && m.y >= 0 && m.z >= 0 ? _spSize(m) : nil
+      return Rect3D(origin: .zero, size: self).intersection(Rect3D(origin: .zero, size: other))?.size
   }
 }
 

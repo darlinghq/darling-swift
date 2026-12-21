@@ -214,7 +214,7 @@ extension Spatial.Pose3D : Swift.Equatable {
       return position.isApproximatelyEqual(to: other.position, tolerance: tolerance) && rotation.isApproximatelyEqual(to: other.rotation, tolerance: tolerance)
   }
   @inlinable public var isIdentity: Swift.Bool {
-      return self == .identity
+      return isApproximatelyEqual(to: .identity, tolerance: Double.ulpOfOne.squareRoot())
   }
 }
 
@@ -265,7 +265,7 @@ extension Spatial.Pose3DFloat : Swift.Equatable {
       return position.isApproximatelyEqual(to: other.position, tolerance: tolerance) && rotation.isApproximatelyEqual(to: other.rotation, tolerance: tolerance)
   }
   @inlinable public var isIdentity: Swift.Bool {
-      return self == .identity
+      return isApproximatelyEqual(to: .identity, tolerance: Float.ulpOfOne.squareRoot())
   }
 }
 

@@ -18,28 +18,23 @@ internal func _spInvRows3F(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_floa
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spInvApply3F(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3, _ v: simd_float3) -> simd_float3 {
+    if _spDet3F(c0, c1, c2) == 0 { return simd_float3(repeating: .nan) }
     let r = _spInvRows3F(c0, c1, c2)
     return simd_float3(_spDotF(r.0, v), _spDotF(r.1, v), _spDotF(r.2, v))
 }
 
-/// Column lengths, x negated for a negative determinant.
+/// Column lengths, all negated unless the determinant is >= 0 (SPAffineTransform3D.h:931).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spScaleComponentF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3) -> simd_float3 {
     let s = simd_float3(_spLengthF(c0), _spLengthF(c1), _spLengthF(c2))
-    return _spDet3F(c0, c1, c2) < 0 ? simd_float3(-s.x, s.y, s.z) : s
-}
-
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spIsShearedF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3) -> Bool {
-    _spDotF(c0, c1) != 0 || _spDotF(c0, c2) != 0 || _spDotF(c1, c2) != 0
+    return _spDet3F(c0, c1, c2) >= 0 ? s : -s
 }
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spIsUniformF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3, _ mask: UInt32) -> Bool {
-    if _spIsShearedF(c0, c1, c2) { return false }
+    if !_spIsRectilinearF(c0, c1, c2) { return false }
     let s = _spScaleComponentF(c0, c1, c2)
     var picked: [Float] = []
     if mask & 1 != 0 { picked.append(s.x) }
@@ -48,16 +43,13 @@ internal func _spIsUniformF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_flo
     return picked.allSatisfy { $0 == picked[0] }
 }
 
-/// Each column has exactly one nonzero entry, in distinct rows.
+/// The rotation angle of the linear part is a multiple of 90 degrees (SPAffineTransform3D.h:841).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spIsRectilinearF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3) -> Bool {
-    var rows = Set<Int>()
-    for c in [c0, c1, c2] {
-        let nz = (0..<3).filter { c[$0] != 0 }
-        if nz.count != 1 || !rows.insert(nz[0]).inserted { return false }
-    }
-    return true
+    let q = _spQFromColumnsF(c0, c1, c2)
+    let angle = 2 * atan2(_spLengthF(_spImagF(q)), q.w)
+    return abs(remainder(angle, Float.pi / 2)) < Float.ulpOfOne.squareRoot()
 }
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
@@ -66,21 +58,18 @@ internal func _spIsIdentity3F(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_f
     c0 == simd_float3(1, 0, 0) && c1 == simd_float3(0, 1, 0) && c2 == simd_float3(0, 0, 1)
 }
 
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spToleranceF() -> Float { Float.ulpOfOne.squareRoot() * 16 }
-
-/// The rotation of a linear part once each column is divided by its scale; nil when it is not one.
+/// The rotation of a linear part: columns over the signed scale, Gram-Schmidt orthonormalised; nil when the
+/// quaternion is NaN (SPAffineTransform3D.h:945).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spRotationOfF(_ c0: simd_float3, _ c1: simd_float3, _ c2: simd_float3) -> simd_float4? {
     let s = _spScaleComponentF(c0, c1, c2)
-    guard s.x != 0, s.y != 0, s.z != 0, s.x.isFinite, s.y.isFinite, s.z.isFinite else { return nil }
-    let r0 = c0 / s.x, r1 = c1 / s.y, r2 = c2 / s.z
-    let tol = _spToleranceF()
-    guard abs(_spDotF(r0, r1)) <= tol, abs(_spDotF(r0, r2)) <= tol, abs(_spDotF(r1, r2)) <= tol,
-          abs(_spDet3F(r0, r1, r2) - 1) <= tol else { return nil }
-    return _spQFromColumnsF(r0, r1, r2)
+    let a = c0 / s.x, b = c1 / s.y, c = c2 / s.z
+    func along(_ v: simd_float3, _ u: simd_float3) -> simd_float3 { u * (_spDotF(v, u) / _spDotF(u, u)) }
+    let b1 = b - along(b, a), c1 = c - along(c, a) - along(c, b1)
+    let q = _spQFromColumnsF(_spNormalizeF(a), _spNormalizeF(b1), _spNormalizeF(c1))
+    if q.x.isNaN || q.y.isNaN || q.z.isNaN || q.w.isNaN { return nil }
+    return q / (q * q).sum().squareRoot()
 }
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
@@ -185,12 +174,13 @@ internal func _spIsFinite44F(_ m: simd_float4x4) -> Bool {
     return [c.0, c.1, c.2, c.3].allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite }
 }
 
-/// The truncation of an affine 4x4 (last row 0, 0, 0, 1 and finite entries); nil otherwise.
+/// The truncation of an affine 4x4 whose last row is (0, 0, 0, 1) within sqrt(ulpOfOne); nil otherwise
+/// (SPAffineTransform3D.h:612).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spTruncateCheckedF(_ m: simd_float4x4) -> simd_float4x3? {
-    let c = m.columns
-    guard _spIsFinite44F(m), c.0.w == 0, c.1.w == 0, c.2.w == 0, c.3.w == 1 else { return nil }
+    let c = m.columns, t = Float.ulpOfOne.squareRoot()
+    guard abs(c.0.w) < t, abs(c.1.w) < t, abs(c.2.w) < t, abs(c.3.w - 1) < t else { return nil }
     return _spTruncateF(m)
 }
 
@@ -291,17 +281,19 @@ internal func _spPoseMatrixF(_ p: simd_float3, _ q: simd_float4, _ s: Float) -> 
     _spAffineTo44F(_spAffineTRSF(simd_float3(s, s, s), q, p))
 }
 
-/// Position, rotation and uniform scale of a rigid (or uniformly scaled) 4x4; nil otherwise.
+/// Position, rotation and (with allowScale) the uniform scale of a 4x4 read as a projective transform: nil when
+/// no rotation can be extracted or the scale is not uniform within sqrt(ulpOfOne) (SPPose3D.h:288,
+/// SPScaledPose3D.h:330). The bottom row is not checked.
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spDecomposeF(_ m: simd_float4x4, _ allowScale: Bool) -> (simd_float3, simd_float4, Float)? {
-    guard let a = _spTruncateCheckedF(m) else { return nil }
-    let c = a.columns
-    let s = _spLengthF(c.0), tol = _spToleranceF()
-    guard s > 0, abs(_spLengthF(c.1) - s) <= tol * s, abs(_spLengthF(c.2) - s) <= tol * s else { return nil }
-    if !allowScale && abs(s - 1) > tol { return nil }
-    let r0 = c.0 / s, r1 = c.1 / s, r2 = c.2 / s
-    guard abs(_spDotF(r0, r1)) <= tol, abs(_spDotF(r0, r2)) <= tol, abs(_spDotF(r1, r2)) <= tol,
-          abs(_spDet3F(r0, r1, r2) - 1) <= tol else { return nil }
-    return (c.3, _spQFromColumnsF(r0, r1, r2), allowScale ? s : 1)
+    let c0 = simd_float3(m.columns.0.x, m.columns.0.y, m.columns.0.z)
+    let c1 = simd_float3(m.columns.1.x, m.columns.1.y, m.columns.1.z)
+    let c2 = simd_float3(m.columns.2.x, m.columns.2.y, m.columns.2.z)
+    guard let q = _spRotationOfF(c0, c1, c2) else { return nil }
+    let p = simd_float3(m.columns.3.x, m.columns.3.y, m.columns.3.z)
+    if !allowScale { return (p, q, 1) }
+    let s = _spScaleComponentF(c0, c1, c2), t = Float.ulpOfOne.squareRoot()
+    guard abs(s.x - s.y) < t, abs(s.z - s.y) < t else { return nil }
+    return (p, q, s.x)
 }

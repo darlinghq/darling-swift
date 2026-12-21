@@ -38,6 +38,7 @@ extension Spatial.ScaledPose3D {
       return _spPoseMatrix(position.vector, rotation.quaternion.vector, scale)
   }
   @inlinable public var inverse: Spatial.ScaledPose3D {
+      guard scale != 0 else { return _spScaledPose(simd_double3(repeating: .infinity), simd_double4(repeating: .infinity), .infinity) }
       let qi = _spQInv(rotation.quaternion.vector)
       return _spScaledPose(-_spQAct(qi, position.vector) / scale, qi, 1 / scale)
   }
@@ -92,6 +93,7 @@ extension Spatial.ScaledPose3DFloat {
       return _spPoseMatrixF(position.vector, rotation.quaternion.vector, scale)
   }
   @inlinable public var inverse: Spatial.ScaledPose3DFloat {
+      guard scale != 0 else { return _spScaledPoseF(simd_float3(repeating: .infinity), simd_float4(repeating: .infinity), .infinity) }
       let qi = _spQInvF(rotation.quaternion.vector)
       return _spScaledPoseF(-_spQActF(qi, position.vector) / scale, qi, 1 / scale)
   }
@@ -209,10 +211,10 @@ extension Spatial.ScaledPose3D : Swift.Equatable {
       return lhs.position == rhs.position && lhs.rotation == rhs.rotation && lhs.scale == rhs.scale
   }
   @inlinable public func isApproximatelyEqual(to other: Spatial.ScaledPose3D, tolerance: Swift.Double = sqrt(.ulpOfOne)) -> Swift.Bool {
-      return position.isApproximatelyEqual(to: other.position, tolerance: tolerance) && rotation.isApproximatelyEqual(to: other.rotation, tolerance: tolerance) && abs(scale - other.scale) <= tolerance
+      return position.isApproximatelyEqual(to: other.position, tolerance: tolerance) && rotation.isApproximatelyEqual(to: other.rotation, tolerance: tolerance) && abs(scale - other.scale) < tolerance
   }
   @inlinable public var isIdentity: Swift.Bool {
-      return self == .identity
+      return isApproximatelyEqual(to: .identity, tolerance: Double.ulpOfOne.squareRoot())
   }
 }
 
@@ -262,10 +264,10 @@ extension Spatial.ScaledPose3DFloat : Swift.Equatable {
       return lhs.position == rhs.position && lhs.rotation == rhs.rotation && lhs.scale == rhs.scale
   }
   @inlinable public func isApproximatelyEqual(to other: Spatial.ScaledPose3DFloat, tolerance: Swift.Float = sqrt(.ulpOfOne)) -> Swift.Bool {
-      return position.isApproximatelyEqual(to: other.position, tolerance: tolerance) && rotation.isApproximatelyEqual(to: other.rotation, tolerance: tolerance) && abs(scale - other.scale) <= tolerance
+      return position.isApproximatelyEqual(to: other.position, tolerance: tolerance) && rotation.isApproximatelyEqual(to: other.rotation, tolerance: tolerance) && abs(scale - other.scale) < tolerance
   }
   @inlinable public var isIdentity: Swift.Bool {
-      return self == .identity
+      return isApproximatelyEqual(to: .identity, tolerance: Float.ulpOfOne.squareRoot())
   }
 }
 

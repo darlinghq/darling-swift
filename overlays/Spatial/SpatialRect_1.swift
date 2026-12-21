@@ -89,8 +89,7 @@ extension Spatial.Rect3DFloat {
       self = _spRectSpanningF(_spBoundsF(points.map { $0.vector }))
   }
   public var cornerPoints: [Spatial.Point3DFloat] {
-      let lo = _spBoxLoF(origin.vector, size.vector), hi = _spBoxHiF(origin.vector, size.vector)
-      return _spCornersF(lo, hi - lo).map { _spPointF($0) }
+      return _spCornersF(origin.vector, size.vector).map { _spPointF($0) }
   }
 }
 
@@ -122,8 +121,7 @@ extension Spatial.Rect3D {
       self = _spRectSpanning(_spBounds(points.map { $0.vector }))
   }
   public var cornerPoints: [Spatial.Point3D] {
-      let lo = _spBoxLo(origin.vector, size.vector), hi = _spBoxHi(origin.vector, size.vector)
-      return _spCorners(lo, hi - lo).map { _spPoint($0) }
+      return _spCorners(origin.vector, size.vector).map { _spPoint($0) }
   }
 }
 
@@ -222,21 +220,25 @@ extension Spatial.Rect3DFloat : @unchecked Swift.Sendable {
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 extension Spatial.Rect3DFloat {
   @inlinable public func unapplying(_ transform: Spatial.AffineTransform3DFloat) -> Spatial.Rect3DFloat {
+      guard transform.isRectilinear else { let n = _spRectNullVectorsF(); return _spRectF(n.0, n.1) }
       return _spRectSpanningF(_spBoundsF(_spCornersF(origin.vector, size.vector).map { _spPointF($0).unapplying(transform).vector }))
   }
   @inlinable public func unapplying(_ transform: Spatial.ProjectiveTransform3DFloat) -> Spatial.Rect3DFloat {
+      guard transform.isRectilinear else { let n = _spRectNullVectorsF(); return _spRectF(n.0, n.1) }
       return _spRectSpanningF(_spBoundsF(_spCornersF(origin.vector, size.vector).map { _spPointF($0).unapplying(transform).vector }))
   }
   public func applying(_ pose: Spatial.Pose3DFloat) -> Spatial.Rect3DFloat {
       return _spRectSpanningF(_spBoundsF(_spCornersF(origin.vector, size.vector).map { _spPointF($0).applying(pose).vector }))
   }
   public func unapplying(_ pose: Spatial.Pose3DFloat) -> Spatial.Rect3DFloat {
+      guard abs(_spQAngleF(pose.rotation.quaternion.vector)) <= Float.ulpOfOne.squareRoot() else { let n = _spRectNullVectorsF(); return _spRectF(n.0, n.1) }
       return _spRectSpanningF(_spBoundsF(_spCornersF(origin.vector, size.vector).map { _spPointF($0).unapplying(pose).vector }))
   }
   public func applying(_ scaledPose: Spatial.ScaledPose3DFloat) -> Spatial.Rect3DFloat {
       return _spRectSpanningF(_spBoundsF(_spCornersF(origin.vector, size.vector).map { _spPointF($0).applying(scaledPose).vector }))
   }
   public func unapplying(_ scaledPose: Spatial.ScaledPose3DFloat) -> Spatial.Rect3DFloat {
+      guard abs(_spQAngleF(scaledPose.rotation.quaternion.vector)) <= Float.ulpOfOne.squareRoot() else { let n = _spRectNullVectorsF(); return _spRectF(n.0, n.1) }
       return _spRectSpanningF(_spBoundsF(_spCornersF(origin.vector, size.vector).map { _spPointF($0).unapplying(scaledPose).vector }))
   }
   @inlinable public func scaledBy(x: Swift.Float = 1, y: Swift.Float = 1, z: Swift.Float = 1) -> Spatial.Rect3DFloat {
@@ -274,15 +276,18 @@ extension Spatial.Rect3D : @unchecked Swift.Sendable {
 @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 extension Spatial.Rect3D {
   @inlinable public func unapplying(_ transform: Spatial.AffineTransform3D) -> Spatial.Rect3D {
+      guard transform.isRectilinear else { let n = _spRectNullVectors(); return _spRect(n.0, n.1) }
       return _spRectSpanning(_spBounds(_spCorners(origin.vector, size.vector).map { _spPoint($0).unapplying(transform).vector }))
   }
   @inlinable public func unapplying(_ transform: Spatial.ProjectiveTransform3D) -> Spatial.Rect3D {
+      guard transform.isRectilinear else { let n = _spRectNullVectors(); return _spRect(n.0, n.1) }
       return _spRectSpanning(_spBounds(_spCorners(origin.vector, size.vector).map { _spPoint($0).unapplying(transform).vector }))
   }
   public func applying(_ pose: Spatial.Pose3D) -> Spatial.Rect3D {
       return _spRectSpanning(_spBounds(_spCorners(origin.vector, size.vector).map { _spPoint($0).applying(pose).vector }))
   }
   public func unapplying(_ pose: Spatial.Pose3D) -> Spatial.Rect3D {
+      guard abs(_spQAngle(pose.rotation.quaternion.vector)) <= Double.ulpOfOne.squareRoot() else { let n = _spRectNullVectors(); return _spRect(n.0, n.1) }
       return _spRectSpanning(_spBounds(_spCorners(origin.vector, size.vector).map { _spPoint($0).unapplying(pose).vector }))
   }
 }
@@ -293,6 +298,7 @@ extension Spatial.Rect3D {
       return _spRectSpanning(_spBounds(_spCorners(origin.vector, size.vector).map { _spPoint($0).applying(scaledPose).vector }))
   }
   public func unapplying(_ scaledPose: Spatial.ScaledPose3D) -> Spatial.Rect3D {
+      guard abs(_spQAngle(scaledPose.rotation.quaternion.vector)) <= Double.ulpOfOne.squareRoot() else { let n = _spRectNullVectors(); return _spRect(n.0, n.1) }
       return _spRectSpanning(_spBounds(_spCorners(origin.vector, size.vector).map { _spPoint($0).unapplying(scaledPose).vector }))
   }
 }
@@ -310,22 +316,5 @@ extension Spatial.Rect3D {
   @inlinable public func sheared(_ shear: Spatial.AxisWithFactors) -> Spatial.Rect3D {
       let p = __spShear(shear)
       return _spRect(_spShear(origin.vector, p.0, Double(p.1), Double(p.2)), _spShear(size.vector, p.0, Double(p.1), Double(p.2)))
-  }
-}
-
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-extension Spatial.Rect3D {
-  @inlinable public func contains(anyOf points: [Spatial.Point3D]) -> Swift.Bool {
-      let lo = _spBoxLo(origin.vector, size.vector), hi = _spBoxHi(origin.vector, size.vector)
-      return points.contains { _spInBox($0.vector, lo, hi) }
-  }
-  @inlinable public mutating func formInset(by dXYZ: Spatial.Size3D) {
-      self = inset(by: dXYZ)
-  }
-  @inlinable public func intersection(_ other: Spatial.Rect3D) -> Spatial.Rect3D? {
-      let lo = pointwiseMax(_spBoxLo(origin.vector, size.vector), _spBoxLo(other.origin.vector, other.size.vector))
-      let hi = pointwiseMin(_spBoxHi(origin.vector, size.vector), _spBoxHi(other.origin.vector, other.size.vector))
-      guard hi.x >= lo.x, hi.y >= lo.y, hi.z >= lo.z else { return nil }
-      return _spRect(lo, hi - lo)
   }
 }

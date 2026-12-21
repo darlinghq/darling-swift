@@ -20,12 +20,12 @@ internal func _spNormalize(_ v: simd_double3) -> simd_double3 { v / _spLength(v)
 
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spNear3(_ a: simd_double3, _ b: simd_double3, _ t: Double) -> Bool {
-    abs(a.x - b.x) <= t && abs(a.y - b.y) <= t && abs(a.z - b.z) <= t
+    abs(a.x - b.x) < t && abs(a.y - b.y) < t && abs(a.z - b.z) < t
 }
 
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spNear4(_ a: simd_double4, _ b: simd_double4, _ t: Double) -> Bool {
-    abs(a.x - b.x) <= t && abs(a.y - b.y) <= t && abs(a.z - b.z) <= t && abs(a.w - b.w) <= t
+    abs(a.x - b.x) < t && abs(a.y - b.y) < t && abs(a.z - b.z) < t && abs(a.w - b.w) < t
 }
 
 @usableFromInline @_alwaysEmitIntoClient
@@ -66,11 +66,11 @@ internal func _spQAxisAngle(_ axis: simd_double3, _ angle: Double) -> simd_doubl
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQAngle(_ q: simd_double4) -> Double { 2 * acos(Swift.min(Swift.max(q.w, -1), 1)) }
 
-/// The unit rotation axis; +z for a rotation without one (the identity).
+/// The unit rotation axis; zero when it is not finite, as for the identity (SPRotation3D.h:413).
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQAxis(_ q: simd_double4) -> simd_double3 {
-    let v = _spImag(q), l = _spLength(v)
-    return l > 0 ? v / l : simd_double3(0, 0, 1)
+    let a = _spImag(q) / _spLength(_spImag(q))
+    return a.x.isFinite && a.y.isFinite && a.z.isFinite ? a : simd_double3(0, 0, 0)
 }
 
 /// The fraction s of a rotation: same axis, s times the stored angle.
@@ -179,12 +179,14 @@ internal func _spSwingTwist(_ q: simd_double4, _ axis: simd_double3) -> (simd_do
     let p = n * _spDot(_spImag(q), n)
     var twist = simd_double4(p.x, p.y, p.z, q.w)
     twist = twist / (twist * twist).sum().squareRoot()
-    return (_spQMul(q, _spQInv(twist)), twist)
+    let swing = _spQMul(q, _spQInv(twist))
+    return (swing / (swing * swing).sum().squareRoot(), twist)
 }
 
 /// Mirror a pose across the planes perpendicular to the axes in mask (x = 1, y = 2, z = 4).
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spFlipPose(_ p: simd_double3, _ q: simd_double4, _ mask: UInt32) -> (simd_double3, simd_double4) {
+    guard mask == 1 || mask == 2 || mask == 4 else { return (p, q) }
     var p = p, q = q
     if mask & 1 != 0 { p.x = -p.x; q.y = -q.y; q.z = -q.z }
     if mask & 2 != 0 { p.y = -p.y; q.x = -q.x; q.z = -q.z }
@@ -192,9 +194,30 @@ internal func _spFlipPose(_ p: simd_double3, _ q: simd_double4, _ mask: UInt32) 
     return (p, q)
 }
 
+/// The diagonal of the reflection F of one axis (x = 1, y = 2, z = 4); nil for any other mask (SPAffineTransform3D.h:1098).
 @usableFromInline @_alwaysEmitIntoClient
-internal func _spFlipScale(_ mask: UInt32) -> simd_double3 {
-    simd_double3(mask & 1 != 0 ? -1 : 1, mask & 2 != 0 ? -1 : 1, mask & 4 != 0 ? -1 : 1)
+internal func _spFlipScale(_ mask: UInt32) -> simd_double3? {
+    guard mask == 1 || mask == 2 || mask == 4 else { return nil }
+    return simd_double3(mask == 1 ? -1 : 1, mask == 2 ? -1 : 1, mask == 4 ? -1 : 1)
+}
+
+/// F * m * F for an affine matrix.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spFlip43(_ m: simd_double4x3, _ mask: UInt32) -> simd_double4x3 {
+    guard let f = _spFlipScale(mask) else { return m }
+    let c0: simd_double3 = m.columns.0 * f * f.x, c1: simd_double3 = m.columns.1 * f * f.y
+    let c2: simd_double3 = m.columns.2 * f * f.z, c3: simd_double3 = m.columns.3 * f
+    return simd_double4x3(columns: (c0, c1, c2, c3))
+}
+
+/// F * m * F for a projective matrix, F leaving w alone.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spFlip44(_ m: simd_double4x4, _ mask: UInt32) -> simd_double4x4 {
+    guard let f3 = _spFlipScale(mask) else { return m }
+    let f = simd_double4(f3, 1)
+    let c0: simd_double4 = m.columns.0 * f * f.x, c1: simd_double4 = m.columns.1 * f * f.y
+    let c2: simd_double4 = m.columns.2 * f * f.z, c3: simd_double4 = m.columns.3 * f
+    return simd_double4x4(columns: (c0, c1, c2, c3))
 }
 
 /// Shear with the named axis (raw 1, 2, 4) driving the other two coordinates.
@@ -249,25 +272,21 @@ internal func _spInvRows3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_dou
 
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spInvApply3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ v: simd_double3) -> simd_double3 {
+    if _spDet3(c0, c1, c2) == 0 { return simd_double3(repeating: .nan) }
     let r = _spInvRows3(c0, c1, c2)
     return simd_double3(_spDot(r.0, v), _spDot(r.1, v), _spDot(r.2, v))
 }
 
-/// Column lengths, x negated for a negative determinant.
+/// Column lengths, all negated unless the determinant is >= 0 (SPAffineTransform3D.h:931).
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spScaleComponent(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> simd_double3 {
     let s = simd_double3(_spLength(c0), _spLength(c1), _spLength(c2))
-    return _spDet3(c0, c1, c2) < 0 ? simd_double3(-s.x, s.y, s.z) : s
-}
-
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spIsSheared(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Bool {
-    _spDot(c0, c1) != 0 || _spDot(c0, c2) != 0 || _spDot(c1, c2) != 0
+    return _spDet3(c0, c1, c2) >= 0 ? s : -s
 }
 
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spIsUniform(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ mask: UInt32) -> Bool {
-    if _spIsSheared(c0, c1, c2) { return false }
+    if !_spIsRectilinear(c0, c1, c2) { return false }
     let s = _spScaleComponent(c0, c1, c2)
     var picked: [Double] = []
     if mask & 1 != 0 { picked.append(s.x) }
@@ -276,15 +295,12 @@ internal func _spIsUniform(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_do
     return picked.allSatisfy { $0 == picked[0] }
 }
 
-/// Each column has exactly one nonzero entry, in distinct rows.
+/// The rotation angle of the linear part is a multiple of 90 degrees (SPAffineTransform3D.h:841).
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spIsRectilinear(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Bool {
-    var rows = Set<Int>()
-    for c in [c0, c1, c2] {
-        let nz = (0..<3).filter { c[$0] != 0 }
-        if nz.count != 1 || !rows.insert(nz[0]).inserted { return false }
-    }
-    return true
+    let q = _spQFromColumns(c0, c1, c2)
+    let angle = 2 * atan2(_spLength(_spImag(q)), q.w)
+    return abs(remainder(angle, Double.pi / 2)) < Double.ulpOfOne.squareRoot()
 }
 
 @usableFromInline @_alwaysEmitIntoClient
@@ -292,19 +308,17 @@ internal func _spIsIdentity3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_
     c0 == simd_double3(1, 0, 0) && c1 == simd_double3(0, 1, 0) && c2 == simd_double3(0, 0, 1)
 }
 
-@usableFromInline @_alwaysEmitIntoClient
-internal func _spTolerance() -> Double { Double.ulpOfOne.squareRoot() * 16 }
-
-/// The rotation of a linear part once each column is divided by its scale; nil when it is not one.
+/// The rotation of a linear part: columns over the signed scale, Gram-Schmidt orthonormalised; nil when the
+/// quaternion is NaN (SPAffineTransform3D.h:945).
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spRotationOf(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> simd_double4? {
     let s = _spScaleComponent(c0, c1, c2)
-    guard s.x != 0, s.y != 0, s.z != 0, s.x.isFinite, s.y.isFinite, s.z.isFinite else { return nil }
-    let r0 = c0 / s.x, r1 = c1 / s.y, r2 = c2 / s.z
-    let tol = _spTolerance()
-    guard abs(_spDot(r0, r1)) <= tol, abs(_spDot(r0, r2)) <= tol, abs(_spDot(r1, r2)) <= tol,
-          abs(_spDet3(r0, r1, r2) - 1) <= tol else { return nil }
-    return _spQFromColumns(r0, r1, r2)
+    let a = c0 / s.x, b = c1 / s.y, c = c2 / s.z
+    func along(_ v: simd_double3, _ u: simd_double3) -> simd_double3 { u * (_spDot(v, u) / _spDot(u, u)) }
+    let b1 = b - along(b, a), c1 = c - along(c, a) - along(c, b1)
+    let q = _spQFromColumns(_spNormalize(a), _spNormalize(b1), _spNormalize(c1))
+    if q.x.isNaN || q.y.isNaN || q.z.isNaN || q.w.isNaN { return nil }
+    return q / (q * q).sum().squareRoot()
 }
 
 @usableFromInline @_alwaysEmitIntoClient

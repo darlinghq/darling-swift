@@ -25,13 +25,13 @@ internal func _spNormalizeF(_ v: simd_float3) -> simd_float3 { v / _spLengthF(v)
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spNear3F(_ a: simd_float3, _ b: simd_float3, _ t: Float) -> Bool {
-    abs(a.x - b.x) <= t && abs(a.y - b.y) <= t && abs(a.z - b.z) <= t
+    abs(a.x - b.x) < t && abs(a.y - b.y) < t && abs(a.z - b.z) < t
 }
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spNear4F(_ a: simd_float4, _ b: simd_float4, _ t: Float) -> Bool {
-    abs(a.x - b.x) <= t && abs(a.y - b.y) <= t && abs(a.z - b.z) <= t && abs(a.w - b.w) <= t
+    abs(a.x - b.x) < t && abs(a.y - b.y) < t && abs(a.z - b.z) < t && abs(a.w - b.w) < t
 }
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
@@ -79,12 +79,12 @@ internal func _spQAxisAngleF(_ axis: simd_float3, _ angle: Float) -> simd_float4
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQAngleF(_ q: simd_float4) -> Float { 2 * acos(Swift.min(Swift.max(q.w, -1), 1)) }
 
-/// The unit rotation axis; +z for a rotation without one (the identity).
+/// The unit rotation axis; zero when it is not finite, as for the identity (SPRotation3D.h:413).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spQAxisF(_ q: simd_float4) -> simd_float3 {
-    let v = _spImagF(q), l = _spLengthF(v)
-    return l > 0 ? v / l : simd_float3(0, 0, 1)
+    let a = _spImagF(q) / _spLengthF(_spImagF(q))
+    return a.x.isFinite && a.y.isFinite && a.z.isFinite ? a : simd_float3(0, 0, 0)
 }
 
 /// The fraction s of a rotation: same axis, s times the stored angle.
@@ -203,13 +203,15 @@ internal func _spSwingTwistF(_ q: simd_float4, _ axis: simd_float3) -> (simd_flo
     let p = n * _spDotF(_spImagF(q), n)
     var twist = simd_float4(p.x, p.y, p.z, q.w)
     twist = twist / (twist * twist).sum().squareRoot()
-    return (_spQMulF(q, _spQInvF(twist)), twist)
+    let swing = _spQMulF(q, _spQInvF(twist))
+    return (swing / (swing * swing).sum().squareRoot(), twist)
 }
 
 /// Mirror a pose across the planes perpendicular to the axes in mask (x = 1, y = 2, z = 4).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spFlipPoseF(_ p: simd_float3, _ q: simd_float4, _ mask: UInt32) -> (simd_float3, simd_float4) {
+    guard mask == 1 || mask == 2 || mask == 4 else { return (p, q) }
     var p = p, q = q
     if mask & 1 != 0 { p.x = -p.x; q.y = -q.y; q.z = -q.z }
     if mask & 2 != 0 { p.y = -p.y; q.x = -q.x; q.z = -q.z }
@@ -217,10 +219,33 @@ internal func _spFlipPoseF(_ p: simd_float3, _ q: simd_float4, _ mask: UInt32) -
     return (p, q)
 }
 
+/// The diagonal of the reflection F of one axis (x = 1, y = 2, z = 4); nil for any other mask (SPAffineTransform3D.h:1098).
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 @usableFromInline @_alwaysEmitIntoClient
-internal func _spFlipScaleF(_ mask: UInt32) -> simd_float3 {
-    simd_float3(mask & 1 != 0 ? -1 : 1, mask & 2 != 0 ? -1 : 1, mask & 4 != 0 ? -1 : 1)
+internal func _spFlipScaleF(_ mask: UInt32) -> simd_float3? {
+    guard mask == 1 || mask == 2 || mask == 4 else { return nil }
+    return simd_float3(mask == 1 ? -1 : 1, mask == 2 ? -1 : 1, mask == 4 ? -1 : 1)
+}
+
+/// F * m * F for an affine matrix.
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spFlip43F(_ m: simd_float4x3, _ mask: UInt32) -> simd_float4x3 {
+    guard let f = _spFlipScaleF(mask) else { return m }
+    let c0: simd_float3 = m.columns.0 * f * f.x, c1: simd_float3 = m.columns.1 * f * f.y
+    let c2: simd_float3 = m.columns.2 * f * f.z, c3: simd_float3 = m.columns.3 * f
+    return simd_float4x3(columns: (c0, c1, c2, c3))
+}
+
+/// F * m * F for a projective matrix, F leaving w alone.
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spFlip44F(_ m: simd_float4x4, _ mask: UInt32) -> simd_float4x4 {
+    guard let f3 = _spFlipScaleF(mask) else { return m }
+    let f = simd_float4(f3, 1)
+    let c0: simd_float4 = m.columns.0 * f * f.x, c1: simd_float4 = m.columns.1 * f * f.y
+    let c2: simd_float4 = m.columns.2 * f * f.z, c3: simd_float4 = m.columns.3 * f
+    return simd_float4x4(columns: (c0, c1, c2, c3))
 }
 
 /// Shear with the named axis (raw 1, 2, 4) driving the other two coordinates.

@@ -177,7 +177,7 @@ extension Spatial.AffineTransform3DFloat {
       return _spIsUniformF(matrix.columns.0, matrix.columns.1, matrix.columns.2, UInt32(truncatingIfNeeded: overDimensions.rawValue))
   }
   @inlinable public func flipped(along axis: Spatial.Axis3D) -> Spatial.AffineTransform3DFloat {
-      return AffineTransform3DFloat(matrix: _spAffineScaleColumnsF(matrix, _spFlipScaleF(axis.rawValue)))
+      return AffineTransform3DFloat(matrix: _spFlip43F(matrix, axis.rawValue))
   }
   public mutating func flip(along axis: Spatial.Axis3D) {
       self = flipped(along: axis)
@@ -256,7 +256,7 @@ extension Spatial.AffineTransform3D {
       return _spIsUniform(matrix.columns.0, matrix.columns.1, matrix.columns.2, UInt32(truncatingIfNeeded: overDimensions.rawValue))
   }
   @inlinable public func flipped(along axis: Spatial.Axis3D) -> Spatial.AffineTransform3D {
-      return AffineTransform3D(matrix: _spAffineScaleColumns(matrix, _spFlipScale(axis.rawValue)))
+      return AffineTransform3D(matrix: _spFlip43(matrix, axis.rawValue))
   }
   public mutating func flip(along axis: Spatial.Axis3D) {
       self = flipped(along: axis)

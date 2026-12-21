@@ -124,7 +124,7 @@ extension Spatial.ProjectiveTransform3DFloat {
       return _spNear44F(matrix, other.matrix, tolerance)
   }
   public func flipped(along axis: Spatial.Axis3D) -> Spatial.ProjectiveTransform3DFloat {
-      return ProjectiveTransform3DFloat(matrix: _spScaleColumns44F(matrix, _spFlipScaleF(axis.rawValue)))
+      return ProjectiveTransform3DFloat(matrix: _spFlip44F(matrix, axis.rawValue))
   }
   public mutating func flip(along axis: Spatial.Axis3D) {
       self = flipped(along: axis)
@@ -191,7 +191,7 @@ extension Spatial.ProjectiveTransform3D {
       return _spNear44(matrix, other.matrix, tolerance)
   }
   public func flipped(along axis: Spatial.Axis3D) -> Spatial.ProjectiveTransform3D {
-      return ProjectiveTransform3D(matrix: _spScaleColumns44(matrix, _spFlipScale(axis.rawValue)))
+      return ProjectiveTransform3D(matrix: _spFlip44(matrix, axis.rawValue))
   }
   public mutating func flip(along axis: Spatial.Axis3D) {
       self = flipped(along: axis)
