@@ -37,7 +37,7 @@ public struct Column<WrappedElement>: OptionalColumnProtocol {
 		self.elements = ContiguousArray(contents.lazy.map { Optional($0) })
 	}
 
-	public init<S>(_ id: ColumnID<WrappedElement>, contents: S) where S: Sequence, S.Element == WrappedElement? {
+	public init<S>(_ id: ColumnID<S.Element>, contents: S) where S: Sequence, S.Element == WrappedElement? {
 		self.init(name: id.name, contents: contents)
 	}
 
@@ -123,6 +123,7 @@ extension Column: RandomAccessCollection, MutableCollection {
 		set { elements[position] = newValue }
 	}
 
+	@usableFromInline
 	func isNil(at index: Int) -> Bool { elements[index] == nil }
 
 	public subscript(bounds: Range<Int>) -> ColumnSlice<WrappedElement> {
@@ -133,7 +134,7 @@ extension Column: RandomAccessCollection, MutableCollection {
 		}
 	}
 
-	public subscript<R>(range: R) -> ColumnSlice<WrappedElement> where R: RangeExpression, R.Bound == Int {
+	@inlinable public subscript<R>(range: R) -> ColumnSlice<WrappedElement> where R: RangeExpression, R.Bound == Int {
 		get { self[range.relative(to: self)] }
 		set { self[range.relative(to: self)] = newValue }
 	}

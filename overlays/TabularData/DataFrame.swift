@@ -41,17 +41,17 @@ public struct DataFrame: DataFrameProtocol {
 		storage.firstIndex { $0.name == columnName }
 	}
 
-	public func containsColumn<T>(_ id: ColumnID<T>) -> Bool {
+	@inlinable public func containsColumn<T>(_ id: ColumnID<T>) -> Bool {
 		guard let index = indexOfColumn(id.name) else { return false }
 		return columns[index].wrappedElementType == T.self
 	}
 
-	public func containsColumn<T>(_ name: String, _ type: T.Type) -> Bool {
+	@inlinable public func containsColumn<T>(_ name: String, _ type: T.Type) -> Bool {
 		guard let index = indexOfColumn(name) else { return false }
 		return columns[index].wrappedElementType == T.self
 	}
 
-	public func containsColumn(_ name: String) -> Bool {
+	@inlinable public func containsColumn(_ name: String) -> Bool {
 		indexOfColumn(name) != nil
 	}
 

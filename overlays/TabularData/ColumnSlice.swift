@@ -6,9 +6,10 @@ public struct ColumnSlice<WrappedElement>: OptionalColumnProtocol {
 	public typealias Element = WrappedElement?
 	public typealias Index = Int
 
+	@usableFromInline
 	var slice: Slice<Column<WrappedElement>>
 
-	public var name: String {
+	@inlinable public var name: String {
 		get { slice.base.name }
 		set {
 			var newBase = slice.base
@@ -17,23 +18,25 @@ public struct ColumnSlice<WrappedElement>: OptionalColumnProtocol {
 		}
 	}
 
-	public var wrappedElementType: any Any.Type { WrappedElement.self }
+	@inlinable public var wrappedElementType: any Any.Type { WrappedElement.self }
 
 	public var prototype: any AnyColumnPrototype { ColumnPrototype<WrappedElement>(name: name) }
 
+	@usableFromInline
 	init(_ slice: Slice<Column<WrappedElement>>) {
 		self.slice = slice
 	}
 
+	@usableFromInline
 	init(base: Column<WrappedElement>, bounds: Range<Int>) {
 		self.slice = Slice(base: base, bounds: bounds)
 	}
 
-	public init(_ column: Column<WrappedElement>) {
+	@inlinable public init(_ column: Column<WrappedElement>) {
 		self.init(base: column, bounds: 0 ..< column.count)
 	}
 
-	public func map<T>(_ transform: (ColumnSlice<WrappedElement>.Element) throws -> T?) rethrows -> Column<T> {
+	@inlinable public func map<T>(_ transform: (ColumnSlice<WrappedElement>.Element) throws -> T?) rethrows -> Column<T> {
 		try Column<T>(name: name, contents: slice.map(transform))
 	}
 
@@ -55,24 +58,24 @@ public struct ColumnSlice<WrappedElement>: OptionalColumnProtocol {
 extension ColumnSlice: Sendable where WrappedElement: Sendable {}
 
 extension ColumnSlice: RandomAccessCollection, MutableCollection {
-	public var startIndex: Int { slice.startIndex }
-	public var endIndex: Int { slice.endIndex }
+	@inlinable public var startIndex: Int { slice.startIndex }
+	@inlinable public var endIndex: Int { slice.endIndex }
 
-	public func index(after i: Int) -> Int { slice.index(after: i) }
-	public func index(before i: Int) -> Int { slice.index(before: i) }
+	@inlinable public func index(after i: Int) -> Int { slice.index(after: i) }
+	@inlinable public func index(before i: Int) -> Int { slice.index(before: i) }
 
-	public var count: Int { slice.count }
+	@inlinable public var count: Int { slice.count }
 
-	public var missingCount: Int { indices.filter { slice.base.isNil(at: $0) }.count }
+	@inlinable public var missingCount: Int { indices.filter { slice.base.isNil(at: $0) }.count }
 
-	public subscript(position: Int) -> WrappedElement? {
+	@inlinable public subscript(position: Int) -> WrappedElement? {
 		get { slice[position] }
 		set { slice[position] = newValue }
 	}
 
 	public func isNil(at index: Int) -> Bool { slice.base.isNil(at: index) }
 
-	public subscript(range: Range<Int>) -> ColumnSlice<WrappedElement> {
+	@inlinable public subscript(range: Range<Int>) -> ColumnSlice<WrappedElement> {
 		get { ColumnSlice(slice[range]) }
 		set { slice[range] = newValue.slice }
 	}
@@ -117,7 +120,7 @@ public struct DiscontiguousColumnSlice<WrappedElement>: OptionalColumnProtocol {
 		set { column.name = newValue }
 	}
 
-	public var wrappedElementType: any Any.Type { WrappedElement.self }
+	@inlinable public var wrappedElementType: any Any.Type { WrappedElement.self }
 
 	public var prototype: any AnyColumnPrototype { ColumnPrototype<WrappedElement>(name: name) }
 
@@ -180,12 +183,12 @@ extension DiscontiguousColumnSlice: BidirectionalCollection, MutableCollection {
 		}
 	}
 
-	public subscript<R>(range: R) -> DiscontiguousColumnSlice<WrappedElement> where R: RangeExpression, R.Bound == Int {
+	@inlinable public subscript<R>(range: R) -> DiscontiguousColumnSlice<WrappedElement> where R: RangeExpression, R.Bound == Int {
 		get { self[range.relative(to: self)] }
 		set { self[range.relative(to: self)] = newValue }
 	}
 
-	public subscript(range: (UnboundedRange_) -> Void) -> DiscontiguousColumnSlice<WrappedElement> {
+	@inlinable public subscript(range: (UnboundedRange_) -> Void) -> DiscontiguousColumnSlice<WrappedElement> {
 		get { self }
 		set { self = newValue }
 	}

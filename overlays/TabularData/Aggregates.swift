@@ -126,7 +126,7 @@ extension ColumnSlice where WrappedElement: BinaryInteger {
 
 extension OptionalColumnProtocol {
 	public func filled(with value: Self.WrappedElement) -> FilledColumn<Self> {
-		FilledColumn(base: self, fill: value)
+		FilledColumn(base: self, defaultValue: value)
 	}
 }
 
@@ -134,12 +134,14 @@ public struct FilledColumn<Base>: ColumnProtocol where Base: OptionalColumnProto
 	public typealias Element = Base.WrappedElement
 	public typealias WrappedElement = Base.WrappedElement
 
+	@usableFromInline
 	var base: Base
-	var fill: Base.WrappedElement
+	@usableFromInline
+	let defaultValue: Base.WrappedElement
 
-	init(base: Base, fill: Base.WrappedElement) {
+	init(base: Base, defaultValue: Base.WrappedElement) {
 		self.base = base
-		self.fill = fill
+		self.defaultValue = defaultValue
 	}
 
 	public var name: String {
@@ -147,12 +149,12 @@ public struct FilledColumn<Base>: ColumnProtocol where Base: OptionalColumnProto
 		set { base.name = newValue }
 	}
 
-	public var startIndex: Base.Index { base.startIndex }
-	public var endIndex: Base.Index { base.endIndex }
-	public func index(after i: Base.Index) -> Base.Index { base.index(after: i) }
-	public func index(before i: Base.Index) -> Base.Index { base.index(before: i) }
+	@inlinable public var startIndex: Base.Index { base.startIndex }
+	@inlinable public var endIndex: Base.Index { base.endIndex }
+	@inlinable public func index(after i: Base.Index) -> Base.Index { base.index(after: i) }
+	@inlinable public func index(before i: Base.Index) -> Base.Index { base.index(before: i) }
 
-	public subscript(position: Base.Index) -> Base.WrappedElement { base[position] ?? fill }
+	@inlinable public subscript(position: Base.Index) -> Base.WrappedElement { base[position] ?? defaultValue }
 
 	public typealias Index = Base.Index
 	public typealias Indices = DefaultIndices<FilledColumn<Base>>
