@@ -2,7 +2,7 @@
 // conditions, visibility, file names, data and file conversion, and the proxy and Codable representations.
 // Marker: SWIFTOVL-CORETRANSFERABLE-4C7A.
 import Foundation
-import CoreTransferable
+@_spi(CoreTransferable) import CoreTransferable
 import UniformTypeIdentifiers
 
 var failures = 0
@@ -46,6 +46,10 @@ struct Report: Equatable, Transferable {
         })
         .suggestedFileName { "report-" + String($0.text.prefix(3)) }
     }
+}
+
+func decompose<R: TransferRepresentation>(_ representation: R) -> [ResolvedTransferRepresentation] {
+    R._decomposedTransferRepresentation(_TransferRepresentationValue(representation), inputs: _TransferRepresentationInputs()).storage
 }
 
 // Run in an async context.
@@ -104,6 +108,33 @@ func run() async throws {
     check(try await Report(importing: exported, contentType: .pdf) == report, "a file imports through a file representation")
     check(try await Report(importing: Data("viaData".utf8), contentType: .pdf) == Report(text: "viaData"), "bytes import through a file representation")
 
+    // names-derived API and the decomposition requirement
+    check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
+    check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")
+    check(Report.exportedFileContentTypes(visibility: .all) == [.pdf] && Report.exportedDataContentTypes(visibility: .all).isEmpty, "a file representation is listed as a file type only")
+    check(String.exportedDataContentTypes(visibility: .all) == [.utf8PlainText] && String.exportedFileContentTypes(visibility: .all).isEmpty, "a data representation is listed as a data type only")
+    check(try await note.data(contentType: .json) == json, "data(contentType:) exports bytes")
+    check(try await Note(data: json, contentType: .json) == note, "init(data:contentType:) imports bytes")
+    var handled = ""
+    try await report.file(contentType: .pdf) { handled = $0.lastPathComponent }
+    check(handled == "report-qua.pdf", "file(contentType:fileHandler:) runs the handler on the exported file")
+    do { _ = try await "x".exported(as: .pdf); check(false, "export of .pdf throws") } catch {
+        check((error as? TransferableError) == .noConformingContentTypesForExport(.pdf), "export with no match throws noConformingContentTypesForExport")
+    }
+    do { _ = try await String(importing: Data(), contentType: .pdf); check(false, "import of .pdf throws") } catch {
+        check((error as? TransferableError) == .noConformingContentTypes(.pdf), "import with no match throws noConformingContentTypes")
+    }
+    let resolved = decompose(Note.transferRepresentation)
+    check(resolved.map(\.contentType) == [.json, .utf8PlainText, .utf8PlainText], "decomposition lists the representations in order, the proxy's after")
+    check(resolved[1].suggestedFileName == "note" && resolved[0].suggestedFileName == nil, "decomposition carries the static suggested name")
+    check(resolved[1].exportingCondition != nil && resolved[0].exportingCondition == nil, "decomposition carries the exporting condition")
+    check(resolved[0].representationType == Data.self, "a data representation's currency is Data")
+    check(resolved.map(\.visibility).allSatisfy { $0 == .all }, "visibility defaults to all")
+    let ownProcess = decompose(Secret.transferRepresentation)
+    check(ownProcess.map(\.visibility) == [.all, .ownProcess], "visibility modifier reaches the resolved representation")
+    let fileResolved = decompose(Report.transferRepresentation)
+    check(fileResolved.count == 1 && fileResolved[0].representationType == SentTransferredFile.self && fileResolved[0].shouldAttemptToOpenInPlace == false, "a file representation's currency is SentTransferredFile")
+
 #if canImport(ObjectiveC)
     // item providers
     let provider = NSItemProvider()
@@ -120,6 +151,13 @@ func run() async throws {
         _ = reportProvider.loadTransferable(type: Report.self) { continuation.resume(returning: $0) }
     }
     check((try? loadedReport.get()) == Report(text: "viaProvider"), "a file representation loads through the provider")
+    let eager = NSItemProvider()
+    await eager.registerTransferable(Note(title: "E", body: "F"))
+    check(eager.hasItemConforming(toTypeIdentifier: UTType.json.identifier), "registerTransferable adds the json representation")
+    let loadedEager: Result<Note, Error> = await withCheckedContinuation { continuation in
+        _ = eager.loadTransferable(type: Note.self) { continuation.resume(returning: $0) }
+    }
+    check((try? loadedEager.get()) == Note(title: "E", body: "F"), "registerTransferable's items load back")
 #endif
 }
 
