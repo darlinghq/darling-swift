@@ -12,59 +12,69 @@ enum _SentPayload: Sendable {
 	case file(SentTransferredFile)
 }
 
-/// What an entry is given when it imports.
+/// What an importer is given: bytes or a file.
 enum _ReceivedPayload: Sendable {
 	case data(Data)
 	case file(ReceivedTransferredFile)
 }
 
-/// One content type of a flattened representation tree. The item is type-erased: the engine only ever passes the
-/// item type the entry was built for.
-struct _Entry: Sendable {
-	var contentType: UTType
-	var isFile: Bool
-	var shouldOpenInPlace = false
-	var visibility: TransferRepresentationVisibility = .all
-	var condition: (@Sendable (Any) -> Bool)?
-	var suggestedFileName: (@Sendable (Any) -> String?)?
-	var exporter: (@Sendable (Any) async throws -> _SentPayload)?
-	var importer: (@Sendable (_ReceivedPayload) async throws -> Any)?
-
-	func accepts(_ item: Any) -> Bool { condition?(item) ?? true }
-}
-
 enum _TransferError: Error, CustomStringConvertible {
-	case noExportableRepresentation(UTType?)
-	case noImportableRepresentation(UTType?)
 	case invalidData(String)
 
 	var description: String {
 		switch self {
-		case .noExportableRepresentation(let type):
-			return "no representation exports as \(type?.identifier ?? "any content type")"
-		case .noImportableRepresentation(let type):
-			return "no representation imports \(type?.identifier ?? "any content type")"
-		case .invalidData(let reason):
-			return "invalid data: \(reason)"
+		case .invalidData(let reason): return "invalid data: \(reason)"
 		}
 	}
 }
 
-/// Implemented by the representations of this module, which carry their own entries.
-protocol _ResolvableRepresentation {
-	func _entries() -> [_Entry]
+extension TransferableError {
+	static func _noExport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypesForExport($0) } ?? .exportFailed }
+	static func _noImport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypes($0) } ?? .importFailed }
 }
 
-func _resolve<R: TransferRepresentation>(_ representation: R) -> [_Entry] {
-	if let node = representation as? any _ResolvableRepresentation { return node._entries() }
-	precondition(R.Body.self != Never.self, "\(R.self) has a Never body but is not a representation of CoreTransferable")
-	return _resolve(representation.body)
+func _decompose<R: TransferRepresentation>(_ representation: R, inputs: _TransferRepresentationInputs = _TransferRepresentationInputs()) -> [ResolvedTransferRepresentation] {
+	R._decomposedTransferRepresentation(_TransferRepresentationValue(representation), inputs: inputs).storage
 }
 
-func _resolveAny(_ representation: any TransferRepresentation) -> [_Entry] { _resolve(representation) }
+func _decomposeAny(_ representation: any TransferRepresentation, inputs: _TransferRepresentationInputs) -> [ResolvedTransferRepresentation] {
+	_decompose(representation, inputs: inputs)
+}
 
 extension Transferable {
-	static func _allEntries() -> [_Entry] { _resolve(transferRepresentation) }
+	static func _allEntries() -> [ResolvedTransferRepresentation] { _decompose(transferRepresentation) }
+}
+
+extension ResolvedTransferRepresentation {
+	func _export(_ item: any Transferable) async throws -> _SentPayload {
+		guard let exporting else { throw TransferableError.exportFailed }
+		let currency = try await exporting(item)
+		if let data = currency as? Data { return .data(data) }
+		if let file = currency as? SentTransferredFile { return .file(file) }
+		throw _TransferError.invalidData("an exporter produced \(type(of: currency)), not bytes or a file")
+	}
+
+	/// Runs the importer on `payload`: a file importer given bytes reads a scratch file, a data importer given a file
+	/// reads its bytes.
+	func _import(_ payload: _ReceivedPayload) async throws -> any Transferable {
+		guard let importing else { throw TransferableError.importFailed }
+		if isFile {
+			switch payload {
+			case .file(let received):
+				return try await importing(received)
+			case .data(let data):
+				let directory = try _makeScratchDirectory()
+				defer { try? FileManager.default.removeItem(at: directory) }
+				let file = directory.appendingPathComponent(_fileName(suggested: nil, for: contentType))
+				try data.write(to: file)
+				return try await importing(ReceivedTransferredFile(file: file, isOriginalFile: false))
+			}
+		}
+		switch payload {
+		case .data(let data): return try await importing(data)
+		case .file(let received): return try await importing(Data(contentsOf: received.file))
+		}
+	}
 }
 
 // MARK: files
@@ -114,63 +124,33 @@ func _bytes(of payload: _SentPayload) async throws -> Data {
 	}
 }
 
-/// The importer of a data representation: it takes bytes, and reads them from the file when it is given one.
-func _dataImporter<Item>(_ importing: @escaping @Sendable (Data) async throws -> Item) -> @Sendable (_ReceivedPayload) async throws -> Any {
-	{ payload in
-		switch payload {
-		case .data(let data): return try await importing(data)
-		case .file(let received): return try await importing(Data(contentsOf: received.file))
-		}
-	}
-}
-
-/// The importer of a file representation: it takes a file, and writes the bytes to a scratch file when it is given
-/// bytes.
-func _fileImporter<Item>(type: UTType, _ importing: @escaping @Sendable (ReceivedTransferredFile) async throws -> Item) -> @Sendable (_ReceivedPayload) async throws -> Any {
-	{ payload in
-		switch payload {
-		case .file(let received): return try await importing(received)
-		case .data(let data):
-			let directory = try _makeScratchDirectory()
-			defer { try? FileManager.default.removeItem(at: directory) }
-			let file = directory.appendingPathComponent(_fileName(suggested: nil, for: type))
-			try data.write(to: file)
-			return try await importing(ReceivedTransferredFile(file: file, isOriginalFile: false))
-		}
-	}
-}
-
 // MARK: selection
 
 extension Transferable {
 	/// The entries that can export this item as `type` (or as anything, when nil), in order of fidelity.
-	func _exportCandidates(as type: UTType?) -> [_Entry] {
+	func _exportCandidates(as type: UTType?) -> [ResolvedTransferRepresentation] {
 		Self._allEntries().filter { entry in
-			entry.exporter != nil && entry.accepts(self) && (type.map { entry.contentType.conforms(to: $0) } ?? true)
+			entry.exporting != nil && entry.accepts(self) && (type.map { entry.contentType.conforms(to: $0) } ?? true)
 		}
 	}
 
-	static func _importCandidates(of type: UTType?) -> [_Entry] {
+	static func _importCandidates(of type: UTType?) -> [ResolvedTransferRepresentation] {
 		_allEntries().filter { entry in
-			entry.importer != nil && (type.map { $0.conforms(to: entry.contentType) } ?? true)
+			entry.importing != nil && (type.map { $0.conforms(to: entry.contentType) } ?? true)
 		}
 	}
 
 	static func _importing(_ payload: _ReceivedPayload, contentType: UTType?) async throws -> Self {
-		guard let entry = _importCandidates(of: contentType).first, let importer = entry.importer else {
-			throw _TransferError.noImportableRepresentation(contentType)
-		}
-		guard let item = try await importer(payload) as? Self else {
+		guard let entry = _importCandidates(of: contentType).first else { throw TransferableError._noImport(contentType) }
+		guard let item = try await entry._import(payload) as? Self else {
 			throw _TransferError.invalidData("the importer of \(entry.contentType.identifier) did not produce a \(Self.self)")
 		}
 		return item
 	}
 
-	func _exporting(as type: UTType?) async throws -> (entry: _Entry, payload: _SentPayload) {
-		guard let entry = _exportCandidates(as: type).first, let exporter = entry.exporter else {
-			throw _TransferError.noExportableRepresentation(type)
-		}
-		return (entry, try await exporter(self))
+	func _exporting(as type: UTType?) async throws -> (entry: ResolvedTransferRepresentation, payload: _SentPayload) {
+		guard let entry = _exportCandidates(as: type).first else { throw TransferableError._noExport(type) }
+		return (entry, try await entry._export(self))
 	}
 }
 

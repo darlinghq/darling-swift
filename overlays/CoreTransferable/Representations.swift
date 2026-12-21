@@ -43,94 +43,146 @@ public struct ReceivedTransferredFile: Sendable {
 // MARK: data
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-public struct DataRepresentation<Item>: TransferRepresentation where Item: Transferable {
+public struct DataTransferRepresentation<Item>: TransferRepresentation where Item: Transferable {
 	let contentType: UTType
 	let exporter: (@Sendable (Item) async throws -> Data)?
 	let importer: (@Sendable (Data) async throws -> Item)?
 
-	public init(contentType: UTType, exporting: @escaping @Sendable (Item) async throws -> Data, importing: @escaping @Sendable (Data) async throws -> Item) {
+	public init(contentType: UTType, exporter: @escaping @Sendable (Item) async throws -> Data, importer: @escaping @Sendable (Data) async throws -> Item) {
 		self.contentType = contentType
-		self.exporter = exporting
-		self.importer = importing
+		self.exporter = exporter
+		self.importer = importer
 	}
 
-	public init(exportedContentType: UTType, exporting: @escaping @Sendable (Item) async throws -> Data) {
+	public init(exportedContentType: UTType, exporter: @escaping @Sendable (Item) async throws -> Data) {
 		self.contentType = exportedContentType
-		self.exporter = exporting
+		self.exporter = exporter
 		self.importer = nil
 	}
 
-	public init(importedContentType: UTType, importing: @escaping @Sendable (Data) async throws -> Item) {
+	public init(importedContentType: UTType, importer: @escaping @Sendable (Data) async throws -> Item) {
 		self.contentType = importedContentType
 		self.exporter = nil
-		self.importer = importing
+		self.importer = importer
 	}
 
 	public typealias Body = Never
+
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		let representation = value.value
+		var resolved = ResolvedTransferRepresentation(representationType: Data.self, contentType: representation.contentType)
+		if let exporter = representation.exporter {
+			resolved.exporting = { item in try await exporter(item as! Item) }
+		}
+		if let importer = representation.importer {
+			resolved.importing = { currency in
+				guard let data = currency as? Data else { throw _TransferError.invalidData("a data representation was given \(type(of: currency))") }
+				return try await importer(data)
+			}
+		}
+		return _TransferRepresentationOutputs(storage: [resolved])
+	}
 }
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-extension DataRepresentation: _ResolvableRepresentation {
-	func _entries() -> [_Entry] {
-		let exporter = exporter, importer = importer
-		return [_Entry(
-			contentType: contentType,
-			isFile: false,
-			exporter: exporter.map { exporter in { @Sendable item in .data(try await exporter(item as! Item)) } },
-			importer: importer.map { _dataImporter($0) })]
+public struct DataRepresentation<Item>: TransferRepresentation where Item: Transferable {
+	let base: DataTransferRepresentation<Item>
+
+	public init(contentType: UTType, exporting: @escaping @Sendable (Item) async throws -> Data, importing: @escaping @Sendable (Data) async throws -> Item) {
+		base = DataTransferRepresentation(contentType: contentType, exporter: exporting, importer: importing)
+	}
+
+	public init(exportedContentType: UTType, exporting: @escaping @Sendable (Item) async throws -> Data) {
+		base = DataTransferRepresentation(exportedContentType: exportedContentType, exporter: exporting)
+	}
+
+	public init(importedContentType: UTType, importing: @escaping @Sendable (Data) async throws -> Item) {
+		base = DataTransferRepresentation(importedContentType: importedContentType, importer: importing)
+	}
+
+	public typealias Body = Never
+
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		DataTransferRepresentation<Item>._decomposedTransferRepresentation(_TransferRepresentationValue(value.value.base), inputs: inputs)
 	}
 }
 
 // MARK: file
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-public struct FileRepresentation<Item>: TransferRepresentation where Item: Transferable {
+public struct FileTransferRepresentation<Item>: TransferRepresentation where Item: Transferable {
 	let contentType: UTType
 	let shouldOpenInPlace: Bool
 	let exporter: (@Sendable (Item) async throws -> SentTransferredFile)?
 	let importer: (@Sendable (ReceivedTransferredFile) async throws -> Item)?
 
-	public init(contentType: UTType, shouldAttemptToOpenInPlace: Bool = false, exporting: @escaping @Sendable (Item) async throws -> SentTransferredFile, importing: @escaping @Sendable (ReceivedTransferredFile) async throws -> Item) {
+	public init(contentType: UTType, shouldAttemptToOpenInPlace: Bool, exporter: @escaping @Sendable (Item) async throws -> SentTransferredFile, importer: @escaping @Sendable (ReceivedTransferredFile) async throws -> Item) {
 		self.contentType = contentType
 		self.shouldOpenInPlace = shouldAttemptToOpenInPlace
-		self.exporter = exporting
-		self.importer = importing
+		self.exporter = exporter
+		self.importer = importer
 	}
 
-	public init(exportedContentType: UTType, shouldAllowToOpenInPlace: Bool = false, exporting: @escaping @Sendable (Item) async throws -> SentTransferredFile) {
+	public init(exportedContentType: UTType, shouldAllowToOpenInPlace: Bool, exporter: @escaping @Sendable (Item) async throws -> SentTransferredFile) {
 		self.contentType = exportedContentType
 		self.shouldOpenInPlace = shouldAllowToOpenInPlace
-		self.exporter = exporting
+		self.exporter = exporter
 		self.importer = nil
 	}
 
-	public init(importedContentType: UTType, shouldAttemptToOpenInPlace: Bool = false, importing: @escaping @Sendable (ReceivedTransferredFile) async throws -> Item) {
+	public init(importedContentType: UTType, shouldAttemptToOpenInPlace: Bool, importer: @escaping @Sendable (ReceivedTransferredFile) async throws -> Item) {
 		self.contentType = importedContentType
 		self.shouldOpenInPlace = shouldAttemptToOpenInPlace
 		self.exporter = nil
-		self.importer = importing
+		self.importer = importer
 	}
 
 	public typealias Body = Never
+
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		let representation = value.value
+		var resolved = ResolvedTransferRepresentation(representationType: SentTransferredFile.self, contentType: representation.contentType)
+		resolved.shouldAttemptToOpenInPlace = representation.shouldOpenInPlace
+		if let exporter = representation.exporter {
+			resolved.exporting = { item in try await exporter(item as! Item) }
+		}
+		if let importer = representation.importer {
+			resolved.importing = { currency in
+				guard let file = currency as? ReceivedTransferredFile else { throw _TransferError.invalidData("a file representation was given \(type(of: currency))") }
+				return try await importer(file)
+			}
+		}
+		return _TransferRepresentationOutputs(storage: [resolved])
+	}
 }
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-extension FileRepresentation: _ResolvableRepresentation {
-	func _entries() -> [_Entry] {
-		let exporter = exporter, importer = importer
-		return [_Entry(
-			contentType: contentType,
-			isFile: true,
-			shouldOpenInPlace: shouldOpenInPlace,
-			exporter: exporter.map { exporter in { @Sendable item in .file(try await exporter(item as! Item)) } },
-			importer: importer.map { _fileImporter(type: contentType, $0) })]
+public struct FileRepresentation<Item>: TransferRepresentation where Item: Transferable {
+	let base: FileTransferRepresentation<Item>
+
+	public init(contentType: UTType, shouldAttemptToOpenInPlace: Bool = false, exporting: @escaping @Sendable (Item) async throws -> SentTransferredFile, importing: @escaping @Sendable (ReceivedTransferredFile) async throws -> Item) {
+		base = FileTransferRepresentation(contentType: contentType, shouldAttemptToOpenInPlace: shouldAttemptToOpenInPlace, exporter: exporting, importer: importing)
+	}
+
+	public init(exportedContentType: UTType, shouldAllowToOpenInPlace: Bool = false, exporting: @escaping @Sendable (Item) async throws -> SentTransferredFile) {
+		base = FileTransferRepresentation(exportedContentType: exportedContentType, shouldAllowToOpenInPlace: shouldAllowToOpenInPlace, exporter: exporting)
+	}
+
+	public init(importedContentType: UTType, shouldAttemptToOpenInPlace: Bool = false, importing: @escaping @Sendable (ReceivedTransferredFile) async throws -> Item) {
+		base = FileTransferRepresentation(importedContentType: importedContentType, shouldAttemptToOpenInPlace: shouldAttemptToOpenInPlace, importer: importing)
+	}
+
+	public typealias Body = Never
+
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		FileTransferRepresentation<Item>._decomposedTransferRepresentation(_TransferRepresentationValue(value.value.base), inputs: inputs)
 	}
 }
 
 // MARK: codable
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-@preconcurrency public struct CodableRepresentation<Item, Encoder, Decoder>: TransferRepresentation, Sendable where Item: Transferable, Item: Decodable, Item: Encodable, Encoder: TopLevelEncoder, Encoder: Sendable, Decoder: TopLevelDecoder, Decoder: Sendable, Encoder.Output == Data, Decoder.Input == Data {
+@preconcurrency public struct CodableTransferRepresentation<Item, Encoder, Decoder>: TransferRepresentation, Sendable where Item: Transferable, Item: Decodable, Item: Encodable, Encoder: TopLevelEncoder, Encoder: Sendable, Decoder: TopLevelDecoder, Decoder: Sendable, Encoder.Output == Data, Decoder.Input == Data {
 	let contentType: UTType
 	let encoder: Encoder
 	let decoder: Decoder
@@ -146,26 +198,108 @@ extension FileRepresentation: _ResolvableRepresentation {
 	}
 
 	public typealias Body = Never
+
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		let representation = value.value
+		let encoder = representation.encoder, decoder = representation.decoder
+		var resolved = ResolvedTransferRepresentation(representationType: Data.self, contentType: representation.contentType)
+		resolved.exporting = { item in try encoder.encode(item as! Item) }
+		resolved.importing = { currency in
+			guard let data = currency as? Data else { throw _TransferError.invalidData("a Codable representation was given \(type(of: currency))") }
+			return try decoder.decode(Item.self, from: data)
+		}
+		return _TransferRepresentationOutputs(storage: [resolved])
+	}
 }
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-extension CodableRepresentation: _ResolvableRepresentation {
-	func _entries() -> [_Entry] {
-		let encoder = encoder, decoder = decoder
-		return [_Entry(
-			contentType: contentType,
-			isFile: false,
-			exporter: { item in .data(try encoder.encode(item as! Item)) },
-			importer: _dataImporter { (data: Data) in try decoder.decode(Item.self, from: data) })]
+@preconcurrency public struct CodableRepresentation<Item, Encoder, Decoder>: TransferRepresentation, Sendable where Item: Transferable, Item: Decodable, Item: Encodable, Encoder: TopLevelEncoder, Encoder: Sendable, Decoder: TopLevelDecoder, Decoder: Sendable, Encoder.Output == Data, Decoder.Input == Data {
+	let base: CodableTransferRepresentation<Item, Encoder, Decoder>
+
+	public init(for itemType: Item.Type = Item.self, contentType: UTType) where Encoder == JSONEncoder, Decoder == JSONDecoder {
+		base = CodableTransferRepresentation(for: itemType, contentType: contentType)
+	}
+
+	public init(for itemType: Item.Type = Item.self, contentType: UTType, encoder: Encoder, decoder: Decoder) {
+		base = CodableTransferRepresentation(for: itemType, contentType: contentType, encoder: encoder, decoder: decoder)
+	}
+
+	public typealias Body = Never
+
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		CodableTransferRepresentation<Item, Encoder, Decoder>._decomposedTransferRepresentation(_TransferRepresentationValue(value.value.base), inputs: inputs)
 	}
 }
 
 // MARK: proxy
 
+/// The entries of the proxy type, re-pointed at the item: an export converts the item to the proxy first, an import
+/// converts the proxy back. Conditions and dynamic file names of the proxy's own representations are evaluated on the
+/// proxy value, which only a synchronous exporter can produce there; the proxy's static names are dropped.
+func _proxyResolved<Item: Transferable, Proxy: Transferable>(
+	syncExporter: (@Sendable (Item) throws -> Proxy)?,
+	exporter: (@Sendable (Item) async throws -> Proxy)?,
+	importer: (@Sendable (Proxy) async throws -> Item)?
+) -> [ResolvedTransferRepresentation] {
+	Proxy._allEntries().map { inner in
+		var entry = inner
+		entry.exporting = nil
+		entry.importing = nil
+		entry.exportingCondition = nil
+		entry.suggestedFileNameStorage = nil
+		if let exporter, let innerExport = inner.exporting {
+			entry.exporting = { item in try await innerExport(try await exporter(item as! Item)) }
+		}
+		if let importer, let innerImport = inner.importing {
+			entry.importing = { currency in try await importer(try await innerImport(currency) as! Proxy) }
+		}
+		if let syncExporter {
+			if let innerCondition = inner.exportingCondition {
+				entry.exportingCondition = { item in try innerCondition(try syncExporter(item as! Item)) }
+			}
+			if case .dynamic(let innerName)? = inner.suggestedFileNameStorage {
+				entry.suggestedFileNameStorage = .dynamic { item in (try? syncExporter(item as! Item)).flatMap { innerName($0) } }
+			}
+		}
+		return entry
+	}
+}
+
+@available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
+public struct ProxyTransferRepresentation<Item, Proxy>: TransferRepresentation where Item: Transferable, Proxy: Transferable {
+	let exporter: (@Sendable (Item) -> Proxy)?
+	let importer: (@Sendable (Proxy) -> Item)?
+
+	public init(exporter: @escaping @Sendable (Item) -> Proxy, importer: @escaping @Sendable (Proxy) -> Item) {
+		self.exporter = exporter
+		self.importer = importer
+	}
+
+	public init(exporter: @escaping @Sendable (Item) -> Proxy) {
+		self.exporter = exporter
+		self.importer = nil
+	}
+
+	public init(importer: @escaping @Sendable (Proxy) -> Item) {
+		self.exporter = nil
+		self.importer = importer
+	}
+
+	public typealias Body = Never
+
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		let representation = value.value
+		let exporter = representation.exporter, importer = representation.importer
+		return _TransferRepresentationOutputs(storage: _proxyResolved(
+			syncExporter: exporter.map { exporter in { @Sendable (item: Item) in exporter(item) } },
+			exporter: exporter.map { exporter in { @Sendable (item: Item) in exporter(item) } },
+			importer: importer.map { importer in { @Sendable (proxy: Proxy) in importer(proxy) } }))
+	}
+}
+
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
 public struct ProxyRepresentation<Item, ProxyRepresentation>: TransferRepresentation where Item: Transferable, ProxyRepresentation: Transferable {
-	// The synchronous form of the exporter, when there is one: conditions and file names of the proxy's own
-	// representations are evaluated on the proxy value, which only a synchronous exporter can produce there.
+	// The synchronous form of the exporter, when there is one (see _proxyResolved).
 	let syncExporter: (@Sendable (Item) throws -> ProxyRepresentation)?
 	let exporter: (@Sendable (Item) async throws -> ProxyRepresentation)?
 	let importer: (@Sendable (ProxyRepresentation) async throws -> Item)?
@@ -215,36 +349,10 @@ public struct ProxyRepresentation<Item, ProxyRepresentation>: TransferRepresenta
 	}
 
 	public typealias Body = Never
-}
 
-@available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-extension ProxyRepresentation: _ResolvableRepresentation {
-	// The entries of the proxy type, re-pointed at the item: an export converts the item to the proxy first, an import
-	// converts the proxy back.
-	func _entries() -> [_Entry] {
-		let syncExporter = syncExporter, exporter = exporter, importer = importer
-		return ProxyRepresentation._allEntries().map { inner in
-			var entry = inner
-			entry.exporter = nil
-			entry.importer = nil
-			entry.condition = nil
-			entry.suggestedFileName = nil
-			if let exporter, let innerExport = inner.exporter {
-				entry.exporter = { item in try await innerExport(try await exporter(item as! Item)) }
-			}
-			if let importer, let innerImport = inner.importer {
-				entry.importer = { payload in try await importer(try await innerImport(payload) as! ProxyRepresentation) }
-			}
-			if let syncExporter {
-				if let innerCondition = inner.condition {
-					entry.condition = { item in (try? syncExporter(item as! Item)).map { innerCondition($0) } ?? false }
-				}
-				if let innerName = inner.suggestedFileName {
-					entry.suggestedFileName = { item in (try? syncExporter(item as! Item)).flatMap { innerName($0) } }
-				}
-			}
-			return entry
-		}
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		let representation = value.value
+		return _TransferRepresentationOutputs(storage: _proxyResolved(syncExporter: representation.syncExporter, exporter: representation.exporter, importer: representation.importer))
 	}
 }
 
@@ -252,33 +360,33 @@ extension ProxyRepresentation: _ResolvableRepresentation {
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
 public struct TupleTransferRepresentation<Item, Value>: TransferRepresentation where Item: Transferable, Value: Sendable {
-	public var body: some TransferRepresentation { _ResolvedRepresentation<Item>(entries: _entries()) }
+	public var body: some TransferRepresentation { _ResolvedRepresentation<Item>(storage: _decompose(self)) }
 
 	@usableFromInline
 	internal var value: Value
 
 	@usableFromInline
 	internal init(_ value: Value) { self.value = value }
-}
 
-@available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-extension TupleTransferRepresentation: _ResolvableRepresentation {
-	func _entries() -> [_Entry] {
-		Mirror(reflecting: value).children.flatMap { child -> [_Entry] in
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		_TransferRepresentationOutputs(storage: Mirror(reflecting: value.value.value).children.flatMap { child -> [ResolvedTransferRepresentation] in
 			guard let representation = child.value as? any TransferRepresentation else {
 				preconditionFailure("\(type(of: child.value)) in a transfer representation block is not a TransferRepresentation")
 			}
-			return _resolveAny(representation)
-		}
+			return _decomposeAny(representation, inputs: inputs)
+		})
 	}
 }
 
-/// Entries that were resolved already, standing in for the tuple's opaque body.
+/// Representations that were resolved already, standing in for the tuple's opaque body.
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-struct _ResolvedRepresentation<Item: Transferable>: TransferRepresentation, _ResolvableRepresentation {
+struct _ResolvedRepresentation<Item: Transferable>: TransferRepresentation {
 	typealias Body = Never
-	let entries: [_Entry]
-	func _entries() -> [_Entry] { entries }
+	let storage: [ResolvedTransferRepresentation]
+
+	static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		_TransferRepresentationOutputs(storage: value.value.storage)
+	}
 }
 
 // MARK: modifiers
@@ -290,12 +398,12 @@ extension TransferRepresentation {
 	}
 
 	public func suggestedFileName(_ fileName: String) -> some TransferRepresentation<Self.Item> {
-		_ModifiedRepresentation<Self>(base: self) { entries in entries.map { var entry = $0; entry.suggestedFileName = { _ in fileName }; return entry } }
+		_ModifiedRepresentation<Self>(base: self) { entries in entries.map { var entry = $0; entry.suggestedFileNameStorage = .static(fileName); return entry } }
 	}
 
 	@available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)
 	public func suggestedFileName(_ fileName: @escaping @Sendable (Self.Item) -> String?) -> some TransferRepresentation<Self.Item> {
-		_ModifiedRepresentation<Self>(base: self) { entries in entries.map { var entry = $0; entry.suggestedFileName = { fileName($0 as! Self.Item) }; return entry } }
+		_ModifiedRepresentation<Self>(base: self) { entries in entries.map { var entry = $0; entry.suggestedFileNameStorage = .dynamic { fileName($0 as! Self.Item) }; return entry } }
 	}
 
 	public func exportingCondition(_ condition: @escaping @Sendable (Self.Item) -> Bool) -> _ConditionalTransferRepresentation<Self> {
@@ -304,12 +412,16 @@ extension TransferRepresentation {
 }
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-struct _ModifiedRepresentation<Base: TransferRepresentation>: TransferRepresentation, _ResolvableRepresentation {
+struct _ModifiedRepresentation<Base: TransferRepresentation>: TransferRepresentation {
 	typealias Item = Base.Item
 	typealias Body = Never
 	let base: Base
-	let modify: @Sendable ([_Entry]) -> [_Entry]
-	func _entries() -> [_Entry] { modify(_resolve(base)) }
+	let modify: @Sendable ([ResolvedTransferRepresentation]) -> [ResolvedTransferRepresentation]
+
+	static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		let modified = value.value
+		return _TransferRepresentationOutputs(storage: modified.modify(_decompose(modified.base, inputs: inputs)))
+	}
 }
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
@@ -326,18 +438,19 @@ public struct _ConditionalTransferRepresentation<Base>: TransferRepresentation w
 
 	@available(iOS 16.0, tvOS 16.0, watchOS 9.0, macOS 13.0, *)
 	public typealias Body = Never
-}
 
-@available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
-extension _ConditionalTransferRepresentation: _ResolvableRepresentation {
-	// Only exports are conditional: an entry already conditional needs both conditions to hold.
-	func _entries() -> [_Entry] {
-		let condition = condition
-		return _resolve(base).map { inner in
+	/// An entry already conditional needs both conditions to hold.
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		let conditional = value.value
+		let condition = conditional.condition
+		return _TransferRepresentationOutputs(storage: _decompose(conditional.base, inputs: inputs).map { inner in
 			var entry = inner
-			let innerCondition = inner.condition
-			entry.condition = { item in (innerCondition?(item) ?? true) && condition(item as! Base.Item) }
+			let innerCondition = inner.exportingCondition
+			entry.exportingCondition = { item in
+				if let innerCondition, try !innerCondition(item) { return false }
+				return condition(item as! Base.Item)
+			}
 			return entry
-		}
+		})
 	}
 }

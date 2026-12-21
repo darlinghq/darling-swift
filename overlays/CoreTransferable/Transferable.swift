@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // CoreTransferable: the protocols, the result builder and the visibility type. Written for Darling from the module's
-// public declarations and its public documentation; no Apple binary or private source was read.
+// public declarations and its public documentation; no Apple binary or private source was read. The result builder
+// bodies are the ones the public interface prints (`@_alwaysEmitIntoClient`): the ABI fixes them, so they mirror it.
 
 import Foundation
 import Combine
@@ -41,13 +42,22 @@ public protocol TransferRepresentation<Item>: Sendable {
 	associatedtype Item: Transferable
 	associatedtype Body: TransferRepresentation
 	@TransferRepresentationBuilder<Self.Item> var body: Self.Body { get }
+	static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs
 }
 
-// The representations of this module have no body: the engine reads them directly. Always emitted into the client,
-// so that no symbol is exported for it.
+@available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
+extension TransferRepresentation {
+	/// A representation with a body decomposes into the decomposition of its body.
+	public static func _decomposedTransferRepresentation(_ value: _TransferRepresentationValue<Self>, inputs: _TransferRepresentationInputs) -> _TransferRepresentationOutputs {
+		Body._decomposedTransferRepresentation(_TransferRepresentationValue(value.value.body), inputs: inputs)
+	}
+}
+
+// The representations of this module have no body: they decompose directly. The public interface declares no `body` for
+// them, so the witness is SPI and always emitted into the client, which exports no symbol for it.
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
 extension TransferRepresentation where Body == Never {
-	@_alwaysEmitIntoClient public var body: Never { fatalError("\(Self.self) is a primitive representation and has no body") }
+	@_spi(CoreTransferable) @_alwaysEmitIntoClient public var body: Never { fatalError("\(Self.self) is a primitive representation and has no body") }
 }
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)

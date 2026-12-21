@@ -10,7 +10,25 @@ import UniformTypeIdentifiers
 extension NSItemProvider {
 	/// Registers a representation per exporting entry of `T`; each loads the item and exports it when asked.
 	public func register<T>(_ transferable: @autoclosure @escaping @Sendable () -> T) where T: Transferable {
-		_register { transferable() }
+		for entry in T._allEntries() where entry.exporting != nil {
+			_registerEntry(entry, removesTemporaryFiles: true) {
+				let item = transferable()
+				guard entry.accepts(item) else { return .failure(TransferableError._noExport(entry.contentType)) }
+				do { return .success(try await entry._export(item)) } catch { return .failure(error) }
+			}
+		}
+	}
+
+	/// Exports the item now, once per exporting entry, and registers the results. The autoclosure is not escaping, so
+	/// the item cannot be produced later.
+	@_spi(CoreTransferable) public func registerTransferable<T>(_ transferable: @autoclosure @Sendable () -> T) async where T: Transferable {
+		let item = transferable()
+		for entry in T._allEntries() where entry.exporting != nil && entry.accepts(item) {
+			let result: Result<_SentPayload, any Error>
+			do { result = .success(try await entry._export(item)) } catch { result = .failure(error) }
+			// The same file answers every load, so a temporary one is not removed here.
+			_registerEntry(entry, removesTemporaryFiles: false) { result }
+		}
 	}
 
 	@_spi(CoreTransferable) public convenience init<T>(transferable: @autoclosure @escaping @Sendable () -> T) where T: Transferable {
@@ -18,22 +36,33 @@ extension NSItemProvider {
 		register(transferable())
 	}
 
-	private func _register<T: Transferable>(_ transferable: @escaping @Sendable () async -> T) {
-		for entry in T._allEntries() where entry.exporter != nil {
-			let visibility = entry.visibility._itemProviderVisibility
-			if entry.isFile {
-				registerFileRepresentation(forTypeIdentifier: entry.contentType.identifier, fileOptions: entry.shouldOpenInPlace ? .openInPlace : [], visibility: visibility) { completion in
-					Self._run(entry, transferable, completion: { payload in
-						guard case .file(let sent) = payload else { return completion(nil, false, nil) }
+	private func _registerEntry(_ entry: ResolvedTransferRepresentation, removesTemporaryFiles: Bool, produce: @escaping @Sendable () async -> Result<_SentPayload, any Error>) {
+		let visibility = entry.visibility._itemProviderVisibility
+		if entry.isFile {
+			registerFileRepresentation(forTypeIdentifier: entry.contentType.identifier, fileOptions: entry.shouldAttemptToOpenInPlace == true ? .openInPlace : [], visibility: visibility) { completion in
+				Self._run(produce) { result in
+					switch result {
+					case .success(.file(let sent)):
 						completion(sent.file, sent.allowAccessingOriginalFile, nil)
-					}, failure: { completion(nil, false, $0 as NSError) })
+						if removesTemporaryFiles, sent.isTemporarySentFile { try? FileManager.default.removeItem(at: sent.file) }
+					case .success(.data):
+						completion(nil, false, _TransferError.invalidData("a file representation produced bytes") as NSError)
+					case .failure(let error):
+						completion(nil, false, error as NSError)
+					}
 				}
-			} else {
-				registerDataRepresentation(forTypeIdentifier: entry.contentType.identifier, visibility: visibility) { completion in
-					Self._run(entry, transferable, completion: { payload in
-						guard case .data(let data) = payload else { return completion(nil, nil) }
+			}
+		} else {
+			registerDataRepresentation(forTypeIdentifier: entry.contentType.identifier, visibility: visibility) { completion in
+				Self._run(produce) { result in
+					switch result {
+					case .success(.data(let data)):
 						completion(data, nil)
-					}, failure: { completion(nil, $0 as NSError) })
+					case .success(.file):
+						completion(nil, _TransferError.invalidData("a data representation produced a file") as NSError)
+					case .failure(let error):
+						completion(nil, error as NSError)
+					}
 				}
 			}
 		}
@@ -42,14 +71,17 @@ extension NSItemProvider {
 	/// Loads a `T` from the first of its importing entries whose type the provider holds.
 	public func loadTransferable<T>(type transferableType: T.Type, completionHandler: @escaping @Sendable (Result<T, any Error>) -> Void) -> Progress where T: Transferable {
 		let progress = Progress(totalUnitCount: 1)
-		guard let entry = T._allEntries().first(where: { $0.importer != nil && hasItemConforming(toTypeIdentifier: $0.contentType.identifier) }), let importer = entry.importer else {
-			completionHandler(.failure(_TransferError.noImportableRepresentation(nil)))
+		guard let entry = T._allEntries().first(where: { $0.importing != nil && hasItemConforming(toTypeIdentifier: $0.contentType.identifier) }) else {
+			progress.completedUnitCount = 1
+			completionHandler(.failure(TransferableError.importFailed))
 			return progress
 		}
-		let finish: @Sendable (_ReceivedPayload) -> Void = { payload in
+		// `scratch` is a directory made for this load; it goes once the importer is done with the file in it.
+		let finish: @Sendable (_ReceivedPayload, _ scratch: URL?) -> Void = { payload, scratch in
 			Task {
+				defer { if let scratch { try? FileManager.default.removeItem(at: scratch) } }
 				do {
-					guard let item = try await importer(payload) as? T else { throw _TransferError.invalidData("not a \(T.self)") }
+					guard let item = try await entry._import(payload) as? T else { throw _TransferError.invalidData("not a \(T.self)") }
 					completionHandler(.success(item))
 				} catch {
 					completionHandler(.failure(error))
@@ -60,38 +92,38 @@ extension NSItemProvider {
 		if entry.isFile {
 			// The provider removes the file it hands over when this handler returns, so the item reads a copy.
 			let load: @Sendable (URL?, Bool, (any Error)?) -> Void = { url, isInPlace, error in
-				guard let url else { return completionHandler(.failure(error ?? _TransferError.noImportableRepresentation(entry.contentType))) }
-				if isInPlace { return finish(.file(ReceivedTransferredFile(file: url, isOriginalFile: true))) }
+				guard let url else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(entry.contentType))) }
+				if isInPlace { return finish(.file(ReceivedTransferredFile(file: url, isOriginalFile: true)), nil) }
 				do {
 					let directory = try _makeScratchDirectory()
-					let copy = directory.appendingPathComponent(url.lastPathComponent)
-					try FileManager.default.copyItem(at: url, to: copy)
-					finish(.file(ReceivedTransferredFile(file: copy, isOriginalFile: false)))
+					do {
+						let copy = directory.appendingPathComponent(url.lastPathComponent)
+						try FileManager.default.copyItem(at: url, to: copy)
+						finish(.file(ReceivedTransferredFile(file: copy, isOriginalFile: false)), directory)
+					} catch {
+						try? FileManager.default.removeItem(at: directory)
+						throw error
+					}
 				} catch {
 					completionHandler(.failure(error))
 				}
 			}
-			if entry.shouldOpenInPlace {
+			if entry.shouldAttemptToOpenInPlace == true {
 				return loadInPlaceFileRepresentation(forTypeIdentifier: type, completionHandler: load)
 			}
 			return loadFileRepresentation(forTypeIdentifier: type) { url, error in load(url, false, error) }
 		}
 		return loadDataRepresentation(forTypeIdentifier: type) { data, error in
-			guard let data else { return completionHandler(.failure(error ?? _TransferError.noImportableRepresentation(entry.contentType))) }
-			finish(.data(data))
+			guard let data else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(entry.contentType))) }
+			finish(.data(data), nil)
 		}
 	}
 
-	private static func _run<T: Transferable>(_ entry: _Entry, _ transferable: @escaping @Sendable () async -> T, completion: @escaping @Sendable (_SentPayload) -> Void, failure: @escaping @Sendable (any Error) -> Void) -> Progress? {
+	/// Runs `produce` and hands its result over; the progress completes on success and on failure.
+	private static func _run(_ produce: @escaping @Sendable () async -> Result<_SentPayload, any Error>, deliver: @escaping @Sendable (Result<_SentPayload, any Error>) -> Void) -> Progress? {
 		let progress = Progress(totalUnitCount: 1)
 		Task {
-			let item = await transferable()
-			guard entry.accepts(item), let exporter = entry.exporter else { return failure(_TransferError.noExportableRepresentation(entry.contentType)) }
-			do {
-				completion(try await exporter(item))
-			} catch {
-				failure(error)
-			}
+			deliver(await produce())
 			progress.completedUnitCount = 1
 		}
 		return progress
