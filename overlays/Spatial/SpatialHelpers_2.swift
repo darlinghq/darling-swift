@@ -39,22 +39,15 @@ internal func _spIsUniform(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_do
     return picked.allSatisfy { $0 == picked[0] }
 }
 
-/// Axis-permuting test: after dividing each column by its length, every column has one entry within tol of +-1
-/// and the others within tol of 0, in distinct rows, so the linear part maps each axis onto an axis. tol is
-/// sqrt(ulpOfOne) of the scalar type: it absorbs the rounding of rotations built from degrees (cos 90 degrees is
-/// about 6e-17 in Double, 4e-8 in Float) and still rejects any real tilt.
+/// The rotation angle of the linear part is a multiple of 90 degrees. The angle comes from the trace of the
+/// orthonormalised rotation matrix, cos(theta) = (trace - 1) / 2 clamped to [-1, 1]. Tolerance 16 sqrt(ulpOfOne)
+/// radians of the scalar type (2.4e-7 in Double, 5.5e-3 in Float): acos is ill-conditioned near 0 and pi, where a
+/// few ulps of trace rounding move theta by about sqrt(ulp), so the bound sits above that and below any real tilt.
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spIsRectilinear(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> Bool {
-    let tol = Double.ulpOfOne.squareRoot()
-    var used = [false, false, false]
-    for c in [c0, c1, c2] {
-        let u = c / _spLength(c)
-        let big = (0..<3).filter { abs(abs(u[$0]) - 1) <= tol }
-        let small = (0..<3).filter { abs(u[$0]) <= tol }
-        guard big.count == 1, small.count == 2, !used[big[0]] else { return false }
-        used[big[0]] = true
-    }
-    return true
+    guard let r = _spOrthonormal(c0, c1, c2) else { return false }
+    let c = Swift.min(Swift.max((r.0.x + r.1.y + r.2.z - 1) / 2, -1), 1)
+    return abs(remainder(acos(c), Double.pi / 2)) < Double.ulpOfOne.squareRoot() * 16
 }
 
 @usableFromInline @_alwaysEmitIntoClient
@@ -62,16 +55,25 @@ internal func _spIsIdentity3(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_
     c0 == simd_double3(1, 0, 0) && c1 == simd_double3(0, 1, 0) && c2 == simd_double3(0, 0, 1)
 }
 
-/// The rotation of a linear part: each column normalised to unit length, all three negated when the determinant
-/// is negative, then converted with Shepperd's trace-based method (_spQFromColumns). Nil for a singular or
-/// non-finite linear part.
+/// Classical Gram-Schmidt on the columns in x, y, z order (each column minus its projections on the earlier
+/// basis vectors, then normalised), negated when the input has a negative determinant so the result is a proper
+/// rotation. Nil for a singular or non-finite linear part.
+@usableFromInline @_alwaysEmitIntoClient
+internal func _spOrthonormal(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> (simd_double3, simd_double3, simd_double3)? {
+    let det = _spDet3(c0, c1, c2)
+    guard det.isFinite, det != 0 else { return nil }
+    let e0 = _spNormalize(c0)
+    let e1 = _spNormalize(c1 - e0 * _spDot(c1, e0))
+    let e2 = _spNormalize(c2 - e0 * _spDot(c2, e0) - e1 * _spDot(c2, e1))
+    return det < 0 ? (-e0, -e1, -e2) : (e0, e1, e2)
+}
+
+/// The rotation of a linear part: Gram-Schmidt orthonormalisation (_spOrthonormal), then Shepperd's trace-based
+/// matrix-to-quaternion conversion (_spQFromColumns). Nil for a singular or non-finite linear part.
 @usableFromInline @_alwaysEmitIntoClient
 internal func _spRotationOf(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) -> simd_double4? {
-    var r = [c0 / _spLength(c0), c1 / _spLength(c1), c2 / _spLength(c2)]
-    let det = _spDet3(r[0], r[1], r[2])
-    guard det.isFinite, det != 0 else { return nil }
-    if det < 0 { r = r.map { -$0 } }
-    let q = _spQFromColumns(r[0], r[1], r[2])
+    guard let r = _spOrthonormal(c0, c1, c2) else { return nil }
+    let q = _spQFromColumns(r.0, r.1, r.2)
     guard q.x.isFinite, q.y.isFinite, q.z.isFinite, q.w.isFinite else { return nil }
     return q / (q * q).sum().squareRoot()
 }

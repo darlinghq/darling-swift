@@ -102,15 +102,17 @@ Header paths are relative to `usr/include/Spatial/`; Float twins follow the Doub
     header: SPProjectiveTransform3D.h:1097.
 51. `scaleComponent`: column lengths, all negated when the determinant is negative. header:
     SPAffineTransform3D.h:931. The deprecated `scale` is nil when any factor is non-finite (still open).
-52. `rotation` of a transform: columns over the signed scale, Gram-Schmidt orthonormalised, then the quaternion;
-    nil only when it is NaN. header: SPAffineTransform3D.h:945-973, SPProjectiveTransform3D.h:1076.
+52. `rotation` of a transform: the linear columns orthonormalised by classical Gram-Schmidt in x, y, z order
+    (negated for a negative determinant), then Shepperd's trace-based matrix-to-quaternion conversion; nil for
+    a singular or non-finite linear part, so a sheared transform still has a rotation.
 53. Transform `flipped(along:)`: F * self * F for one axis; any other value returns self.
     header: SPAffineTransform3D.h:1098-1127.
 54. `isUniform(overDimensions:)`: rectilinear first, then exact equality of the scale components.
     header: SPAffineTransform3D.h:808.
 55. `ProjectiveTransform3D.description`: `(matrix: simd_double4x4(...))`.
-56. `isRectilinear`: the rotation angle of the linear part is a multiple of 90 degrees within sqrt(ulpOfOne).
-    header: SPAffineTransform3D.h:841.
+56. `isRectilinear`: the rotation angle of the linear part is a multiple of 90 degrees (Apple's documented rule).
+    The angle comes from the orthonormalised matrix's trace, cos(theta) = (trace - 1) / 2, within 16
+    sqrt(ulpOfOne) radians.
 57. `SIMD4(_:)` from Point/Vector/Size/SphericalCoordinates/RotationAxis: lane 3 is 0. The header's packed
     conversion of a point uses 1.0 (StructuresPackedDouble.h:39), but it is not this Swift initializer.
 58. Coordinate spaces whose chains reach different roots, or whose root transform is singular, throw an internal

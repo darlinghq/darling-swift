@@ -235,6 +235,13 @@ let flipX = AffineTransform3D(translation: Vector3D(x: 1, y: 2, z: 3)).flipped(a
 check(flipX.translation == Vector3D(x: -1, y: 2, z: 3) && flipX.matrix.columns.0.x == 1, "flipped is F * M * F (SPAffineTransform3D.h:1098)")
 check(ProjectiveTransform3D(scale: Size3D(width: -1, height: 2, depth: 3)).scaleComponent == Size3D(width: -1, height: -2, depth: -3), "a negative determinant negates every scale component")
 check(AffineTransform3D(rotation: quarterZ).isRectilinear && !rot45.isRectilinear, "rectilinear means a multiple of 90 degrees")
+let diag111 = RotationAxis3D(x: 1, y: 1, z: 1)
+check(AffineTransform3D(rotation: Rotation3D(angle: Angle2D(degrees: 90), axis: diag111)).isRectilinear, "90 degrees about (1,1,1) is rectilinear")
+check(!AffineTransform3D(rotation: Rotation3D(angle: Angle2D(degrees: 120), axis: diag111)).isRectilinear, "120 degrees about (1,1,1) is not rectilinear")
+check(AffineTransform3D(rotation: Rotation3D(angle: Angle2D(degrees: 90), axis: RotationAxis3D(x: 1, y: 0, z: 0))).isRectilinear, "90 degrees about x is rectilinear")
+// Sheared: columns (0,2,0), (-3,5,0), (0,0,1). Gram-Schmidt gives (0,1,0), (-1,0,0), (0,0,1): 90 degrees about z.
+let sheared = AffineTransform3D(matrix: simd_double4x3(columns: (simd_double3(0, 2, 0), simd_double3(-3, 5, 0), simd_double3(0, 0, 1), simd_double3(0, 0, 0))))
+check(sheared.rotation != nil && qnear(sheared.rotation!, [0, 0, 0.5.squareRoot(), 0.5.squareRoot()]), "rotation of a sheared matrix by Gram-Schmidt")
 let unRot = unitRect.unapplying(rot45)
 check(unRot.origin.x == .infinity && unRot.size == Size3D.zero, "unapplying a non-rectilinear transform from a rect is the null rect")
 check(ScaledPose3D(position: .zero, rotation: Rotation3D(), scale: 0).inverse.scale == .infinity, "inverse of a zero-scale pose is invalid (SPScaledPose3D.h:508)")
