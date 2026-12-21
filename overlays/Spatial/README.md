@@ -112,7 +112,8 @@ Header paths are relative to `usr/include/Spatial/`; Float twins follow the Doub
 55. `ProjectiveTransform3D.description`: `(matrix: simd_double4x4(...))`.
 56. `isRectilinear`: the rotation angle of the linear part is a multiple of 90 degrees (Apple's documented rule).
     The angle comes from the orthonormalised matrix's trace, cos(theta) = (trace - 1) / 2, within 16
-    sqrt(ulpOfOne) radians.
+    sqrt(ulpOfOne) radians (2.4e-7 in Double; in Float about 5.5e-3 radians, roughly 0.3 degrees,
+    so a Float transform within 0.3 degrees of a quarter turn counts as rectilinear).
 57. `SIMD4(_:)` from Point/Vector/Size/SphericalCoordinates/RotationAxis: lane 3 is 0. The header's packed
     conversion of a point uses 1.0 (StructuresPackedDouble.h:39), but it is not this Swift initializer.
 58. Coordinate spaces whose chains reach different roots, or whose root transform is singular, throw an internal
