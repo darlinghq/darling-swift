@@ -175,8 +175,8 @@ extension NSCustomMigrationStage {
 
 extension NSMigrationManager {
     public func migrateStore(
-        from sourceURL: URL, type sStoreType: NSPersistentStore.StoreType, options sOptions: [AnyHashable: Any]?,
-        mapping: NSMappingModel, to dURL: URL, type dStoreType: NSPersistentStore.StoreType, options dOptions: [AnyHashable: Any]?
+        from sourceURL: URL, type sStoreType: NSPersistentStore.StoreType, options sOptions: [AnyHashable: Any]? = nil,
+        mapping: NSMappingModel, to dURL: URL, type dStoreType: NSPersistentStore.StoreType, options dOptions: [AnyHashable: Any]? = nil
     ) throws {
         try migrateStore(from: sourceURL, type: sStoreType.rawValue, options: sOptions, with: mapping,
                          toDestinationURL: dURL, destinationType: dStoreType.rawValue, destinationOptions: dOptions)
@@ -205,7 +205,7 @@ extension NSPersistentStoreCoordinator {
         type: NSPersistentStore.StoreType, at url: URL, options: [AnyHashable: Any]? = nil
     ) throws -> [String: Any] {
         var error: NSError?
-        guard let metadata = DarlingCoreDataStoreMetadata(type.rawValue, url, &error) else {
+        guard let metadata = DarlingCoreDataStoreMetadata(type.rawValue, url, options, &error) else {
             throw error ?? CocoaError(.coreData)
         }
         return metadata as! [String: Any]
@@ -214,15 +214,5 @@ extension NSPersistentStoreCoordinator {
     public func managedObjectID(for uriString: String) -> NSManagedObjectID? {
         guard let url = URL(string: uriString) else { return nil }
         return managedObjectID(forURIRepresentation: url)
-    }
-
-    public func register<T: Codable>(_ type: T.Type, forName name: String) {
-        DarlingCoreDataRegisterTransformer(name, { value in
-            guard let value = value as? T else { return nil }
-            return try? JSONEncoder().encode(value) as NSData
-        }, { value in
-            guard let data = value as? Data else { return nil }
-            return try? JSONDecoder().decode(T.self, from: data) as AnyObject
-        })
     }
 }

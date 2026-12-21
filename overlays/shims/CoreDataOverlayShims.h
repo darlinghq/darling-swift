@@ -29,10 +29,11 @@ static inline void DarlingCoreDataPerform(NSManagedObjectContext *context, void 
 	[context performBlock:block];
 }
 
-// The coordinator methods under names Swift cannot clash with the overlay's: -metadataForPersistentStoreOfType:URL:error:,
+// The coordinator methods under names Swift cannot clash with the overlay's: +metadataForPersistentStoreOfType:URL:options:error:,
 // -destroyPersistentStoreAtURL:withType:options:error: and -replacePersistentStoreAtURL:...:error:.
-static inline NSDictionary *_Nullable DarlingCoreDataStoreMetadata(NSString *type, NSURL *url, NSError *_Nullable *_Nullable error) {
-	return [NSPersistentStoreCoordinator metadataForPersistentStoreOfType:type URL:url error:error];
+static inline NSDictionary *_Nullable DarlingCoreDataStoreMetadata(NSString *type, NSURL *url,
+	NSDictionary *_Nullable options, NSError *_Nullable *_Nullable error) {
+	return [NSPersistentStoreCoordinator metadataForPersistentStoreOfType:type URL:url options:options error:error];
 }
 
 static inline BOOL DarlingCoreDataDestroyStore(NSPersistentStoreCoordinator *coordinator, NSURL *url, NSString *type,
@@ -46,13 +47,6 @@ static inline BOOL DarlingCoreDataReplaceStore(NSPersistentStoreCoordinator *coo
 	return [coordinator replacePersistentStoreAtURL:destination destinationOptions:destinationOptions
 		withPersistentStoreFromURL:source sourceOptions:sourceOptions storeType:type error:error];
 }
-
-// Registers an NSValueTransformer under the name that turns a value into an object with encode and back with decode
-// (nil for a value they cannot convert); implemented in CoreData/CoreData.mm.
-#ifdef __cplusplus
-extern "C"
-#endif
-void DarlingCoreDataRegisterTransformer(NSString *name, id _Nullable (^encode)(id), id _Nullable (^decode)(id));
 
 NS_ASSUME_NONNULL_END
 
