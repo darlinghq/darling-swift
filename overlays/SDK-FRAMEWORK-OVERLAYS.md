@@ -44,3 +44,9 @@ source calls `NSValue.method(for:)` for `valueWithMKCoordinate:` and takes a nil
 loaded. Darling's headers import the method as non-optional, and objc4 returns the forwarding IMP, not nil, for a
 missing method, so the overlay asks `NSValue.responds(to:)` first. `tests/corelocation.swift` bridges a coordinate
 without MapKit, or with it loaded first when given the argument `mapkit`; `tests/corelocation.exports` lists the exports.
+
+## CryptoTokenKit
+
+The `TKSmartCard` `send(ins:...)` and `withSession` wrappers, unmodified.
+Sources: `stdlib/public/Darwin/CryptoTokenKit` at the tag above (Apache License 2.0 with Runtime Library Exception), headers kept. Built only when the main repository lists
+`CryptoTokenKit` in `DARLING_SWIFT_SDK_OVERLAYS`. The test calls no card: it looks the mangled names up with `dlsym`, since calls bind lazily. `tests/cryptotokenkit.exports` lists the exports.

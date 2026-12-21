@@ -128,6 +128,16 @@ if (CoreLocation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES CoreLocation Foundation)
 endif()
 
+# CryptoTokenKit: the TKSmartCard send and withSession wrappers.
+if (CryptoTokenKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(CryptoTokenKit
+		SOURCES "${OVERLAYS}/CryptoTokenKit/TKSmartCard.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES CryptoTokenKit Foundation)
+endif()
+
 # simd: the Equatable and Hashable conformances of simd_quatf and simd_quatd (the rest of the simd Swift API is inlined
 # from the SDK's headers and needs no library). Written from the public simd.swiftinterface.
 add_darling_swift_library(simd
