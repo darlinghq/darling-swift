@@ -1,6 +1,8 @@
 // Spatial's value types through the libswiftSpatial overlay: known-answer checks of rotations, poses, transforms,
-// rects and angles. Marker: SWIFTOVL-SPATIAL-CR-7E2B.
-import Spatial
+// rects and angles. Marker: SWIFTOVL-SPATIAL-CR-8E3C.
+// SPI import: this test builds against the overlay's own .swiftmodule, which carries the SPI requirement
+// CoordinateSpace3D.coordinateSpaceID; clients of the SDK interface never see it.
+@_spi(SpatialInternal) import Spatial
 import simd
 import Foundation
 
@@ -163,5 +165,74 @@ check("\(tr)" == "(matrix: simd_double4x3([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.
 check(Mirror(reflecting: Point3D(x: 1, y: 2, z: 3)).children.map { $0.label ?? "" } == ["x", "y", "z"], "Point3D mirror labels")
 check("\(EulerAngles.Order.zxy)" == "Roll Pitch Yaw\n1. Roll (the z component) is the rotation about the node's z-axis.\n2. Pitch (the x component) is the rotation about the node's x-axis.\n3. Yaw (the y component) is the rotation about the node's y-axis.", "zxy description text")
 
-print("SWIFTOVL-SPATIAL-CR-7E2B", failures == 0 ? "PASS" : "FAIL (\(failures))")
+// review round 2: header-documented semantics, X131, and hand-derived known answers
+func pnear(_ a: Point3D, _ b: Point3D, _ tol: Double = 1e-9) -> Bool { near(a.x, b.x, tol) && near(a.y, b.y, tol) && near(a.z, b.z, tol) }
+let negZ = Rotation3D(quaternion: simd_quatd(vector: -quarterZ.quaternion.vector))
+check(negZ == quarterZ, "q and -q are the same rotation (SPRotation3D.h:106)")
+check(negZ.hashValue == quarterZ.hashValue, "q and -q hash equally")
+check(Set([quarterZ, negZ]).count == 1, "a Set keeps one of q and -q")
+let poseQ = Pose3D(position: Point3D(x: 1, y: 2, z: 3), rotation: quarterZ), poseNegQ = Pose3D(position: Point3D(x: 1, y: 2, z: 3), rotation: negZ)
+check(poseQ == poseNegQ && Set([poseQ, poseNegQ]).count == 1, "Pose3D inherits rotation equality and hashing")
+check(ScaledPose3D(position: .zero, rotation: quarterZ, scale: 2) == ScaledPose3D(position: .zero, rotation: negZ, scale: 2), "ScaledPose3D inherits rotation equality")
+let unitRect = Rect3D(origin: .zero, size: Size3D(width: 1, height: 1, depth: 1))
+let flippedRect = Rect3D(origin: Point3D(x: 2, y: 2, z: 2), size: Size3D(width: -2, height: -2, depth: -2))
+let insetR = flippedRect.inset(by: Size3D(width: 0.5, height: 0.5, depth: 0.5))
+check(insetR.origin == Point3D(x: 0.5, y: 0.5, z: 0.5) && insetR.size == Size3D(width: 1, height: 1, depth: 1), "inset standardises first (SPRect3D.h:795)")
+let unionR = unitRect.union(Rect3D(origin: Point3D(x: 2, y: 0, z: 0), size: Size3D(width: 1, height: 1, depth: 1)))
+check(unionR.origin == .zero && unionR.size == Size3D(width: 3, height: 1, depth: 1), "union spans both rects")
+check(unitRect.contains(point: Point3D(x: 0.5, y: 0.5, z: 0.5)) && !unitRect.contains(point: Point3D(x: 1.5, y: 0.5, z: 0.5)), "contains(point:)")
+let rot45 = AffineTransform3D(rotation: Rotation3D(angle: Angle2D(degrees: 45), axis: RotationAxis3D(x: 0, y: 0, z: 1)))
+let aabb = unitRect.applying(rot45), h = 0.5.squareRoot()
+check(pnear(aabb.origin, Point3D(x: -h, y: 0, z: 0)) && near(aabb.size.width, 2 * h, 1e-9) && near(aabb.size.height, 2 * h, 1e-9) && near(aabb.size.depth, 1, 1e-9), "AABB of a unit cube turned 45 degrees about z")
+var persp = matrix_identity_double4x4; persp.columns.2.w = 1; persp.columns.3.w = 0
+check(pnear(Point3D(x: 2, y: 4, z: 2).applying(ProjectiveTransform3D(persp)), Point3D(x: 1, y: 2, z: 1)), "projective point divides by w")
+let sp = ScaledPose3D(position: Point3D(x: 1, y: 2, z: 3), rotation: quarterZ, scale: 2)
+check(pnear(Point3D(x: 1, y: 0, z: 0).applying(sp), Point3D(x: 1, y: 4, z: 3)), "ScaledPose3D scales, rotates, then translates")
+check(pnear(Point3D(x: 1, y: 4, z: 3).applying(sp.inverse), Point3D(x: 1, y: 0, z: 0)), "ScaledPose3D inverse undoes it")
+let decomposed = Pose3D(transform: AffineTransform3D(rotation: quarterZ, translation: Vector3D(x: 1, y: 2, z: 3)))
+check(decomposed != nil && pnear(decomposed!.position, Point3D(x: 1, y: 2, z: 3)) && decomposed!.rotation.isApproximatelyEqual(to: quarterZ, tolerance: 1e-9), "Pose3D from a rotation-translation matrix")
+let scaledOnly = Pose3D(transform: AffineTransform3D(scale: Size3D(width: 2, height: 1, depth: 1)))
+check(scaledOnly != nil && scaledOnly!.rotation.isApproximatelyEqual(to: Rotation3D(), tolerance: 1e-12), "Pose3D ignores scale (SPPose3D.h:288)")
+let longHalf = Rotation3D.slerp(from: Rotation3D(), to: quarterZ, t: 0.5, along: .longest)
+check(near(Vector3D(x: 1, y: 0, z: 0).rotated(by: longHalf), Vector3D(x: -h, y: -h, z: 0), 1e-9), "slerp along the longest path halfway is -135 degrees about z")
+func rz(_ d: Double) -> Rotation3D { Rotation3D(angle: Angle2D(degrees: d), axis: RotationAxis3D(x: 0, y: 0, z: 1)) }
+let spl = Rotation3D.spline(leftEndpoint: rz(0), from: rz(90), to: rz(180), rightEndpoint: rz(270), t: 0.5)
+check(spl.isApproximatelyEqual(to: rz(135), tolerance: 1e-9), "spline of evenly spaced turns about one axis is uniform")
+let (swing, twist) = quarterZ.rotated(by: qx).swingTwist(twistAxis: RotationAxis3D(x: 0, y: 0, z: 1))
+check(swing.isApproximatelyEqual(to: qx, tolerance: 1e-9) && twist.isApproximatelyEqual(to: quarterZ, tolerance: 1e-9), "swingTwist of qx * qz about z")
+var shift = matrix_identity_double4x4; shift.columns.3 = SIMD4(1, 0, 0, 1)
+struct ShiftedSpace: CoordinateSpace3D {
+    var ancestorSpace: WorldReferenceCoordinateSpace? { .worldReference }
+    func ancestorFromSpaceTransform() throws -> ProjectiveTransform3D { ProjectiveTransform3D(shift) }
+}
+struct OtherRoot: CoordinateSpace3D {
+    var ancestorSpace: Never? { nil }
+    func ancestorFromSpaceTransform() throws -> ProjectiveTransform3D { ProjectiveTransform3D() }
+}
+let inWorld = try? WorldReferenceCoordinateSpace.worldReference.convert(value: Point3D.zero, from: ShiftedSpace())
+check(inWorld != nil && pnear(inWorld!, Point3D(x: 1, y: 0, z: 0)), "convert from a child space applies its ancestor transform")
+check((try? ShiftedSpace().transform(from: OtherRoot())) == nil, "spaces with different roots throw")
+let inf = Rect3D.infinity
+check([inf.origin.x, inf.origin.y, inf.origin.z, inf.size.width, inf.size.height, inf.size.depth].allSatisfy { $0 == .infinity }, "X131: Rect3D.infinity is +inf origin and size")
+check([inf.min.x, inf.max.y, inf.center.z, inf.min.z, inf.max.x, inf.center.x].allSatisfy { $0 == .infinity }, "X131: infinity min, max, center are +inf")
+check(!inf.contains(point: .zero) && !inf.contains(point: Point3D(x: 1e300, y: -1e300, z: 0)), "X131: infinity contains no point")
+let iu = inf.union(unitRect), ui = unitRect.union(inf)
+check(iu.origin == .zero && ui.origin == .zero && iu.size == Size3D.infinity && ui.size == Size3D.infinity, "X131: union with infinity")
+check(inf.intersection(unitRect) == nil && unitRect.intersection(inf) == nil, "X131: intersection with infinity is nil")
+
+let corners = Rect3D(origin: .zero, size: Size3D(width: 1, height: 2, depth: 3)).cornerPoints
+check(corners.count == 8 && corners[1] == Point3D(x: 0, y: 2, z: 0) && corners[2] == Point3D(x: 1, y: 2, z: 0) && corners[7] == Point3D(x: 1, y: 0, z: 3), "corner order (SPRect3D.h:680)")
+check(Ray3D(origin: .zero, direction: Vector3D.zero).direction == Vector3D.zero, "a zero ray direction stays zero (SPRay3D.h:28)")
+check(Rotation3D().axis.vector == simd_double3(0, 0, 0), "the identity's axis is zero (SPRotation3D.h:413)")
+check(!quarterZ.isApproximatelyEqual(to: negZ), "isApproximatelyEqual does not fold the sign (SPRotation3D.h:650)")
+let flipX = AffineTransform3D(translation: Vector3D(x: 1, y: 2, z: 3)).flipped(along: .x)
+check(flipX.translation == Vector3D(x: -1, y: 2, z: 3) && flipX.matrix.columns.0.x == 1, "flipped is F * M * F (SPAffineTransform3D.h:1098)")
+check(ProjectiveTransform3D(scale: Size3D(width: -1, height: 2, depth: 3)).scaleComponent == Size3D(width: -1, height: -2, depth: -3), "a negative determinant negates every scale component")
+check(AffineTransform3D(rotation: quarterZ).isRectilinear && !rot45.isRectilinear, "rectilinear means a multiple of 90 degrees")
+let unRot = unitRect.unapplying(rot45)
+check(unRot.origin.x == .infinity && unRot.size == Size3D.zero, "unapplying a non-rectilinear transform from a rect is the null rect")
+check(ScaledPose3D(position: .zero, rotation: Rotation3D(), scale: 0).inverse.scale == .infinity, "inverse of a zero-scale pose is invalid (SPScaledPose3D.h:508)")
+check(Size3D(width: -2, height: 2, depth: 2).intersection(Size3D(width: 1, height: 1, depth: 1)) == Size3D(width: 0, height: 1, depth: 1), "size intersection works on standardised boxes (SPSize3D.h:397)")
+
+print("SWIFTOVL-SPATIAL-CR-8E3C", failures == 0 ? "PASS" : "FAIL (\(failures))")
 exit(failures == 0 ? 0 : 1)
