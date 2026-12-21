@@ -198,6 +198,12 @@ check(near(Vector3D(x: 1, y: 0, z: 0).rotated(by: longHalf), Vector3D(x: -h, y: 
 func rz(_ d: Double) -> Rotation3D { Rotation3D(angle: Angle2D(degrees: d), axis: RotationAxis3D(x: 0, y: 0, z: 1)) }
 let spl = Rotation3D.spline(leftEndpoint: rz(0), from: rz(90), to: rz(180), rightEndpoint: rz(270), t: 0.5)
 check(spl.isApproximatelyEqual(to: rz(135), tolerance: 1e-9), "spline of evenly spaced turns about one axis is uniform")
+// Squad over different axes, so the inner tangent terms matter: q0 = identity, q1 = 90 degrees about x, q2 = 90
+// degrees about y, q3 = 120 degrees about (1,1,1). Reference from the squad definition evaluated independently;
+// plain slerp(q1, q2, 0.5) would give z = 0.
+func aa(_ d: Double, _ x: Double, _ y: Double, _ z: Double) -> Rotation3D { Rotation3D(angle: Angle2D(degrees: d), axis: RotationAxis3D(x: x, y: y, z: z)) }
+let spl3 = Rotation3D.spline(leftEndpoint: Rotation3D(), from: aa(90, 1, 0, 0), to: aa(90, 0, 1, 0), rightEndpoint: aa(120, 1, 1, 1), t: 0.5)
+check(qnear(spl3, [0.42568979226950043, 0.4256897922695004, -0.05477686243946706, 0.7966027220995338]), "spline across three axes uses the squad tangents")
 let (swing, twist) = quarterZ.rotated(by: qx).swingTwist(twistAxis: RotationAxis3D(x: 0, y: 0, z: 1))
 check(swing.isApproximatelyEqual(to: qx, tolerance: 1e-9) && twist.isApproximatelyEqual(to: quarterZ, tolerance: 1e-9), "swingTwist of qx * qz about z")
 var shift = matrix_identity_double4x4; shift.columns.3 = SIMD4(1, 0, 0, 1)
