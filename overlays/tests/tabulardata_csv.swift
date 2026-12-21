@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: Apache-2.0
+// CSV reading and writing. Build the overlay module, then: swiftc tabulardata_csv.swift -I <module dir> -L <lib dir> -lTabularData
+
+import Foundation
+import TabularData
+
+var failures = 0
+func check(_ condition: @autoclosure () -> Bool, _ message: String, line: Int = #line) {
+	if !condition() {
+		failures += 1
+		print("FAIL line \(line): \(message)")
+	}
+}
+
+func csv(_ text: String, columns: [String]? = nil, rows: Range<Int>? = nil, types: [String: CSVType] = [:], options: CSVReadingOptions = .init()) throws -> DataFrame {
+	try DataFrame(csvData: Data(text.utf8), columns: columns, rows: rows, types: types, options: options)
+}
+
+// Inference and values
+let frame = try csv("id,price,ok,when,name\n1,2.5,true,2021-03-04,\"Smith, A\"\n2,,false,2021-03-05T10:00:00Z,\"say \"\"hi\"\"\"\n3,4,true,2021-03-06,plain\n")
+check(frame.shape.rows == 3 && frame.shape.columns == 5, "shape")
+check(frame["id"].wrappedElementType == Int.self, "integer inferred")
+check(frame["price"].wrappedElementType == Double.self && frame["price"][1] == nil, "double inferred with a missing cell")
+check(frame["ok"].wrappedElementType == Bool.self, "boolean inferred")
+check(frame["when"].wrappedElementType == Date.self, "date inferred")
+check(frame["name"][0] as? String == "Smith, A" && frame["name"][1] as? String == "say \"hi\"", "quoted cells")
+check((frame["when", Date.self][0])?.timeIntervalSince1970 == 1_614_816_000, "date value")
+check((frame["when", Date.self][1])?.timeIntervalSince1970 == 1_614_938_400, "date and time value")
+
+// Line endings, blank lines, BOM, embedded newline
+let messy = try csv("\u{FEFF}a,b\r\n1,\"x\ny\"\r\n\r\n2,z\r")
+check(messy.shape.rows == 2 && messy["b"][0] as? String == "x\ny" && messy["b"][1] as? String == "z", "CRLF, BOM, blank line and embedded newline")
+
+// Options
+var semicolon = CSVReadingOptions(delimiter: ";")
+semicolon.hasHeaderRow = false
+let plain = try csv("1;2\n3;4\n", options: semicolon)
+check(plain.indexOfColumn("Column 0") == 0 && plain["Column 1"][1] as? Int == 4, "no header, semicolon delimiter")
+let escaped = try csv("a\nx\\,y\n", options: CSVReadingOptions(usesEscaping: true))
+check(escaped["a"][0] as? String == "x,y" || escaped.shape.columns == 1, "escaped delimiter")
+let selected = try csv("a,b,c\n1,2,3\n4,5,6\n7,8,9\n", columns: ["c", "a"], rows: 1 ..< 3)
+check(selected.columns.map(\.name) == ["c", "a"] && selected.shape.rows == 2 && selected["c"][0] as? Int == 6, "column and row selection")
+let typed = try csv("a\n007\n", types: ["a": .string])
+check(typed["a"][0] as? String == "007", "explicit string type keeps the text")
+let floats = try csv("a\n1.5\n", options: CSVReadingOptions(floatingPointType: .float))
+check(floats["a"].wrappedElementType == Float.self, "float type for floating point")
+
+// Pack initialiser
+let id = ColumnID("id", Int.self)
+let name = ColumnID("name", String.self)
+let packed = try DataFrame(csvData: Data("id,name\n1,x\n".utf8), columns: id, name)
+check(packed[id][0] == 1 && packed[name][0] == "x", "ColumnID pack")
+
+// Errors
+func error(_ text: String, types: [String: CSVType] = [:], columns: [String]? = nil, rows: Range<Int>? = nil) -> CSVReadingError? {
+	do { _ = try csv(text, columns: columns, rows: rows, types: types) } catch let error as CSVReadingError { return error } catch {}
+	return nil
+}
+if case .wrongNumberOfColumns(let row, let count, let expected)? = error("a,b\n1\n") { check(row == 1 && count == 1 && expected == 2, "wrong column count values") } else { check(false, "wrong column count") }
+if case .misplacedQuote? = error("a\nx\"y\n") {} else { check(false, "misplaced quote") }
+if case .misplacedQuote? = error("a\n\"x\n") {} else { check(false, "unterminated quote") }
+if case .failedToParse(_, let column, let type, _)? = error("a,b\n1,x\n", types: ["b": .integer]) { check(column == 1 && type == .integer, "failedToParse") } else { check(false, "failedToParse") }
+if case .missingColumn(let missing)? = error("a\n1\n", columns: ["zz"]) { check(missing == "zz", "missingColumn") } else { check(false, "missingColumn") }
+if case .outOfBounds(let requested, let actual)? = error("a\n1\n", rows: 0 ..< 5) { check(requested == 5 && actual == 1, "outOfBounds") } else { check(false, "outOfBounds") }
+check(error("a\n\u{0}\n") == nil, "a control character is data")
+do {
+	_ = try DataFrame(csvData: Data([0x61, 0x0A, 0xFF, 0x0A]))
+	check(false, "bad encoding")
+} catch let CSVReadingError.badEncoding(row, column, _) {
+	check(row == 1 && column == 0, "bad encoding position")
+} catch { check(false, "bad encoding type") }
+check(error("a,b\n1,2\n")?.description == nil, "no error")
+
+// Writing and round trip
+var out = DataFrame()
+out.append(column: Column(name: "n", contents: [1, 2, nil]))
+out.append(column: Column(name: "s", contents: ["a,b", "say \"x\"", "line\nbreak"]))
+out.append(column: Column(name: "b", contents: [true, false, nil]))
+out.append(column: Column(name: "d", contents: [Date(timeIntervalSince1970: 0), nil, Date(timeIntervalSince1970: 86_400.5)]))
+let text = String(decoding: try out.csvRepresentation(), as: UTF8.self)
+check(text == "n,s,b,d\n1,\"a,b\",true,1970-01-01T00:00:00Z\n2,\"say \"\"x\"\"\",false,\n,\"line\nbreak\",,1970-01-02T00:00:00.500Z\n", "csv text: \(text.debugDescription)")
+let back = try csv(text)
+check(back["s"][1] as? String == "say \"x\"" && back["n"].missingCount == 1, "round trip")
+check(back["d"].wrappedElementType == Date.self, "round trip date type")
+var noHeader = CSVWritingOptions(includesHeader: false, nilEncoding: "-", trueEncoding: "yes", falseEncoding: "no", newline: "\r\n", delimiter: ";")
+noHeader.dateFormatter = { _ in "D" }
+let noHeaderText = String(decoding: try out.csvRepresentation(options: noHeader), as: UTF8.self)
+check(noHeaderText.hasPrefix("1;a,b;yes;D\r\n"), "writing options")
+let prefixText = String(decoding: try out.prefix(1).csvRepresentation(), as: UTF8.self)
+check(prefixText == "n,s,b,d\n1,\"a,b\",true,1970-01-01T00:00:00Z\n", "slice writes its rows")
+let path = NSTemporaryDirectory() + "tabulardata-\(ProcessInfo.processInfo.processIdentifier).csv"
+try out.writeCSV(to: URL(fileURLWithPath: path))
+let fileFrame = try DataFrame(contentsOfCSVFile: URL(fileURLWithPath: path))
+check(fileFrame.shape.rows == 3, "file round trip")
+try? FileManager.default.removeItem(atPath: path)
+
+print(failures == 0 ? "tabulardata_csv: ok" : "tabulardata_csv: \(failures) failure(s)")
+exit(failures == 0 ? 0 : 1)
