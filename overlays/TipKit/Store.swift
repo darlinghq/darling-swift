@@ -8,6 +8,12 @@ final class Store: @unchecked Sendable {
     private var location: URL?
     private var invalidations: [String: Tips.InvalidationReason] = [:]
     private var listeners: [UUID: Listener] = [:]
+    private var history = History()
+    private static let donationLimit = 1000
+
+    private struct History: Codable {
+        var donations: [String: [Data]] = [:]
+    }
 
     private struct Listener {
         let id: String
@@ -23,14 +29,48 @@ final class Store: @unchecked Sendable {
         let storeDirectory = directory.appendingPathComponent(".tipkit", isDirectory: true)
         try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
         let file = storeDirectory.appendingPathComponent("tip-status.json")
+        var stored: [String: Tips.InvalidationReason] = [:]
         if FileManager.default.fileExists(atPath: file.path) {
-            invalidations = try JSONDecoder().decode([String: Tips.InvalidationReason].self, from: Data(contentsOf: file))
+            stored = try JSONDecoder().decode([String: Tips.InvalidationReason].self, from: Data(contentsOf: file))
         } else {
             try Data("{}".utf8).write(to: file, options: .atomic)
         }
+        let historyFile = storeDirectory.appendingPathComponent("tip-events.json")
+        var loaded = History()
+        if FileManager.default.fileExists(atPath: historyFile.path) {
+            loaded = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
+        }
+        // Donations made before configure() are only in memory until now.
+        loaded.donations.merge(history.donations) { Array(($0 + $1).suffix(Self.donationLimit)) }
+        history = loaded
+        invalidations = stored
         location = file
+        saveHistory()
         for listener in listeners.values {
             listener.stream.yield(currentStatus(listener.id, eligible: listener.eligible))
+        }
+    }
+
+    func donations(_ event: String) -> [Data] {
+        lock.lock()
+        defer { lock.unlock() }
+        return history.donations[event] ?? []
+    }
+
+    func donate(_ event: String, _ donation: Data) {
+        lock.lock()
+        defer { lock.unlock() }
+        history.donations[event] = Array((history.donations[event, default: []] + [donation]).suffix(Self.donationLimit))
+        saveHistory()
+    }
+
+    private func saveHistory() {
+        guard let location else { return }
+        do {
+            let file = location.deletingLastPathComponent().appendingPathComponent("tip-events.json")
+            try JSONEncoder().encode(history).write(to: file, options: .atomic)
+        } catch {
+            NSLog("TipKit: cannot save the datastore: %@", String(describing: error))
         }
     }
 

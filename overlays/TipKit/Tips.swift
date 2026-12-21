@@ -109,6 +109,7 @@ extension Tip {
     public typealias InvalidationReason = Tips.InvalidationReason
     public typealias Rule = Tips.Rule
     public typealias Action = Tips.Action
+    public typealias Event = Tips.Event
 
     public var id: String { String(describing: Self.self) }
     public var message: Text? { nil }
