@@ -38,13 +38,14 @@ export SWIFT_BACKTRACE
 SWIFT_522_COMMIT=d66af16429153d81a8f5791a6da9d9b3d4b61bc7
 
 # Deployment targets of the dylibs this script replaces: the x86_64 prebuilts carry LC_VERSION_MIN_MACOSX 10.9 (sdk
-# 10.15.4; llvm-objdump --macho --private-headers), and arm64 macOS starts at 11.0. A higher target would make every
-# bind to a symbol newer than it strong, so a Mac older than the target fails at load instead of at the call. The SDK
-# version in the load commands stays that of the SDK in use.
+# 10.15.4; llvm-objdump --macho --private-headers), but Swift's macOS minimum is 10.13, so x86_64 uses
+# that; arm64 macOS starts at 11.0. A higher target would make every bind to a symbol newer than it strong, so a Mac
+# older than the target fails at load instead of at the call. The SDK version in the load commands stays that of the
+# SDK in use.
 deployment_target() {
 	case "$1" in
 		arm64) echo 11.0 ;;
-		x86_64) echo 10.9 ;;
+		x86_64) echo 10.13 ;;
 	esac
 }
 
@@ -135,8 +136,8 @@ done
 
 # The 5.2.2 CloudKit overlay names the C types that the SDK has since renamed (CKShare_Participant_Role is now
 # CKShare.ParticipantRole, ...); the aliases it declares are the same API. The renames follow the SDK's headers, not
-# the deployment target, so they are needed whatever target is used. CKShare_Participant_ParticipantType became
-# CKShare.ParticipantRole (the type was renamed Role in the SDK).
+# the deployment target, so they are needed whatever target is used. CKShare.ParticipantType is still declared by the
+# SDK (CloudKit.apinotes), so it needs no rewrite.
 patch_cloudkit() {
 	mkdir -p "$OUT/patched/CloudKit" || return 1
 	cp "$SRC"/CloudKit/*.swift "$OUT/patched/CloudKit/" || return 1
@@ -146,8 +147,7 @@ patch_cloudkit() {
 		-e 's/CKRecord_Reference_Action/CKRecord.ReferenceAction/g' \
 		-e 's/CKShare_Participant_AcceptanceStatus/CKShare.ParticipantAcceptanceStatus/g' \
 		-e 's/CKShare_Participant_Permission/CKShare.ParticipantPermission/g' \
-		-e 's/CKShare_Participant_Role/CKShare.ParticipantRole/g' \
-		-e 's/CKShare_Participant_ParticipantType/CKShare.ParticipantRole/g' "$OUT"/patched/CloudKit/*.swift || return 1
+		-e 's/CKShare_Participant_Role/CKShare.ParticipantRole/g' "$OUT"/patched/CloudKit/*.swift || return 1
 }
 
 # Copies overlays/<m>/*.swift under a Darling prefix (the frontend rejects two sources with one basename, and the 5.2.2
@@ -198,7 +198,7 @@ build_slice() {
 		-I "$OUT/$arch/modules" \
 		-module-cache-path "$OUT/module-cache" -swift-version 5 \
 		-module-name "$m" -module-link-name "swift$m" -autolink-force-load \
-		-enable-library-evolution -parse-as-library -O \
+		-enable-library-evolution -parse-as-library -O -runtime-compatibility-version none \
 		-Xcc -fmodule-map-file="$OUT/shims/module.modulemap" \
 		-emit-module-path "$OUT/$arch/modules/$m.swiftmodule" -o "$obj/$m.o" > "$logs/$m.swiftc.log" 2>&1 \
 		|| { echo "$m ($arch): swiftc failed, see $logs/$m.swiftc.log" >&2; return 1; }
