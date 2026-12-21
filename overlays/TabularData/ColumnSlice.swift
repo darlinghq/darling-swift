@@ -73,7 +73,7 @@ extension ColumnSlice: RandomAccessCollection, MutableCollection {
 		set { slice[position] = newValue }
 	}
 
-	func isNil(at index: Int) -> Bool { slice.base.isNil(at: index) }
+	public func isNil(at index: Int) -> Bool { slice.base.isNil(at: index) }
 
 	@inlinable public subscript(range: Range<Int>) -> ColumnSlice<WrappedElement> {
 		get { ColumnSlice(slice[range]) }

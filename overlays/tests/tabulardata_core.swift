@@ -96,9 +96,9 @@ check(row["n"] == nil, "row ColumnID setter")
 // Scalar operators
 let nums = Column(name: "n", contents: [1, 2, nil, 4])
 check(Array(nums + 1) == [2, 3, nil, 5] && Array(10 - nums) == [9, 8, nil, 6], "scalar + and - on an optional column")
-let ints = Column(name: "i", contents: [1, 5, 3]).filled(with: 0)
-check((ints < 4) == [true, false, true] && (3 == ints) == [false, false, true], "scalar comparison")
-check((ints >= 3) == [false, true, true] && (4 > ints) == [true, false, true], "scalar comparison, other side")
+let filledCol = Column(name: "i", contents: [1, 5, 3]).filled(with: 0)
+check((filledCol < 4) == [true, false, true] && (3 == filledCol) == [false, false, true], "scalar comparison")
+check((filledCol >= 3) == [false, true, true] && (4 > filledCol) == [true, false, true], "scalar comparison, other side")
 
 print(failures == 0 ? "tabulardata_core: ok" : "tabulardata_core: \(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)
