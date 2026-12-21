@@ -4,6 +4,11 @@
 # (apple/swift tag swift-5.2.2-RELEASE, stdlib/public/Darwin/<Framework>). Included from the parent CMakeLists.txt
 # when the Swift toolchain was found, so ${OVERLAYS} and ${overlay_shims} are set.
 
+# Darling names in DARLING_SWIFT_SDK_OVERLAYS the modules whose framework headers and implementation it carries.
+if (NOT DEFINED DARLING_SWIFT_SDK_OVERLAYS)
+	message(STATUS "DARLING_SWIFT_SDK_OVERLAYS is not set (older darling): the overlays it would list stay prebuilt")
+endif()
+
 add_darling_swift_library(IOKit
 	SOURCES "${OVERLAYS}/IOKit/IOReturn.swift"
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
@@ -90,6 +95,16 @@ add_darling_swift_library(Network
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES Network Security)
+
+# Photos: the typed PHProjectChangeRequest.removeAssets overloads.
+if (Photos IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(Photos
+		SOURCES "${OVERLAYS}/Photos/PHChange.swift" "${OVERLAYS}/Photos/PHProjectChangeRequest.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES Photos Foundation)
+endif()
 
 # CoreData: NSManagedObjectContext.fetch(_:) and count(for:) for NSFetchRequest<T> (typed results), the CocoaError
 # codes of CoreData and the NSFetchRequestResult conformances of NSNumber, NSDictionary, NSManagedObject and
