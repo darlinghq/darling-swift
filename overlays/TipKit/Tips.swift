@@ -79,12 +79,6 @@ import SwiftUI
         public static func buildBlock(_ components: [Rule]...) -> [Rule] { components.flatMap { $0 } }
     }
 
-    @resultBuilder public enum OptionsBuilder {
-        public static func buildExpression(_ value: any TipOption) -> [any TipOption] { [value] }
-        public static func buildExpression(_ values: [any TipOption]) -> [any TipOption] { values }
-        public static func buildBlock(_ components: [any TipOption]...) -> [any TipOption] { components.flatMap { $0 } }
-    }
-
     public struct ConfigurationOption: Sendable {
         fileprivate let store: DatastoreLocation
         public struct DatastoreLocation: Equatable, Sendable {
@@ -108,8 +102,6 @@ import SwiftUI
     }
 }
 
-public protocol TipOption: Sendable {}
-
 @_typeEraser(AnyTip)
 public protocol Tip: Identifiable, Sendable {
     var id: String { get }
@@ -127,6 +119,8 @@ extension Tip {
     public typealias Rule = Tips.Rule
     public typealias Action = Tips.Action
     public typealias Event = Tips.Event
+    public typealias Option = TipOption
+    public typealias MaxDisplayCount = Tips.MaxDisplayCount
 
     public var id: String { String(describing: Self.self) }
     public var message: Text? { nil }

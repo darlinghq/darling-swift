@@ -10,10 +10,12 @@ final class Store: @unchecked Sendable {
     private var listeners: [UUID: Listener] = [:]
     private var history = History()
     private var generation = 0
+    private var onScreen: [String: Int] = [:]
     private static let donationLimit = 1000
 
     private struct History: Codable {
         var donations: [String: [Data]] = [:]
+        var displays: [String: Int] = [:]
     }
 
     private struct Listener {
@@ -47,6 +49,7 @@ final class Store: @unchecked Sendable {
         }
         // Donations made before configure() are only in memory until now.
         loaded.donations.merge(history.donations) { Array(($0 + $1).suffix(Self.donationLimit)) }
+        loaded.displays.merge(history.displays, uniquingKeysWith: +)
         history = loaded
         invalidations = stored
         location = file
@@ -78,6 +81,24 @@ final class Store: @unchecked Sendable {
         } catch {
             NSLog("TipKit: cannot save the datastore: %@", String(describing: error))
         }
+    }
+
+    func appeared(_ id: String) {
+        lock.lock()
+        onScreen[id, default: 0] += 1
+        history.displays[id, default: 0] += 1
+        saveHistory()
+        generation += 1
+        lock.unlock()
+        refresh()
+    }
+
+    func disappeared(_ id: String) {
+        lock.lock()
+        onScreen[id, default: 0] -= 1
+        generation += 1
+        lock.unlock()
+        refresh()
     }
 
     func status(_ tip: any Tip) -> Tips.Status {
@@ -118,10 +139,11 @@ final class Store: @unchecked Sendable {
             let seen = generation
             lock.unlock()
             let eligible = tip.rules.allSatisfy { $0.isSatisfied }
+            let limit = tip.options.compactMap { ($0 as? Tips.MaxDisplayCount)?.limit }.first
             lock.lock()
             if seen == generation {
                 defer { lock.unlock() }
-                return body(currentStatus(id, eligible: eligible))
+                return body(currentStatus(id, eligible: eligible, limit: limit))
             }
             lock.unlock()
         }
@@ -140,9 +162,13 @@ final class Store: @unchecked Sendable {
         }
     }
 
-    private func currentStatus(_ id: String, eligible: Bool) -> Tips.Status {
+    private func currentStatus(_ id: String, eligible: Bool, limit: Int?) -> Tips.Status {
         if let reason = invalidations[id] {
             return .invalidated(reason)
+        }
+        // The last permitted display stays up; the limit applies once it is gone.
+        if let limit, location != nil, history.displays[id, default: 0] >= limit, onScreen[id, default: 0] == 0 {
+            return .invalidated(.displayCountExceeded)
         }
         return location != nil && eligible ? .available : .pending
     }
