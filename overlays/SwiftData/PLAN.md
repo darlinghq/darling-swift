@@ -46,14 +46,13 @@ built with library evolution, module `SwiftData`, installed as `SwiftData.framew
 `check-exports.py` (done/missing/extra against the `.tbd`), tests in `overlays/tests/swiftdata.swift`, `PROBES.md`.
 Every export is a real implementation; names that need data only a Mac can give are not exported yet and are listed.
 
-Behaviour over Darling's CoreData (darling-cocotron, #1836 improves it), from the interface and public documentation:
+Behaviour, from the interface and public documentation (`DESIGN-phase3.md` has the decisions and the task list S1 to S25):
 
 - `Schema` and its entities, attributes and relationships are value types owned by us. `Schema._coreDataManagedObjectModel`
-  builds an `NSManagedObjectModel` from them.
-- `ModelContainer` creates an `NSPersistentContainer` over that model; a `ModelConfiguration` becomes a store description
-  (SQLite file, in-memory when `isStoredInMemoryOnly`). `DefaultStore` is the `DataStore` that executes against it.
-- `ModelContext` wraps an `NSManagedObjectContext`: `insert`, `delete`, `save`, `fetch` (a `FetchDescriptor`'s predicate
-  and sort descriptors become an `NSFetchRequest`), `rollback`, `transaction`, `autosaveEnabled`, change notifications.
+  builds an `NSManagedObjectModel` from them; that bridge is the only use of CoreData (design section 4.2).
+- `DefaultStore` is self-contained: committed snapshots in memory, persisted by an atomic whole-file write, predicates and
+  sorts evaluated in Swift (design sections 2, 5 and 9). `ModelContainer` creates and routes stores; `ModelContext` keeps an
+  identity map and pending changes over `DataStore` requests (design sections 7 and 8).
 - `PersistentModel` instances hold a `BackingData`; `PersistentIdentifier` is the identity an object ID maps to.
 - History uses persistent history tracking (`NSPersistentHistoryTransaction`) when the store has it; otherwise
   `SwiftDataError.historyTokenExpired` is not raised and the history fetch returns no transactions.
@@ -64,8 +63,8 @@ Behaviour over Darling's CoreData (darling-cocotron, #1836 improves it), from th
 2. (done, except what needs the context) Value types without a store: `ModelConfiguration`, the `DataStoreConfiguration` protocol, `MigrationStage`,
    `VersionedSchema`, `SchemaMigrationPlan`, `Schema.Version`, `SchemaProperty` and `Schema.Attribute`, `.Relationship`,
    `.Index`, `.Unique`, `.CompositeAttribute`, `.Entity`, `Schema` (646 names, the largest group; several commits).
-3. `PersistentModel`, `BackingData`, `RelationshipCollection`, `FetchResultsCollection`, `FetchDescriptor`.
-4. `ModelContainer`, `ModelContext`, `DataStore`, `DefaultStore` and its snapshots over CoreData, `ModelActor` and the executors.
+3. (design approved, tasks S1 to S25 in `DESIGN-phase3.md` section 10) `FetchDescriptor`, `FetchResultsCollection`, the `DataStore`
+   family, `DefaultStore`, `ModelContainer`, `ModelContext`, `ModelActor` and the executors, migration, `Schema._coreData...`.
 5. History types.
 6. `_SwiftData_CoreData` and `_SwiftData_SwiftUI`, after CoreData #1836 and OpenSwiftUI.
 7. A Linux SwiftData macro plugin, so the host build compiles `@Model` clients; Xcode in the guest uses Apple's plugin.
