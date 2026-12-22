@@ -44,6 +44,24 @@ static void expect(BOOL ok, NSString *what)
 @implementation TestOptions
 @end
 
+@interface NSSymbolEffect (Testing)
+- (NSString *)recorded;
+@end
+
+@implementation NSSymbolEffect (Testing)
+// variant, scope, style, reversal, inactive layers
+- (NSString *)recorded
+{
+	return [NSString stringWithFormat:@"%d%d%d%d%d", _settings[0], _settings[1], _settings[2], _settings[3],
+		_settings[4]];
+}
+@end
+
+@interface TestBounce : NSSymbolBounceEffect
+@end
+@implementation TestBounce
+@end
+
 static id roundTrip(id object)
 {
 	NSError *error = nil;
@@ -183,11 +201,67 @@ static void testOptions(void)
 	expectRefused([NSSymbolEffectOptions class], @{@"repeatBehavior": @1}, @"options: behavior of a wrong class");
 }
 
+static void expectEffect(id effect, Class cls, NSString *wanted, NSString *what)
+{
+	expect([effect class] == cls && [[effect recorded] isEqualToString:wanted], what);
+}
+
+// The factories every one of these classes has: +effect, the two layer modes, copying and coding.
+#define EXPECT_SCOPES(Effect) do { \
+		Effect *plain = [Effect effect]; \
+		expectEffect(plain, [Effect class], @"00000", @#Effect " effect"); \
+		expectEffect([plain effectWithByLayer], [Effect class], @"01000", @#Effect " by layer"); \
+		expectEffect([plain effectWithWholeSymbol], [Effect class], @"02000", @#Effect " whole symbol"); \
+		expectEffect([[plain effectWithByLayer] effectWithWholeSymbol], [Effect class], @"02000", \
+			@#Effect " last layer mode wins"); \
+		expectEffect(plain, [Effect class], @"00000", @#Effect " receiver unchanged"); \
+		expectCopyAndCoding([plain effectWithByLayer], @#Effect); \
+	} while (0)
+
+#define EXPECT_DIRECTIONS(Effect, up, down) do { \
+		expectEffect([Effect up], [Effect class], @"10000", @#Effect " " #up); \
+		expectEffect([Effect down], [Effect class], @"20000", @#Effect " " #down); \
+		expectEffect([[Effect down] effectWithByLayer], [Effect class], @"21000", @#Effect " keeps " #down); \
+		expectCopyAndCoding([[Effect up] effectWithWholeSymbol], @#Effect " " #up " and whole symbol"); \
+	} while (0)
+
+static void testEffects(void)
+{
+	EXPECT_SCOPES(NSSymbolAppearEffect);
+	EXPECT_SCOPES(NSSymbolBounceEffect);
+	EXPECT_SCOPES(NSSymbolDisappearEffect);
+	EXPECT_SCOPES(NSSymbolPulseEffect);
+	EXPECT_SCOPES(NSSymbolScaleEffect);
+	EXPECT_DIRECTIONS(NSSymbolAppearEffect, appearUpEffect, appearDownEffect);
+	EXPECT_DIRECTIONS(NSSymbolBounceEffect, bounceUpEffect, bounceDownEffect);
+	EXPECT_DIRECTIONS(NSSymbolDisappearEffect, disappearUpEffect, disappearDownEffect);
+	EXPECT_DIRECTIONS(NSSymbolScaleEffect, scaleUpEffect, scaleDownEffect);
+
+	expect([[TestBounce effect] class] == [TestBounce class]
+		&& [[[TestBounce bounceUpEffect] effectWithByLayer] class] == [TestBounce class], @"subclass is kept");
+
+	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+	id kept = [[[NSSymbolBounceEffect bounceDownEffect] effectWithByLayer] retain];
+	[pool drain];
+	expectRecorded(kept, @"21000", @"retained effect outlives the pool");
+	[kept release];
+
+	Class bounce = [NSSymbolBounceEffect class];
+	NSError *error = nil;
+	NSData *good = [NSData dataWithBytes:"\2\2\0\0\0" length:5];
+	expect(decodeForged(bounce, @{@"settings": good}, &error) != nil, @"effect: forged archive decodes");
+	expectRefused(bounce, @{}, @"effect: no settings");
+	expectRefused(bounce, @{@"settings": [NSData dataWithBytes:"\0\0\0\0" length:4]}, @"effect: short settings");
+	expectRefused(bounce, @{@"settings": [NSData dataWithBytes:"\3\0\0\0\0" length:5]}, @"effect: unknown variant");
+	expectRefused(bounce, @{@"settings": [NSData dataWithBytes:"\0\3\0\0\0" length:5]}, @"effect: unknown layer mode");
+}
+
 int main(void)
 {
 	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 	testRepeatBehavior();
 	testOptions();
+	testEffects();
 	[pool drain];
 	printf("%d failure(s)\n", failures);
 	return failures != 0;

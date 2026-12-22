@@ -342,7 +342,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
 		FLAGS ${overlay_shims}
-		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolEffectOptions.m"
+		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolEffect.m" "${OVERLAYS}/Symbols/NSSymbolEffectOptions.m"
 		NATIVE_FLAGS -I${OVERLAYS}/Symbols/include
 		LINK_FLAGS -Wl,-current_version,190.4.0
 		LIBRARIES Foundation)

@@ -51,4 +51,54 @@ SYMBOLS_AVAILABLE_14
 
 @end
 
+// The effects share the state of this abstract base class.
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolEffect : NSObject <NSCopying, NSSecureCoding> {
+	unsigned char _settings[5]; // 0: not asked for
+}
+@end
+
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolAppearEffect : NSSymbolEffect
++ (instancetype)effect;
++ (instancetype)appearUpEffect;
++ (instancetype)appearDownEffect;
+- (instancetype)effectWithByLayer;
+- (instancetype)effectWithWholeSymbol;
+@end
+
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolBounceEffect : NSSymbolEffect
++ (instancetype)effect;
++ (instancetype)bounceUpEffect;
++ (instancetype)bounceDownEffect;
+- (instancetype)effectWithByLayer;
+- (instancetype)effectWithWholeSymbol;
+@end
+
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolDisappearEffect : NSSymbolEffect
++ (instancetype)effect;
++ (instancetype)disappearUpEffect;
++ (instancetype)disappearDownEffect;
+- (instancetype)effectWithByLayer;
+- (instancetype)effectWithWholeSymbol;
+@end
+
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolPulseEffect : NSSymbolEffect
++ (instancetype)effect;
+- (instancetype)effectWithByLayer;
+- (instancetype)effectWithWholeSymbol;
+@end
+
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolScaleEffect : NSSymbolEffect
++ (instancetype)effect;
++ (instancetype)scaleUpEffect;
++ (instancetype)scaleDownEffect;
+- (instancetype)effectWithByLayer;
+- (instancetype)effectWithWholeSymbol;
+@end
+
 NS_ASSUME_NONNULL_END
