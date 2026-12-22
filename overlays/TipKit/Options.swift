@@ -8,6 +8,11 @@ extension Tips {
         public init(_ maxDisplayCount: Int) { limit = maxDisplayCount }
     }
 
+    public struct IgnoresDisplayFrequency: TipOption {
+        let ignores: Bool
+        public init(_ ignoresDisplayFrequency: Bool) { ignores = ignoresDisplayFrequency }
+    }
+
     private struct OptionList: TipOption {
         let options: [any TipOption]
     }
