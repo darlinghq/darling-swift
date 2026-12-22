@@ -42,3 +42,4 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
 
 Closed without a probe: `CloudKitDatabase.automatic` and `GroupContainer.automatic` mean the entitlement's container and
 give no identifier without one (documented in the `ModelConfiguration` initializer reference), which is what Darling does.
+- **P65: equality of contexts and containers.** Whether `ModelContext ==` and `ModelContainer ==` compare identity, as Darling does.

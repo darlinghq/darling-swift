@@ -343,4 +343,32 @@ check(other != described, "a different pending flag differs")
 other = described; other.propertiesToFetch = []
 check(other != described, "different properties to fetch differ")
 
+// SchemaMigrationPlan and MigrationStage: the closures take a ModelContext.
+enum SchemaV2: VersionedSchema {
+    static var models: [any PersistentModel.Type] { [Person.self, Pet.self] }
+    static var versionIdentifier: Schema.Version { Schema.Version(4, 0, 0) }
+}
+enum Plan: SchemaMigrationPlan {
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
+    static var stages: [MigrationStage] {
+        [
+            .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
+            .custom(fromVersion: SchemaV2.self, toVersion: SchemaV1.self,
+                    willMigrate: { (context: ModelContext) in _ = context == context },
+                    didMigrate: nil),
+        ]
+    }
+}
+check(Plan.schemas.count == 2 && Plan.stages.count == 2, "a migration plan lists schemas and stages")
+if case .lightweight(let from, let to) = Plan.stages[0] {
+    check(from == SchemaV1.self && to == SchemaV2.self && to.versionIdentifier > from.versionIdentifier, "a lightweight stage keeps its versions")
+} else {
+    check(false, "the first stage is lightweight")
+}
+if case .custom(let from, let to, let will, let did) = Plan.stages[1] {
+    check(from == SchemaV2.self && to == SchemaV1.self && will != nil && did == nil, "a custom stage keeps its versions and closures")
+} else {
+    check(false, "the second stage is custom")
+}
+
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }
