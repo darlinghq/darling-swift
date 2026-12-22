@@ -1,4 +1,4 @@
-# Marker libraries: overlays/README.md says why each has no arm64 build of its overlay yet. A marker defines only the
+# Marker libraries: overlays/README.md says why each has no arm64 build of its overlay. A marker defines only the
 # symbol every client of the overlay binds. It is named swiftMarker<name>, not swift<name>, so that nothing takes it for
 # a source build that replaces the prebuilt: with x86_64 too, prebuilt_install.cmake merges the prebuilt into its file.
 function(add_swift_marker name)
@@ -20,3 +20,4 @@ add_swift_marker(Metal)
 add_swift_marker(ModelIO)
 add_swift_marker(GameplayKit)
 add_swift_marker(Intents)
+add_swift_marker(CoreImage)

@@ -124,20 +124,21 @@ The vectors are the standards' test data (no prose is copied) and were each reco
 
 ## Arm64 marker libraries
 
-Some overlays have neither an arm64 prebuilt nor sources that compile against Darling yet. Their arm64 slice is a
+Some overlays have no arm64 prebuilt and are not built from source. Their arm64 slice is a
 marker library (`swift_markers.cmake`) that defines only `__swift_FORCE_LOAD_$_swift<name>`, the symbol every client of
-an overlay binds. It is not an implementation: a program that needs any other symbol of the overlay fails with "symbol
+an overlay binds. Except for CoreImage (below), it is not an implementation: a program that needs any other symbol of the overlay fails with "symbol
 not found", at load for data and for chained fixups, or at the first call for a lazily bound function, so an app may
 start and stop later. With x86_64 also enabled, the installed file is fat and its x86_64 slice is the prebuilt as
 installed before; with x86_64 alone nothing changes. An arm64-only build no longer installs the x86_64 prebuilt. A
 source build of one of these overlays has to remove its marker.
 
-| Marker | Why there is no source build yet | What a source build needs |
+| Marker | Why there is no source build | What a source build needs |
 |---|---|---|
 | `libswiftMetal` | Darling's Metal headers lack `NS_REFINED_FOR_SWIFT` on the methods the overlay wraps and the `MTLIndirectCommandBuffer` protocol | In darling-metal, the refinements, the protocol, the execute, reset, optimize and copy indirect commands, debug markers and default sample positions, and their methods |
 | `libswiftModelIO` | Darling's ModelIO headers declare the animated value classes and `MDLMatrix4x4Array` as bare interfaces, without the accessors the overlay wraps, and the framework has no module map | Those declarations and methods, a module map, and `simd_float4x4` in the overlay sources |
 | `libswiftGameplayKit` | Darling's GameplayKit has no `GKPath`, `GKState` or `GKStateMachine`, and no module map | Those classes, two refined methods and one refined initializer, and a module map |
 | `libswiftIntents` | Darling has no Intents framework (only the private `IntentsFoundation`) | An Intents framework; on macOS only `NSStringIntents` has content in the overlay |
+| `libswiftCoreImage` | Unlike the others it is complete: the 5.2.2 overlay has no public API, and a source build would make AppKit and QuartzCore load it in every GUI app | Nothing is missing from the marker; a source build would only add the force-load symbol it already has |
 
 `tests/swift_markers_test.cmake` checks what each set of architectures builds and installs.
 
