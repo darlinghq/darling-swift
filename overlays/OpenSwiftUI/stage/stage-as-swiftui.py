@@ -19,10 +19,14 @@ SELF_ALIAS = re.compile(r'^\s*(?:package|public)?\s*typealias\s+(\w+)\s*=\s*Open
 # The lookbehind keeps OpenSwiftUICore.X from also matching the OpenSwiftUI.X pattern, and
 # stops OpenSwiftUIBridge and friends being rewritten.
 QUAL = re.compile(r'(?<![\w.])OpenSwiftUI(?:Core)?\.(?=\w)')
+# SwiftUI is neither built after Darling's Accessibility module nor linked to it. canImport would turn on the code that
+# needs both as soon as that module, or only a module map for its headers, is found, so it stays off here.
+ACCESSIBILITY = re.compile(r'^(\s*#if\s+)canImport\(Accessibility\)\s*$')
+ANY_ACCESSIBILITY = re.compile(r'^\s*#(?:if|elseif)\b.*\bcanImport\s*\(\s*Accessibility\b')
 
 if os.path.exists(DST):
     shutil.rmtree(DST)
-stripped = requalified = files = renamed = dropped = 0
+stripped = requalified = files = renamed = dropped = disabled = 0
 # swiftc rejects two sources with the same file name in one module.
 # The constraint is the base name in the whole module, so what is checked is the base name, and the walk is sorted: the
 # result must not depend on the order the file system lists directories in.
@@ -56,8 +60,12 @@ for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
                 if SELF_ALIAS.match(line):
                     dropped += 1
                     continue
+                line, count = ACCESSIBILITY.subn(r'\1false', line)
+                disabled += count
+                if ANY_ACCESSIBILITY.match(line):
+                    sys.exit(f'{s}: cannot turn off this condition: {line.strip()}')
                 line, count = QUAL.subn('SwiftUI.', line)
                 requalified += count
                 out.append(line)
             open(d, 'w').write('\n'.join(out) + '\n')
-print(f'staged {files} swift files, stripped {stripped} OpenSwiftUICore imports, requalified {requalified} module-qualified references, renamed {renamed} duplicate file names, dropped {dropped} self-aliases -> {DST}')
+print(f'staged {files} swift files, stripped {stripped} OpenSwiftUICore imports, requalified {requalified} module-qualified references, renamed {renamed} duplicate file names, dropped {dropped} self-aliases, turned off {disabled} Accessibility conditions -> {DST}')

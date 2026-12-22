@@ -1,0 +1,17 @@
+// swift-interface-format-version: 1.0
+// swift-module-flags: -enable-library-evolution -swift-version 5 -module-name CoreVideo
+// SPDX-License-Identifier: Apache-2.0
+// A reduced declaration, written for Darling and not a copy of the SDK file, of the macOS 26 CoreVideo Swift module
+// (built into CoreVideo.framework on macOS): only the members of CVReadOnlyPixelBuffer that the VideoToolbox
+// overlay's API names, with the signatures the public SDK's CoreVideo.swiftinterface gives them. Darling's CoreVideo
+// has no Swift part yet, so this only gives the overlay the type to compile and mangle against; the overlay weak-links
+// its symbols.
+@_exported import CoreVideo
+import Swift
+
+@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+final public class CVReadOnlyPixelBuffer : Swift.Sendable {
+  public init(unsafeBuffer: __owned CoreVideo.CVPixelBuffer)
+  @_disfavoredOverload final public func withUnsafeBuffer<R>(_ body: (CoreVideo.CVPixelBuffer) throws -> sending R) rethrows -> sending R
+  deinit
+}

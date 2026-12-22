@@ -23,23 +23,11 @@ if (lfs_pointers)
 		"installed and `git lfs install` done): its LFS objects are in the darling-swift repository's store, not in the "
 		"parent repository's.")
 endif()
-if (TARGET swiftCoreMedia)
-	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftCoreMedia.dylib")
-endif()
-
-if (TARGET swiftNaturalLanguage)
-	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftNaturalLanguage.dylib")
-endif()
-
-if (TARGET swiftSceneKit)
-	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftSceneKit.dylib")
-endif()
-
 # Names (after libswift) of libraries an overlay may name through @rpath: the prebuilt ones and the ones built from source.
 # CoreData is built from source (overlays/sdk-frameworks.cmake) but the prebuilt GLKit, MapKit, SceneKit, ... overlays
 # name it, so it is listed here.
 set(SWIFT_REWRITE_NAMES
-	Darwin ObjectiveC CoreFoundation CoreGraphics Dispatch Foundation os XPC IOKit CoreAudio CoreMedia Compression WebKit CoreData QuartzCore Accelerate simd NaturalLanguage SceneKit
+	Darwin ObjectiveC CoreFoundation CoreGraphics Dispatch Foundation os XPC IOKit CoreAudio CoreMedia Compression WebKit CoreData QuartzCore Accelerate simd NaturalLanguage
 	_errno _DarwinFoundation1 _DarwinFoundation2 _DarwinFoundation3 _math _signal _stdio _time sys_time unistd)
 foreach(dylib IN LISTS DYLIBS)
 	get_filename_component(name "${dylib}" NAME_WE)
@@ -47,9 +35,15 @@ foreach(dylib IN LISTS DYLIBS)
 	list(APPEND SWIFT_REWRITE_NAMES "${name}")
 endforeach()
 list(REMOVE_DUPLICATES SWIFT_REWRITE_NAMES)
-if (TARGET swiftObservation)
-	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftObservation.dylib")
-endif()
+# A library built from source (target swift<name>, defined before this file is included) installs itself, and the prebuilt
+# one would overwrite it. Its name stays in SWIFT_REWRITE_NAMES for the prebuilt libraries that depend on it.
+foreach(dylib IN LISTS DYLIBS)
+	get_filename_component(target "${dylib}" NAME_WE)
+	string(REGEX REPLACE "^lib" "" target "${target}")
+	if (TARGET ${target})
+		list(REMOVE_ITEM DYLIBS "${dylib}")
+	endif()
+endforeach()
 
 # "@rpath/libswift" as hex, for finding images that need rewriting without running a tool at configure time.
 set(_rpath_marker "4072706174682f6c69627377696674")
