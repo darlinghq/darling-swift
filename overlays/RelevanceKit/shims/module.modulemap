@@ -1,0 +1,4 @@
+module _RelevanceKitShim {
+  header "RelevanceKitShim.h"
+  export *
+}
