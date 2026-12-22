@@ -284,15 +284,9 @@ precondition(class_addMethod(
     FakeParameters.self, NSSelectorFromString("initWithSourceFrame:previousFrame:interpolationPhase:destinationFrames:"),
     unsafeBitCast(fakeInterpolationInit, to: IMP.self), "@@:@@@@"))
 
-func rc(_ step: String, _ object: AnyObject) {
-    print("rc \(step): \(_getRetainCount(object))")
-}
-
 func entryPoint<F>(_ name: String, _ receiver: FakeParameters, as type: F.Type) -> F? {
     guard let function = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
-    rc("before passRetained", receiver)
     let context = Unmanaged.passRetained(receiver).toOpaque()
-    rc("after passRetained", receiver)
     return unsafeBitCast((function, context), to: type)
 }
 
@@ -315,11 +309,9 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
     do {
         let rate = FakeParameters(succeed: succeed)
         watched = rate
-        rc("rate alloc", rate)
         if let call = entryPoint(rateName, rate, as: RateEntryPoint.self) {
-            rc("rate closure built", rate)
             let made = call.call(frameA, frameB, flow, [0.25, 0.5], 2, [frameC, frameD])
-            rc("rate after call", rate)
+            check(watched != nil, "VTFrameRateConversionParameters fc leaves its receiver alive (succeed: \(succeed))")
             check((succeed ? made === rate : made == nil) && rate.source === frameA && rate.other === frameB
                   && rate.flow === flow && rate.phase == [0.25, 0.5] && rate.mode == 2 && rate.frames.count == 2
                   && rate.frames[0] === frameC && rate.frames[1] === frameD,
@@ -328,18 +320,14 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
             check(false, "VTFrameRateConversionParameters fc exported")
         }
     }
-    if let w = watched { rc("rate before weak check", w) }
     autoreleasepool {}
-    if let w = watched { rc("rate after autoreleasepool drain", w) }
     check(watched == nil, "VTFrameRateConversionParameters fc releases its receiver (succeed: \(succeed))")
     do {
         let interpolation = FakeParameters(succeed: succeed)
         watched = interpolation
-        rc("interpolation alloc", interpolation)
         if let call = entryPoint(interpolationName, interpolation, as: InterpolationEntryPoint.self) {
-            rc("interpolation closure built", interpolation)
             let made = call.call(frameA, frameB, [0.5], [frameC])
-            rc("interpolation after call", interpolation)
+            check(watched != nil, "VTLowLatencyFrameInterpolationParameters fc leaves its receiver alive (succeed: \(succeed))")
             check((succeed ? made === interpolation : made == nil) && interpolation.source === frameA
                   && interpolation.other === frameB && interpolation.phase == [0.5]
                   && interpolation.frames.count == 1 && interpolation.frames[0] === frameC,
@@ -348,9 +336,7 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
             check(false, "VTLowLatencyFrameInterpolationParameters fc exported")
         }
     }
-    if let w = watched { rc("interpolation before weak check", w) }
     autoreleasepool {}
-    if let w = watched { rc("interpolation after autoreleasepool drain", w) }
     check(watched == nil, "VTLowLatencyFrameInterpolationParameters fc releases its receiver (succeed: \(succeed))")
 }
 

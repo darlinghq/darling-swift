@@ -67,9 +67,7 @@ public final class VTMotionEstimationSession: Sendable {
     }
 
     // kVTMotionEstimationFrameFlags_CurrentBufferWillBeNextReferenceBuffer
-    public static var currentBufferWillBeNextReferenceBuffer: VTMotionEstimationSession.FrameFlags {
-      return FrameFlags(rawValue: 1 << 0)
-    }
+    public static let currentBufferWillBeNextReferenceBuffer = FrameFlags(rawValue: 1 << 0)
   }
 
   public struct Motion: Sendable {

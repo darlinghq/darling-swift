@@ -121,14 +121,11 @@ NS_SWIFT_SENDABLE
 @interface VTFrameRateConversionConfiguration : NSObject <VTFrameProcessorConfiguration>
 @end
 
-// A plain C enum: macOS mangles this type as a struct (So...SubmissionModeV), not as an NS_ENUM enum.
-enum NS_SWIFT_NAME(VTFrameRateConversionParameters.SubmissionMode) VTFrameRateConversionParametersSubmissionMode
-	: NSInteger {
+typedef NS_ENUM(NSInteger, VTFrameRateConversionParametersSubmissionMode) {
 	VTFrameRateConversionParametersSubmissionModeRandom = 1,
 	VTFrameRateConversionParametersSubmissionModeSequential = 2,
 	VTFrameRateConversionParametersSubmissionModeSequentialReferencesUnchanged = 3,
-};
-typedef enum VTFrameRateConversionParametersSubmissionMode VTFrameRateConversionParametersSubmissionMode;
+} NS_SWIFT_NAME(VTFrameRateConversionParameters.SubmissionMode);
 
 @interface VTFrameRateConversionParameters : NSObject <VTFrameProcessorParameters>
 - (nullable instancetype)initWithSourceFrame:(VTFrameProcessorFrame *)sourceFrame
