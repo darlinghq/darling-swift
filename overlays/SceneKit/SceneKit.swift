@@ -1,6 +1,19 @@
-// SceneKit Swift overlay for Darling, written from SceneKit's public Swift API documentation and the symbol names
-// apps import. The geometry initializers follow Apple's swift-5.0-RELEASE stdlib/public/SDK/SceneKit/SceneKit.swift.gyb
-// (Apache-2.0 with the Runtime Library Exception).
+//===----------------------------------------------------------------------===//
+//
+// This source file is part of the Swift.org open source project
+//
+// Copyright (c) 2014 - 2017 Apple Inc. and the Swift project authors
+// Licensed under Apache License v2.0 with Runtime Library Exception
+//
+// See https://swift.org/LICENSE.txt for license information
+// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+//
+//===----------------------------------------------------------------------===//
+
+// SceneKit Swift overlay for Darling, adapted from Apple's swift-5.0-RELEASE
+// stdlib/public/SDK/SceneKit/SceneKit.swift.gyb (the geometry initializers, vector and matrix conversions and
+// NSValue bridging) and from SceneKit's public API documentation (SCNBoundingVolume's bounds). Modifications for Darling
+// are copyright Cristian Magherusan-Stanciu and the Darling project, under the same licence.
 //
 // Intentionally partial. It covers the conversions between SCNVector3/SCNVector4, the Swift SIMD types and CGFloat,
 // the CATransform3D/simd matrix conversions, SCNBoundingVolume's boundingBox and boundingSphere, and the
