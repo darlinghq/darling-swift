@@ -73,6 +73,22 @@ public struct IntentModes: OptionSet, Hashable, Equatable, Sendable {
 
 	public static var background: IntentModes { IntentModes(rawValue: backgroundBit) }
 
-	// probe: P2 (whether .foreground equals .foreground(.dynamic) or has no ForegroundMode)
-	public static var foreground: IntentModes { IntentModes(rawValue: foregroundBit) }
+	/// Documented as equivalent to the immediate mode.
+	public static var foreground: IntentModes { foreground(.immediate) }
+}
+
+@available(macOS 26.0, iOS 26.0, watchOS 26.0, tvOS 26.0, visionOS 26.0, *)
+extension IntentModes {
+	/// The mode an intent is running in now.
+	public struct Current: Hashable, Equatable, Sendable, CustomDebugStringConvertible {
+		private let isForeground: Bool
+
+		public static var background: Current { Current(isForeground: false) }
+		public static var foreground: Current { Current(isForeground: true) }
+
+		// probe: P11 (canContinueInForeground and debugDescription for each current mode; Darling: a background intent
+		// can continue in the foreground, a foreground one is already there, and the description names the mode)
+		public var canContinueInForeground: Bool { !isForeground }
+		public var debugDescription: String { isForeground ? "foreground" : "background" }
+	}
 }
