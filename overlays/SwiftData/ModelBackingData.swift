@@ -35,6 +35,8 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	weak var host: (any BackingHost)?
 	var baseline: [String: StoredValue]
 	private(set) var changed: Set<String> = []
+	/// Non-zero while the framework assigns a value through the model's setter: that store is not a user change.
+	var isApplying = 0
 	private var typed: [String: Any] = [:]
 	private lazy var names: [AnyKeyPath: String] = {
 		Dictionary(Model.schemaMetadata.map { ($0.keypath, $0.name) }, uniquingKeysWith: { first, _ in first })
@@ -136,6 +138,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	private func store<Value>(_ keyPath: KeyPath<Model, Value>, _ value: Any) {
 		let name = name(keyPath)
 		typed[name] = value
+		if isApplying > 0 { return }
 		changed.insert(name)
 		host?.registerChange(of: self, key: name)
 	}

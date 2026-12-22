@@ -25,7 +25,8 @@ final class Owner: PersistentModel {
             .init(name: "required", keypath: \Owner.required),
         ]
     }
-    var name: String { get { getValue(forKey: \.name) } set { setValue(forKey: \.name, to: newValue) } }
+    var setterCalls = 0
+    var name: String { get { getValue(forKey: \.name) } set { setterCalls += 1; setValue(forKey: \.name, to: newValue) } }
     var nick: String? { get { getValue(forKey: \.nick) } set { setValue(forKey: \.nick, to: newValue) } }
     var age: Int { get { getValue(forKey: \.age) } set { setValue(forKey: \.age, to: newValue) } }
     var pets: [Critter] { get { getValue(forKey: \.pets) } set { setValue(forKey: \.pets, to: newValue) } }
@@ -109,5 +110,20 @@ host.models[id] = loaded
 check(attached.owner === loaded, "a to-one resolves through the host")
 host.models[id] = nil
 check(attached.owner == nil, "a to-one the host cannot find reads nil")
+
+// Applying a value runs the model's own setter and registers no change (S6b).
+let applied = Owner(backingData: ModelBackingData<Owner>(baseline: ["name": .string("Old")], modelID: nil, host: host))
+let appliedBacking = applied.persistentBackingData as! ModelBackingData<Owner>
+host.changes = []
+check(appliedBacking.apply("New", forKey: "name", to: applied), "apply accepts a value of the property's type")
+check(applied.setterCalls == 1 && applied.name == "New", "apply runs the model's setter once and the value reads back")
+check(appliedBacking.changed.isEmpty && host.changes.isEmpty && appliedBacking.isApplying == 0, "applying marks nothing changed and tells no host")
+check(!appliedBacking.apply(5, forKey: "name", to: applied) && applied.name == "New" && applied.setterCalls == 1, "a value of the wrong type is refused before the setter runs")
+check(appliedBacking.apply(nil, forKey: "nick", to: applied) && applied.nick == nil, "apply sets an Optional property to nil")
+check(appliedBacking.apply([Critter](), forKey: "pets", to: applied) && applied.pets.isEmpty, "apply sets a to-many")
+appliedBacking.reapply(forKey: "name", to: applied)
+check(applied.setterCalls == 2 && applied.name == "New" && appliedBacking.changed.isEmpty, "a read-then-write refresh fires the setter once and registers nothing")
+applied.name = "Typed"
+check(applied.setterCalls == 3 && appliedBacking.changed == ["name"] && host.changes == ["Owner.name"], "an ordinary set afterwards is a change again")
 
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }
