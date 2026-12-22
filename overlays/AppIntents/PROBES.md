@@ -47,3 +47,7 @@ results.
 - **P22: `URLFromStringResolver` input.** What Apple accepts: text with no scheme, spaces, characters that need percent-encoding,
   empty text (Darling: whatever `URL(string:)` accepts, so the result follows the Foundation version).
 - **P23: `AppEnum` default resolvers.** The resolvers an enumeration's default specification holds (Darling: none).
+- **P24: dependency caching.** Whether Apple calls a registered provider once and keeps its value (Darling: once per registration).
+- **P25: dependency error text.** `errorDescription` of the three `AppDependencyManager.Error` cases.
+- **P26: unregistered dependency.** What reading `AppDependency.wrappedValue` does when nothing is registered and there is no default
+  (Darling: it stops with the error's description; the interface's getter does not throw).

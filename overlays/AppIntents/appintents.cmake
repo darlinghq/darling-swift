@@ -11,6 +11,7 @@ add_darling_swift_library(AppIntents
 		"${appintents_dir}/AppIntentError.swift" "${appintents_dir}/Confirmation.swift"
 		"${appintents_dir}/Resolvers.swift" "${appintents_dir}/IntentValues.swift" "${appintents_dir}/StandardResolvers.swift"
 		"${appintents_dir}/AppValue.swift"
+		"${appintents_dir}/AppDependency.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims} -enable-experimental-feature CompileTimeValues
 	LIBRARIES Foundation)

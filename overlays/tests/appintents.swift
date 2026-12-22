@@ -295,5 +295,52 @@ struct Count: AppValue {
 check(Count.persistentIdentifier.hasSuffix("Count") && Count.ValueType.self == Count.self, "a plain AppValue gets the defaults")
 // END appenum
 
+// BEGIN dependencies
+struct Service: Sendable, Equatable { let id: Int }
+final class CallCounter: @unchecked Sendable { var calls = 0 }
+let manager = AppDependencyManager()
+manager.add(dependency: Service(id: 1))
+manager.add(key: "named", dependency: Service(id: 2))
+let counter = CallCounter()
+manager.add(key: "counted", dependency: { counter.calls += 1; return Service(id: 5) }() as Service)
+manager.add(key: "async", dependency: { () async throws -> Service in Service(id: 4) })
+manager.add(key: "failing", dependency: { () async throws -> Service in throw CocoaError(.fileNoSuchFile) })
+manager.add(key: "wrongType", dependency: 7 as Int)
+check(AppDependency<Service>(manager: manager).wrappedValue == Service(id: 1), "a dependency registered by type is read by type")
+check(AppDependency<Service>(key: "named", manager: manager).wrappedValue == Service(id: 2), "a dependency registered by key is read by key")
+check(AppDependency<Service>(key: "async", manager: manager).wrappedValue == Service(id: 4), "an asynchronous provider is read synchronously")
+check(AppDependency<Service>(key: "none", manager: manager, default: Service(id: 9)).wrappedValue == Service(id: 9), "an unregistered key falls back to the default")
+check(AppDependency<Service>(key: "named", manager: manager, default: Service(id: 9)).wrappedValue == Service(id: 2), "a registered dependency wins over the default")
+check(AppDependency<Service>(key: "none", manager: manager, default: { () async throws -> Service in Service(id: 8) }).wrappedValue == Service(id: 8),
+      "an asynchronous default is awaited")
+let cached = AppDependency<Service>(key: "counted", manager: manager)
+check(cached.wrappedValue == cached.wrappedValue && counter.calls == 1, "a provider runs once (P24)")
+let writable = AppDependency<Service>(manager: manager)
+writable.wrappedValue = Service(id: 6)
+check(writable.wrappedValue == Service(id: 6) && AppDependency<Service>(manager: manager).wrappedValue == Service(id: 1), "assigning overrides one wrapper only")
+check(writable.projectedValue === writable, "the projected value is the wrapper")
+
+func failure(_ key: AnyHashable, as type: Int.Type = Int.self) -> String {
+    blocking {
+        do { _ = try await manager.resolve(key, as: type); return "none" }
+        catch AppDependencyManager.Error<Int>.failedToRetrieveDependency { return "retrieve" }
+        catch AppDependencyManager.Error<Int>.failedToLoadDependency { return "load" }
+        catch AppDependencyManager.Error<Int>.incorrectDependencyType { return "type" }
+        catch { return "other" }
+    }
+}
+check(failure("missing") == "retrieve", "an unregistered key fails to retrieve")
+check(failure("failing") == "load", "a provider that throws fails to load")
+check(failure("named") == "type", "a value of another type is the wrong type")
+check(failure("wrongType") == "none", "a value of the asked type resolves")
+check(AppDependencyManager.Error<Int>.failedToRetrieveDependency("k", Int.self).errorDescription?.isEmpty == false
+    && AppDependencyManager.Error<Int>.incorrectDependencyType("k", Int.self, String.self).errorDescription?.isEmpty == false, "errors describe themselves")
+check(AppDependencyManager.shared === AppDependencyManager.shared && AppDependencyManager.shared !== manager, "the shared manager is one instance")
+struct Holder: _SupportsAppDependencies {
+    @Dependency var service: Service
+}
+check(Holder.Dependency<Service>.self == AppDependency<Service>.self, "a dependency user names AppDependency as Dependency")
+// END dependencies
+
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures) checks")
 exit(failures == 0 ? 0 : 1)
