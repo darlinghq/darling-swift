@@ -245,37 +245,55 @@ if NSClassFromString("VTFrameProcessorFrame") == nil || NSClassFromString("VTFra
 }
 
 // The initializing entry points (`fc`) of the parameter classes' convenience initializers, called on a stand-in
-// receiver (Darling has neither class). They take the allocated object as the swiftself context and consume it; a
-// closure passes its context the same way but borrowed, so the receiver gets one extra retain for the entry point.
+// receiver (Darling has neither class). They take the allocated object as the swiftself context and consume it. The
+// bitcast closure copies its context (one retain, released when the closure dies) and the entry point releases the
+// receiver once, so the receiver gets exactly one passRetained: a second one leaks it.
 final class FakeParameters {
     let succeed: Bool
     var source: AnyObject?, other: AnyObject?, flow: AnyObject?, phase: [Float] = [], mode = 0, frames: [AnyObject] = []
     init(succeed: Bool) { self.succeed = succeed }
 
-    func record(_ source: AnyObject, _ other: AnyObject, _ phase: NSArray, _ frames: NSArray) -> AnyObject? {
+    func record(_ source: AnyObject, _ other: AnyObject, _ phase: NSArray, _ frames: NSArray) -> Bool {
         self.source = source
         self.other = other
         self.phase = phase.map { ($0 as! NSNumber).floatValue }
         self.frames = frames.map { $0 as AnyObject }
-        return succeed ? self : nil
+        return succeed
     }
-    @objc(initWithSourceFrame:nextFrame:opticalFlow:interpolationPhase:submissionMode:destinationFrames:)
-    func rateInit(_ source: AnyObject, _ next: AnyObject, _ flow: AnyObject?, _ phase: NSArray, _ mode: Int,
-                  _ frames: NSArray) -> AnyObject? {
-        self.mode = mode
-        self.flow = flow
-        return record(source, next, phase, frames)
-    }
-    @objc(initWithSourceFrame:previousFrame:interpolationPhase:destinationFrames:)
-    func interpolationInit(_ source: AnyObject, _ previous: AnyObject, _ phase: NSArray, _ frames: NSArray) -> AnyObject? {
-        return record(source, previous, phase, frames)
-    }
+}
+
+// The fake initializers are plain C functions, not @objc Swift methods: Swift does not give a method named init...
+// the init family's conventions, so its thunk keeps self (the entry point's retain leaks) and autoreleases the
+// result. A real Objective-C init consumes the receiver and returns it (or nil) at +1, which these do by hand.
+let fakeRateInit: @convention(c) (UnsafeRawPointer, Selector, AnyObject, AnyObject, AnyObject?, NSArray, Int, NSArray)
+    -> UnsafeMutableRawPointer? = { raw, _, source, next, flow, phase, mode, frames in
+    let me = Unmanaged<FakeParameters>.fromOpaque(raw).takeRetainedValue()
+    me.mode = mode
+    me.flow = flow
+    return me.record(source, next, phase, frames) ? Unmanaged.passRetained(me).toOpaque() : nil
+}
+let fakeInterpolationInit: @convention(c) (UnsafeRawPointer, Selector, AnyObject, AnyObject, NSArray, NSArray)
+    -> UnsafeMutableRawPointer? = { raw, _, source, previous, phase, frames in
+    let me = Unmanaged<FakeParameters>.fromOpaque(raw).takeRetainedValue()
+    return me.record(source, previous, phase, frames) ? Unmanaged.passRetained(me).toOpaque() : nil
+}
+precondition(class_addMethod(
+    FakeParameters.self, NSSelectorFromString("initWithSourceFrame:nextFrame:opticalFlow:interpolationPhase:submissionMode:destinationFrames:"),
+    unsafeBitCast(fakeRateInit, to: IMP.self), "@@:@@@@q@"))
+precondition(class_addMethod(
+    FakeParameters.self, NSSelectorFromString("initWithSourceFrame:previousFrame:interpolationPhase:destinationFrames:"),
+    unsafeBitCast(fakeInterpolationInit, to: IMP.self), "@@:@@@@"))
+
+func rc(_ step: String, _ object: AnyObject) {
+    print("rc \(step): \(_getRetainCount(object))")
 }
 
 func entryPoint<F>(_ name: String, _ receiver: FakeParameters, as type: F.Type) -> F? {
     guard let function = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
-    _ = Unmanaged.passRetained(receiver)
-    return unsafeBitCast((function, Unmanaged.passRetained(receiver).toOpaque()), to: type)
+    rc("before passRetained", receiver)
+    let context = Unmanaged.passRetained(receiver).toOpaque()
+    rc("after passRetained", receiver)
+    return unsafeBitCast((function, context), to: type)
 }
 
 // Wrapped in structs: a function value that goes through unsafeBitCast or a generic parameter is reabstracted
@@ -297,8 +315,11 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
     do {
         let rate = FakeParameters(succeed: succeed)
         watched = rate
+        rc("rate alloc", rate)
         if let call = entryPoint(rateName, rate, as: RateEntryPoint.self) {
+            rc("rate closure built", rate)
             let made = call.call(frameA, frameB, flow, [0.25, 0.5], 2, [frameC, frameD])
+            rc("rate after call", rate)
             check((succeed ? made === rate : made == nil) && rate.source === frameA && rate.other === frameB
                   && rate.flow === flow && rate.phase == [0.25, 0.5] && rate.mode == 2 && rate.frames.count == 2
                   && rate.frames[0] === frameC && rate.frames[1] === frameD,
@@ -307,12 +328,18 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
             check(false, "VTFrameRateConversionParameters fc exported")
         }
     }
+    if let w = watched { rc("rate before weak check", w) }
+    autoreleasepool {}
+    if let w = watched { rc("rate after autoreleasepool drain", w) }
     check(watched == nil, "VTFrameRateConversionParameters fc releases its receiver (succeed: \(succeed))")
     do {
         let interpolation = FakeParameters(succeed: succeed)
         watched = interpolation
+        rc("interpolation alloc", interpolation)
         if let call = entryPoint(interpolationName, interpolation, as: InterpolationEntryPoint.self) {
+            rc("interpolation closure built", interpolation)
             let made = call.call(frameA, frameB, [0.5], [frameC])
+            rc("interpolation after call", interpolation)
             check((succeed ? made === interpolation : made == nil) && interpolation.source === frameA
                   && interpolation.other === frameB && interpolation.phase == [0.5]
                   && interpolation.frames.count == 1 && interpolation.frames[0] === frameC,
@@ -321,6 +348,9 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
             check(false, "VTLowLatencyFrameInterpolationParameters fc exported")
         }
     }
+    if let w = watched { rc("interpolation before weak check", w) }
+    autoreleasepool {}
+    if let w = watched { rc("interpolation after autoreleasepool drain", w) }
     check(watched == nil, "VTLowLatencyFrameInterpolationParameters fc releases its receiver (succeed: \(succeed))")
 }
 
