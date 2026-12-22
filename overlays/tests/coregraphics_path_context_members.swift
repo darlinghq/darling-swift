@@ -58,6 +58,12 @@ func components(_ color: CGColor) -> [CGFloat] {
 }
 #endif
 
+func subpathCount(_ p: CGPath) -> Int {
+    var n = 0
+    p.applyWithBlock { if $0.pointee.type == .moveToPoint { n += 1 } }
+    return n
+}
+
 // Alpha of the pixel whose centre is (x + 0.5, y + 0.5) in user space (origin bottom left, rows stored top first).
 func alpha(_ c: CGContext, _ x: Int, _ y: Int) -> UInt8 {
     return dataOf(c).load(fromByteOffset: (side - 1 - y) * side * 4 + x * 4 + 3, as: UInt8.self)
@@ -190,6 +196,22 @@ do {
     check(!ringPath.contains(CGPoint(x: 16, y: 16), using: .evenOdd), "contains(_:using: .evenOdd) leaves the hole out")
     check(ringPath.contains(CGPoint(x: 6, y: 6), using: .evenOdd), "contains(_:using: .evenOdd) keeps the ring")
     check(square.contains(CGPoint(x: 5, y: 5), using: .evenOdd, transform: .identity), "contains(_:using:transform:) with .identity")
+}
+
+// CGPath.copy(dashingWithPhase:lengths:transform:): a line of length 10 dashed 2 on, 2 off.
+do {
+    let line = CGMutablePath()
+    line.move(to: CGPoint(x: 0, y: 1))
+    line.addLine(to: CGPoint(x: 10, y: 1))
+    let dashed = line.copy(dashingWithPhase: 0, lengths: [2, 2])
+    check(subpathCount(dashed) == 3, "copy(dashingWithPhase:) gives the three dashes of [2, 2]")
+    check(near(dashed.boundingBoxOfPath, CGRect(x: 0, y: 1, width: 10, height: 0)), "the dashes span the whole line")
+    let shifted = line.copy(dashingWithPhase: 2, lengths: [2, 2])
+    check(subpathCount(shifted) == 2, "a phase of one dash skips the first dash")
+    check(near(shifted.boundingBoxOfPath, CGRect(x: 2, y: 1, width: 6, height: 0)), "the phase moves the pattern along the line")
+    let moved = line.copy(dashingWithPhase: 0, lengths: [2, 2], transform: CGAffineTransform(translationX: 100, y: 0))
+    check(subpathCount(moved) == 3 && near(moved.boundingBoxOfPath, CGRect(x: 100, y: 1, width: 10, height: 0)),
+          "the transform is applied to the dashes")
 }
 
 // CGPath boolean operations
