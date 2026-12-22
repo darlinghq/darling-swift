@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Lubos Dolezel
+# SPDX-License-Identifier: Apache-2.0
+"""Compares the exported names of a built Swift package framework with a list of names.
+
+usage: swiftpkg-exports.py <binary> <names.txt> <Module> [<llvm-nm>]
+
+names.txt holds one exported symbol name per line (names only, the Swift mangled names the Xcode tools bind).
+Every name must be exported. Any other export is reported as extra, except the one load marker
+`__swift_FORCE_LOAD_$_swift<Module>` that the overlay build adds to every library. A fat binary is checked slice by
+slice. Exit status 1 when a name is missing or an extra name is exported in any slice.
+"""
+import re
+import subprocess
+import sys
+
+
+def slices(nm, binary):
+    """Returns {slice name: set of exported names}; llvm-nm headers each slice of a fat binary with '(for architecture X):'."""
+    out = subprocess.run([nm, "--defined-only", "--extern-only", "-j", binary],
+                         capture_output=True, text=True, check=True).stdout
+    result = {"": set()}
+    current = ""
+    for line in out.splitlines():
+        line = line.strip()
+        header = re.match(r".* \(for architecture (\S+)\):$", line)
+        if header:
+            current = header.group(1)
+            result[current] = set()
+        elif line:
+            result[current].add(line)
+    if len(result) > 1:
+        del result[""]
+    return result
+
+
+def main():
+    if len(sys.argv) < 4:
+        print(__doc__, file=sys.stderr)
+        return 2
+    binary, names, module = sys.argv[1:4]
+    nm = sys.argv[4] if len(sys.argv) > 4 else "llvm-nm"
+    want = {line.strip() for line in open(names) if line.strip()}
+    marker = "__swift_FORCE_LOAD_$_swift" + module
+    failed = False
+    for arch, have in slices(nm, binary).items():
+        label = "[%s] " % arch if arch else ""
+        missing = sorted(want - have)
+        extra = sorted(have - want - {marker})
+        for n in missing[:20]:
+            print("FAIL: %s%s is not exported" % (label, n))
+        for n in extra[:20]:
+            print("FAIL: %s%s is exported but not in the list" % (label, n))
+        if missing or extra:
+            print("FAIL: %s%d of %d names missing, %d extra" % (label, len(missing), len(want), len(extra)))
+            failed = True
+        else:
+            print("PASS: %sall %d names are exported, none extra" % (label, len(want)))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

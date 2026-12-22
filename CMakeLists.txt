@@ -281,6 +281,9 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	set_property(TARGET swiftArgumentParserInternal APPEND PROPERTY
 		LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt")
 
+	# AtomicsInternal.framework (private): apple/swift-atomics (overlays/AtomicsInternal/PROVENANCE.md).
+	include(overlays/AtomicsInternal/atomics.cmake)
+
 
 
 	# DeviceSpecSupport.framework (private): the device specification schema of the CoreDevice frameworks.
