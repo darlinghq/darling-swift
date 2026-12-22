@@ -86,9 +86,9 @@ extension IntentModes {
 		public static var background: Current { Current(isForeground: false) }
 		public static var foreground: Current { Current(isForeground: true) }
 
-		// probe: P11 (canContinueInForeground and debugDescription for each current mode; Darling: a background intent
-		// can continue in the foreground, a foreground one is already there, and the description names the mode)
-		public var canContinueInForeground: Bool { !isForeground }
+		// probe: P11 (canContinueInForeground and debugDescription for each current mode; Darling: nothing can bring the app
+		// forward, so background is false and foreground is true, and the description names the mode)
+		public var canContinueInForeground: Bool { isForeground }
 		public var debugDescription: String { isForeground ? "foreground" : "background" }
 	}
 }

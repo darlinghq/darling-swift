@@ -41,8 +41,8 @@ check(IntentModes.foreground(.immediate) != IntentModes.foreground(.deferred), "
 check(IntentModes.foreground == IntentModes.foreground(.immediate), "plain foreground is the immediate mode")
 check(IntentModes.foreground(.dynamic).rawValue != IntentModes.foreground(.deferred).rawValue, "dynamic and deferred have different raw values")
 check(IntentModes.Current.background != IntentModes.Current.foreground, "current modes differ")
-check(IntentModes.Current.background.canContinueInForeground && !IntentModes.Current.foreground.canContinueInForeground,
-      "a background intent can continue in the foreground, a foreground one cannot")
+check(!IntentModes.Current.background.canContinueInForeground && IntentModes.Current.foreground.canContinueInForeground,
+      "nothing can bring the app forward on Darling: background is false, foreground true")
 check(IntentModes.Current.background.debugDescription != IntentModes.Current.foreground.debugDescription, "current modes describe differently")
 // IntentCollectionSize traps on min > max (precondition); a trap cannot be checked without ending the run, so it is documented here.
 check(Set([IntentModes.ForegroundMode.immediate, .deferred, .dynamic]).count == 3, "three distinct ForegroundMode values")

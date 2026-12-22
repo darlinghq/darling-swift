@@ -28,4 +28,4 @@ results.
   its 436 export names are known.
 - **P11: `IntentModes.Current`.** `canContinueInForeground` and `debugDescription` for `.background` and `.foreground`.
 - **P12: `IntentCollectionSize` bounds.** Whether `init(min:max:)` traps on `min > max` or a negative value (Darling: traps).
-- **P14: `DisplayRepresentation.Image` encoding.** The JSON and property-list shape of the `Codable` conformance for each source kind, `isTemplate` and the display style (Darling: `source`, `isTemplate`, `isCircular`).
+- **P14: `DisplayRepresentation.Image` encoding.** The JSON and property-list shape of the `Codable` conformance for each source kind, `isTemplate` and the display style (Darling: `source`, `isTemplate`, `isCircular`; the nested JSON of `source` is the synthesized `Codable` shape of Darling's own enum).
