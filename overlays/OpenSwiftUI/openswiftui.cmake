@@ -438,6 +438,9 @@ foreach(framework IN ITEMS CoreGraphics CoreText QuartzCore UniformTypeIdentifie
 endforeach()
 osui_stub(AppKit C)
 list(APPEND osui_stub_targets OpenSwiftUIStubAppKit)
+# SwiftUI re-exports CoreTransferable, as on macOS: Never.body moved there and applications still bind it to SwiftUI. Not in
+# osui_stub_targets, which would load it a second time without re-exporting it.
+osui_stub(CoreTransferable A)
 set(osui_linked_overlays AppKit CoreFoundation CoreGraphics CoreText Darwin Dispatch Foundation ObjectiveC UniformTypeIdentifiers os)
 set(osui_link_libraries ${osui_stub_targets} clang_rt_osx)
 set(osui_link_dependencies swiftSymbols swiftCombine ${osui_stub_targets})
@@ -481,8 +484,15 @@ add_darling_swift_library(SwiftUI
 	OBJECTS ${osui_shim_objects}
 	LINK_FLAGS -Wl,-flat_namespace -Wl,-undefined,suppress -Wl,-ignore_auto_link -Wl,-weak_library,${osui_combine}
 	LIBRARIES ${osui_link_libraries})
+# swiftCoreTransferable: OpenSwiftUI asks canImport(CoreTransferable), so without the order the exports of SwiftUI depend on
+# which of the two is built first.
 add_dependencies(swiftSwiftUI ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
-	OpenSwiftUIAttributeGraph OpenSwiftUIRenderBox)
+	OpenSwiftUIAttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
+reexport(swiftSwiftUI OpenSwiftUIStubCoreTransferable
+	"${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
+# ld64 looks for a re-exported library by install name when something links SwiftUI (TipKit, _QuickLook_SwiftUI).
+target_link_options(swiftSwiftUI INTERFACE
+	"LINKER:-dylib_file,/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable:${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
 
 # -undefined suppress lets the link succeed whatever is missing, so the build says what is: every name the framework imports
 # has to be defined by some library of this build tree or the Swift runtime, except the names of undefined-allowlist.txt
