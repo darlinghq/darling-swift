@@ -20,6 +20,7 @@ public struct AppIntentError: Error {
 
 		var name: String {
 			switch self {
+			// probe: P15 (whether location(precise: true) equals location(precise: false); Darling: they differ, pending the probe)
 			case .location(let precise): return precise ? "locationPrecise" : "location"
 			default: return String(describing: self)
 			}

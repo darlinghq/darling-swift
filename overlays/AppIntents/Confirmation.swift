@@ -14,6 +14,7 @@ public struct ConfirmationActionName: Sendable {
 	let acceptAlternatives: [LocalizedStringResource]
 	let denyLabel: LocalizedStringResource
 	let denyAlternatives: [LocalizedStringResource]
+	// probe: P16 (whether any named action is destructive; Darling: none, pending the probe)
 	let destructive: Bool
 
 	private init(verb: String) {
@@ -58,7 +59,6 @@ public struct ConfirmationActionName: Sendable {
 	public static var set: ConfirmationActionName { ConfirmationActionName(verb: "Set") }
 	public static var share: ConfirmationActionName { ConfirmationActionName(verb: "Share") }
 	public static var start: ConfirmationActionName { ConfirmationActionName(verb: "Start") }
-	@available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, *)
 	public static var startNavigation: ConfirmationActionName { ConfirmationActionName(verb: "Start Navigation") }
 	public static var toggle: ConfirmationActionName { ConfirmationActionName(verb: "Toggle") }
 	public static var turnOff: ConfirmationActionName { ConfirmationActionName(verb: "Turn Off") }
@@ -74,7 +74,7 @@ public struct ConfirmationActionName: Sendable {
 }
 
 /// Conditions that make a confirmation required.
-@available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 public struct ConfirmationConditions: OptionSet, Sendable {
 	public let rawValue: Int
 
@@ -82,7 +82,8 @@ public struct ConfirmationConditions: OptionSet, Sendable {
 		self.rawValue = rawValue
 	}
 
-	// probe: P17 (the raw value of lowConfidenceSource; Darling: 1)
+	// probe: P17 (the raw value of lowConfidenceSource; Darling: 1, pending the probe; the .tbd also exports notRecentlyConfirmed, which the
+	// public interface does not declare, so the bit may be wrong)
 	public static let lowConfidenceSource = ConfirmationConditions(rawValue: 1 << 0)
 }
 
