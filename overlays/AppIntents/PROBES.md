@@ -34,3 +34,11 @@ results.
 - **P17: `ConfirmationConditions.lowConfidenceSource`.** Its raw value (Darling: 1). The `.tbd` also exports `notRecentlyConfirmed` (`...V20notRecentlyConfirmedACvgZ`, `...ACvpZMV`), which the public interface does not declare (SPI, not exported); the two may share the bit.
 
 **Guest run required before ready.** The host run of the error and confirmation checks used a stub `LocalizedStringResource`. It cannot cover `Mirror` over a resilient struct, `String(describing:)` inside the dylib, or Foundation's real `.key`; only a guest run does.
+- **P18: default resolver specifications.** The resolvers each standard type's `defaultResolverSpecification` holds (`Bool`, `Int`,
+  `Double`, `String`, `URL`, `Date`, `DateComponents`, `AttributedString`, `Measurement`, `Set`). Darling's are empty. The
+  interface returns an opaque specification for them, and the resolvers below exist, so Apple's probably are not.
+- **P19: `BoolFromStringResolver` input.** The words and locales it accepts (Darling: true, yes, 1 and false, no, 0, any case, else nil).
+- **P20: text for numbers.** What `StringFromIntResolver` and `StringFromDoubleResolver` write for negative numbers, large
+  numbers and doubles (Darling: the plain description).
+- **P21: resolver `Output` and `Sendable`.** The interface passes `IntentParameterContext<Output>` (whose `Value` is `Sendable`)
+  with an `Output` that is only `_IntentValue`. Darling's `Resolver.Output` adds `Sendable` so the declaration compiles.

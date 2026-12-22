@@ -4,7 +4,7 @@
 // Marker: SWIFTOVL-APPINTENTS-4C1A
 import Darwin
 import Foundation
-import AppIntents
+@testable import AppIntents
 
 let marker = "SWIFTOVL-APPINTENTS-4C1A"
 var failures = 0
@@ -219,6 +219,52 @@ let behaviors: [InputConnectionBehavior] = [.default, .never, .connectToPrevious
 check(Set(behaviors.map { String(describing: $0) }).count == 3 && InputConnectionBehavior.default == .default && InputConnectionBehavior.never != .default,
       "the three behaviors are distinct")
 // END errors-confirmation
+
+// BEGIN resolvers
+func blocking<T: Sendable>(_ body: @escaping @Sendable () async -> T) -> T {
+    let box = ResultBox<T>()
+    let done = DispatchSemaphore(value: 0)
+    Task { box.value = await body(); done.signal() }
+    done.wait()
+    return box.value!
+}
+final class ResultBox<T>: @unchecked Sendable { var value: T? }
+func specificationCount<V: _IntentValue>(_ type: V.Type) -> Int { var n = 0; for _ in V.defaultResolverSpecification { n += 1 }; return n }
+func context<V: _IntentValue & Sendable>(_ type: V.Type, optional: Bool = false) -> IntentParameterContext<V> {
+    IntentParameterContext<V>(isOptional: optional, title: "Title")
+}
+
+check(EmptyResolverSpecification<Int>() == EmptyResolverSpecification<Int>(), "empty specifications are equal")
+check(Set([EmptyResolverSpecification<Int>(), EmptyResolverSpecification<Int>()]).count == 1, "empty specifications hash alike")
+check(Array(EmptyResolverSpecification<String>()).isEmpty, "an empty specification has no resolvers")
+check(specificationCount(Bool.self) == 0 && specificationCount(Int.self) == 0 && specificationCount(Date.self) == 0
+    && specificationCount(Measurement<UnitLength>.self) == 0 && specificationCount([Int].self) == 0 && specificationCount(Set<Int>.self) == 0,
+      "default specifications of the standard types are empty (P18)")
+check(Optional<Int>.UnwrappedType.self == Int.self && Optional<Int>.ValueType.self == Int.self, "an optional unwraps to its wrapped type")
+check([Int].ValueType.self == Int.self && [Int].UnwrappedType.self == [Int].self, "an array's value type is its element")
+check([1, 2, 3].sequence == [1, 2, 3] && Set([4]).sequence == Set([4]), "a sequence value is its own sequence")
+check(Bool.ValueType.self == Bool.self && URL.UnwrappedType.self == URL.self && AttributedString.ValueType.self == AttributedString.self,
+      "standard types are their own value types")
+check(Int.max > 0 && ({ (a: some RangeComparableProperty, b: some RangeComparableProperty) in a is Int && b is Int })(3, 4), "Int is range comparable")
+check(Double(1) < Double(2), "Double is range comparable")
+
+let boolContext = context(Bool.self)
+check(!boolContext.isOptional && boolContext.title.key == "Title", "a context keeps its flag and title")
+check(context(Bool.self, optional: true).isOptional, "a context can be optional")
+check(blocking { try? await BoolFromStringResolver().resolve(from: " YES ", context: boolContext) } == .some(true), "yes reads as true")
+check(blocking { try? await BoolFromStringResolver().resolve(from: "0", context: boolContext) } == .some(false), "0 reads as false")
+check(blocking { (try? await BoolFromStringResolver().resolve(from: "maybe", context: boolContext)) ?? nil } == nil, "unknown text is nil")
+check(blocking { try? await URLFromStringResolver().resolve(from: "https://example.com/a", context: context(URL.self)) }
+    == .some(URL(string: "https://example.com/a")), "a URL string resolves")
+check(blocking { (try? await URLFromStringResolver().resolve(from: "http://exa mple.com", context: context(URL.self))) ?? nil } == nil,
+      "an invalid URL string is nil")
+check(blocking { try? await AttributedStringFromStringResolver().resolve(from: "hi", context: context(AttributedString.self)) }
+    == .some(AttributedString("hi")), "text becomes an attributed string")
+check(blocking { try? await StringFromDoubleResolver().resolve(from: 1.5, context: context(String.self)) } == .some("1.5"), "a double becomes text")
+check(blocking { try? await StringFromIntResolver<Int, String>().resolve(from: 42, context: context(String.self)) } == .some("42"), "an int becomes text")
+check(BoolFromStringResolver() == BoolFromStringResolver() && Set([URLFromStringResolver(), URLFromStringResolver()]).count == 1,
+      "resolvers are equal and hash alike")
+// END resolvers
 
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures) checks")
 exit(failures == 0 ? 0 : 1)

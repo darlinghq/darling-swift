@@ -89,7 +89,7 @@ wait for it; the rest compiles against Foundation alone.
    `StaticDisplayRepresentable`, `PersistentlyIdentifiable`, `EntityIdentifierConvertible` and its four conformances.
 2. `AppIntentsTypeSupport`: needs the protocol requirements, which neither the SDK nor the public documentation give (P10).
    Probe first, then `IntentValueConvertible` and its family with the Foundation and `Measurement` conformances.
-3. `_IntentValue`, `AppValue`, `AppEnum`, `AppEntity`, `EntityIdentifier`, `IntentResult` and the result protocols, the
+3. (started) `_IntentValue`, `Resolver`, `ResolverSpecification`, `IntentParameterContext`, the standard resolvers and the standard types' conformances. Not yet: `ResolverSpecificationBuilder` (parameter packs), `RangeCheckingResolver.checkParameterRangeContains` (needs the parameter's range, which comes with `IntentParameter`), `ResultsCollection`. Next: `AppValue`, `AppEnum`, `AppEntity`, `EntityIdentifier`, `IntentResult` and the result protocols, the
    resolver and `ResolverSpecification` machinery, `IntentParameter` and `EntityProperty` (the 5652-name group: one generic
    type, its `Value`-constrained initializers).
 4. `AppIntent`, `ParameterSummary`, queries, `IntentDialog` generated content, `AppDependencyManager`, errors, executors
