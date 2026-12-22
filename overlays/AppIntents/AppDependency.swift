@@ -16,37 +16,68 @@ extension _SupportsAppDependencies {
 /// A registry of the objects an app makes available to its intents, by key or by type.
 @available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
 final public class AppDependencyManager {
-	fileprivate enum Provider {
+	enum Provider {
 		case immediate(@Sendable () throws -> any Sendable)
 		case suspending(@Sendable () async throws -> any Sendable)
 	}
 
-	private enum State {
-		case unloaded
-		case loading(Task<any Sendable, any Swift.Error>)
-		case loaded(any Sendable)
-	}
-
-	/// One registration. A new `add` for the same key makes a new entry with a new generation, so a load that began under
-	/// the old one can never store its result under the new one.
-	private struct Entry {
-		let generation: UInt64
-		let provider: Provider
-		var state = State.unloaded
-	}
-
-	fileprivate enum Lookup {
+	enum Lookup {
 		case missing
 		case failed
 		case value(any Sendable)
-		case pending(Task<any Sendable, any Swift.Error>, generation: UInt64)
+		case pending(Task<any Sendable, any Swift.Error>)
 	}
 
-	// Recursive: an immediate provider runs under the lock (so it runs once) and may read another dependency.
-	private let lock = NSRecursiveLock()
+	/// One registration. Registering a key again replaces its entry, so a load that began under the old one can only ever
+	/// change the old entry. The entry has its own lock, so a provider never runs under the manager's lock.
+	final class Entry: @unchecked Sendable {
+		private enum State {
+			case unloaded
+			case loading(Task<any Sendable, any Swift.Error>)
+			case loaded(any Sendable)
+		}
+
+		private let provider: Provider
+		private let lock = NSLock()
+		private var state = State.unloaded
+
+		init(_ provider: Provider) { self.provider = provider }
+
+		/// The loaded value; for an immediate provider, loads it (once, holding only this entry's lock); for a suspending
+		/// one, starts (once) the task that loads it.
+		func lookup() -> Lookup {
+			lock.lock()
+			defer { lock.unlock() }
+			switch state {
+			case .loaded(let value): return .value(value)
+			case .loading(let task): return .pending(task)
+			case .unloaded:
+				switch provider {
+				case .immediate(let make):
+					guard let value = try? make() else { return .failed }
+					state = .loaded(value)
+					return .value(value)
+				case .suspending(let make):
+					let task = Task { try await make() }
+					state = .loading(task)
+					return .pending(task)
+				}
+			}
+		}
+
+		/// Records the outcome of `task`, unless a newer attempt has replaced it. A failed load is tried again on the next read.
+		func settle(_ task: Task<any Sendable, any Swift.Error>, value: (any Sendable)?) {
+			lock.lock()
+			defer { lock.unlock() }
+			guard case .loading(let current) = state, current == task else { return }
+			state = value.map { .loaded($0) } ?? .unloaded
+		}
+	}
+
+	// Guards the table only; it is never held while a provider runs.
+	private let lock = NSLock()
 	// probe: P24 (whether Apple calls a provider once and keeps its value; Darling does, per registration)
 	private var entries: [AnyHashable: Entry] = [:]
-	private var lastGeneration: UInt64 = 0
 
 	private static let sharedManager = AppDependencyManager()
 	public static var shared: AppDependencyManager { sharedManager }
@@ -59,8 +90,7 @@ final public class AppDependencyManager {
 
 	private func register(_ key: AnyHashable, _ provider: Provider) {
 		lock.lock()
-		lastGeneration += 1
-		entries[key] = Entry(generation: lastGeneration, provider: provider)
+		entries[key] = Entry(provider)
 		lock.unlock()
 	}
 
@@ -82,47 +112,13 @@ final public class AppDependencyManager {
 		register(Self.key(key, Dependency.self), .suspending { try await dependencyProvider() })
 	}
 
-	fileprivate func isRegistered(_ key: AnyHashable) -> Bool {
+	func entry(_ key: AnyHashable) -> Entry? {
 		lock.lock()
 		defer { lock.unlock() }
-		return entries[key] != nil
+		return entries[key]
 	}
 
-	/// Finds the registration and, for an immediate provider, loads it; for a suspending one, starts (once) the task that loads it.
-	private func lookup(_ key: AnyHashable) -> Lookup {
-		lock.lock()
-		defer { lock.unlock() }
-		guard var entry = entries[key] else { return .missing }
-		switch entry.state {
-		case .loaded(let value): return .value(value)
-		case .loading(let task): return .pending(task, generation: entry.generation)
-		case .unloaded:
-			switch entry.provider {
-			case .immediate(let make):
-				guard let value = try? make() else { return .failed }
-				// The provider may have registered again; only the registration it was called for keeps the value.
-				if entries[key]?.generation == entry.generation {
-					entry.state = .loaded(value)
-					entries[key] = entry
-				}
-				return .value(value)
-			case .suspending(let make):
-				let task = Task { try await make() }
-				entry.state = .loading(task)
-				entries[key] = entry
-				return .pending(task, generation: entry.generation)
-			}
-		}
-	}
-
-	/// Records the outcome of a load, if its registration is still the current one. A failed load is tried again on the next read.
-	private func settle(_ key: AnyHashable, generation: UInt64, value: (any Sendable)?) {
-		lock.lock()
-		defer { lock.unlock() }
-		guard var entry = entries[key], entry.generation == generation else { return }
-		entry.state = value.map { .loaded($0) } ?? .unloaded
-		entries[key] = entry
-	}
+	fileprivate func isRegistered(_ key: AnyHashable) -> Bool { entry(key) != nil }
 
 	private static func typed<Value: Sendable>(_ lookup: Lookup, _ key: AnyHashable, _ type: Value.Type) throws -> Value? {
 		let value: any Sendable
@@ -138,28 +134,30 @@ final public class AppDependencyManager {
 
 	/// The dependency under `key` if it needs no waiting (already loaded, or an immediate provider); nil if a suspending provider is still to run.
 	func resolveWithoutWaiting<Value: Sendable>(_ key: AnyHashable, as type: Value.Type) throws -> Value? {
-		try Self.typed(lookup(key), key, type)
+		try Self.typed(entry(key)?.lookup() ?? .missing, key, type)
 	}
 
 	/// The dependency registered under `key`, loading it on first use.
 	func resolve<Value: Sendable>(_ key: AnyHashable, as type: Value.Type) async throws -> Value {
 		// probe: P29 (a registered provider that throws: Darling reports the failure and never falls back to the default)
-		let found = lookup(key)
+		let entry = entry(key)
+		let found = entry?.lookup() ?? .missing
 		if let ready = try Self.typed(found, key, type) { return ready }
-		guard case .pending(let task, let generation) = found else { fatalError("a pending lookup was expected") }
+		guard let entry, case .pending(let task) = found else { fatalError("a pending lookup was expected") }
 		let value: any Sendable
 		do { value = try await task.value } catch {
-			settle(key, generation: generation, value: nil)
+			entry.settle(task, value: nil)
 			throw Error<Value>.failedToLoadDependency(key, type)
 		}
-		settle(key, generation: generation, value: value)
+		entry.settle(task, value: value)
 		guard let typed = value as? Value else { throw Error<Value>.incorrectDependencyType(key, type, Swift.type(of: value)) }
 		return typed
 	}
 }
 
 /// The interface takes some closures that are not `@Sendable` and the registry needs them in `@Sendable` ones; this box carries
-/// them. Darling calls them only from the thread that reads the dependency, as the interface's callers expect.
+/// them. They can run on any thread (the global executor for a suspending provider, whichever thread reads first for an
+/// immediate one), which is what the interface's callers must already expect from a provider.
 private struct UncheckedSendable<Value>: @unchecked Sendable {
 	let value: Value
 	init(_ value: Value) { self.value = value }
@@ -251,6 +249,8 @@ extension AppDependencyManager {
 		return try box.result!.get()
 	}
 
+	// Convenience, as the interface says. Designated initializers would export the three missing `fc` entry points, but also
+	// six dispatch thunks and method descriptors (`Tj`, `Tq`) that Apple's binary does not have.
 	convenience public init(key: AnyHashable? = nil, manager: AppDependencyManager = .shared) {
 		self.init(key: key, manager: manager, fallback: nil)
 	}

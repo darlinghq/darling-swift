@@ -383,10 +383,51 @@ check(AppDependency<Service>(key: "immediateOnce", manager: manager).wrappedValu
 check(AppDependencyManager.Error<Int>.failedToRetrieveDependency("alpha", Int.self).errorDescription?.contains("alpha") == true
     && AppDependencyManager.Error<Int>.failedToLoadDependency("beta", Int.self).errorDescription?.contains("beta") == true
     && AppDependencyManager.Error<Int>.incorrectDependencyType("gamma", Int.self, String.self).errorDescription?.contains("gamma") == true, "every error names its key")
+let attempts = LockedCounter()
+manager.add(key: "flaky", dependency: { () async throws -> Service in
+    attempts.bump()
+    try await Task.sleep(nanoseconds: 100_000_000)
+    if attempts.calls == 1 { throw CocoaError(.fileNoSuchFile) }
+    return Service(id: 40)
+})
+let failedReads: [String] = blocking {
+    await withTaskGroup(of: String.self) { group in
+        for _ in 0..<6 { group.addTask { do { _ = try await manager.resolve("flaky", as: Service.self); return "ok" } catch { return "load" } } }
+        var outcomes: [String] = []
+        for await outcome in group { outcomes.append(outcome) }
+        return outcomes
+    }
+}
+check(failedReads == Array(repeating: "load", count: 6) && attempts.calls == 1, "concurrent readers of a failing provider run it once")
+check(AppDependency<Service>(key: "flaky", manager: manager).wrappedValue == Service(id: 40) && attempts.calls == 2, "a failed load is retried on the next read")
+check(AppDependency<Service>(key: "flaky", manager: manager).wrappedValue == Service(id: 40) && attempts.calls == 2, "and then kept")
+let lateEntry = AppDependencyManager.Entry(.suspending { Service(id: 50) })
+func pendingTask(_ entry: AppDependencyManager.Entry) -> Task<any Sendable, any Error>? {
+    if case .pending(let task) = entry.lookup() { return task }
+    return nil
+}
+let first = pendingTask(lateEntry)!
+lateEntry.settle(first, value: nil)
+let second = pendingTask(lateEntry)!
+lateEntry.settle(first, value: nil)
+check(first != second && pendingTask(lateEntry)! == second, "a late waiter of a failed attempt does not reset the newer attempt")
+let slowGate = DispatchSemaphore(value: 0)
+let gateReleased = LockedCounter()
+let slowEntry = AppDependencyManager.Entry(.immediate { slowGate.wait(); return Service(id: 60) })
+let otherManager = AppDependencyManager()
+otherManager.add(key: "free", dependency: Service(id: 61))
+let slowLookup = Task.detached { _ = slowEntry.lookup() }
+Thread.sleep(forTimeInterval: 0.2)
+DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { gateReleased.bump(); slowGate.signal() }
+let freeRead = AppDependency<Service>(key: "free", manager: otherManager).wrappedValue
+check(freeRead == Service(id: 61) && gateReleased.calls == 0, "a running provider does not block reads of other dependencies")
+blocking { await slowLookup.value }
 struct Holder: _SupportsAppDependencies {
     @Dependency var service: Service
 }
 check(Holder.Dependency<Service>.self == AppDependency<Service>.self, "a dependency user names AppDependency as Dependency")
+manager.add(key: "outer", dependency: AppDependency<Service>(key: "async", manager: manager).wrappedValue)
+check(AppDependency<Service>(key: "outer", manager: manager).wrappedValue == Service(id: 4), "an immediate provider may read a suspending dependency")
 // END dependencies
 
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures) checks")

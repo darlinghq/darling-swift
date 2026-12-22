@@ -24,7 +24,8 @@ source; Apple's compiler is swiftlang 6.2), as in the earlier overlays.
 Known gap: the three `AppDependency` convenience initializers' initializing entry points (`...tcfc`) are in Apple's `.tbd`. The
 allocating ones (`fC`) are exported, but Swift 6.3.3 never emits an `fc` for a convenience initializer: tried `final` and open
 classes, `required`, in an extension, `@_hasMissingDesignatedInitializers`, `-enable-library-evolution`, `-library-level api`
-and `-Onone`; only a designated initializer gets an `fc`. No source shape here exports them.
+and `-Onone`. Making the three initializers designated does export the three `fc`, but also adds six extra names (`fCTj`, `fCTq`:
+dispatch thunk and method descriptor, which no attribute removed), so the overlay keeps them convenience: 654 exported, 0 extra.
 
 ## Tests
 
