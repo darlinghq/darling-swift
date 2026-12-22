@@ -230,7 +230,7 @@ public func _getErrorDefaultUserInfo<T: Error>(_ error: T)
 
 extension NSError : Error {
   @nonobjc
-  public var _domain: String { return _read(domain)! }
+  public var _domain: String { return _read(domain) ?? "" }
 
   @nonobjc
   public var _code: Int { return _read(code)! }

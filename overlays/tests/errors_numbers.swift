@@ -49,6 +49,8 @@ if let stored = asError as? ProbeStoredError {
 } else {
     check(false, "NSError casts to a _BridgedStoredNSError")
 }
+// initWithDomain: accepts a nil domain; it must read as "", not trap.
+check(NSError(domain: nil, code: 1, userInfo: nil)!._domain == "", "NSError without a domain")
 check((NSError(domain: "other", code: 1, userInfo: nil)! as Error as? ProbeStoredError) == nil, "wrong domain doesn't bridge")
 let nilError = _convertNSErrorToError(nil)
 check(String(describing: nilError).contains("nilError"), "nil NSError converts to a placeholder error")
