@@ -455,3 +455,22 @@ properties. `URLRequest.assumesHTTP3Capable` is an associated object on the NSUR
 bridging carry across; a copy made by other code (`NSURLRequest.copy()`) does not carry it. Not done:
 `URLResourceValues.fileProtection` and `NSURLSessionTaskTransactionMetrics.remotePort` (header lacks the type or the
 name clashes with the NSNumber property).
+
+## Accelerate BNNS descriptor overlay
+
+The default build compiles `overlays/Accelerate/Accelerate.swift`, which holds `BNNS.Shape`, `BNNSScalar` and the typed
+`BNNSNDArrayDescriptor` initializer. `DARLING_SWIFT_ACCELERATE_BNNS` replaces it with the opt-in source overlay for
+isolated validation: the same BNNS API in `overlays/Accelerate/BNNS.swift`, built over Darling's BNNS types, plus the
+wrappers below. The opt-in overlay does not yet cover the rest of the legacy export surface. Its regression fixture checks
+exact buffer length, strided writes through the existing C random generator, and pointer identity. The API follows the
+public SDK and black-box descriptor checks on Intel macOS 26.7.3.
+
+The source overlay also builds the geometry and interpolation wrappers from
+[Swift 5.2.2](https://github.com/swiftlang/swift/tree/d66af16429153d81a8f5791a6da9d9b3d4b61bc7/stdlib/public/Darwin/Accelerate)
+under Apache-2.0 with the Swift Runtime Library Exception. The four files in
+`overlays/Accelerate/Swift522` come from that release with trailing whitespace normalized and retain their license
+notices. The wrappers link Darling's typed vDSP functions. 
+
+The Swift 5.2.2 vForce wrapper uses Darling's C vMisc implementation through
+the vForce Clang submodule. Its provenance and license follow the other files
+in `overlays/Accelerate/Swift522`.
