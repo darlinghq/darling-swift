@@ -15,8 +15,10 @@ import Foundation
 private func _factory<T: AnyObject>(_ allocated: AnyObject, _ name: String,
                                     _ send: (AnyObject, Selector, IMP) -> UnsafeMutableRawPointer?) -> T? {
     let selector = NSSelectorFromString(name)
-    let cls: AnyClass = object_getClass(allocated)!
-    let made = send(cls as AnyObject, selector, class_getMethodImplementation(object_getClass(cls), selector)!)
+    // object_getClass takes Any?; passing an AnyClass would box the metatype instead of reading the class object's isa.
+    let cls = unsafeBitCast(object_getClass(allocated)!, to: AnyObject.self)
+    let meta = object_getClass(cls)!
+    let made = send(cls, selector, class_getMethodImplementation(meta, selector)!)
     return made.map { Unmanaged<T>.fromOpaque($0).takeUnretainedValue() }
 }
 

@@ -95,6 +95,7 @@ func ints(_ array: NSArray?) -> [Int]? {
 class FakeFactory: NSObject {
     required override init() { super.init() }
     @objc(tensorWithShape:) class func tensor(shape: NSArray) -> AnyObject {
+        step("FakeFactory.tensor entered on \(self)")
         factoryLog.append("\(self) tensor \(ints(shape)!)")
         return self.init()
     }
@@ -134,6 +135,11 @@ class FakeFactory: NSObject {
 }
 final class FakeSubclass: FakeFactory {}
 
+func step(_ message: String) {
+    print("step: \(message)")
+    fflush(stdout)
+}
+
 func entryPoint<F>(_ name: String, _ receiver: AnyObject, as type: F.Type) -> F? {
     guard let function = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
     return unsafeBitCast((function, Unmanaged.passRetained(receiver).toOpaque()), to: type)
@@ -145,6 +151,7 @@ func checkEntryPoint<F>(_ label: String, _ name: String, as type: F.Type, makes:
                         _ call: (F) -> AnyObject?) {
     weak var watched: FakeSubclass?
     factoryLog = []
+    step("\(label): begin")
     do {
         let receiver = FakeSubclass()
         watched = receiver
@@ -152,7 +159,9 @@ func checkEntryPoint<F>(_ label: String, _ name: String, as type: F.Type, makes:
             check(false, "\(label) fc exported")
             return
         }
+        step("\(label): dlsym ok, calling")
         let made = call(function)
+        step("\(label): returned")
         check(makes ? (made.map { Swift.type(of: $0) == FakeSubclass.self && $0 !== receiver } ?? false) : made == nil,
               "\(label) fc returns \(makes ? "a new FakeSubclass" : "nil")")
         check(factoryLog == ["\(FakeSubclass.self) \(expected)"], "\(label) fc sends the factory to the receiver's class: \(factoryLog)")
