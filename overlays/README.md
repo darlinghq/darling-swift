@@ -137,6 +137,7 @@ source build of one of these overlays has to remove its marker.
 | `libswiftMetal` | Darling's Metal headers lack `NS_REFINED_FOR_SWIFT` on the methods the overlay wraps and the `MTLIndirectCommandBuffer` protocol | In darling-metal, the refinements, the protocol, the execute, reset, optimize and copy indirect commands, debug markers and default sample positions, and their methods |
 | `libswiftModelIO` | Darling's ModelIO headers declare the animated value classes and `MDLMatrix4x4Array` as bare interfaces, without the accessors the overlay wraps, and the framework has no module map | Those declarations and methods, a module map, and `simd_float4x4` in the overlay sources |
 | `libswiftGameplayKit` | Darling's GameplayKit has no `GKPath`, `GKState` or `GKStateMachine`, and no module map | Those classes, two refined methods and one refined initializer, and a module map |
+| `libswiftIntents` | Darling has no Intents framework (only the private `IntentsFoundation`) | An Intents framework; on macOS only `NSStringIntents` has content in the overlay |
 
 `tests/swift_markers_test.cmake` checks what each set of architectures builds and installs.
 
