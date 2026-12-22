@@ -1,7 +1,7 @@
 // Foundation overlay additions: Measurement and URL format styles, URL.ParseStrategy, AttributedString and
 // NSRange conversion, Progress.performAsCurrent, URLSession upload/download, NSUndoManager.registerUndo,
-// NSKeyedArchiver Codable, NSObject debugDescription. Locale.LanguageCode.isoLanguageCodes is only asserted to exist:
-// it is provided upstream, not by this overlay.
+// NSKeyedArchiver Codable, NSObject debugDescription. Locale.LanguageCode.isoLanguageCodes is checked for contents
+// ("en", "fr", count > 100), not only that it exists; it is provided upstream, not by this overlay.
 // marker: foundation-gaps-test-marker-b8
 import Foundation
 
