@@ -21,11 +21,12 @@ Known gap: the generic protocol witness table patterns of `StringFromIntResolver
 for `Resolver` and `ResolverSpecification` are in Apple's `.tbd` and not in this build (Swift 6.3.3 does not emit them from the same
 source; Apple's compiler is swiftlang 6.2), as in the earlier overlays.
 
-Known gap: the three `AppDependency` convenience initializers' initializing entry points (`...tcfc`) are in Apple's `.tbd`. The
-allocating ones (`fC`) are exported, but Swift 6.3.3 never emits an `fc` for a convenience initializer: tried `final` and open
-classes, `required`, in an extension, `@_hasMissingDesignatedInitializers`, `-enable-library-evolution`, `-library-level api`
-and `-Onone`. Making the three initializers designated does export the three `fc`, but also adds six extra names (`fCTj`, `fCTq`:
-dispatch thunk and method descriptor, which no attribute removed), so the overlay keeps them convenience: 654 exported, 0 extra.
+Known gap: the three `AppDependency` convenience initializers' initializing entry points (`...tcfc`) are in Apple's `.tbd`, so
+Apple's Swift 6.2 emits them. Our toolchain (Swift 6.3.3) emits no `fc` for these convenience initializers; only the allocating
+`fC` is exported. Every source shape tried either omits them or adds names Apple's binary lacks: `final` and open classes,
+`required`, an extension, `@_hasMissingDesignatedInitializers`, `-enable-library-evolution`, `-library-level api` and `-Onone` omit
+them; designated initializers export the three `fc` but also six extra names (`fCTj`, `fCTq`, dispatch thunk and method
+descriptor, which no attribute removed). The overlay keeps the initializers convenience: 654 exported, 0 extra.
 
 ## Tests
 

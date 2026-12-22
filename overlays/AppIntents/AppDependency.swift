@@ -38,6 +38,8 @@ final public class AppDependencyManager {
 		}
 
 		private let provider: Provider
+		// A dependency cycle (a provider reading its own key, or A reading B reading A) waits on this non-recursive lock
+		// forever: that is an error in the app's providers.
 		private let lock = NSLock()
 		private var state = State.unloaded
 

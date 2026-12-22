@@ -411,23 +411,31 @@ lateEntry.settle(first, value: nil)
 let second = pendingTask(lateEntry)!
 lateEntry.settle(first, value: nil)
 check(first != second && pendingTask(lateEntry)! == second, "a late waiter of a failed attempt does not reset the newer attempt")
+/// Runs `body` on its own thread and gives up after `seconds`, so a deadlock fails a check instead of hanging the run.
+func completes<T: Sendable>(within seconds: Double, _ body: @escaping @Sendable () -> T) -> T? {
+    let box = ResultBox<T>(); let done = DispatchSemaphore(value: 0)
+    Thread.detachNewThread { box.value = body(); done.signal() }
+    return done.wait(timeout: .now() + seconds) == .success ? box.value : nil
+}
 let slowGate = DispatchSemaphore(value: 0)
-let gateReleased = LockedCounter()
-let slowEntry = AppDependencyManager.Entry(.immediate { slowGate.wait(); return Service(id: 60) })
-let otherManager = AppDependencyManager()
-otherManager.add(key: "free", dependency: Service(id: 61))
-let slowLookup = Task.detached { _ = slowEntry.lookup() }
-Thread.sleep(forTimeInterval: 0.2)
-DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { gateReleased.bump(); slowGate.signal() }
-let freeRead = AppDependency<Service>(key: "free", manager: otherManager).wrappedValue
-check(freeRead == Service(id: 61) && gateReleased.calls == 0, "a running provider does not block reads of other dependencies")
-blocking { await slowLookup.value }
+let slowManager = AppDependencyManager()
+slowManager.add(key: "slow", dependency: { slowGate.wait(); return Service(id: 60) }() as Service)
+slowManager.add(key: "free", dependency: Service(id: 61))
+let slowStarted = DispatchSemaphore(value: 0)
+Thread.detachNewThread { slowStarted.signal(); _ = AppDependency<Service>(key: "slow", manager: slowManager).wrappedValue }
+slowStarted.wait()
+Thread.sleep(forTimeInterval: 0.3)
+let freeRead = completes(within: 3) { AppDependency<Service>(key: "free", manager: slowManager).wrappedValue }
+check(freeRead == Service(id: 61), "a running provider does not block reads of other dependencies")
+slowGate.signal()
 struct Holder: _SupportsAppDependencies {
     @Dependency var service: Service
 }
 check(Holder.Dependency<Service>.self == AppDependency<Service>.self, "a dependency user names AppDependency as Dependency")
-manager.add(key: "outer", dependency: AppDependency<Service>(key: "async", manager: manager).wrappedValue)
-check(AppDependency<Service>(key: "outer", manager: manager).wrappedValue == Service(id: 4), "an immediate provider may read a suspending dependency")
+manager.add(key: "freshAsync", dependency: { () async throws -> Service in try await Task.sleep(nanoseconds: 50_000_000); return Service(id: 71) })
+manager.add(key: "outer", dependency: AppDependency<Service>(key: "freshAsync", manager: manager).wrappedValue)
+let outerRead = completes(within: 5) { AppDependency<Service>(key: "outer", manager: manager).wrappedValue }
+check(outerRead == Service(id: 71), "an immediate provider may read a suspending dependency")
 // END dependencies
 
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures) checks")
