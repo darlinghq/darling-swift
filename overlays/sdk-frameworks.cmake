@@ -142,10 +142,26 @@ else ()
 		LIBRARIES Accelerate)
 endif ()
 
-# SceneKit: the SCNVector3/SCNVector4/CATransform3D conversions and SCNBoundingVolume's bounds, written for Darling from the
-# documented API (overlays/SceneKit). It re-exports the SceneKit Clang module, whose headers declare what it extends.
-add_darling_swift_library(SceneKit
-	SOURCES "${OVERLAYS}/SceneKit/SceneKit.swift"
-	MODULES Foundation CoreGraphics QuartzCore AppKit simd Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	LIBRARIES SceneKit Foundation)
+# SceneKit: the SCNVector3/SCNVector4/CATransform3D conversions and SCNBoundingVolume's bounds, adapted for Darling from
+# Apple's SceneKit overlay (overlays/SceneKit). It re-exports the SceneKit Clang module and calls the refined
+# SCNBoundingVolume methods, which only newer Darling SceneKit headers declare (darlinghq/darling#4615). It is built only
+# when the headers of this checkout declare them; otherwise the prebuilt libswiftSceneKit.dylib is installed.
+set(SCENEKIT_BOUNDING_VOLUME_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/../../frameworks/SceneKit/include/SceneKit/SCNBoundingVolume.h")
+set(DARLING_SCENEKIT_OVERLAY FALSE)
+if (EXISTS "${SCENEKIT_BOUNDING_VOLUME_HEADER}")
+	file(READ "${SCENEKIT_BOUNDING_VOLUME_HEADER}" scenekit_bounding_volume)
+	if (scenekit_bounding_volume MATCHES "getBoundingBoxMin:[^;]*NS_REFINED_FOR_SWIFT" AND
+		scenekit_bounding_volume MATCHES "getBoundingSphereCenter:[^;]*NS_REFINED_FOR_SWIFT" AND
+		scenekit_bounding_volume MATCHES "setBoundingBoxMin:[^;]*NS_REFINED_FOR_SWIFT")
+		set(DARLING_SCENEKIT_OVERLAY TRUE)
+	endif()
+endif()
+if (DARLING_SCENEKIT_OVERLAY)
+	add_darling_swift_library(SceneKit
+		SOURCES "${OVERLAYS}/SceneKit/SceneKit.swift"
+		MODULES Foundation CoreGraphics QuartzCore AppKit simd Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES SceneKit Foundation)
+else ()
+	message(STATUS "SceneKit overlay is not built: SCNBoundingVolume.h lacks the NS_REFINED_FOR_SWIFT bounds methods (darlinghq/darling#4615); installing the prebuilt libswiftSceneKit.dylib")
+endif ()
