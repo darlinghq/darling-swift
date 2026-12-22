@@ -380,7 +380,7 @@ if let pureClass = objc_allocateClassPair(NSObject.self, pureName, 0) {
         if let function = entryPoint("$sSo9MLCTensorC9MLComputeE5shapeABSaySiG_tcfc", receiver, as: TensorEntryPoint.self) {
             let made = function.call([2, 3])
             check(made === pureResult, "pure Objective-C receiver: the factory's object is returned")
-            check(pureReceiver == Unmanaged.passUnretained(pureClass as AnyObject).toOpaque(),
+            check(pureReceiver == UnsafeRawPointer(Unmanaged.passUnretained(pureClass as AnyObject).toOpaque()),
                   "pure Objective-C receiver: the factory message goes to the class object")
             check(pureShape == [2, 3], "pure Objective-C receiver: the shape argument arrives")
         } else {
