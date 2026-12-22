@@ -9,6 +9,7 @@ add_darling_swift_library(AppIntents
 	SOURCES "${appintents_dir}/Modes.swift" "${appintents_dir}/Display.swift"
 		"${appintents_dir}/DisplayRepresentation.swift" "${appintents_dir}/Protocols.swift"
 		"${appintents_dir}/AppIntentError.swift" "${appintents_dir}/Confirmation.swift"
+		"${appintents_dir}/Resolvers.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims} -enable-experimental-feature CompileTimeValues
 	LIBRARIES Foundation)
