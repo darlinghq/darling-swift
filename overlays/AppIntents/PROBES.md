@@ -40,5 +40,7 @@ results.
 - **P19: `BoolFromStringResolver` input.** The words and locales it accepts (Darling: true, yes, 1 and false, no, 0, any case, else nil).
 - **P20: text for numbers.** What `StringFromIntResolver` and `StringFromDoubleResolver` write for negative numbers, large
   numbers and doubles (Darling: the plain description).
-- **P21: resolver `Output` and `Sendable`.** The interface passes `IntentParameterContext<Output>` (whose `Value` is `Sendable`)
-  with an `Output` that is only `_IntentValue`. Darling's `Resolver.Output` adds `Sendable` so the declaration compiles.
+- **P21: resolver `Output` and `Sendable`.** The interface passes `IntentParameterContext<Output>` (whose `Value` is
+  `Sendable`) with an `Output` that is only `_IntentValue`, and `AnyIntentValue.Value` is `Sendable`. Darling declares exactly
+  that. If the compiler rejects it, the fix stays inside the implementation, and this probe asks how Apple's runtime
+  satisfies it (a marker-protocol requirement it does not enforce in the interface, or a conditional constraint).

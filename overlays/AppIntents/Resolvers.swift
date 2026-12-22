@@ -41,8 +41,7 @@ public struct IntentParameterContext<Value>: AnyIntentValue, @unchecked Sendable
 @available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
 @_alwaysEmitConformanceMetadata public protocol Resolver: Hashable, Sendable {
 	associatedtype Input: _IntentValue
-	// The interface names IntentParameterContext<Output> in resolve(from:context:), whose Value must be Sendable.
-	associatedtype Output: _IntentValue, Sendable
+	associatedtype Output: _IntentValue
 	func resolve(from input: Input, context: IntentParameterContext<Output>) async throws -> Output?
 }
 
