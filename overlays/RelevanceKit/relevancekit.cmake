@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # RelevanceKit.framework: RelevantContext and the RKRelevantContext / LNRelevantContext classes (README.md). Included from
-# the parent CMakeLists.txt, so ${OVERLAYS} and ${overlay_shims} are set. CoreLocation is one of the stubbed frameworks.
-if (COMPONENT_gui_stubs)
+# the parent CMakeLists.txt, so ${OVERLAYS} and ${overlay_shims} are set. It links CoreLocation, which is built with the
+# cli and dev_gui_common components.
+if (COMPONENT_cli OR COMPONENT_dev_gui_common)
 	# The compiler emits `$ld$hide$os<N>$` directives for a type that moved out of AppIntents (@_originallyDefinedIn);
 	# they are for clients that link against the framework and are not among the names the SDK's .tbd lists.
 	set(relevancekit_unexported "${CMAKE_CURRENT_BINARY_DIR}/relevancekit-unexported.txt")
@@ -18,4 +19,5 @@ if (COMPONENT_gui_stubs)
 			-Xcc -I${CMAKE_CURRENT_LIST_DIR}/shims
 		LINK_FLAGS "-Wl,-unexported_symbols_list,${relevancekit_unexported}"
 		LIBRARIES CoreLocation Foundation)
+	set_property(TARGET swiftRelevanceKit APPEND PROPERTY LINK_DEPENDS "${relevancekit_unexported}")
 endif()

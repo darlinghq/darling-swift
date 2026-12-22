@@ -20,12 +20,13 @@ binary or private source was read. The interface is not copied into this reposit
   compares and hashes by class and fields. `RelevantContext` stores a kind and the fields, and `rkContext` and
   `lnContext` build the matching subclass.
 - `relevancekit.cmake`: builds the framework, installed as
-  `/System/Library/Frameworks/RelevanceKit.framework/Versions/A/RelevanceKit`, when `COMPONENT_gui_stubs` is on (it
+  `/System/Library/Frameworks/RelevanceKit.framework/Versions/A/RelevanceKit`, when `COMPONENT_cli` or `COMPONENT_dev_gui_common` is on (it
   links CoreLocation).
 
 ## Exports
 
-The 127 symbols and 18 classes of the SDK's `.tbd` (arm64), that is 163 names with the metaclass symbols: all defined,
+The 127 symbols and 18 classes of the SDK's `.tbd` (arm64), that is 163 names with the metaclass symbols (the `.tbd`'s 196
+`$ld$previous$` entries are linker directives and are not counted): all defined,
 none extra, as `llvm-nm -gU` of the built dylib shows. The compiler also emits `$ld$hide$os<N>$...` directives for
 the moved type; they are linker directives for clients and not in the `.tbd`, so the link unexports them
 (`-unexported_symbols_list`). The `.tbd`'s `$ld$previous$` directives are not reproduced.

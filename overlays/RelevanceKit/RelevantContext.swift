@@ -50,10 +50,12 @@ public struct RelevantContext {
 		dated(min(from, to), max(from, to), kind: "default", priority: nil)
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static func date(_ exact: Date, priority: Priority) -> RelevantContext {
 		dated(exact, exact, kind: "default", priority: priority)
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static func date(from: Date, to: Date, priority: Priority) -> RelevantContext {
 		dated(min(from, to), max(from, to), kind: "default", priority: priority)
 	}
@@ -68,23 +70,30 @@ public struct RelevantContext {
 	public static func fitness(_ condition: FitnessCondition) -> RelevantContext { routine("fitness", condition.name) }
 	public static func hardware(headphones: HeadphonesCondition) -> RelevantContext { routine("headphones", headphones.name) }
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static func home(_ condition: HomeCondition) -> RelevantContext { routine("home", condition.name) }
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static func solar(_ condition: SolarCondition) -> RelevantContext { routine("solar", condition.name) }
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static func ambientAudio(_ detection: AmbientAudioDetection) -> RelevantContext {
 		routine("ambientAudio", detection.name)
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static var fallback: RelevantContext { RelevantContext("fallback", [:]) }
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static func group(_ group: Group) -> RelevantContext {
 		RelevantContext("group", group.name.map { ["name": $0] } ?? [:])
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static func regulatoryDomain(_ domains: any Sequence<String>) -> RelevantContext {
 		// probe: P8.
 		RelevantContext("regulatoryDomain", ["domains": Array(domains)])
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public static func nearbyAudioDevice(_ condition: NearbyAudioDeviceCondition) -> RelevantContext {
 		// probe: P7.
 		var fields: [String: Any] = [:]
@@ -118,6 +127,7 @@ public struct RelevantContext {
 		public static var connected: HeadphonesCondition { get { HeadphonesCondition(name: "connected") } }
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public struct HomeCondition {
 		let name: String
 		public static var unlockedLock: HomeCondition { get { HomeCondition(name: "unlockedLock") } }
@@ -125,17 +135,20 @@ public struct RelevantContext {
 		public static var departed: HomeCondition { get { HomeCondition(name: "departed") } }
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public struct SolarCondition {
 		let name: String
 		public static var sunrise: SolarCondition { get { SolarCondition(name: "sunrise") } }
 		public static var sunset: SolarCondition { get { SolarCondition(name: "sunset") } }
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public struct AmbientAudioDetection {
 		let name: String
 		public static var music: AmbientAudioDetection { get { AmbientAudioDetection(name: "music") } }
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public struct NearbyAudioDeviceCondition {
 		public let deviceIdentifier: String?
 		public let isPlaying: Bool?
@@ -145,6 +158,7 @@ public struct RelevantContext {
 		}
 	}
 
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@_spi(RelevanceKitPrivate) public struct Group {
 		let name: String?
 		public static var none: Group { get { Group(name: nil) } }
@@ -152,6 +166,7 @@ public struct RelevantContext {
 	}
 
 	// probe: P4 (the cases and their raw values). Frozen because the SDK's .tbd lists no case entry points for it.
+	@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
 	@frozen @_spi(RelevanceKitPrivate) public enum Priority: Int, Hashable {
 		case low = 0
 		case medium = 1

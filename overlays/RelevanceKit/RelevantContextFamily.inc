@@ -6,15 +6,12 @@ KINDS(SUBCLASS_INTERFACE)
 
 VISIBLE @interface CLS(RelevantContext) ()
 - (instancetype)initWithFields:(NSDictionary<NSString *, id> *)fields;
-+ (NSString *)kind;
 @end
 
 @implementation CLS(RelevantContext) {
 	@private
 	NSDictionary<NSString *, id> *_fields;
 }
-
-+ (NSString *)kind { return nil; }
 
 - (instancetype)initWithFields:(NSDictionary<NSString *, id> *)fields {
 	if ((self = [super init])) _fields = [fields copy];
@@ -48,8 +45,6 @@ VISIBLE @interface CLS(RelevantContext) ()
 @end
 
 #define SUBCLASS(k, suffix) \
-	@implementation CLS(suffix) \
-	+ (NSString *)kind { return @#k; } \
-	@end
+	@implementation CLS(suffix) @end
 KINDS(SUBCLASS)
 #undef SUBCLASS

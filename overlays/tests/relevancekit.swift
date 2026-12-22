@@ -88,6 +88,46 @@ check(fieldsOf(Context.location(category: .foodMarket))["category"] as? String =
 check(Context.location(category: .beach).rkContext == Context.location(rawCategory: "MKPOICategoryBeach").rkContext,
       "location(rawCategory:) equals the category it names")
 
+// Every static: the field value it carries, and that no two of a type share one (a copy-paste slip fails here).
+func condition(_ context: Context) -> String { fieldsOf(context)["routine"] as! String + "." + (fieldsOf(context)["condition"] as! String) }
+let routines: [(String, Context)] = [
+    ("inferredLocation.home", .location(inferred: .home)), ("inferredLocation.work", .location(inferred: .work)),
+    ("inferredLocation.school", .location(inferred: .school)), ("inferredLocation.commute", .location(inferred: .commute)),
+    ("sleep.wakeup", .sleep(.wakeup)), ("sleep.bedtime", .sleep(.bedtime)),
+    ("fitness.workoutActive", .fitness(.workoutActive)), ("fitness.activityRingsIncomplete", .fitness(.activityRingsIncomplete)),
+    ("headphones.connected", .hardware(headphones: .connected)),
+    ("home.unlockedLock", .home(.unlockedLock)), ("home.arrived", .home(.arrived)), ("home.departed", .home(.departed)),
+    ("solar.sunrise", .solar(.sunrise)), ("solar.sunset", .solar(.sunset)), ("ambientAudio.music", .ambientAudio(.music)),
+]
+for (expected, context) in routines { check(condition(context) == expected, "routine \(expected)") }
+check(Set(routines.map { condition($0.1) }).count == routines.count, "every routine condition is distinct")
+
+let kinds: [(String, Context.DateKind)] = [("informational", .informational), ("default", .default), ("scheduled", .scheduled),
+    ("weather", .weather), ("reminder", .reminder)]
+for (expected, kind) in kinds {
+    check(fieldsOf(Context.date(t0, kind: kind))["kind"] as? String == expected, "DateKind \(expected)")
+}
+let categories: [(String, Context.LocationCategory)] = [("MKPOICategoryCafe", .cafe), ("MKPOICategoryBeach", .beach),
+    ("MKPOICategoryFoodMarket", .foodMarket)]
+for (expected, category) in categories {
+    check(fieldsOf(Context.location(category: category))["category"] as? String == expected, "LocationCategory \(expected)")
+}
+check(Set(categories.map { fieldsOf(Context.location(category: $0.1))["category"] as! String }).count == 3, "categories are distinct")
+
+// Start and end of every date factory, and the region of location(_:).
+let dateFactories: [(String, Context, Date, Date)] = [
+    ("date(_:)", .date(t0), t0, t0), ("date(from:to:)", .date(from: t0, to: t1), t0, t1),
+    ("date(_:priority:)", .date(t1, priority: .low), t1, t1), ("date(from:to:priority:)", .date(from: t0, to: t1, priority: .high), t0, t1),
+    ("date(_:kind:)", .date(t1, kind: .default), t1, t1), ("date(interval:kind:)", .date(interval: DateInterval(start: t0, end: t1), kind: .default), t0, t1),
+    ("date(range:kind:)", .date(range: t0...t1, kind: .default), t0, t1),
+]
+for (label, context, start, end) in dateFactories {
+    check(fieldsOf(context)["start"] as? Date == start && fieldsOf(context)["end"] as? Date == end, "\(label) start and end")
+}
+let region = CLRegion()
+check(fieldsOf(Context.location(region))["region"] as? CLRegion === region, "location(_:) keeps the region")
+check([Context.Priority.low, .medium, .high].map(\.rawValue) == [0, 1, 2], "Priority raw values are 0, 1, 2")
+
 // Groups, domains, nearby audio devices, priorities
 check(fieldsOf(Context.group(.none)).isEmpty, "Group.none has no name")
 check(fieldsOf(Context.group(.named("g")))["name"] as? String == "g", "Group.named")
