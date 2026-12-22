@@ -31,6 +31,10 @@ if (TARGET swiftNaturalLanguage)
 	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftNaturalLanguage.dylib")
 endif()
 
+if (TARGET swiftSceneKit)
+	list(REMOVE_ITEM DYLIBS "${CMAKE_CURRENT_SOURCE_DIR}/libswiftSceneKit.dylib")
+endif()
+
 # Names (after libswift) of libraries an overlay may name through @rpath: the prebuilt ones and the ones built from source.
 # CoreData is built from source (overlays/sdk-frameworks.cmake) but the prebuilt GLKit, MapKit, SceneKit, ... overlays
 # name it, so it is listed here.
