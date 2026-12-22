@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // GeoToolbox's public API, written for Darling from the SDK module interface and Apple's public documentation.
-// README.md lists what is left out and what is not yet confirmed against macOS.
+// Coded format, description, equality and accessors are as guest probes G-XM10 to G-XM13 and G-XM15 showed them.
+// README.md lists what is left out and what is still unknown.
 
-import Foundation
+@preconcurrency import Foundation
 @preconcurrency @_exported import CoreLocation
 
-public struct PlaceDescriptor: Sendable, Equatable {
-	public enum PlaceRepresentation: Sendable, Equatable {
+public struct PlaceDescriptor: Sendable, Equatable, Codable {
+	public enum PlaceRepresentation: Sendable, Equatable, Codable {
 		case address(String)
 		case coordinate(CLLocationCoordinate2D)
 		case deviceLocation(CLLocation)
 
-		// Unconfirmed (XM2-11): coordinates compare as two numbers, device locations with isEqual:.
 		public static func == (lhs: PlaceRepresentation, rhs: PlaceRepresentation) -> Bool {
 			switch (lhs, rhs) {
 			case (.address(let a), .address(let b)):
@@ -20,14 +20,55 @@ public struct PlaceDescriptor: Sendable, Equatable {
 			case (.coordinate(let a), .coordinate(let b)):
 				return a.latitude == b.latitude && a.longitude == b.longitude
 			case (.deviceLocation(let a), .deviceLocation(let b)):
+				// The left operand's isEqual: decides, as on macOS.
 				return a.isEqual(b)
 			default:
 				return false
 			}
 		}
+
+		private struct Coordinate: Codable {
+			let latitude, longitude: Double
+		}
+
+		public init(from decoder: any Decoder) throws {
+			let container = try decoder.singleValueContainer()
+			// A string is always an address, so as on macOS a device location does not come back from JSON,
+			// which writes Data as a string.
+			if let address = try? container.decode(String.self) {
+				self = .address(address)
+				return
+			}
+			if let value = try? container.decode(Coordinate.self) {
+				self = .coordinate(CLLocationCoordinate2D(latitude: value.latitude, longitude: value.longitude))
+				return
+			}
+			// A CLLocation without NSCoding must not reach the unarchiver, which would not notice.
+			if let data = try? container.decode(Data.self),
+				CLLocation.instancesRespond(to: NSSelectorFromString("initWithCoder:")),
+				let location = try? NSKeyedUnarchiver.unarchivedObject(ofClass: CLLocation.self, from: data) {
+				self = .deviceLocation(location)
+				return
+			}
+			throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+				debugDescription: "Could not decode a PlaceRepresentation"))
+		}
+
+		public func encode(to encoder: any Encoder) throws {
+			var container = encoder.singleValueContainer()
+			switch self {
+			case .address(let address):
+				try container.encode(address)
+			case .coordinate(let value):
+				try container.encode(Coordinate(latitude: value.latitude, longitude: value.longitude))
+			case .deviceLocation(let location):
+				// Throws when CoreLocation's CLLocation does not adopt NSSecureCoding.
+				try container.encode(NSKeyedArchiver.archivedData(withRootObject: location, requiringSecureCoding: true))
+			}
+		}
 	}
 
-	public enum SupportingPlaceRepresentation: Sendable, Equatable {
+	public enum SupportingPlaceRepresentation: Sendable, Equatable, Codable {
 		case serviceIdentifiers([String: String])
 
 		public static func == (lhs: SupportingPlaceRepresentation, rhs: SupportingPlaceRepresentation) -> Bool {
@@ -41,15 +82,17 @@ public struct PlaceDescriptor: Sendable, Equatable {
 	public let commonName: String?
 	public let representations: [PlaceRepresentation]
 	public let supportingRepresentations: [SupportingPlaceRepresentation]
+	// Always coded and required. ==, description and serviceIdentifier(for:) do not look at it.
+	private let internalSupportingRepresentations: [SupportingPlaceRepresentation]
 
 	public init(representations: [PlaceRepresentation], commonName: String?,
 		supportingRepresentations: [SupportingPlaceRepresentation] = []) {
 		self.representations = representations
 		self.commonName = commonName
 		self.supportingRepresentations = supportingRepresentations
+		internalSupportingRepresentations = []
 	}
 
-	// Unconfirmed (XM2-11): that all three properties take part.
 	public static func == (lhs: PlaceDescriptor, rhs: PlaceDescriptor) -> Bool {
 		lhs.representations == rhs.representations && lhs.commonName == rhs.commonName
 			&& lhs.supportingRepresentations == rhs.supportingRepresentations
@@ -57,9 +100,6 @@ public struct PlaceDescriptor: Sendable, Equatable {
 }
 
 extension PlaceDescriptor {
-	// Unconfirmed (XM2-12): which representation these three accessors take when several qualify, and that
-	// `coordinate` reads a device location. The first that qualifies wins here.
-
 	/// An address from the representations.
 	public var address: String? {
 		for case .address(let address) in representations {
@@ -91,5 +131,13 @@ extension PlaceDescriptor {
 			}
 		}
 		return nil
+	}
+}
+
+extension PlaceDescriptor: CustomStringConvertible {
+	public var description: String {
+		"Place descriptor with CommonName: \(String(describing: commonName)) hasAddress: \(address != nil) "
+			+ "hasCoordinate: \(coordinate != nil) "
+			+ "hasMapKitIdentifier: \(serviceIdentifier(for: "com.apple.MapKit") != nil)"
 	}
 }
