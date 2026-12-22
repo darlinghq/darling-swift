@@ -6,7 +6,8 @@
 set(appintents_dir "${CMAKE_CURRENT_LIST_DIR}")
 add_darling_swift_library(AppIntents
 	FRAMEWORK
-	SOURCES "${appintents_dir}/4" "${appintents_dir}/Modes.swift" "${appintents_dir}/Display.swift" "${appintents_dir}/DisplayRepresentation.swift"
+	SOURCES "${appintents_dir}/Modes.swift" "${appintents_dir}/Display.swift"
+		"${appintents_dir}/DisplayRepresentation.swift" "${appintents_dir}/Protocols.swift"
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims} -enable-experimental-feature CompileTimeValues
 	LIBRARIES Foundation)
