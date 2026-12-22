@@ -71,6 +71,7 @@ if case .wrongNumberOfColumns(let row, let count, let expected)? = error("a,b\n1
 if case .misplacedQuote? = error("a\nx\"y\n") {} else { check(false, "misplaced quote") }
 if case .misplacedQuote? = error("a\n\"x\n") {} else { check(false, "unterminated quote") }
 if case .failedToParse(let row, let column, let type, _)? = error("a,b\n1,x\n", types: ["b": .integer]) { check(row == 1 && column == 1 && type == .integer, "failedToParse row \(row)") } else { check(false, "failedToParse") }
+if case .failedToParse(let row, _, _, _)? = error("a,b\n1,2\n3,x\n", types: ["b": .integer], rows: 1 ..< 2) { check(row == 2, "failedToParse row with a row range: \(row)") } else { check(false, "failedToParse in a row range") }
 if case .missingColumn(let missing)? = error("a\n1\n", columns: ["zz"]) { check(missing == "zz", "missingColumn") } else { check(false, "missingColumn") }
 if case .outOfBounds(let requested, let actual)? = error("a\n1\n", rows: 0 ..< 5) { check(requested == 5 && actual == 1, "outOfBounds") } else { check(false, "outOfBounds") }
 check(error("a\n\u{0}\n") == nil, "a control character is data")
