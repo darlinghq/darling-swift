@@ -32,6 +32,10 @@ gunzip < "swift-${version}-RELEASE-osx-package.pkg/Payload" | cpio -i
 # the Darwin SDK overlays (libswiftAppKit, libswiftFoundation, ...) are no longer part of the pkg, so the
 # older x86_64-only overlays already in this repository are left in place.
 echo "Moving the useful files"
+# runtime/ patches libswiftCore; keep the patched universal file (see runtime/README.md).
+if [ -d ../runtime/patches ]; then
+	rm -f ./usr/lib/swift/macosx/libswiftCore.dylib
+fi
 mv ./usr/lib/swift/macosx/libswift*dylib ../
 
 # The textual module interfaces (both architectures) of the modules the runtime libraries implement.

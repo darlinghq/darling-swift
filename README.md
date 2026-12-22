@@ -29,7 +29,7 @@ The Swift build includes [x86sim's AssetKit](https://github.com/x86sim/AssetKit)
 
 ## License and provenance
 
-- **Runtime libraries:** unmodified binaries from `usr/lib/swift/macosx` in `swift-6.3.3-RELEASE-osx.pkg` from download.swift.org (SHA-256 `ee82e57774d6650f94aa06302435d6f44a055b9411698db8ecb85d9a3bcc91d0`). `libswiftCompatibilitySpan.dylib` is a symlink to `libswiftCore.dylib`, as in the pkg.
+- **Runtime libraries:** unmodified binaries from `usr/lib/swift/macosx` in `swift-6.3.3-RELEASE-osx.pkg` from download.swift.org (SHA-256 `ee82e57774d6650f94aa06302435d6f44a055b9411698db8ecb85d9a3bcc91d0`). `libswiftCompatibilitySpan.dylib` is a symlink to `libswiftCore.dylib`, as in the pkg. The exception is `libswiftCore.dylib`: its x86_64 slice is the unmodified pkg slice, its arm64 slice is built from the same release sources plus the patches in `runtime/` (see `runtime/PROVENANCE.md` and `runtime/README.md`).
 - **Module interfaces:** the macOS `.swiftinterface` files in `usr/lib/swift/macosx` of the same package, unmodified, public and private (private interfaces are required for SPIs such as `@_spi(Foundation) import Swift`).
 - **Overlays built from `overlays/`:** `libswiftDarwin`, `libswiftObjectiveC`, `libswiftCoreFoundation`, `libswiftCoreGraphics`, `libswiftDispatch`, `libswiftFoundation`, `libswiftos` and `libswiftXPC` are compiled by CMake and are not stored in this repository.
 - **Other overlays:** unmodified x86_64 binaries from the Swift 5.2.2 macOS pkg.
