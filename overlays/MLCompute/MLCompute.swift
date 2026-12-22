@@ -7,6 +7,13 @@
 @_exported import MLCompute // Clang module
 import Foundation
 
+/// The debug description functions are weak imports, NULL without an MLCompute framework; calling one then jumps to NULL.
+@usableFromInline internal func _requireMLComputeFunction(_ name: String) {
+    guard dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) != nil else {
+        fatalError("MLCompute framework is not loaded: \(name) is missing")
+    }
+}
+
 @available(macOS, introduced: 11.0, deprecated: 14.0, message: "Use Metal Performance Shaders Graph or BNNS instead.")
 @available(iOS, introduced: 14.0, deprecated: 17.0, message: "Use Metal Performance Shaders Graph or BNNS instead.")
 @available(tvOS, introduced: 14.0, deprecated: 17.0, message: "Use Metal Performance Shaders Graph or BNNS instead.")
@@ -31,6 +38,7 @@ public enum MLCPaddingPolicy {
     }
 
     @inlinable public var debugDescription: String {
+        _requireMLComputeFunction("MLCPaddingPolicyDebugDescription")
         let objcDescription = __MLCPaddingPolicyDebugDescription(objcPolicy)
         switch self {
         case .same, .valid:
@@ -62,6 +70,7 @@ public enum MLCPoolingType {
     }
 
     @inlinable public var debugDescription: String {
+        _requireMLComputeFunction("MLCPoolingTypeDebugDescription")
         let objcDescription = __MLCPoolingTypeDebugDescription(objcPoolingType)
         switch self {
         case .max:
