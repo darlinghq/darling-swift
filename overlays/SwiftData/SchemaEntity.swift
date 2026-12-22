@@ -20,7 +20,6 @@ extension Schema {
 		@available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
 		final public var indices: [[String]]
 
-		#if compiler(>=5.3) && $NonescapableTypes
 		// probe: P14 (whether setting the superentity fills inheritedProperties and the superentity's subentities)
 		final public var superentity: Schema.Entity? {
 			get { return superentityReference }
@@ -29,7 +28,6 @@ extension Schema {
 				superentityName = newValue?.name
 			}
 		}
-		#endif
 
 		final public var properties: [any SchemaProperty] {
 			return inheritedProperties + storedProperties
@@ -99,14 +97,15 @@ extension Schema {
 			adopt(properties)
 		}
 
-		/// A schema owns its entities (the superentity link is set on them), so each schema gets its own.
+		/// A copy with its own attributes and relationships (they are classes, and a schema may edit them). The superentity
+		/// link is kept and not copied: the copy points at the same parent.
 		func copy() -> Schema.Entity {
 			let entity = Schema.Entity(name)
-			entity.storedProperties = storedProperties
-			entity.inheritedProperties = inheritedProperties
+			entity.storedProperties = storedProperties.map { cloneProperty($0) }
+			entity.inheritedProperties = inheritedProperties.map { cloneProperty($0) }
 			entity.uniquenessConstraints = uniquenessConstraints
 			entity.indices = indices
-			entity.superentityName = superentityName
+			entity.superentity = superentity
 			return entity
 		}
 
@@ -171,8 +170,8 @@ extension Schema {
 		}
 
 		final public func hash(into hasher: inout Hasher) {
+			// Only the name: a subentity's superentityName is set after it is put in the parent's set.
 			hasher.combine(name)
-			hasher.combine(superentityName)
 		}
 
 		// probe: P11

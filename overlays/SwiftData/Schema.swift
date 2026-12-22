@@ -109,13 +109,11 @@ final public class Schema: Codable, Hashable {
 		return try JSONDecoder().decode(Schema.self, from: Data(contentsOf: fromURL))
 	}
 
-	#if compiler(>=5.3) && $NonescapableTypes
 	@available(swift 5.9)
 	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
 	final public func entity<T>(for type: T.Type) -> Schema.Entity? where T: PersistentModel {
 		return entitiesByName[Schema.entityName(for: type)]
 	}
-	#endif
 
 	// probe: P17 (the entity name of a nested or generic model type)
 	@available(swift 5.9)
@@ -187,14 +185,12 @@ final public class Schema: Codable, Hashable {
 		let defaultValue: Any?
 		let metadata: (any SchemaProperty)?
 
-		#if compiler(>=5.3) && $NonescapableTypes
 		public init(name: String, keypath: AnyKeyPath, defaultValue: Any? = nil, metadata: (any SchemaProperty)? = nil) {
 			self.name = name
 			self.keypath = keypath
 			self.defaultValue = defaultValue
 			self.metadata = metadata
 		}
-		#endif
 	}
 
 	final public var hashValue: Int {
@@ -203,15 +199,16 @@ final public class Schema: Codable, Hashable {
 		return hasher.finalize()
 	}
 
+}
+
+@available(swift 5.9)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+extension Schema: CustomDebugStringConvertible {
 	// probe: P11
 	final public var debugDescription: String {
 		return "Schema(version: \(version), entities: \(entities.map { $0.name }))"
 	}
 }
-
-@available(swift 5.9)
-@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
-extension Schema: CustomDebugStringConvertible {}
 
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, visionOS 1, *)
 extension Schema: Sendable {}
@@ -233,7 +230,13 @@ extension Schema {
 			var properties: [any SchemaProperty] = []
 			for metadata in M.schemaMetadata {
 				let valueType = Swift.type(of: metadata.keypath).valueType
-				if var property = metadata.metadata {
+				if let declared = metadata.metadata {
+					if declared is any NamedConstraint {
+						properties.append(declared)
+						continue
+					}
+					// The model's metadata is shared by every schema built from it: edit a copy.
+					var property = cloneProperty(declared)
 					property.name = metadata.name
 					if property.originalName.isEmpty { property.originalName = metadata.name }
 					property.valueType = valueType
@@ -245,6 +248,14 @@ extension Schema {
 						relationship.destination = destinationName(valueType)
 					}
 					properties.append(property)
+				} else if isModelType(valueType) {
+					// No annotation: a model, a collection of models, or an optional of either is a relationship.
+					let relationship = Schema.Relationship(originalName: metadata.name)
+					relationship.name = metadata.name
+					relationship.keypath = metadata.keypath
+					relationship.valueType = valueType
+					relationship.destination = destinationName(valueType)
+					properties.append(relationship)
 				} else {
 					properties.append(Schema.Attribute(name: metadata.name, valueType: valueType, defaultValue: metadata.defaultValue))
 				}
@@ -257,6 +268,12 @@ extension Schema {
 			return entity
 		}
 		return describe(type)
+	}
+
+	private static func isModelType(_ valueType: Any.Type) -> Bool {
+		var type = valueType
+		if let optional = type as? OptionalType.Type { type = optional.wrappedType }
+		return type is any RelationshipCollection.Type || type is any PersistentModel.Type
 	}
 
 	private static func destinationName(_ valueType: Any.Type) -> String {

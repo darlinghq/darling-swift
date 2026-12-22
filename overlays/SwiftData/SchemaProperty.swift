@@ -48,7 +48,6 @@ func isOptionalType(_ type: Any.Type) -> Bool {
 
 extension Schema {
 	/// An attribute of an entity: a stored value of a property.
-	@available(swift 5.9)
 	@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 	public class Attribute: SchemaProperty, CustomDebugStringConvertible {
 		public var name: String
@@ -85,7 +84,6 @@ extension Schema {
 			public static var spotlight: Schema.Attribute.Option { return Option(kind: .spotlight) }
 		}
 
-		#if compiler(>=5.3) && $NonescapableTypes
 		public init(_ options: Schema.Attribute.Option..., originalName: String? = nil, hashModifier: String? = nil) {
 			self.name = ""
 			self.originalName = originalName ?? ""
@@ -95,9 +93,7 @@ extension Schema {
 			self.isOptional = false
 			self.hashModifier = hashModifier
 		}
-		#endif
 
-		#if compiler(>=5.3) && $NonescapableTypes
 		public init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option] = [], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) {
 			self.name = name
 			self.originalName = originalName ?? name
@@ -107,7 +103,6 @@ extension Schema {
 			self.isOptional = isOptionalType(valueType)
 			self.hashModifier = hashModifier
 		}
-		#endif
 
 		// probe: P10 (the keys macOS encodes an attribute with)
 		private enum CodingKeys: String, CodingKey {
@@ -176,9 +171,15 @@ extension Schema {
 
 	/// An attribute made of several attributes.
 	@available(swift 5.9)
-	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
+	@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 	final public class CompositeAttribute: Schema.Attribute {
 		final public var properties: [Schema.Attribute]
+
+		/// A composite attribute over `parts`, for copying one.
+		private init(parts: [Schema.Attribute], name: String) {
+			self.properties = parts
+			super.init(name: name, valueType: Any.self)
+		}
 
 		override public init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option] = [], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) {
 			self.properties = []
@@ -201,6 +202,7 @@ extension Schema {
 			try container.encode(properties, forKey: .properties)
 		}
 
+		@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 		public static func == (lhs: Schema.CompositeAttribute, rhs: Schema.CompositeAttribute) -> Bool {
 			return (lhs as Schema.Attribute) == (rhs as Schema.Attribute) && lhs.properties == rhs.properties
 		}
@@ -211,6 +213,8 @@ extension Schema {
 	}
 }
 
+@available(swift 5.9)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 extension Schema.Attribute.Option: Codable {
 	private enum CodingKeys: String, CodingKey {
 		case kind, transformer
@@ -248,6 +252,8 @@ extension Schema.Attribute.Option: Codable {
 	}
 }
 
+@available(swift 5.9)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 extension Schema.Attribute.Option: Hashable {
 	public static func == (lhs: Schema.Attribute.Option, rhs: Schema.Attribute.Option) -> Bool {
 		return lhs.kind == rhs.kind
@@ -264,6 +270,8 @@ extension Schema.Attribute.Option: Hashable {
 	}
 }
 
+@available(swift 5.9)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 extension Schema.Attribute.Option: CustomDebugStringConvertible {
 	// probe: P11
 	public var debugDescription: String {
@@ -275,5 +283,48 @@ extension Schema.Attribute.Option: CustomDebugStringConvertible {
 extension Schema.Attribute: @unchecked Sendable {}
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, visionOS 1, *)
 extension Schema.Attribute.Option: Sendable {}
-@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, visionOS 1, *)
 extension Schema.CompositeAttribute: @unchecked Sendable {}
+
+extension Schema.CompositeAttribute {
+	fileprivate func cloneComposite() -> Schema.CompositeAttribute {
+		let copy = Schema.CompositeAttribute(parts: properties.map { $0.cloneAttribute() }, name: name)
+		copy.originalName = originalName
+		copy.options = options
+		copy.valueType = valueType
+		copy.defaultValue = defaultValue
+		copy.isOptional = isOptional
+		copy.hashModifier = hashModifier
+		return copy
+	}
+}
+
+extension Schema.Attribute {
+	fileprivate func cloneAttribute() -> Schema.Attribute {
+		if let composite = self as? Schema.CompositeAttribute { return composite.cloneComposite() }
+		return Schema.Attribute(name: name, originalName: originalName, options: options, valueType: valueType,
+			defaultValue: defaultValue, hashModifier: hashModifier)
+	}
+}
+
+/// A copy of an attribute or relationship; other properties (they are immutable names) are shared.
+func cloneProperty(_ property: any SchemaProperty) -> any SchemaProperty {
+	if let attribute = property as? Schema.Attribute {
+		let copy = attribute.cloneAttribute()
+		copy.isOptional = attribute.isOptional
+		return copy
+	}
+	if let relationship = property as? Schema.Relationship {
+		let copy = Schema.Relationship(deleteRule: relationship.deleteRule, minimumModelCount: relationship.minimumModelCount,
+			maximumModelCount: relationship.maximumModelCount, originalName: relationship.originalName,
+			inverse: relationship.inverseKeyPath, hashModifier: relationship.hashModifier)
+		copy.name = relationship.name
+		copy.keypath = relationship.keypath
+		copy.options = relationship.options
+		copy.valueType = relationship.valueType
+		copy.destination = relationship.destination
+		copy.inverseName = relationship.inverseName
+		return copy
+	}
+	return property
+}
