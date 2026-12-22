@@ -29,6 +29,7 @@ public struct DisplayRepresentation: ExpressibleByStringLiteral, Equatable {
 		self.synonyms = synonyms
 	}
 
+	@_semantics("localization_key.init_literal")
 	public init(stringLiteral value: String) {
 		self.init(title: LocalizedStringResource(stringLiteral: value))
 	}
@@ -44,7 +45,7 @@ extension DisplayRepresentation: @unchecked Sendable {}
 
 extension DisplayRepresentation {
 	public struct Image: Equatable, @unchecked Sendable {
-		fileprivate enum Source: Equatable {
+		fileprivate enum Source: Equatable, Codable {
 			case named(String)
 			case systemName(String)
 			case data(Data)
@@ -55,7 +56,7 @@ extension DisplayRepresentation {
 		fileprivate let isTemplate: Bool?
 		fileprivate var displayStyle: DisplayStyle
 
-		private init(_ source: Source, _ isTemplate: Bool?, _ displayStyle: DisplayStyle) {
+		fileprivate init(_ source: Source, _ isTemplate: Bool?, _ displayStyle: DisplayStyle) {
 			self.source = source
 			self.isTemplate = isTemplate
 			self.displayStyle = displayStyle
@@ -107,5 +108,28 @@ extension DisplayRepresentation.Image {
 	public init(url: URL, width: Double, height: Double, isTemplate: Bool? = nil, displayStyle: DisplayStyle) {
 		self.init(url: url, width: width, height: height, isTemplate: isTemplate)
 		self.displayStyle = displayStyle
+	}
+}
+
+@available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *)
+extension DisplayRepresentation.Image: Codable {
+	// probe: P14 (the keys and shapes Apple writes; Darling writes source, isTemplate and isCircular)
+	private enum CodingKeys: String, CodingKey {
+		case source, isTemplate, isCircular
+	}
+
+	public init(from decoder: any Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		self.init(
+			try container.decode(Source.self, forKey: .source),
+			try container.decodeIfPresent(Bool.self, forKey: .isTemplate),
+			try container.decode(Bool.self, forKey: .isCircular) ? .circular : .default)
+	}
+
+	public func encode(to encoder: any Encoder) throws {
+		var container = encoder.container(keyedBy: CodingKeys.self)
+		try container.encode(source, forKey: .source)
+		try container.encodeIfPresent(isTemplate, forKey: .isTemplate)
+		try container.encode(displayStyle.isCircular, forKey: .isCircular)
 	}
 }

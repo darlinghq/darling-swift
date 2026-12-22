@@ -26,6 +26,7 @@ public struct TypeDisplayRepresentation: ExpressibleByStringLiteral {
 		self.synonyms = synonyms
 	}
 
+	@_semantics("localization_key.init_literal")
 	public init(stringLiteral value: String) {
 		self.init(name: LocalizedStringResource(stringLiteral: value))
 	}
@@ -58,6 +59,7 @@ public struct IntentDescription: ExpressibleByStringLiteral {
 		self.resultValueName = resultValueName
 	}
 
+	@_semantics("localization_key.init_literal")
 	public init(stringLiteral value: String) {
 		self.init(LocalizedStringResource(stringLiteral: value))
 	}
@@ -98,10 +100,12 @@ public struct IntentDialog: ExpressibleByStringInterpolation, Sendable {
 		self.systemImageName = systemImageName
 	}
 
+	@_semantics("localization_key.init_literal")
 	public init(stringLiteral value: String) {
 		self.init(LocalizedStringResource(stringLiteral: value))
 	}
 
+	@_semantics("localization_key.init_interpolation")
 	public init(stringInterpolation: String.LocalizationValue.StringInterpolation) {
 		self.init(LocalizedStringResource(String.LocalizationValue(stringInterpolation: stringInterpolation)))
 	}
