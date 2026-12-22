@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# AppIntents.framework (README.md), written for Darling from the SDK's module interface and .tbd. Included from the parent
+# CMakeLists.txt, so ${OVERLAYS} and ${overlay_shims} are set. CompileTimeValues is what lets the `_const` parameters of
+# IntentCollectionSize reach the mangled names the .tbd lists.
+set(appintents_dir "${CMAKE_CURRENT_LIST_DIR}")
+add_darling_swift_library(AppIntents
+	FRAMEWORK
+	SOURCES "${appintents_dir}/2" "${appintents_dir}/Modes.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims} -enable-experimental-feature CompileTimeValues
+	LIBRARIES Foundation)
