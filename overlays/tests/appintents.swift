@@ -38,7 +38,13 @@ let both: IntentModes = [.background, .foreground]
 check(both.contains(background) && both.contains(foreground), "an option set of both contains each")
 check(both.subtracting(.background) == foreground, "removing background leaves foreground")
 check(IntentModes.foreground(.immediate) != IntentModes.foreground(.deferred), "foreground modes differ by ForegroundMode")
-check(IntentModes.foreground(.dynamic).contains(foreground), "foreground(_:) contains plain foreground")
+check(IntentModes.foreground == IntentModes.foreground(.immediate), "plain foreground is the immediate mode")
+check(IntentModes.foreground(.dynamic).rawValue != IntentModes.foreground(.deferred).rawValue, "dynamic and deferred have different raw values")
+check(IntentModes.Current.background != IntentModes.Current.foreground, "current modes differ")
+check(IntentModes.Current.background.canContinueInForeground && !IntentModes.Current.foreground.canContinueInForeground,
+      "a background intent can continue in the foreground, a foreground one cannot")
+check(IntentModes.Current.background.debugDescription != IntentModes.Current.foreground.debugDescription, "current modes describe differently")
+// IntentCollectionSize traps on min > max (precondition); a trap cannot be checked without ending the run, so it is documented here.
 check(Set([IntentModes.ForegroundMode.immediate, .deferred, .dynamic]).count == 3, "three distinct ForegroundMode values")
 check(IntentModes(rawValue: both.rawValue) == both, "rawValue round trips")
 
@@ -55,6 +61,12 @@ let describedFully = IntentDescription("Adds", categoryName: "Notes", searchKeyw
 check(describedFully.categoryName?.key == "Notes" && describedFully.searchKeywords.count == 2
     && describedFully.resultValueName?.key == "Note", "category, keywords and result name are kept")
 
+let basic = TypeDisplayRepresentation(name: "Tag", numericFormat: "\("n") tags")
+check(basic.name.key == "Tag" && basic.numericFormat != nil && basic.synonyms.isEmpty, "name and numeric format init leaves synonyms empty")
+let threeArg = IntentDescription("Adds", categoryName: "Notes", searchKeywords: ["add"])
+check(threeArg.categoryName?.key == "Notes" && threeArg.searchKeywords.count == 1 && threeArg.resultValueName == nil,
+      "three-argument description has no result name")
+
 // IntentDialog keeps its parts (read by reflection; the stored properties are internal).
 func parts(_ dialog: IntentDialog) -> [String: Any] {
     Dictionary(uniqueKeysWithValues: Mirror(reflecting: dialog).children.compactMap { child in child.label.map { ($0, child.value) } })
@@ -66,6 +78,12 @@ check(plain["supporting"] as? LocalizedStringResource? == .some(nil) && plain["s
 let spoken = parts(IntentDialog(full: "Saved note", supporting: "Saved", systemImageName: "checkmark"))
 check((spoken["supporting"] as? LocalizedStringResource?)??.key == "Saved" && spoken["systemImageName"] as? String? == .some("checkmark"),
       "full, supporting text and symbol are kept")
+let fullOnly = parts(IntentDialog(full: "Saved", supporting: "S"))
+check((fullOnly["full"] as? LocalizedStringResource)?.key == "Saved" && (fullOnly["supporting"] as? LocalizedStringResource?)??.key == "S"
+    && fullOnly["systemImageName"] as? String? == .some(nil), "full and supporting without a symbol")
+let withSymbol = parts(IntentDialog(full: "Saved", systemImageName: "star"))
+check(withSymbol["supporting"] as? LocalizedStringResource? == .some(nil) && withSymbol["systemImageName"] as? String? == .some("star"),
+      "full and symbol without supporting text")
 let interpolated: IntentDialog = "Saved \("three") notes"
 check((parts(interpolated)["full"] as? LocalizedStringResource)?.key == "Saved %@ notes", "interpolation builds a localization key")
 
@@ -90,6 +108,24 @@ check(DisplayRepresentation.Image(url: location, width: 8, height: 8) == Display
 check(DisplayRepresentation(title: "A", image: symbol) != title && DisplayRepresentation(title: "Groceries", image: symbol) != title,
       "an image changes equality")
 
+for style in [DisplayRepresentation.Image.DisplayStyle.circular, .default] {
+    let plainData = DisplayRepresentation.Image(data: Data([9]))
+    let styledData = DisplayRepresentation.Image(data: Data([9]), displayStyle: style)
+    check((styledData == plainData) == (style == .default), "data image with style equals plain only for default")
+    check((DisplayRepresentation.Image(named: "n", displayStyle: style) == DisplayRepresentation.Image(named: "n")) == (style == .default),
+          "named image style")
+    check((DisplayRepresentation.Image(url: location, displayStyle: style) == DisplayRepresentation.Image(url: location)) == (style == .default),
+          "url image style")
+    check((DisplayRepresentation.Image(url: location, width: 1, height: 2, displayStyle: style)
+        == DisplayRepresentation.Image(url: location, width: 1, height: 2)) == (style == .default), "sized url image style")
+}
+let sources = [symbol, DisplayRepresentation.Image(named: "x", isTemplate: false, displayStyle: .circular),
+               DisplayRepresentation.Image(data: Data([1, 2, 3])), DisplayRepresentation.Image(url: location, width: 4, height: 5, isTemplate: true)]
+for source in sources {
+    let decoded = try? JSONDecoder().decode(DisplayRepresentation.Image.self, from: JSONEncoder().encode(source))
+    check(decoded == source, "an image round trips through JSON")
+}
+
 // Protocols.
 struct Folder: DisplayRepresentable, PersistentlyIdentifiable {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Folder" }
@@ -106,6 +142,13 @@ enum Priority: String, StaticDisplayRepresentable {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Priority" }
     static var caseDisplayRepresentations: [Priority: DisplayRepresentation] { [.low: "Low", .high: "High"] }
 }
+struct Both: InstanceDisplayRepresentable, CaseDisplayRepresentable {
+    static var caseDisplayRepresentations: [Both: DisplayRepresentation] { [Both(): "from case"] }
+    var displayRepresentation: DisplayRepresentation { "from instance" }
+    static var allCases: [Both] { [Both()] }
+}
+extension Both: Hashable {}
+check(Both().localizedStringResource.key == "from instance", "a type that is both uses its instance representation")
 check(Priority.low.localizedStringResource.key == "Low" && Priority.high.localizedStringResource.key == "High", "a case resource is its display title")
 check(Priority.unlisted.localizedStringResource.key == "unlisted", "a case without a representation is named by its description")
 

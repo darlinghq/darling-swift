@@ -39,7 +39,7 @@ Counts are names in the union of `.tbd` and cache (16411), grouped by the first 
 | ObjC and C | 33 | 16 classes (`LNClientConnection`, `LNDaemonConnectionListener`, `LNOneShotActionExecutor`, `LNPerformActionOperation`, `LNProcessInstanceRegistryClient`, ... : the XPC client side of the intents service; two are Swift classes with an ObjC name), `_LNProcessInstanceRegistryClientErrorDomain` |
 
 Some thousands of names are `@_spi` or internal members that the public interface does not show (`DisplayRepresentation.Components`,
-`.descriptionText`, `IntentDialog._GeneratedDialogContent`, `Image.init(inImage:)`, `Image: Codable`, ...). They have no public
+`.descriptionText`, `IntentDialog._GeneratedDialogContent`, `Image.init(inImage:)`, ...). They have no public
 declaration to write from: they stay unexported until a probe or a consumer shows their shape (`PROBES.md` P8).
 
 Macros: 15 `#externalMacro(module: "AppIntentsMacros", ...)` declarations (`@AppIntent`, `@AppEntity`, `@AppEnum`,
@@ -71,6 +71,10 @@ with library evolution and `-enable-experimental-feature CompileTimeValues`, mod
 `overlays/tests/appintents.swift`, `PROBES.md`. Every export is a real implementation; names that need data only a Mac can
 give are not exported yet and are listed.
 
+Foundation follow-up (separate fix): the SDK's `String.LocalizationValue.StringInterpolation` has `appendInterpolation<T>(_:)`,
+`<T: _FormatSpecifiable>` and `<Subject: NSObject>`; Darling's `overlays/Foundation/LocalizedStringResource.swift` lacks them, so an
+`IntentDialog` or `LocalizedStringResource` literal with an interpolated `Int` does not compile there.
+
 Blockers outside this tree: `AppIntents` imports `CoreTransferable` (`IntentFile`, `Transferable` conformances),
 `CoreSpotlight` (`IndexedEntity`, `CSSearchableIndex`), `ExtensionFoundation` (`AppExtension` conformances; inventory package
 6) and re-exports RelevanceKit (its own branch). None has a Swift module in Darling today. The groups below that need one
@@ -79,7 +83,7 @@ wait for it; the rest compiles against Foundation alone.
 ## Phases
 
 1. (done here) Scaffolding, `check-exports.py`, the small types (`IntentAuthenticationPolicy`, `IntentCollectionSize`,
-   `EntityQueryComparatorMode`, `IntentModes` without `Current`), the display value types (`TypeDisplayRepresentation`,
+   `EntityQueryComparatorMode`, `IntentModes`), the display value types (`TypeDisplayRepresentation`,
    `DisplayRepresentation` and `.Image`, `IntentDescription`, `IntentDialog` without its generated content), the protocols
    `InstanceDisplayRepresentable`, `CaseDisplayRepresentable`, `TypeDisplayRepresentable`, `DisplayRepresentable`,
    `StaticDisplayRepresentable`, `PersistentlyIdentifiable`, `EntityIdentifierConvertible` and its four conformances.

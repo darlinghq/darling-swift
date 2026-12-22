@@ -14,7 +14,7 @@ documentation. No Apple binary or private source was read, and the interface is 
 
 ## Exports
 
-233 of the 15908 names of the SDK's `AppIntents.tbd` (arm64-macos), none extra. The other three frameworks:
+255 of the 15908 names of the SDK's `AppIntents.tbd` (arm64-macos), none extra. The other three frameworks:
 `AppIntentsTypeSupport` 0 of 436 (cache names; the SDK has no `.tbd`), `AppIntentSchemas` 0 of 988, `IntentsCore` 0 of 57.
 
 ## Open questions
