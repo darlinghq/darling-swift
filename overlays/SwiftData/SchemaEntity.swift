@@ -12,7 +12,8 @@ extension Schema {
 		final public var name: String
 		final public var subentities: Set<Schema.Entity>
 		final public var superentityName: String?
-		private var superentityReference: Schema.Entity?
+		// Weak: the parent holds its subentities, so a strong link back would keep both alive.
+		private weak var superentityReference: Schema.Entity?
 		final public var storedProperties: [any SchemaProperty]
 		final public var inheritedProperties: [any SchemaProperty]
 		final public var uniquenessConstraints: [[String]]

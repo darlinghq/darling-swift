@@ -48,6 +48,7 @@ func isOptionalType(_ type: Any.Type) -> Bool {
 
 extension Schema {
 	/// An attribute of an entity: a stored value of a property.
+	@available(swift 5.9)
 	@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 	public class Attribute: SchemaProperty, CustomDebugStringConvertible {
 		public var name: String

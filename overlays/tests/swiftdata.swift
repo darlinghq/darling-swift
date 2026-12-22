@@ -266,7 +266,7 @@ let loose = ann.persistentModelID
 let looseBack = try JSONDecoder().decode(Wrapper.self, from: JSONEncoder().encode(Wrapper(id: loose)))
 check(looseBack.id == loose && looseBack.id.storeIdentifier == nil, "an identifier with no store survives a JSON round trip")
 let withStore = try PersistentIdentifier.identifier(for: "s", entityName: "Person", primaryKey: "k")
-check(withStore != loose && !(withStore < loose && loose < withStore), "an identifier with a store differs from one without")
+check(withStore != loose && loose < withStore && !(withStore < loose), "an identifier with no store orders before one with a store")
 
 // The default store path.
 let defaultConfig = ModelConfiguration("shop2")
@@ -274,5 +274,40 @@ check(defaultConfig.url.path.hasSuffix("/shop2.store") && defaultConfig.url.dele
 let grouped = ModelConfiguration("shop3", groupContainer: .identifier("group.test"))
 check(grouped.url.path.hasSuffix("/Group Containers/group.test/Library/Application Support/shop3.store"), "a group container store lives in the group's container")
 check(ModelConfiguration(isStoredInMemoryOnly: false).url.lastPathComponent == "default.store", "the default configuration is default.store")
+
+// A parent and its subentities are freed together.
+weak var weakParent: Schema.Entity?
+weak var weakChild: Schema.Entity?
+do {
+    let child = Schema.Entity("FreedChild")
+    let parent = Schema.Entity("FreedParent", subentities: child)
+    weakParent = parent
+    weakChild = child
+    check(child.superentity === parent, "the superentity is alive while its parent is")
+}
+check(weakParent == nil && weakChild == nil, "an entity and its subentity are freed with no cycle")
+
+// Value types that are not models stay attributes.
+struct Payload: Codable, Hashable { var x = 0 }
+final class NotAModel { var x = 0 }
+final class Misc: PersistentModel {
+    var persistentBackingData: any BackingData<Misc>
+    init(backingData: any BackingData<Misc>) { persistentBackingData = backingData }
+    var payload = Payload()
+    var payloads: [Payload] = []
+    var things: [NotAModel] = []
+    var optionalThings: [NotAModel]? = nil
+    static var schemaMetadata: [Schema.PropertyMetadata] {
+        [
+            .init(name: "payload", keypath: \Misc.payload),
+            .init(name: "payloads", keypath: \Misc.payloads),
+            .init(name: "things", keypath: \Misc.things),
+            .init(name: "optionalThings", keypath: \Misc.optionalThings),
+        ]
+    }
+}
+let misc = Schema([Misc.self]).entitiesByName["Misc"]!
+check(misc.relationships.isEmpty && misc.attributes.count == 4, "a Codable struct, [Struct] and [NonModel] stay attributes")
+check(misc.attributesByName["optionalThings"]?.isOptional == true && misc.attributesByName["payloads"]?.valueType == [Payload].self, "their value types and optionality are kept")
 
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }
