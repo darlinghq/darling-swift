@@ -3,7 +3,7 @@
 """Checks that a built libswiftQuickLookUI.dylib exports the names that the macOS SDK's libswiftQuickLookUI.tbd lists for
 arm64 (the 10 Swift symbols of QLPreviewReply and the force-load symbol): none missing but the 3 known gaps, none extra.
 The known gaps are the initializing entry points (`cfc`) of the three convenience initializers: Swift 6.3.3 emits none
-for a convenience initializer.
+for a convenience initializer in this toolchain (observed difference from Apple's 6.2, cause not established).
 
 usage: quicklookui-exports.py <path to libswiftQuickLookUI.dylib> [<llvm-nm>]
 
