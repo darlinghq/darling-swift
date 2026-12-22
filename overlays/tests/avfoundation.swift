@@ -43,7 +43,8 @@ check(empty.recordingSuccessfullyFinished == nil && empty.mediaType == nil && em
 check(empty.presentationTimeStamp == nil && empty.persistentTrackID == nil && empty.fileType == nil,
       "presentationTimeStamp, persistentTrackID and fileType are nil without userInfo")
 
-// userInfo accessors, present
+// userInfo accessors, present. The strings are NSString objects, as Objective-C code stores them: Swift's runtime casts
+// those to a typed name such as AVMediaType, but not a Swift String in an Any.
 let time = CMTime(value: 3, timescale: 600, flags: .valid, epoch: 0)
 let stamp = CMTime(value: 7, timescale: 30, flags: .valid, epoch: 0)
 let device = AVCaptureDevice()
@@ -53,11 +54,11 @@ let full = AVError(.unknown, userInfo: [
     AVErrorFileSizeKey: NSNumber(value: 1 << 40 as Int64),
     AVErrorPIDKey: NSNumber(value: 42),
     AVErrorRecordingSuccessfullyFinishedKey: NSNumber(value: true),
-    AVErrorMediaTypeKey: AVMediaType.video.rawValue,
+    AVErrorMediaTypeKey: AVMediaType.video.rawValue as NSString,
     AVErrorMediaSubTypeKey: [NSNumber(value: 1), NSNumber(value: 2)],
     AVErrorPresentationTimeStampKey: NSValue(time: stamp),
     AVErrorPersistentTrackIDKey: NSNumber(value: 5 as Int32),
-    AVErrorFileTypeKey: AVFileType.mp4.rawValue,
+    AVErrorFileTypeKey: AVFileType.mp4.rawValue as NSString,
 ])
 check(full.device === device, "device is the AVCaptureDevice in userInfo")
 check(AVError(.unknown, userInfo: [AVErrorDeviceKey: "not a device"]).device == nil,
@@ -71,14 +72,6 @@ check(full.mediaSubtypes == [1, 2], "mediaSubtypes")
 check(same(full.presentationTimeStamp, stamp), "presentationTimeStamp")
 check(full.persistentTrackID == 5, "persistentTrackID")
 check(full.fileType == .mp4, "fileType")
-// Objective-C code stores NSString objects. In a Darling guest the runtime casts those to a typed name, but not a Swift
-// String in an Any.
-let fromObjC = AVError(.unknown, userInfo: [
-    AVErrorMediaTypeKey: AVMediaType.video.rawValue as NSString,
-    AVErrorFileTypeKey: AVFileType.mp4.rawValue as NSString,
-])
-check(fromObjC.mediaType == .video, "mediaType from an NSString")
-check(fromObjC.fileType == .mp4, "fileType from an NSString")
 let dictionary = CMTimeCopyAsDictionary(time, kCFAllocatorDefault)!.takeRetainedValue()
 check(same(AVError(.unknown, userInfo: [AVErrorTimeKey: dictionary]).time, time), "time from a CMTime dictionary")
 
