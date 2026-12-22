@@ -169,40 +169,43 @@ func checkEntryPoint<F>(_ label: String, _ name: String, as type: F.Type, makes:
     check(watched == nil, "\(label) fc releases its receiver")
 }
 
-typealias TensorEntryPoint = (__owned [Int]) -> AnyObject
-typealias DescriptorEntryPoint = (__owned [Int], MLCDataType) -> AnyObject?
-typealias PoolingEntryPoint = (__owned MLCPoolingType, (height: Int, width: Int), (y: Int, x: Int), (y: Int, x: Int),
-                               __owned MLCPaddingPolicy) -> AnyObject
-typealias ConvolutionEntryPoint = (MLCConvolutionType, (height: Int, width: Int), Int, Int, Int, (y: Int, x: Int),
-                                   (y: Int, x: Int), __owned MLCPaddingPolicy) -> AnyObject
-typealias EmbeddingEntryPoint = (Int, Int, Int?, Float?, Float?, Bool) -> AnyObject?
-typealias NormalizationEntryPoint = (__owned [Int], __owned AnyObject?, __owned AnyObject?, Float) -> AnyObject?
+// Each entry point type is wrapped in a struct: a Swift function value that goes through unsafeBitCast or a generic
+// parameter is reabstracted (arguments by address, indirect result), which is not the entry point's own calling
+// convention. A struct field keeps the natural one (arguments in registers, context in x20).
+struct TensorEntryPoint { let call: (__owned [Int]) -> AnyObject }
+struct DescriptorEntryPoint { let call: (__owned [Int], MLCDataType) -> AnyObject? }
+struct PoolingEntryPoint { let call: (__owned MLCPoolingType, (height: Int, width: Int), (y: Int, x: Int), (y: Int, x: Int),
+                               __owned MLCPaddingPolicy) -> AnyObject }
+struct ConvolutionEntryPoint { let call: (MLCConvolutionType, (height: Int, width: Int), Int, Int, Int, (y: Int, x: Int),
+                                   (y: Int, x: Int), __owned MLCPaddingPolicy) -> AnyObject }
+struct EmbeddingEntryPoint { let call: (Int, Int, Int?, Float?, Float?, Bool) -> AnyObject? }
+struct NormalizationEntryPoint { let call: (__owned [Int], __owned AnyObject?, __owned AnyObject?, Float) -> AnyObject? }
 
 checkEntryPoint("MLCTensor(shape:)", "$sSo9MLCTensorC9MLComputeE5shapeABSaySiG_tcfc",
-                as: TensorEntryPoint.self, makes: true, "tensor [2, 3]") { $0([2, 3]) }
+                as: TensorEntryPoint.self, makes: true, "tensor [2, 3]") { $0.call([2, 3]) }
 checkEntryPoint("MLCTensorDescriptor(shape:dataType:)",
                 "$sSo19MLCTensorDescriptorC9MLComputeE5shape8dataTypeABSgSaySiG_So07MLCDataF0Vtcfc",
-                as: DescriptorEntryPoint.self, makes: false, "descriptor [4] 7") { $0([4], .int32) }
+                as: DescriptorEntryPoint.self, makes: false, "descriptor [4] 7") { $0.call([4], .int32) }
 checkEntryPoint("MLCPoolingDescriptor(type:...)",
                 "$sSo20MLCPoolingDescriptorC9MLComputeE4type11kernelSizes7strides13dilationRates13paddingPolicyAbC0A4TypeO_Si6height_Si5widthtSi1y_Si1xtSiAM_SiANtAC010MLCPaddingK0Otcfc",
                 as: PoolingEntryPoint.self,
                 makes: true, "average [2, 3] [4, 5] [6, 7] 2 Optional([8, 9]) true") {
-    $0(.average(countIncludesPadding: true), (2, 3), (4, 5), (6, 7), .sized(y: 8, x: 9))
+    $0.call(.average(countIncludesPadding: true), (2, 3), (4, 5), (6, 7), .sized(y: 8, x: 9))
 }
 checkEntryPoint("MLCConvolutionDescriptor(type:...)",
                 "$sSo24MLCConvolutionDescriptorC9MLComputeE4type11kernelSizes24inputFeatureChannelCount06outputhiJ005groupJ07strides13dilationRates13paddingPolicyABSo0A4TypeV_Si6height_Si5widthtS4i1y_Si1xtSiAP_SiAQtAC010MLCPaddingQ0Otcfc",
                 as: ConvolutionEntryPoint.self,
                 makes: true, "convolution 2 [3, 5] 16 32 4 [2, 1] [1, 3] 1 nil") {
-    $0(.depthwise, (3, 5), 16, 32, 4, (2, 1), (1, 3), .valid)
+    $0.call(.depthwise, (3, 5), 16, 32, 4, (2, 1), (1, 3), .valid)
 }
 checkEntryPoint("MLCEmbeddingDescriptor(embeddingCount:...)",
                 "$sSo22MLCEmbeddingDescriptorC9MLComputeE14embeddingCount0D9Dimension12paddingIndex11maximumNorm01pJ025scalesGradientByFrequencyABSgSi_S2iSgSfSgALSbtcfc",
                 as: EmbeddingEntryPoint.self,
-                makes: true, "embedding 10 4 Optional(1) nil Optional(2.0) true") { $0(10, 4, 1, nil, 2, true) }
+                makes: true, "embedding 10 4 Optional(1) nil Optional(2.0) true") { $0.call(10, 4, 1, nil, 2, true) }
 checkEntryPoint("MLCLayerNormalizationLayer(normalizedShape:beta:gamma:...)",
                 "$sSo26MLCLayerNormalizationLayerC9MLComputeE15normalizedShape4beta5gamma15varianceEpsilonABSgSaySiG_So9MLCTensorCSgALSftcfc",
                 as: NormalizationEntryPoint.self,
-                makes: true, "normalization [5] true false 0.5") { $0([5], nil, NSObject(), 0.5) }
+                makes: true, "normalization [5] true false 0.5") { $0.call([5], nil, NSObject(), 0.5) }
 
 if NSClassFromString("MLCTensor") != nil {
     roundTrips()
