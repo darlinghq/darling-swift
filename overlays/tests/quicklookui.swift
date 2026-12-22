@@ -19,7 +19,7 @@ func check(_ name: String, _ ok: Bool) {
 struct Failure: Error {}
 
 func makeContext() -> CGContext {
-    CGBitmapContextCreate(nil, 4, 4, 8, 0, CGColorSpaceCreateDeviceRGB(), CGImageAlphaInfo.premultipliedLast.rawValue)!
+    CGBitmapContextCreate(nil, 4, 4, 8, 0, CGColorSpaceCreateDeviceRGB(), CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))!.takeRetainedValue()
 }
 
 // stringEncoding: UTF-8 until set, a String.Encoding both ways, and the Objective-C property underneath.
@@ -44,10 +44,9 @@ check("drawing runs the closure", (try? drawing.draw(into: makeContext())) != ni
 check("drawing passes the reply itself", drawnReply === drawing)
 
 let failing = QLPreviewReply(contextSize: size, isBitmap: true) { _, _ in throw CocoaError(.fileReadNoSuchFile) }
-var drawError: NSError?
-do { try failing.draw(into: makeContext()) } catch { drawError = error as NSError }
-check("a throw from the drawing closure is the NSError",
-      drawError?.domain == NSCocoaErrorDomain && drawError?.code == CocoaError.fileReadNoSuchFile.rawValue)
+var drawCode: CocoaError.Code?
+do { try failing.draw(into: makeContext()) } catch { drawCode = (error as? CocoaError)?.code }
+check("a throw from the drawing closure is the NSError", drawCode == .fileReadNoSuchFile)
 check("drawing keeps isBitmap", failing.isBitmap)
 
 // Data: the content type reaches the reply, and the closure's Data comes back.
@@ -77,9 +76,9 @@ let pdfFailure = QLPreviewReply(forPDFWithPageSize: .zero) { _ in throw Failure(
 check("a throw from the pdf closure is an NSError", (try? pdfFailure.createDocument()) == nil)
 
 // A reply of another kind refuses the other blocks.
-var wrongKind: NSError?
-do { _ = try drawing.createData() } catch { wrongKind = error as NSError }
-check("data of a drawing reply fails with featureUnsupported", wrongKind?.code == CocoaError.featureUnsupported.rawValue)
+var wrongKind: CocoaError.Code?
+do { _ = try drawing.createData() } catch { wrongKind = (error as? CocoaError)?.code }
+check("data of a drawing reply fails with featureUnsupported", wrongKind == .featureUnsupported)
 
-print(failures == 0 ? "PASS" : "FAIL: \(failures)")
+print(failures == 0 ? "PASS: SWIFTOVL-QUICKLOOKUI-5B2E" : "FAIL: \(failures)")
 exit(failures == 0 ? 0 : 1)
