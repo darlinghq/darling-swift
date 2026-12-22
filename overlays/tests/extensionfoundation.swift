@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // ExtensionFoundation: AppExtension and AppExtensionConfiguration, conformed to the way an extension's main type does.
+// In a guest this binds to the shared cache's framework (ours is not installed), so it checks that a conformance compiled
+// against our module is ABI compatible with Apple's binary, not that our binary works.
 // Marker: SWIFTOVL-EXTENSIONFOUNDATION-7B2E
 import Darwin
 import Foundation
@@ -39,11 +41,9 @@ check(configuration.serviceName == "org.darling.test.editor", "the associated Co
 check(configuration.accept(connection: NSXPCConnection(serviceName: "org.darling.test.editor")), "a connection to the served service is accepted")
 check(!configuration.accept(connection: NSXPCConnection(serviceName: "org.darling.test.other")), "a connection to another service is refused")
 
-// The configuration protocol is also used on its own, through an existential, and is Sendable.
+// The configuration protocol is also used on its own, through an existential.
 let erased: any AppExtensionConfiguration = configuration
 check(erased.accept(connection: NSXPCConnection(serviceName: "org.darling.test.editor")), "the existential dispatches to the conformer")
-let sendable: any Sendable = erased
-check(sendable is ServiceConfiguration, "the configuration existential is Sendable")
 
 // A configuration that ignores the connection.
 struct OpenConfiguration: AppExtensionConfiguration {

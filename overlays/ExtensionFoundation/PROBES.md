@@ -1,7 +1,7 @@
 # ExtensionFoundation probes
 
 Each item is marked `// probe: Pn` in the sources where it applies. A probe calls the public API on macOS 26 and records
-results. The plan is `~/.claude/projects/darling-swift/plans/extensionfoundation.md`.
+results. The work is tracked in darlinghq/darling#4472.
 
 `AppExtension` and `AppExtensionConfiguration` are protocols with no behaviour, so nothing in them depends on a probe. The open
 probes belong to the members that read Apple's extension data or its service, which later tasks add:

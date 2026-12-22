@@ -22,11 +22,15 @@ cache's framework. `overlays/check-exports.py` compares the built binary against
 is added with `EXCLUDE_FROM_ALL` (`add_darling_swift_library` has no switch to skip its install rules, and such a directory has none),
 so the framework is built when a dependant lists `ExtensionFoundation` in `MODULES`, and its `ExtensionFoundation.swiftmodule`
 reaches those dependants through the module directory. Installing the binary would put a file at the framework path, which Darling's
-dyld prefers over the cache; that waits for the guest gates of the plan. The re-exporters of `extensionfoundation.cmake` are the
+dyld prefers over the cache; that waits until a guest run shows no cache image is left half-served
+(darlinghq/darling#4472). The re-exporters of `extensionfoundation.cmake` are the
 targets `swiftExtensionFoundationReexport` and `swiftExtensionKitReexport` for that reason: the framework owns the name
 `swiftExtensionFoundation`.
+
+A guest run binds to the cache's framework, because ours is not installed: the test therefore shows that a conformance compiled
+against this module is ABI compatible with Apple's binary, not that our binary works. The test also links our build directly.
 
 Not declared, because they need `AppExtensionPoint` (no caller yet): the macOS 26.2 requirement `extensionPoint` with its default,
 its type aliases, and `static func main() throws`. A protocol without that requirement has a different witness table layout from
 Apple's, so a conformance compiled against Apple's module (an `.appex` built by Xcode) is not binary compatible until it is added.
-The plan lists the discovery, identity and process types that follow.
+Discovery, `AppExtensionIdentity` and `AppExtensionProcess` follow when a caller needs them (darlinghq/darling#4472).

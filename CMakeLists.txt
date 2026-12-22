@@ -208,6 +208,11 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation CoreFoundation icucore)
 	set_property(TARGET swiftFoundation APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt")
 
+	# Built when a dependant needs its module; never installed (overlays/ExtensionFoundation/CMakeLists.txt). It comes right
+	# after Foundation and before every overlay below because add_darling_swift_library drops a MODULES entry whose target
+	# does not exist yet, so an overlay included earlier that imports ExtensionFoundation would silently never build it.
+	add_subdirectory(overlays/ExtensionFoundation EXCLUDE_FROM_ALL)
+
 	add_darling_swift_library(QuartzCore
 		SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
 		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
@@ -225,8 +230,6 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
-	# Built when a dependant needs its module; never installed (overlays/ExtensionFoundation/CMakeLists.txt).
-	add_subdirectory(overlays/ExtensionFoundation EXCLUDE_FROM_ALL)
 	if (COMPONENT_dev_gui_common)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
