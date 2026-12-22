@@ -44,3 +44,5 @@ results.
   `Sendable`) with an `Output` that is only `_IntentValue`, and `AnyIntentValue.Value` is `Sendable`. Darling declares exactly
   that. If the compiler rejects it, the fix stays inside the implementation, and this probe asks how Apple's runtime
   satisfies it (a marker-protocol requirement it does not enforce in the interface, or a conditional constraint).
+- **P22: `URLFromStringResolver` input.** What Apple accepts: text with no scheme, spaces, characters that need percent-encoding,
+  empty text (Darling: whatever `URL(string:)` accepts, so the result follows the Foundation version).

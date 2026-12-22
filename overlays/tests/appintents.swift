@@ -240,6 +240,8 @@ check(Array(EmptyResolverSpecification<String>()).isEmpty, "an empty specificati
 check(specificationCount(Bool.self) == 0 && specificationCount(Int.self) == 0 && specificationCount(Date.self) == 0
     && specificationCount(Measurement<UnitLength>.self) == 0 && specificationCount([Int].self) == 0 && specificationCount(Set<Int>.self) == 0,
       "default specifications of the standard types are empty (P18)")
+check(specificationCount(Calendar.RecurrenceRule.self) == 0 && Calendar.RecurrenceRule.ValueType.self == Calendar.RecurrenceRule.self,
+      "a recurrence rule is an intent value")
 check(Optional<Int>.UnwrappedType.self == Int.self && Optional<Int>.ValueType.self == Int.self, "an optional unwraps to its wrapped type")
 check([Int].ValueType.self == Int.self && [Int].UnwrappedType.self == [Int].self, "an array's value type is its element")
 check([1, 2, 3].sequence == [1, 2, 3] && Set([4]).sequence == Set([4]), "a sequence value is its own sequence")
@@ -253,11 +255,19 @@ check(!boolContext.isOptional && boolContext.title.key == "Title", "a context ke
 check(context(Bool.self, optional: true).isOptional, "a context can be optional")
 check(blocking { try? await BoolFromStringResolver().resolve(from: " YES ", context: boolContext) } == .some(true), "yes reads as true")
 check(blocking { try? await BoolFromStringResolver().resolve(from: "0", context: boolContext) } == .some(false), "0 reads as false")
-check(blocking { (try? await BoolFromStringResolver().resolve(from: "maybe", context: boolContext)) ?? nil } == nil, "unknown text is nil")
-check(blocking { try? await URLFromStringResolver().resolve(from: "https://example.com/a", context: context(URL.self)) }
-    == .some(URL(string: "https://example.com/a")), "a URL string resolves")
-check(blocking { (try? await URLFromStringResolver().resolve(from: "http://exa mple.com", context: context(URL.self))) ?? nil } == nil,
-      "an invalid URL string is nil")
+enum Outcome<T: Sendable>: Sendable { case value(T?), thrown }
+func outcome<T: Sendable>(_ body: @escaping @Sendable () async throws -> T?) -> Outcome<T> {
+    blocking { do { return .value(try await body()) } catch { return .thrown } }
+}
+func isNilWithoutThrow<T: Sendable>(_ result: Outcome<T>) -> Bool { if case .value(let v) = result { return v == nil } else { return false } }
+check(isNilWithoutThrow(outcome { try await BoolFromStringResolver().resolve(from: "maybe", context: boolContext) }), "unknown text is nil and does not throw")
+// The URL resolver is defined as Foundation's own parse (P22), so it is checked against URL(string:) and not against fixed text.
+for text in ["https://example.com/a", "no scheme", "a b", "", "http://exa mple.com", "file:///tmp/x"] {
+    let resolved = outcome { try await URLFromStringResolver().resolve(from: text, context: context(URL.self)) }
+    var matches = false
+    if case .value(let url) = resolved { matches = url == URL(string: text) }
+    check(matches, "URL resolver matches URL(string:) for \(text.debugDescription)")
+}
 check(blocking { try? await AttributedStringFromStringResolver().resolve(from: "hi", context: context(AttributedString.self)) }
     == .some(AttributedString("hi")), "text becomes an attributed string")
 check(blocking { try? await StringFromDoubleResolver().resolve(from: 1.5, context: context(String.self)) } == .some("1.5"), "a double becomes text")

@@ -64,10 +64,6 @@ public struct EmptyResolverSpecification<Value>: ResolverSpecification where Val
 	public init() {}
 
 	public func makeIterator() -> IndexingIterator<[any Resolver]> { [any Resolver]().makeIterator() }
-
-	public static func == (a: EmptyResolverSpecification<Value>, b: EmptyResolverSpecification<Value>) -> Bool { true }
-
-	public func hash(into hasher: inout Hasher) {}
 }
 
 /// A value that stands for a sequence of values.

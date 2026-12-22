@@ -21,8 +21,6 @@ public struct BoolFromStringResolver: Resolver {
 		}
 	}
 
-	public static func == (a: BoolFromStringResolver, b: BoolFromStringResolver) -> Bool { true }
-	public func hash(into hasher: inout Hasher) {}
 }
 
 /// Reads a URL from text.
@@ -33,10 +31,9 @@ public struct URLFromStringResolver: Resolver {
 
 	init() {}
 
+	// probe: P22 (what Apple accepts: no scheme, spaces, invalid characters, empty text; Darling: whatever URL(string:) accepts)
 	public func resolve(from input: String, context: IntentParameterContext<URL>) async throws -> URL? { URL(string: input) }
 
-	public static func == (a: URLFromStringResolver, b: URLFromStringResolver) -> Bool { true }
-	public func hash(into hasher: inout Hasher) {}
 }
 
 /// Wraps text as an attributed string.
@@ -51,8 +48,6 @@ public struct AttributedStringFromStringResolver: Resolver {
 		AttributedString(input)
 	}
 
-	public static func == (a: AttributedStringFromStringResolver, b: AttributedStringFromStringResolver) -> Bool { true }
-	public func hash(into hasher: inout Hasher) {}
 }
 
 /// Writes an integer as text.
@@ -66,8 +61,6 @@ public struct StringFromIntResolver<Input, Output>: Resolver where Input: _Inten
 		String(describing: input) as? Output
 	}
 
-	public static func == (a: StringFromIntResolver<Input, Output>, b: StringFromIntResolver<Input, Output>) -> Bool { true }
-	public func hash(into hasher: inout Hasher) {}
 }
 
 /// Writes a double as text.
@@ -80,6 +73,4 @@ public struct StringFromDoubleResolver: Resolver {
 
 	public func resolve(from input: Double, context: IntentParameterContext<String>) async throws -> String? { String(input) }
 
-	public static func == (a: StringFromDoubleResolver, b: StringFromDoubleResolver) -> Bool { true }
-	public func hash(into hasher: inout Hasher) {}
 }

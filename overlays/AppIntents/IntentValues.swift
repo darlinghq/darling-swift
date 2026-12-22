@@ -53,6 +53,11 @@ extension Measurement: _IntentValue {
 	public static var defaultResolverSpecification: some ResolverSpecification { EmptyResolverSpecification<Measurement<UnitType>>() }
 }
 
+@available(macOS 15.2, iOS 18.2, watchOS 11.2, tvOS 18.2, visionOS 2.2, *)
+extension Calendar.RecurrenceRule: _IntentValue {
+	public static var defaultResolverSpecification: some ResolverSpecification { EmptyResolverSpecification<Calendar.RecurrenceRule>() }
+}
+
 /// A value with an order, so a parameter can be limited to a range.
 @available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
 public protocol RangeComparableProperty: _IntentValue, Comparable {}
