@@ -20,15 +20,16 @@ function(add_extension_reexporter name framework)
 	target_link_libraries(${name}LinkStub system)
 	set_target_properties(${name}LinkStub PROPERTIES LINKER_LANGUAGE C)
 
+	# The target is not `${name}`: the framework built from source (CMakeLists.txt) is the target swift<Module>.
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
-	add_darling_library(${name} SHARED "${CMAKE_CURRENT_LIST_DIR}/../../swift_darwin_split.S")
-	target_link_libraries(${name} system)
-	set_target_properties(${name} PROPERTIES LINKER_LANGUAGE C)
-	target_link_options(${name} PRIVATE "LINKER:-reexport_library,$<TARGET_FILE:${name}LinkStub>")
-	add_dependencies(${name} ${name}LinkStub)
+	add_darling_library(${name}Reexport SHARED "${CMAKE_CURRENT_LIST_DIR}/../../swift_darwin_split.S")
+	target_link_libraries(${name}Reexport system)
+	set_target_properties(${name}Reexport PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}")
+	target_link_options(${name}Reexport PRIVATE "LINKER:-reexport_library,$<TARGET_FILE:${name}LinkStub>")
+	add_dependencies(${name}Reexport ${name}LinkStub)
 	unset(DYLIB_INSTALL_NAME)
 
-	install(TARGETS ${name} DESTINATION libexec/darling/usr/lib/swift)
+	install(TARGETS ${name}Reexport DESTINATION libexec/darling/usr/lib/swift)
 endfunction()
 
 add_extension_reexporter(swiftExtensionFoundation ExtensionFoundation)

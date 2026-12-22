@@ -225,6 +225,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	# Built when a dependant needs its module; never installed (overlays/ExtensionFoundation/CMakeLists.txt).
+	add_subdirectory(overlays/ExtensionFoundation EXCLUDE_FROM_ALL)
 	if (COMPONENT_dev_gui_common)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
