@@ -1,7 +1,9 @@
 #!/bin/bash
-# Builds the Swift 5.2.2 SDK overlays that Darling does not build from source (AVFoundation, CloudKit, Contacts,
-# CoreImage, ...) from the open-source overlay sources, as universal (arm64 and x86_64) dylibs.
-# It writes only under $OUT (default overlays/sdk-arm64/build, ignored by git); install the results from $OUT/dylibs.
+# Builds Swift 5.2.2 SDK overlays (AVFoundation, CloudKit, Contacts, CoreImage, ...) from the open-source overlay
+# sources, as universal (arm64 and x86_64) dylibs.
+# It writes only under $OUT (default overlays/sdk-arm64/build, ignored by git); install the results from $OUT/dylibs,
+# except CoreAudio, CoreData, CoreMedia, Compression, IOKit, NaturalLanguage and Network: sdk-frameworks.cmake builds
+# those from source, and SDK-FRAMEWORK-OVERLAYS.md says what these copies lack.
 # XCTest is not built: Xcode ships XCTest.framework without a .tbd, so linking it would read an Apple binary.
 #
 # Unlike the overlays of sdk-frameworks.cmake these are compiled against the headers, Clang module maps and
@@ -9,8 +11,9 @@
 # AVFoundation, Vision, ... The SDK is read for headers, .tbd and .swiftinterface only. The result is linked with
 # lld against the SDK's .tbd files, so the load commands name the frameworks by their macOS install names.
 #
-# Accelerate and simd are not built: sdk-frameworks.cmake builds them from source, and Darling no longer ships their
-# prebuilts. Modules that import simd are compiled against the SDK's simd.swiftinterface.
+# Accelerate and simd are not built: Darling no longer ships their prebuilts, and sdk-frameworks.cmake builds only
+# Darling's additions for them, not the 5.2.2 overlays. Modules that import simd are compiled against the SDK's
+# simd.swiftinterface.
 #
 # Required environment:
 #   SWIFT_TOOLCHAIN    usr/ directory of a Swift 6.3 toolchain (the Linux release works)
