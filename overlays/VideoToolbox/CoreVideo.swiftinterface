@@ -1,10 +1,11 @@
 // swift-interface-format-version: 1.0
 // swift-module-flags: -enable-library-evolution -swift-version 5 -module-name CoreVideo
 // SPDX-License-Identifier: Apache-2.0
-// The members of the macOS 26 CoreVideo Swift module (built into CoreVideo.framework on macOS) that the
-// VideoToolbox overlay's API names, copied from the public SDK's CoreVideo.swiftinterface. Darling's CoreVideo has
-// no Swift part yet, so this interface only gives the overlay the type to compile and mangle against; the overlay
-// weak-links its symbols. Not Apple code.
+// A reduced declaration, written for Darling and not a copy of the SDK file, of the macOS 26 CoreVideo Swift module
+// (built into CoreVideo.framework on macOS): only the members of CVReadOnlyPixelBuffer that the VideoToolbox
+// overlay's API names, with the signatures the public SDK's CoreVideo.swiftinterface gives them. Darling's CoreVideo
+// has no Swift part yet, so this only gives the overlay the type to compile and mangle against; the overlay weak-links
+// its symbols.
 @_exported import CoreVideo
 import Swift
 
