@@ -216,7 +216,6 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
-	include(overlays/ExtensionFoundation/extensionfoundation.cmake)
 
 	add_darling_swift_library(DeveloperToolsSupport
 		FRAMEWORK
@@ -445,6 +444,9 @@ if (TARGET swift_DarwinFoundation1)
 	reexport(swift_errno swift_DarwinFoundation1 "${CMAKE_CURRENT_BINARY_DIR}/libswift_DarwinFoundation1.dylib")
 endif()
 install(TARGETS swift_errno DESTINATION libexec/darling/usr/lib/swift)
+
+# Code-free re-exporters; they need no Swift toolchain, so they are built (and installed) without one.
+include(overlays/ExtensionFoundation/extensionfoundation.cmake)
 
 set(DYLIB_INSTALL_NAME "/usr/lib/swift/libswiftWebKit.dylib")
 add_darling_library(swiftWebKit SHARED

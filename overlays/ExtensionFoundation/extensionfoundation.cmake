@@ -15,6 +15,7 @@ function(add_extension_reexporter name framework)
 	set(framework_name "/System/Library/Frameworks/${framework}.framework/Versions/A/${framework}")
 
 	set(DYLIB_INSTALL_NAME "${framework_name}")
+	set(${name}LinkStub_NO_DSYM ON)
 	add_darling_library(${name}LinkStub SHARED "${CMAKE_CURRENT_LIST_DIR}/../../swift_darwin_split.S")
 	target_link_libraries(${name}LinkStub system)
 	set_target_properties(${name}LinkStub PROPERTIES LINKER_LANGUAGE C)
