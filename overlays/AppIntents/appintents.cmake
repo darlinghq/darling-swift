@@ -13,3 +13,7 @@ add_darling_swift_library(AppIntents
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims} -enable-experimental-feature CompileTimeValues
 	LIBRARIES Foundation)
+
+# Tests that need internals (overlays/tests/appintents.swift uses `@testable import`) use build-testing.sh: a -enable-testing build
+# of the same sources into its own module directory, never installed. add_darling_swift_library cannot make it: it would put a
+# second AppIntents module in the shipping module directory. The shipping binary is the framework above and is built without it.

@@ -14,8 +14,20 @@ documentation. No Apple binary or private source was read, and the interface is 
 
 ## Exports
 
-593 of the 15908 names of the SDK's `AppIntents.tbd` (arm64-macos), none extra. The other three frameworks:
+598 of the 15908 names of the SDK's `AppIntents.tbd` (arm64-macos), none extra. The other three frameworks:
 `AppIntentsTypeSupport` 0 of 436 (cache names; the SDK has no `.tbd`), `AppIntentSchemas` 0 of 988, `IntentsCore` 0 of 57.
+
+Known gap: the generic protocol witness table patterns of `StringFromIntResolver<Input, Output>` and `EmptyResolverSpecification<Value>`
+for `Resolver` and `ResolverSpecification` are in Apple's `.tbd` and not in this build (Swift 6.3.3 does not emit them from the same
+source; Apple's compiler is swiftlang 6.2), as in the earlier overlays.
+
+## Tests
+
+`overlays/tests/appintents.swift` uses `@testable import AppIntents`, because the resolver and context initializers are internal,
+as in the SDK. It needs the testing variant: `build-testing.sh <out-dir>` builds the same sources with `-enable-testing` into
+`<out-dir>/lib/AppIntentsTesting.dylib` (install name `@rpath/AppIntentsTesting.dylib`) and its own module directory, as the
+SwiftData overlay does. It is never installed. The shipping `AppIntents` framework built by `appintents.cmake` is a separate binary
+without `-enable-testing`, and `check-exports.py` is run against that one.
 
 ## Open questions
 
