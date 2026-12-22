@@ -37,3 +37,11 @@ the module map, the AppKit import and the warp grid of the main repository's Spr
 `_copyImageData`, so each quick look is an empty image.
 Sources: `stdlib/public/Darwin/SpriteKit` at the tag above (Apache License 2.0 with Runtime Library Exception). Built only when the main repository lists
 `SpriteKit` in `DARLING_SWIFT_SDK_OVERLAYS`. `tests/spritekit.swift` and `tests/spritekit.exports` cover it.
+
+## MapKit
+
+`MKCoordinateSpan` bridging to `NSValue`. `NSValue.swift` is the `.gyb` source expanded with
+`utils/gyb.py --line-directive ''` of the same tag. It needs the CoreLocation overlay and the main repository's MapKit
+headers that import the other frameworks' delegate protocols.
+Sources: `stdlib/public/Darwin/MapKit` at the tag above (Apache License 2.0 with Runtime Library Exception). Built only when the main repository lists
+`MapKit` in `DARLING_SWIFT_SDK_OVERLAYS`. `tests/mapkit.swift` and `tests/mapkit.exports` cover it.

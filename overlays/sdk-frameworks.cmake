@@ -158,3 +158,20 @@ if (SpriteKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		FLAGS ${overlay_shims}
 		LIBRARIES SpriteKit AppKit Foundation)
 endif()
+
+# MapKit: MKCoordinateSpan bridging to NSValue. The MapKit module imports CoreLocation, whose overlay the objects
+# autolink, so this block must follow the CoreLocation overlay.
+if (MapKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	if (TARGET swiftCoreLocation)
+		add_darling_swift_library(MapKit
+			SOURCES "${OVERLAYS}/MapKit/NSValue.swift"
+			MODULES CoreLocation AppKit QuartzCore DeveloperToolsSupport Foundation CoreGraphics CoreText
+				UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
+			WEAK_MODULES Combine
+			FLAGS ${overlay_shims}
+			LIBRARIES MapKit CoreLocation Foundation)
+	else()
+		message(WARNING "MapKit is in DARLING_SWIFT_SDK_OVERLAYS but there is no swiftCoreLocation target: "
+			"libswiftMapKit is not built from source and the prebuilt is kept")
+	endif()
+endif()
