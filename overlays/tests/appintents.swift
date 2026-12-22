@@ -159,5 +159,66 @@ check(UUID.entityIdentifier(for: "not a uuid") == nil, "a malformed UUID gives n
 check(42.entityIdentifierString == "42" && Int.entityIdentifier(for: "42") == 42 && Int.entityIdentifier(for: "4x") == nil, "Int identifiers round trip")
 check(Float.entityIdentifier(for: (1.5 as Float).entityIdentifierString) == 1.5 && Float.entityIdentifier(for: "x") == nil, "Float identifiers round trip")
 
+// BEGIN errors-confirmation
+func fields(_ value: Any) -> [String: Any] {
+    Dictionary(uniqueKeysWithValues: Mirror(reflecting: value).children.compactMap { child in child.label.map { ($0, child.value) } })
+}
+func key(_ resource: Any?) -> String? { (resource as? LocalizedStringResource)?.key }
+
+// AppIntentError.
+let errors2: [(String, AppIntentError)] = [
+    ("restartPerform", .restartPerform),
+    ("signin", AppIntentError.UserActionRequired.signin), ("accountSetup", AppIntentError.UserActionRequired.accountSetup),
+    ("confirmation", AppIntentError.UserActionRequired.confirmation),
+    ("siri", AppIntentError.PermissionRequired.siri), ("localNetwork", AppIntentError.PermissionRequired.localNetwork),
+    ("bluetooth", AppIntentError.PermissionRequired.bluetooth), ("photos", AppIntentError.PermissionRequired.photos),
+    ("contacts", AppIntentError.PermissionRequired.contacts), ("location", AppIntentError.PermissionRequired.location()),
+    ("locationPrecise", AppIntentError.PermissionRequired.location(precise: true)),
+    ("networkFailure", AppIntentError.Unrecoverable.networkFailure), ("partialFailure", AppIntentError.Unrecoverable.partialFailure),
+    ("notAllowed", AppIntentError.Unrecoverable.notAllowed), ("unknown", AppIntentError.Unrecoverable.unknown),
+    ("unsupportedOnDevice", AppIntentError.Unrecoverable.unsupportedOnDevice),
+    ("featureCurrentlyRestricted", AppIntentError.Unrecoverable.featureCurrentlyRestricted),
+    ("entityNotFound", AppIntentError.Unrecoverable.entityNotFound),
+]
+check(errors2.allSatisfy { $0.1 == $0.1 }, "each error equals itself")
+var allDistinct = true
+for (i, a) in errors2.enumerated() { for (j, b) in errors2.enumerated() where i != j && a.1 == b.1 { allDistinct = false } }
+check(allDistinct, "the 17 error constants are pairwise distinct")
+check(errors2.allSatisfy { $0.1.description == "AppIntentError.\($0.0)" }, "each description names its constant")
+check(errors2.allSatisfy { $0.1.localizedStringResource.key == $0.1.description }, "the resource is the description")
+check(AppIntentError.PermissionRequired.location() == AppIntentError.PermissionRequired.location(precise: false), "location defaults to imprecise")
+check(AppIntentError.PermissionRequired.location(precise: true) != AppIntentError.PermissionRequired.location(precise: false), "precise location differs")
+var caught = false
+do { throw AppIntentError.restartPerform } catch let error as AppIntentError { caught = error == .restartPerform } catch {}
+check(caught, "a thrown error is caught as AppIntentError and still equals the constant")
+
+// ConfirmationActionName.
+let named: [ConfirmationActionName] = [.add, .addData, .book, .buy, .call, .checkIn, .continue, .create, .do, .download, .filter, .find, .get,
+    .go, .log, .open, .order, .pay, .play, .playSound, .post, .request, .run, .search, .send, .set, .share, .start, .startNavigation, .toggle,
+    .turnOff, .turnOn, .view]
+let accepts = named.compactMap { key(fields($0)["acceptLabel"]) }
+check(accepts.count == named.count && Set(accepts).count == named.count, "the 33 named actions have distinct accept labels")
+check(key(fields(ConfirmationActionName.turnOn)["acceptLabel"]) == "Turn On" && key(fields(ConfirmationActionName.checkIn)["acceptLabel"]) == "Check In",
+      "multi-word actions are spaced")
+check(named.allSatisfy { key(fields($0)["denyLabel"]) == "Cancel" && fields($0)["destructive"] as? Bool == false }, "named actions cancel and are not destructive")
+let custom = ConfirmationActionName.custom(acceptLabel: "Erase", acceptAlternatives: ["Wipe", "Clear"], denyLabel: "Keep", denyAlternatives: ["Stay"], destructive: true)
+let customFields = fields(custom)
+check(key(customFields["acceptLabel"]) == "Erase" && key(customFields["denyLabel"]) == "Keep" && customFields["destructive"] as? Bool == true,
+      "custom keeps labels and the destructive flag")
+check((customFields["acceptAlternatives"] as? [LocalizedStringResource])?.map(\.key) == ["Wipe", "Clear"]
+    && (customFields["denyAlternatives"] as? [LocalizedStringResource])?.map(\.key) == ["Stay"], "custom keeps both alternative lists")
+check(fields(ConfirmationActionName.custom(acceptLabel: "A", acceptAlternatives: [], denyLabel: "B", denyAlternatives: []))["destructive"] as? Bool == false,
+      "custom is not destructive by default")
+
+// ConfirmationConditions and InputConnectionBehavior.
+check(ConfirmationConditions.lowConfidenceSource.rawValue == 1 && ConfirmationConditions([]).isEmpty, "the condition is bit 0 and the empty set is empty")
+check(ConfirmationConditions([.lowConfidenceSource]).contains(.lowConfidenceSource) && ConfirmationConditions(rawValue: 1) == .lowConfidenceSource,
+      "the option set contains its condition and rebuilds from the raw value")
+check(ConfirmationConditions([.lowConfidenceSource]).subtracting(.lowConfidenceSource).isEmpty, "removing the condition empties the set")
+let behaviors: [InputConnectionBehavior] = [.default, .never, .connectToPreviousIntentResult]
+check(Set(behaviors.map { String(describing: $0) }).count == 3 && InputConnectionBehavior.default == .default && InputConnectionBehavior.never != .default,
+      "the three behaviors are distinct")
+// END errors-confirmation
+
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures) checks")
 exit(failures == 0 ? 0 : 1)
