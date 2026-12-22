@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Builds SwiftData with -enable-testing into its own module directory, for `@testable import SwiftData` tests.
-# Usage: build-testing.sh <out-dir>. Paths below default to the local cross-build layout; override by environment.
+# Usage: build-testing.sh <out-dir>. WT defaults to this checkout; TC, SDK, R, LD64 and SLOT have no defaults and must be set
+# (toolchain usr dir, macOS SDK, Darling Foundation build output, aarch64-apple-darwin20-ld, Darling prefix libexec/darling).
+# Output: <out-dir>/modules/SwiftData.swiftmodule and <out-dir>/lib/SwiftDataTesting.dylib, whose install name is
+# @rpath/SwiftDataTesting.dylib. Link a test against the dylib with `-Wl,-rpath,<guest path of out-dir/lib>` (or run it with
+# DYLD_LIBRARY_PATH set to that directory), and stage the dylib there in the guest.
 set -euo pipefail
 OUT=${1:?out dir}
 WT=${WT:-$(cd "$(dirname "$0")/../.." && pwd)}
@@ -23,5 +27,5 @@ SRCS=("$WT"/overlays/SwiftData/*.swift)
   -Wl,-syslibroot,"$SLOT" -L"$R/linkdir" -L"$SLOT/usr/lib" -F"$SLOT/System/Library/Frameworks" \
   -install_name @rpath/SwiftDataTesting.dylib \
   "$OUT/obj/SwiftData.o" "$SLOT/usr/lib/libSystem.B.dylib" "$SLOT/usr/lib/libobjc.A.dylib" "$R/linkdir/libswiftCore.dylib" \
-  -framework Foundation -o "$OUT/lib/SwiftData"
-echo built "$OUT/lib/SwiftData"
+  -framework Foundation -o "$OUT/lib/SwiftDataTesting.dylib"
+echo built "$OUT/lib/SwiftDataTesting.dylib"
