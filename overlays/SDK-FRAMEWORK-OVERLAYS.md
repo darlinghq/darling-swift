@@ -29,22 +29,76 @@ The imported call labels and Boolean conversions match Darling's CoreMedia heade
 deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTimebaseCreateWithSourceTimebase`.
 The prebuilt library remains the fallback for installations built without Swift.
 
-## CloudKit
+## MLCompute
 
-`CloudKit` is the 13 `.swift` files of `stdlib/public/Darwin/CloudKit` at the tag above (Apache License 2.0 with Runtime
-Library Exception; the file headers are kept). It is built only when the main repository lists `CloudKit` in
-`DARLING_SWIFT_SDK_OVERLAYS` and the CoreLocation overlay is a target; without the latter the configuration warns and
-keeps the prebuilt. It compiles against Darling's CloudKit headers, which declare the C types under the names 5.2.2
-uses (`CKShare_Participant_Role` and the others, by `NS_SWIFT_NAME`), so none needs renaming. The edits, each marked
-`Darling:` in the source, are all inside bodies and leave the exported names as the declarations give them:
+`overlays/MLCompute` (`mlcompute.cmake`) is written for Darling from the macOS 26 SDK's `MLCompute.swiftinterface`,
+`libswiftMLCompute.tbd` and MLCompute headers; it exports the arm64 names of the SDK's .tbd. Darling has no MLCompute
+framework, so its Clang module (`shims/MLComputeOverlay.h`) is a minimal declaration of only what the Swift API refers
+to: the enums it names (`MLCPaddingPolicy` and `MLCPoolingType` refined for Swift), `MLCGraphCompletionHandler`, the two
+debug description functions, and the classes with just the `NS_REFINED_FOR_SWIFT` members and completion handler
+methods the overlay wraps. It is not a usable MLCompute API and has no `link framework`.
 
-| File | Edit | Reason |
-|---|---|---|
-| `CKRecordValue.swift`, `fromObjcRecordValue` of `Int`, `UInt`, `Int8`, `UInt8`, `Int16`, `UInt16`, `Int32`, `UInt32`, `Int64`, `UInt64` | `intValue`, `uintValue`, `int8Value`, ... `uint64Value` become `integerValue`, `unsignedIntegerValue`, `charValue`, `unsignedCharValue`, `shortValue`, `unsignedShortValue`, `intValue`, `unsignedIntValue`, `longLongValue`, `unsignedLongLongValue` | Darling's Foundation does not give `NSNumber` the sized Swift accessors, and its `intValue` is `Int32` |
-| `CKRecordValue.swift`, `NSNumber.swiftNativeValue()` | `int64Value` becomes `longLongValue` | the same |
-| `CKRecordValue.swift`, `Array.objcRecordValue()` | `NSMutableArray()` is force unwrapped | Darling's `init` imports as optional |
-| `TypealiasStrings.swift`, the getters of `modifySubscriptionsCompletionBlock` and `fetchSubscriptionCompletionBlock` | the stored block is wrapped in one that converts the error to `NSError?` | Darling's headers declare these blocks with a parameter that imports as `NSError?`, not `Error?` |
+- Every class and function there is `weak_import`, and the link leaves them to dynamic lookup (`-U`), so the library
+  loads without MLCompute; its refinements and `debugDescription` need an MLCompute framework loaded in the process.
+- `InitializingEntryPoints.swift` exports the initializing entry points (`fc`) of the 26 convenience initializers,
+  which the SDK's .tbd lists and the Swift 6.3 compiler does not emit for extensions of Objective-C classes. Each sends
+  the Objective-C class factory message to the allocated `self`'s own class, so an allocated subclass instance yields
+  that subclass (as observed on macOS, probe X129), releases `self` and returns the factory's object; they name no
+  MLCompute class.
+- The async `MLCInferenceGraph.execute` and `MLCTrainingGraph.executeForward`/`executeGradient`/
+  `executeOptimizerUpdate` resume when the completion handler runs, throwing its error if it has one, and ignore the
+  Objective-C method's `BOOL`. Observed on macOS 26.1 (probe X126): every call observed to return `NO` (a graph not
+  compiled yet, an unknown input name) also calls the handler exactly once with an `NSError` (domain
+  `com.apple.coreml.foundation`, code 1), which the async wrappers throw; none hang, and `executeGradient`/
+  `executeOptimizerUpdate` with no prior step return 0.0. `executeForward` with no input data on a compiled
+  graph raises `NSRangeException` from the Objective-C call (the handler is not called), which ends the process.
 
-A getter of one of the two completion blocks therefore returns a new closure each time.
-`tests/cloudkit.swift` covers record values of every number type, the `CKError` accessors, identifiers and the two
-blocks, without a server or an account. `tests/cloudkit.exports` lists the exports for `tests/exact_exports.py`.
+`tests/mlcompute_overlay.swift` covers the exports and the Swift enums, and the descriptor and layer round trips when
+an MLCompute framework is loaded.
+## VideoToolbox
+
+`overlays/VideoToolbox` (`videotoolbox.cmake`) is written for Darling from the macOS 26 SDK's
+`VideoToolbox.swiftinterface`, `libswiftVideoToolbox.tbd` and VideoToolbox headers; it exports the 261 arm64 names
+of the SDK's .tbd. Swift 6.3.3 does not emit the initializing entry points (`fc`) of the
+`VTFrameRateConversionParameters` and `VTLowLatencyFrameInterpolationParameters` convenience initializers (a
+convenience initializer in an extension of an Objective-C class), so `FrameProcessor.swift` defines them with
+`@_silgen_name`: each sends the initializer's message to the allocated `self` it consumes. Its Clang module (`shims/`) includes Darling's C headers and declares the frame processor classes and
+protocols with the SDK's Swift names (`NS_REFINED_FOR_SWIFT` members, `VTFrameRateConversionParameters.SubmissionMode`)
+plus `VTRAWProcessingSessionRef` and `VTExtensionPropertiesKey`; it replaces Darling's Objective-C frame processor
+headers, which import the refined members unrefined.
+
+- The frame processor refinements (`supportedPixelFormats`, `interpolationPhase`, the parameter initializers,
+  `nextFrameCount` and the other optional requirements as optionals, `supportedScaleFactors`) forward to the
+  Objective-C members. `VTFrameProcessor.process(parameters:)` wraps `processWithParameters:frameOutputHandler:`;
+  without that method, or without CoreVideo's Swift `CVReadOnlyPixelBuffer`, the sequence throws
+  `VTFrameProcessorProcessingError`, and an output that matches no destination frame throws
+  `VTFrameProcessorInvalidParameterError`. Which destination frame macOS yields for each output, and in what order, is
+  not known: the X130 probe on macOS 26.1 threw -19740 before any element. There, `process(parameters:)` on a
+  processor whose session was never started aborts the process (SIGABRT from an unrecognized selector on the
+  framework's queue); the overlay does not reproduce that crash.
+- `VTMotionEstimationSession`, `VTHDRPerFrameMetadataGenerationSession`, `VTRAWProcessingSession`'s initializer,
+  `process(frame:)` and `updateParameter(values:)` (`kVTInvalidSessionErr`), and `VTVideoDecoderExtensionProperties`/
+  `VTRAWProcessorExtensionProperties` look their C functions and keys up with `dlsym`: Darling does not export them, so
+  they throw `kVTCouldNotCreateInstanceErr` or `kVTCouldNotFindExtensionErr` (an `NSError` in `NSOSStatusErrorDomain`,
+  the type macOS 26.1 throws; X130). As on macOS 26.1, a motion estimation session with a zero width or height (X130
+  probed 0x0) and an HDR session at 0 or fewer frames per second (or NaN) throw `kVTParameterErr`, and a RAW session for a format no processor handles throws
+  `kVTCouldNotCreateInstanceErr`.
+  `processingParameters` throws `kVTPropertyNotSupportedErr` and `parameters()` finishes at once: turning the C
+  parameter dictionaries into `Parameter` values is not implemented.
+- `VTDecompressionSessionCreate(allocator:...)` passes no output callback; `VTDecompressionSessionDecodeFrame(_:...)`
+  decodes through `VTDecompressionSessionDecodeFrameWithOutputHandler` and always reports nil tagged buffers.
+  `VTCompressionSessionEncodeMultiImageFrame` returns `noErr` and its handler then reports -12782 with no sample buffer,
+  as a session without multi-image support does on macOS 26.1 (X130). The handler runs on a global queue and
+  `infoFlagsOut` gets `.asynchronous`; unlike macOS, `VTCompressionSessionCompleteFrames` does not wait for the handler. Darling's CoreMedia overlay has
+  no `CMTaggedBuffer`, so these two declare the tagged buffer arrays as `[Never]` (the same calling convention) under
+  the SDK's mangled names (`@_silgen_name`).
+- `CVReadOnlyPixelBuffer` is part of CoreVideo.framework's Swift module on macOS, which Darling lacks.
+  `CoreVideo.swiftinterface` declares the members the overlay uses and is compiled into the Swift module directory
+  (so a module that imports CoreVideo after it is built sees these declarations too); the overlay weak-links the five
+  names it binds (`-U` through a clang response file), and `VTMotionEstimationSession.Motion` and
+  `VTFrameProcessorFrame.ReadOnlyFrame` values cannot be made until CoreVideo provides them.
+- The raw values of `BlockSize` (16, 4) and `HDRFormat` (`dolbyVision` is 1) come from a macOS 26.1 probe (X130).
+
+`tests/videotoolbox_overlay.swift` covers the value types, the frame processor refinements (through test classes,
+since Darling's frame processor configurations report unsupported), the multi-image encode status and the failing
+session paths. `VTDecompressionSessionDecodeFrame(_:sampleBuffer:...)` is not exercised: it needs encoded sample data.
