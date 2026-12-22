@@ -7,6 +7,8 @@ import Foundation
 import VideoToolbox
 
 var failures = 0
+// A crash in the guest must not lose the lines already printed: stdout is a pipe there.
+setvbuf(stdout, nil, _IONBF, 0)
 func check(_ condition: Bool, _ label: String) {
     print(condition ? "ok:" : "FAIL:", label)
     if !condition { failures += 1 }
@@ -276,10 +278,15 @@ func entryPoint<F>(_ name: String, _ receiver: FakeParameters, as type: F.Type) 
     return unsafeBitCast((function, Unmanaged.passRetained(receiver).toOpaque()), to: type)
 }
 
-typealias RateEntryPoint = (__owned AnyObject, __owned AnyObject, __owned AnyObject?, __owned [Float], Int,
-                            __owned [AnyObject]) -> AnyObject?
-typealias InterpolationEntryPoint = (__owned AnyObject, __owned AnyObject, __owned [Float], __owned [AnyObject])
-    -> AnyObject?
+// Wrapped in structs: a function value that goes through unsafeBitCast or a generic parameter is reabstracted
+// (arguments by address, indirect result), which is not the entry point's own calling convention.
+struct RateEntryPoint {
+    let call: (__owned AnyObject, __owned AnyObject, __owned AnyObject?, __owned [Float], Int, __owned [AnyObject])
+        -> AnyObject?
+}
+struct InterpolationEntryPoint {
+    let call: (__owned AnyObject, __owned AnyObject, __owned [Float], __owned [AnyObject]) -> AnyObject?
+}
 let rateName = "$sSo31VTFrameRateConversionParametersC12VideoToolboxE11sourceFrame04nextH011opticalFlow18interpolationPhase14submissionMode17destinationFramesABSgSo0a9ProcessorH0C_ALSo0ar7OpticalK0CSgSaySfGSo0abcd10SubmissionO0VSayALGtcfc"
 let interpolationName = "$sSo40VTLowLatencyFrameInterpolationParametersC12VideoToolboxE06sourceC008previousC018interpolationPhase17destinationFramesABSgSo016VTFrameProcessorC0C_AJSaySfGSayAJGtcfc"
 let frameA = NSObject(), frameB = NSObject(), frameC = NSObject(), frameD = NSObject(), flowE = NSObject()
@@ -291,7 +298,7 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
         let rate = FakeParameters(succeed: succeed)
         watched = rate
         if let call = entryPoint(rateName, rate, as: RateEntryPoint.self) {
-            let made = call(frameA, frameB, flow, [0.25, 0.5], 2, [frameC, frameD])
+            let made = call.call(frameA, frameB, flow, [0.25, 0.5], 2, [frameC, frameD])
             check((succeed ? made === rate : made == nil) && rate.source === frameA && rate.other === frameB
                   && rate.flow === flow && rate.phase == [0.25, 0.5] && rate.mode == 2 && rate.frames.count == 2
                   && rate.frames[0] === frameC && rate.frames[1] === frameD,
@@ -305,7 +312,7 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
         let interpolation = FakeParameters(succeed: succeed)
         watched = interpolation
         if let call = entryPoint(interpolationName, interpolation, as: InterpolationEntryPoint.self) {
-            let made = call(frameA, frameB, [0.5], [frameC])
+            let made = call.call(frameA, frameB, [0.5], [frameC])
             check((succeed ? made === interpolation : made == nil) && interpolation.source === frameA
                   && interpolation.other === frameB && interpolation.phase == [0.5]
                   && interpolation.frames.count == 1 && interpolation.frames[0] === frameC,
