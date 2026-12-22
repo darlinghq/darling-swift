@@ -216,6 +216,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
+	include(overlays/ExtensionFoundation/extensionfoundation.cmake)
 
 	add_darling_swift_library(DeveloperToolsSupport
 		FRAMEWORK
