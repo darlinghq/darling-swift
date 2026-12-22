@@ -1,9 +1,10 @@
 // The SceneKit overlay's vector and matrix conversions, under Darling.
-// SCNBoundingVolume is not exercised: Darling's SceneKit is a set of class stubs and implements none of its methods.
+// SCNBoundingVolume is not exercised here: tests/src/scenekit_bounding_volume.m in darlinghq/darling covers its methods.
 import Foundation
 import CoreGraphics
 import SceneKit
-import _DarlingSceneKitShims
+import simd
+import QuartzCore
 
 var failures = 0
 func check(_ condition: Bool, _ label: String) {

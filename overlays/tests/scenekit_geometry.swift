@@ -5,7 +5,6 @@
 import Foundation
 import CoreGraphics
 import SceneKit
-import _DarlingSceneKitShims
 
 var failures = 0
 // Stock Darling lacks the factories: report FAIL instead of crashing in an unrecognized selector.
@@ -23,7 +22,7 @@ func check(_ condition: Bool, _ label: String) {
 
 let vertices = [SCNVector3(0, 0, 0), SCNVector3(1, 0, 0), SCNVector3(0, 1, 0)]
 let v = SCNGeometrySource(vertices: vertices)
-check(v.vectorCount == 3 && v.componentsPerVector == 3 && v.floatComponents, "vertices layout")
+check(v.vectorCount == 3 && v.componentsPerVector == 3 && v.usesFloatComponents, "vertices layout")
 check(v.bytesPerComponent == 4 && v.dataStride == 12 && v.dataOffset == 0, "vertices strides")
 check(v.data.count == 36, "vertices data length")
 check(v.semantic == "kGeometrySourceSemanticVertex", "vertices semantic")

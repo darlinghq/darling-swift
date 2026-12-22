@@ -143,10 +143,9 @@ else ()
 endif ()
 
 # SceneKit: the SCNVector3/SCNVector4/CATransform3D conversions and SCNBoundingVolume's bounds, written for Darling from the
-# documented API (overlays/SceneKit). Darling's SceneKit headers declare none of these, so overlays/SceneKit/shims does.
+# documented API (overlays/SceneKit). It re-exports the SceneKit Clang module, whose headers declare what it extends.
 add_darling_swift_library(SceneKit
 	SOURCES "${OVERLAYS}/SceneKit/SceneKit.swift"
-	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES Foundation CoreGraphics QuartzCore AppKit simd Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
-		-Xcc -fmodule-map-file=${OVERLAYS}/SceneKit/shims/module.modulemap
 	LIBRARIES SceneKit Foundation)
