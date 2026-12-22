@@ -28,6 +28,27 @@ check(keyed.key == "key.title" && keyed.table == "Missing" && String(localized: 
 check(literal.localizedStringResource.key == literal.key, "CustomLocalizedStringResourceConvertible")
 check(String(localized: "Open \(literal)") == "Open Settings", "resource interpolation")
 
+// Interpolations without a specifier: the type picks the specifier, which is also the localization key.
+let object = NSObject()
+check(LocalizedStringResource("n \(3)").key == "n %lld" && String(localized: "n \(3)") == "n 3", "Int interpolation key and value")
+check(LocalizedStringResource("n \(Int32(3))").key == "n %d", "Int32 interpolation key")
+check(LocalizedStringResource("n \(UInt8(3))").key == "n %u", "UInt8 interpolation key")
+check(LocalizedStringResource("n \(UInt(3))").key == "n %llu", "UInt interpolation key")
+check(LocalizedStringResource("n \(2.5)").key == "n %lf" && String(localized: "n \(2.5)") == "n 2.500000", "Double interpolation key and value")
+check(LocalizedStringResource("n \(Float(2.5))").key == "n %f", "Float interpolation key")
+let substring = "xyz".dropFirst()
+check(LocalizedStringResource("s \(substring)").key == "s %@" && String(localized: "s \(substring)") == "s yz", "Substring interpolation")
+check(LocalizedStringResource("o \(object)").key == "o %@" && String(localized: "o \(object)").hasPrefix("o <NSObject: "), "NSObject interpolation")
+check(LocalizedStringResource("p \(placeholder: .uint)").key == "p %llu", "placeholder interpolation without a specifier")
+let en = Locale(identifier: "en_US")
+check(String(localized: "n \(1234, format: .number.locale(en))") == "n 1,234", "format: interpolation (\(String(localized: "n \(1234, format: .number.locale(en))")))")
+struct Fruit : CustomLocalizedStringResourceConvertible {
+    var name: String
+    var localizedStringResource: LocalizedStringResource { LocalizedStringResource(String.LocalizationValue(name)) }
+}
+let fruits = [Fruit(name: "a"), Fruit(name: "b")]
+check(String(localized: "list \(fruits, format: .list(type: .and).locale(en))") == "list a and b", "list format interpolation")
+
 // A bundle with an English strings table, written at run time.
 let bundleDirectory = "/tmp/darling-swift-l10n-\(getpid())"
 mkdir(bundleDirectory, 0o755)
