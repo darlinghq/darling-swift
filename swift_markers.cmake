@@ -18,3 +18,4 @@ endfunction()
 
 add_swift_marker(Metal)
 add_swift_marker(ModelIO)
+add_swift_marker(GameplayKit)
