@@ -8,17 +8,16 @@ Sources: `apple/swift` tag `swift-5.2.2-RELEASE` (d66af16429153d81a8f5791a6da9d9
 described in README.md. Compression needs the SDK's `Compression` Clang module. AppKit needs the AppKit headers, module map and `AppKit.apinotes` of the main repository's cocotron (the Swift names of the nested types, typed enums and refined functions the overlay uses); its sources are the six files of `stdlib/public/Darwin/AppKit`, plus the additions of newer SDKs written for Darling from the public API documentation (`DiffableSnapshot.swift`, `ViewInvalidating.swift`, `Suggestions.swift`, `Application+HDR.swift`, `PopUpButton.swift`, `MenuItem+AppKit.swift`, `DiffableDataSources.swift`, `AppKitAttributes.swift`); `tests/appkit_*.swift` cover them.
 
 The other Swift 5.2.2 overlays are still shipped as prebuilt binaries, except Accelerate and simd: `sdk-frameworks.cmake`
-builds only Darling's additions for those two (`overlays/Accelerate`, `overlays/simd`), not the 5.2.2 overlays. Their
-sources do not compile against Darling's framework headers (Darling has no Metal, AVFoundation, Vision, ... headers),
+builds only Darling's additions for those two (`overlays/Accelerate`, `overlays/simd`), not the 5.2.2 overlays. Many of
+the sources do not compile against Darling's framework headers (Darling has no Metal, AVFoundation, Vision, ... headers),
 so `overlays/sdk-arm64/build.sh` builds them from the same 5.2.2 sources against the headers, Clang modules and
 `.swiftinterface` files of a macOS SDK (Xcode's; it reads only headers, module maps, `.swiftinterface` and `.tbd` files), links them with lld against
 the SDK's `.tbd` files, and writes universal (arm64 and x86_64, see `ARCHS`) dylibs to `$OUT/dylibs`; it does not
-change the repository. Its Accelerate and simd are the full overlays: the 5.2.2 sources plus the files of
-`overlays/Accelerate` and `overlays/simd`, without the BNNS shim import (the SDK declares those types) and without
-simd's quaternion `Equatable` (the 5.2.2 source declares it). One change to the 5.2.2 sources: CloudKit's
+change the repository. It does not build Accelerate or simd; modules that import simd are compiled against the SDK's
+`simd.swiftinterface`. One change to the 5.2.2 sources: CloudKit's
 `CKShare_Participant_Role`-style C type names, renamed by the SDK, are replaced by the nested names. XCTest is not
 built: Xcode ships `XCTest.framework` without a `.tbd`, so linking it would read an Apple binary. The script builds
-the other 27 overlays for both architectures. `overlays/sdk-arm64/PROVENANCE.md` has the licence notice.
+25 overlays for both architectures. `overlays/sdk-arm64/PROVENANCE.md` has the licence notice.
 
 `CoreText` is not from apple/swift either: `CoreText/CoreText.swift` is written for Darling from the public API. It declares `AttributedString.AdaptiveImageGlyph` (image content, equality, hashing, Codable) and the package-access conversions to and from `CTAdaptiveImageGlyph` under the mangled names macOS exports from CoreText (checked with the SDK's CoreText.tbd: 18 of the 24 AdaptiveImageGlyph names are defined). `contentIdentifier` and `contentDescription` are always empty and `contentType` is `public.heic` (observed on macOS 26.1 with non-glyph data; the content format they read for a real glyph is not documented). Codable is a keyed container with the keys imageContent, contentIdentifier, contentDescription. The AppKit key `AdaptiveImageGlyphAttribute` is not provided (it needs `NSAdaptiveImageGlyph`). The class `CTAdaptiveImageGlyph` itself is CoreText's (darling-cocotron) and is declared for Swift by `CoreText/shims`. `tests/coretext_adaptive_image_glyph.swift` covers it. macOS exports these symbols from CoreText itself, so a CoreText that does not re-export or contain this library does not make them reachable through its install name.
 

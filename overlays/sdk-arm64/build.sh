@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds the Swift 5.2.2 SDK overlays that Darling does not build from source (Accelerate, AVFoundation, CloudKit,
-# Contacts, CoreImage, simd, ...) from the open-source overlay sources, as universal (arm64 and x86_64) dylibs.
+# Builds the Swift 5.2.2 SDK overlays that Darling does not build from source (AVFoundation, CloudKit, Contacts,
+# CoreImage, ...) from the open-source overlay sources, as universal (arm64 and x86_64) dylibs.
 # It writes only under $OUT (default overlays/sdk-arm64/build, ignored by git); install the results from $OUT/dylibs.
 # XCTest is not built: Xcode ships XCTest.framework without a .tbd, so linking it would read an Apple binary.
 #
@@ -9,9 +9,8 @@
 # AVFoundation, Vision, ... The SDK is read for headers, .tbd and .swiftinterface only. The result is linked with
 # lld against the SDK's .tbd files, so the load commands name the frameworks by their macOS install names.
 #
-# Accelerate and simd are the full 5.2.2 overlays plus the additions of overlays/Accelerate and overlays/simd (which
-# sdk-frameworks.cmake builds alone as the thin overlays): the SDK declares the BNNS types that
-# overlays/Accelerate/shims stands in for, and the 5.2.2 simd source already declares the quaternions' Equatable.
+# Accelerate and simd are not built: sdk-frameworks.cmake builds them from source, and Darling no longer ships their
+# prebuilts. Modules that import simd are compiled against the SDK's simd.swiftinterface.
 #
 # Required environment:
 #   SWIFT_TOOLCHAIN    usr/ directory of a Swift 6.3 toolchain (the Linux release works)
@@ -27,7 +26,6 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-repo=$(cd "$here/../.." && pwd)
 : "${SWIFT_TOOLCHAIN:?}" "${SWIFT_RESOURCE_DIR:?}" "${MACOS_SDK:?}"
 OUT=${OUT:-$here/build}
 LD64_LLD=${LD64_LLD:-ld64.lld}
@@ -51,8 +49,8 @@ deployment_target() {
 
 # Topological order so -I "$OUT/<arch>/modules" sees upstream overlays before dependents (independent of prior runs).
 ALL=(
-	simd Metal CoreMedia CoreAudio CoreLocation CoreData CoreImage
-	Accelerate AVFoundation CloudKit Compression Contacts CryptoTokenKit
+	Metal CoreMedia CoreAudio CoreLocation CoreData CoreImage
+	AVFoundation CloudKit Compression Contacts CryptoTokenKit
 	GLKit IOKit Intents MapKit ModelIO MetalKit NaturalLanguage Network
 	OpenCL Photos SafariServices SpriteKit GameplayKit Vision
 )
@@ -78,7 +76,7 @@ done
 [ -d "$MACOS_SDK" ] || { echo "Missing MACOS_SDK=$MACOS_SDK" >&2; exit 1; }
 [ -d "$SWIFT_RESOURCE_DIR" ] || { echo "Missing SWIFT_RESOURCE_DIR=$SWIFT_RESOURCE_DIR" >&2; exit 1; }
 
-mkdir -p "$OUT/dylibs" "$OUT/gen" "$OUT/patched" "$OUT/additions" "$OUT/module-cache" "$OUT/shims"
+mkdir -p "$OUT/dylibs" "$OUT/gen" "$OUT/patched" "$OUT/module-cache" "$OUT/shims"
 for arch in "${ARCH_LIST[@]}"; do
 	mkdir -p "$OUT/$arch/modules" "$OUT/$arch/obj" "$OUT/$arch/dylibs" "$OUT/$arch/logs"
 done
@@ -122,7 +120,7 @@ for h in Network SafariServices; do
 	printf 'module _Swift%sOverlayShims { header "%sOverlayShims.h" }\n' "$h" "$h"
 done > "$OUT/shims/module.modulemap"
 
-# gyb templates of the overlays (simd, Accelerate's BNNS, the NSValue extensions, GLKit's math, SpriteKit's quick looks)
+# gyb templates of the overlays (the NSValue extensions, GLKit's math, SpriteKit's quick looks)
 for m in "${MODULES[@]}"; do
 	shopt -s nullglob
 	gybs=("$SRC/$m"/*.gyb)
@@ -153,25 +151,6 @@ patch_cloudkit() {
 		-e 's/CKShare_Participant_ParticipantType/CKShare.ParticipantType/g' "$OUT"/patched/CloudKit/*.swift || return 1
 }
 
-# Copies overlays/<m>/*.swift under a Darling prefix (the frontend rejects two sources with one basename, and the 5.2.2
-# sources have Accelerate.swift and Quaternion.swift), minus what the full overlay declares itself.
-prepare_additions() {
-	local m=$1 f dst stripped
-	rm -rf "$OUT/additions/$m" && mkdir -p "$OUT/additions/$m" || return 1
-	for f in "$repo/overlays/$m"/*.swift; do
-		dst=$OUT/additions/$m/Darling$(basename "$f")
-		sed '/^@_exported import _DarlingBNNSShims$/d' "$f" \
-			| awk '/^extension simd_quat[fd]: Equatable \{$/ { skip = 1 } !skip { print } skip && /^}$/ { skip = 0 }' > "$dst" || return 1
-		# Only the Equatable extensions may go: every other extension of the source must survive.
-		stripped=$(grep -c -E '^extension simd_quat[fd]: Equatable \{$' "$f" || true)
-		if grep -q -E '^(@_exported import _DarlingBNNSShims|extension simd_quat[fd]: Equatable)' "$dst" \
-			|| [ "$(grep -c '^extension ' "$dst")" -ne "$(( $(grep -c '^extension ' "$f") - stripped ))" ]; then
-			echo "$m: could not strip the shim import or Equatable from $dst" >&2
-			return 1
-		fi
-	done
-}
-
 build_slice() {
 	local m=$1 arch=$2
 	local dir=$SRC/$m
@@ -182,7 +161,6 @@ build_slice() {
 	case "$m" in
 		CloudKit) dir=$OUT/patched/CloudKit ;;
 		Compression) link_args=(-lcompression) ;;
-		simd) link_args=() ;;
 		CoreData)
 			# The NSFetchRequestResult conformances of NSNumber and friends, as the 5.2.2 source has them.
 			clang -target "$arch-apple-macosx$(deployment_target "$arch")" -isysroot "$MACOS_SDK" -fobjc-arc -O2 -x objective-c \
@@ -191,7 +169,7 @@ build_slice() {
 	esac
 
 	shopt -s nullglob
-	local srcs=("$dir"/*.swift "$OUT/gen/$m"/*.swift "$OUT/additions/$m"/*.swift)
+	local srcs=("$dir"/*.swift "$OUT/gen/$m"/*.swift)
 	shopt -u nullglob
 	[ "${#srcs[@]}" -gt 0 ] || { echo "$m: no Swift sources found" >&2; return 1; }
 
@@ -218,10 +196,7 @@ build_module() {
 	local m=$1 arch
 	local slices=()
 
-	case "$m" in
-		CloudKit) patch_cloudkit || return 1 ;;
-		Accelerate|simd) prepare_additions "$m" || return 1 ;;
-	esac
+	if [ "$m" = CloudKit ]; then patch_cloudkit || return 1; fi
 	for arch in "${ARCH_LIST[@]}"; do
 		build_slice "$m" "$arch" || return 1
 		slices+=("$OUT/$arch/dylibs/libswift$m.dylib")
