@@ -342,7 +342,10 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
 		FLAGS ${overlay_shims}
-		LINK_FLAGS -Wl,-current_version,190.4.0)
+		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolEffectOptions.m"
+		NATIVE_FLAGS -I${OVERLAYS}/Symbols/include
+		LINK_FLAGS -Wl,-current_version,190.4.0
+		LIBRARIES Foundation)
 
 	if (DARLING_OPENSWIFTUI_ENABLED)
 		include(overlays/OpenSwiftUI/openswiftui.cmake)
