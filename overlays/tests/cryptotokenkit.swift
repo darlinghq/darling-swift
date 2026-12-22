@@ -21,7 +21,7 @@ let overlay = dlopen("/usr/lib/swift/libswiftCryptoTokenKit.dylib", RTLD_NOW)
 check(overlay != nil, "libswiftCryptoTokenKit loads")
 for name in [
 	"$sSo11TKSmartCardC14CryptoTokenKitE4send3ins2p12p24data2le5replyys5UInt8V_A2L10Foundation4DataVSgSiSgyAP_s6UInt16Vs5Error_pSgtctF",
-	"$sSo11TKSmartCardC14CryptoTokenKitE4send3ins2p12p24data2les6UInt16V2sw_10Foundation4DataV8responsets5UInt8V_A2RAOSgSiSgtKF",
+	"$sSo11TKSmartCardC14CryptoTokenKitE4send3ins2p12p24data2les6UInt16V2sw_10Foundation4DataV8responsets5UInt8V_A2rOSgSiSgtKF",
 	"$sSo11TKSmartCardC14CryptoTokenKitE11withSessionyxxyKcKlF",
 ] {
 	check(overlay != nil && dlsym(overlay, name) != nil, name)
