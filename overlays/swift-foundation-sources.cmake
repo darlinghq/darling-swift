@@ -70,7 +70,6 @@ set(SWIFT_FOUNDATION_ESSENTIALS_FILES
 	"FoundationEssentials/Predicate/Expressions/Types.swift"
 	"FoundationEssentials/Predicate/Expressions/UnaryMinus.swift"
 	"FoundationEssentials/Predicate/KeyPath+Inspection.swift"
-	"FoundationEssentials/Predicate/NSPredicateConversion.swift"
 	"FoundationEssentials/Predicate/Predicate+Description.swift"
 	"FoundationEssentials/Predicate/Predicate.swift"
 	"FoundationEssentials/Predicate/PredicateBindings.swift"
@@ -122,6 +121,7 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 set(SWIFT_FOUNDATION_FRAMEWORK_FILES
 	"FoundationEssentials/Predicate/Expressions/PredicateEvaluation.swift"
 	"FoundationEssentials/Predicate/Expressions/StringComparison.swift"
+	"FoundationEssentials/Predicate/NSPredicateConversion.swift"
 	"FoundationInternationalization/Predicate/LocalizedString.swift"
 	"FoundationInternationalization/String/KeyPathComparator.swift"
 	"FoundationInternationalization/String/SortDescriptor.swift"

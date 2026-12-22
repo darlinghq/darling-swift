@@ -220,12 +220,34 @@ had no `Predicate` type: a program or framework that names `Predicate<...>` (for
 metadata) bound `_$s10Foundation9PredicateVMa`, which nothing exported.
 
 Parts that upstream compiles only for Apple's Foundation framework (`FOUNDATION_FRAMEWORK`) stay out, as for the other
-upstream files: the conversion to and from `NSPredicate` and `NSExpression`, the `Codable` archiving of
-`Predicate` (its conformance and the keypath allow list; the expressions stay `Codable`, but `PredicateExpressions.KeyPath`
-throws "not supported" when encoding or decoding), `PredicateEvaluate`
-(`#Predicate` calling another predicate) and `StringCaseInsensitiveCompare`. `Predicate` therefore has no `Codable`
-conformance here. `PredicateExpressions.VariableID` takes its numbers from `LockedState` (already in the list): the
+upstream files: the `Codable` archiving of `Predicate` (its conformance and the keypath allow list; the expressions
+stay `Codable`, but `PredicateExpressions.KeyPath` throws "not supported" when encoding or decoding). `Predicate`
+therefore has no `Codable` conformance here. The conversion to and from `NSPredicate` and `NSExpression` is built
+(next section), and so are `PredicateEvaluate` and `StringCaseInsensitiveCompare` (framework list). `PredicateExpressions.VariableID` takes its numbers from `LockedState` (already in the list): the
 `Synchronization` branch of `PredicateExpression.swift` is compiled only off Darwin or with the framework flag.
+
+### NSPredicate.init?(Predicate)
+
+`FoundationEssentials/Predicate/NSPredicateConversion.swift` moves from the plain list to
+`SWIFT_FOUNDATION_FRAMEWORK_FILES`, so it gets `#if FOUNDATION_FRAMEWORK` as true like the other framework files
+and adds `NSPredicate.init?(_: Predicate<T>)` (the symbol Notes.app binds) and `NSExpression.init?(_: Expression<...>)`.
+`CMakeLists.txt` rewrites three things in the copy, each because the file names an Apple-private module:
+`#if canImport(Foundation_Private.NSExpression)` becomes `#if true`; `internal import Foundation_Private.NSExpression`
+becomes an import of `_SwiftFoundationOverlayShims`; `internal import Foundation_Private.NSPredicate` is dropped.
+`shims/FoundationOverlayShims.h` declares the three Darling-implemented methods the file calls and Apple's public
+headers lack: `+[NSExpression expressionForSymbolicString:]`, `+[NSExpression _newKeyPathExpressionForString:]` (Swift
+name `_newKeyPathExpression(for:)`) and `-[NSKeyPathExpression initWithOperand:andKeyPath:]`. So upstream's
+`NSKeyPathExpression(operand:andKeyPath:)` line compiles unchanged and keeps the expression's `NSKeyPathExpressionType`
+(a `FUNCTION(...)` expression would change `expressionType` and break Core Data fetch translation).
+
+The file also relies on the Swift shapes of Apple's public API (`NSComparisonPredicate.Operator`, the
+`NSCompoundPredicate(andPredicateWithSubpredicates:)` initializers, `NSExpression.expressionType` as a property,
+`NSExpression(forConditional:...)`). Darling's headers give those through darling-foundation
+(`include/Foundation/Foundation.apinotes` and the NSExpression, NSComparisonPredicate and NSCompoundPredicate
+headers), so this overlay needs a darling-foundation that has them (darlinghq/darling-foundation#381 and #386);
+against older headers the file does not compile.
+
+Sources: swift-foundation open source (Apache-2.0), Darling source. No Apple binary or private source was read.
 
 `Foundation/Dictionary.swift` (the `Dictionary` and `NSDictionary` bridging of the 5.4 overlay) is now
 `Foundation/DictionaryBridging.swift`: swiftc names private declarations by file name and refuses two inputs both

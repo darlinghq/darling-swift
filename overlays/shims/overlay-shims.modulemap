@@ -20,3 +20,6 @@ module _SwiftCoreDataOverlayShims {
 module _SwiftCryptoKitOverlayShims {
   header "CryptoKitOverlayShims.h"
 }
+module _SwiftFoundationOverlayShims {
+  header "FoundationOverlayShims.h"
+}
