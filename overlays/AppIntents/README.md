@@ -21,6 +21,11 @@ Known gap: the generic protocol witness table patterns of `StringFromIntResolver
 for `Resolver` and `ResolverSpecification` are in Apple's `.tbd` and not in this build (Swift 6.3.3 does not emit them from the same
 source; Apple's compiler is swiftlang 6.2), as in the earlier overlays.
 
+Known gap: the three `AppDependency` convenience initializers' initializing entry points (`...tcfc`) are in Apple's `.tbd`. The
+allocating ones (`fC`) are exported, but Swift 6.3.3 never emits an `fc` for a convenience initializer: tried `final` and open
+classes, `required`, in an extension, `@_hasMissingDesignatedInitializers`, `-enable-library-evolution`, `-library-level api`
+and `-Onone`; only a designated initializer gets an `fc`. No source shape here exports them.
+
 ## Tests
 
 `overlays/tests/appintents.swift` uses `@testable import AppIntents`, because the resolver and context initializers are internal,

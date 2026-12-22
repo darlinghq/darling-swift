@@ -51,3 +51,9 @@ results.
 - **P25: dependency error text.** `errorDescription` of the three `AppDependencyManager.Error` cases.
 - **P26: unregistered dependency.** What reading `AppDependency.wrappedValue` does when nothing is registered and there is no default
   (Darling: it stops with the error's description; the interface's getter does not throw).
+- **P27: synchronous read of a suspending dependency.** What `AppDependency.wrappedValue` does when the registered provider is
+  `async` (Darling: it blocks the reading thread until the provider finishes; an immediate provider or a loaded value never blocks).
+- **P28: assigning `wrappedValue`.** Whether Apple's setter also replaces the registration in the manager (Darling: it overrides
+  only that wrapper instance).
+- **P29: a registered provider that throws.** Whether Apple then uses the `default:` value (Darling: it stops with
+  `failedToLoadDependency`; the default is only for an unregistered key). A failed load is retried on the next read.

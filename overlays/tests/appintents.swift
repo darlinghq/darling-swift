@@ -336,6 +336,53 @@ check(failure("wrongType") == "none", "a value of the asked type resolves")
 check(AppDependencyManager.Error<Int>.failedToRetrieveDependency("k", Int.self).errorDescription?.isEmpty == false
     && AppDependencyManager.Error<Int>.incorrectDependencyType("k", Int.self, String.self).errorDescription?.isEmpty == false, "errors describe themselves")
 check(AppDependencyManager.shared === AppDependencyManager.shared && AppDependencyManager.shared !== manager, "the shared manager is one instance")
+final class LockedCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func bump() { lock.lock(); count += 1; lock.unlock() }
+    var calls: Int { lock.lock(); defer { lock.unlock() }; return count }
+}
+let throwingProvider: @Sendable () throws -> Service = { throw CocoaError(.fileNoSuchFile) }
+let plainProvider: @Sendable () throws -> Service = { Service(id: 11) }
+manager.add(key: "syncOK", dependency: plainProvider)
+manager.add(key: "syncThrows", dependency: throwingProvider)
+check(AppDependency<Service>(key: "syncOK", manager: manager).wrappedValue == Service(id: 11), "a throwing synchronous provider returns its value")
+func serviceFailure(_ key: AnyHashable) -> String {
+    blocking {
+        do { _ = try await manager.resolve(key, as: Service.self); return "none" }
+        catch AppDependencyManager.Error<Service>.failedToLoadDependency { return "load" }
+        catch { return "other" }
+    }
+}
+check(serviceFailure("syncThrows") == "load", "a throwing synchronous provider fails to load")
+manager.add(key: "again", dependency: Service(id: 1))
+check(AppDependency<Service>(key: "again", manager: manager).wrappedValue == Service(id: 1), "a first registration is read")
+manager.add(key: "again", dependency: Service(id: 2))
+check(AppDependency<Service>(key: "again", manager: manager).wrappedValue == Service(id: 2), "registering again replaces the loaded value")
+manager.add(key: "race", dependency: { () async throws -> Service in try await Task.sleep(nanoseconds: 300_000_000); return Service(id: 20) })
+let slowRead = Task { try await manager.resolve("race", as: Service.self) }
+blocking { try? await Task.sleep(nanoseconds: 80_000_000) }
+manager.add(key: "race", dependency: Service(id: 21))
+blocking { _ = try? await slowRead.value }
+check(AppDependency<Service>(key: "race", manager: manager).wrappedValue == Service(id: 21), "a load that began before a new registration does not outlive it")
+let asyncCalls = LockedCounter()
+manager.add(key: "once", dependency: { () async throws -> Service in asyncCalls.bump(); try await Task.sleep(nanoseconds: 150_000_000); return Service(id: 30) })
+let reads: [Int] = blocking {
+    await withTaskGroup(of: Int.self) { group in
+        for _ in 0..<8 { group.addTask { (try? await manager.resolve("once", as: Service.self))?.id ?? -1 } }
+        var ids: [Int] = []
+        for await id in group { ids.append(id) }
+        return ids
+    }
+}
+check(reads == Array(repeating: 30, count: 8) && asyncCalls.calls == 1, "concurrent first reads run the provider once")
+let immediateCalls = LockedCounter()
+manager.add(key: "immediateOnce", dependency: { immediateCalls.bump(); return Service(id: 31) }() as Service)
+_ = AppDependency<Service>(key: "immediateOnce", manager: manager).wrappedValue
+check(AppDependency<Service>(key: "immediateOnce", manager: manager).wrappedValue == Service(id: 31) && immediateCalls.calls == 1, "an immediate provider is read without waiting and runs once")
+check(AppDependencyManager.Error<Int>.failedToRetrieveDependency("alpha", Int.self).errorDescription?.contains("alpha") == true
+    && AppDependencyManager.Error<Int>.failedToLoadDependency("beta", Int.self).errorDescription?.contains("beta") == true
+    && AppDependencyManager.Error<Int>.incorrectDependencyType("gamma", Int.self, String.self).errorDescription?.contains("gamma") == true, "every error names its key")
 struct Holder: _SupportsAppDependencies {
     @Dependency var service: Service
 }
