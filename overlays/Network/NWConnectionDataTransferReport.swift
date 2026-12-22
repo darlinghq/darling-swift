@@ -4,45 +4,25 @@ import Foundation
 import _SwiftNetworkOverlayShims
 
 @available(macOS 12.0, iOS 15.0, watchOS 8.0, tvOS 15.0, *)
-extension NWInterface {
-    public enum RadioType: Sendable {
-        public enum WiFi: Hashable, Sendable {
-            case b, a, g, n, ac, ax
-        }
-
-        public enum Cellular: Sendable {
-            public enum NewRadio5GVariant: Hashable, Sendable {
-                case sub6GHz, mmWave
-            }
-
-            case lte
-            case dualConnectivity5G(NewRadio5GVariant)
-            case standalone5G(NewRadio5GVariant)
-            case wcdma, gsm, cdma, evdo
-        }
-
-        case wifi(WiFi)
-        case cell(Cellular)
-
-        fileprivate init?(_ radio: nw_interface_radio_type_t) {
-            switch radio {
-            case nw_interface_radio_type_wifi_b: self = .wifi(.b)
-            case nw_interface_radio_type_wifi_a: self = .wifi(.a)
-            case nw_interface_radio_type_wifi_g: self = .wifi(.g)
-            case nw_interface_radio_type_wifi_n: self = .wifi(.n)
-            case nw_interface_radio_type_wifi_ac: self = .wifi(.ac)
-            case nw_interface_radio_type_wifi_ax: self = .wifi(.ax)
-            case nw_interface_radio_type_cell_lte: self = .cell(.lte)
-            case nw_interface_radio_type_cell_endc_sub6: self = .cell(.dualConnectivity5G(.sub6GHz))
-            case nw_interface_radio_type_cell_endc_mmw: self = .cell(.dualConnectivity5G(.mmWave))
-            case nw_interface_radio_type_cell_nr_sa_sub6: self = .cell(.standalone5G(.sub6GHz))
-            case nw_interface_radio_type_cell_nr_sa_mmw: self = .cell(.standalone5G(.mmWave))
-            case nw_interface_radio_type_cell_wcdma: self = .cell(.wcdma)
-            case nw_interface_radio_type_cell_gsm: self = .cell(.gsm)
-            case nw_interface_radio_type_cell_cdma: self = .cell(.cdma)
-            case nw_interface_radio_type_cell_evdo: self = .cell(.evdo)
-            default: return nil
-            }
+extension NWInterface.RadioType {
+    fileprivate init?(_ radio: nw_interface_radio_type_t) {
+        switch radio {
+        case nw_interface_radio_type_wifi_b: self = .wifi(.b)
+        case nw_interface_radio_type_wifi_a: self = .wifi(.a)
+        case nw_interface_radio_type_wifi_g: self = .wifi(.g)
+        case nw_interface_radio_type_wifi_n: self = .wifi(.n)
+        case nw_interface_radio_type_wifi_ac: self = .wifi(.ac)
+        case nw_interface_radio_type_wifi_ax: self = .wifi(.ax)
+        case nw_interface_radio_type_cell_lte: self = .cell(.lte)
+        case nw_interface_radio_type_cell_endc_sub6: self = .cell(.dualConnectivity5G(.sub6GHz))
+        case nw_interface_radio_type_cell_endc_mmw: self = .cell(.dualConnectivity5G(.mmWave))
+        case nw_interface_radio_type_cell_nr_sa_sub6: self = .cell(.standalone5G(.sub6GHz))
+        case nw_interface_radio_type_cell_nr_sa_mmw: self = .cell(.standalone5G(.mmWave))
+        case nw_interface_radio_type_cell_wcdma: self = .cell(.wcdma)
+        case nw_interface_radio_type_cell_gsm: self = .cell(.gsm)
+        case nw_interface_radio_type_cell_cdma: self = .cell(.cdma)
+        case nw_interface_radio_type_cell_evdo: self = .cell(.evdo)
+        default: return nil
         }
     }
 }
