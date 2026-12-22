@@ -51,11 +51,11 @@ The changed `Sources/` are what the framework was first built and run from.
 
 ## Staging
 
-OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/stage-as-swiftui.py` turns the patched checkout into the tree that is compiled as that one module: it copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, and renames the five files whose names occur in both targets. swiftc rejects two files with one base name in a module, so two files that would end up under one are an error, whatever order the file system lists them in.
+OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/stage-as-swiftui.py` turns the patched checkout into the tree that is compiled as that one module: it copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, turns `#if canImport(Accessibility)` into `#if false` (SwiftUI is not built after Darling's Accessibility module or linked to it), and renames the five files whose names occur in both targets. swiftc rejects two files with one base name in a module, so two files that would end up under one are an error, whatever order the file system lists them in.
 
 Every other change, the SPI headers and the source edits Darling's SDK needs (and the function that exports `Log.runtimeIssues` under the `OSLog` getter name applications bind), is a Darling commit of the OpenSwiftUI checkout (`OpenSwiftUI/0010` to `0012`).
 
-`tests/openswiftui_stage.sh` runs the step on the OpenSwiftUI submodule and checks the result, that a self alias is dropped, and that two files staged under one base name are refused.
+`tests/openswiftui_stage.sh` runs the step on the OpenSwiftUI submodule and checks the result, that a self alias is dropped, that a condition on Accessibility is turned off or refused, and that two files staged under one base name are refused.
 
 ## Building
 
