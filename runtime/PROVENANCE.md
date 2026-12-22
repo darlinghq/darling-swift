@@ -8,14 +8,16 @@ Modified file: `stdlib/public/runtime/ProtocolConformance.cpp`
 - patched blob `c977f70e471eb647cfda0f5d54dfd4f9e34213ca`
 - changes: `patches/0001-perf-runtime-index-conformance-records-by-protocol-p.patch` and `patches/0002-fix-runtime-key-section-index-on-begin-end.patch`
 
+Build paths are mapped away with `-ffile-prefix-map` and `-file-prefix-map`; `strings` on the slice and on the universal file finds no home directory path.
+
 Build inputs: swift.org 6.3.3 Linux toolchain (debian12, aarch64), Darling macOS SDK, Darling ld64 (cctools-port), `build.sh`.
 
 SHA-256:
-- patched arm64 slice (ad-hoc signed): `08cbbcafad8e86d4ba126447fa522490ad78ce772d5c0cf3b341c4d65fcb622d`
-- unpatched control build, same settings: `045d990283f2db0d0b106416709810b18b0d2b373cc5d37f0fd694060f8e30f4`
+- patched arm64 slice (ad-hoc signed): `ff43cbfce4beaa662fecaf9f1ba3c758a9d62fff573d37aefc4008a77419ae02`
+- unpatched control build, same settings: `17a5f08fd2d42f3839c7625591f9644d44d9055fba60730df2053aceb17d659e`
 - swift.org arm64 slice, for reference: `1ecbe3904a0d26b7efe3a78da3cbc4e6357693314f9da557a592a36c3a746052`
 - x86_64 slice (unmodified swift.org): `4384c1d470e7d45057e70dc2d175dfe861c4de0d166cc677dcd78e64526175b8`
-- merged universal `libswiftCore.dylib`: `27f49add88e664c2a6eed6cd729d6acca002365908dda94501a85720db202a42`
+- merged universal `libswiftCore.dylib`: `9d0cb84aa0777770ee138adbeef38a2f3c5c3457a4b63ef309ca053d783aa3ca`
 - `swift-6.3.3-RELEASE-osx.pkg`: `ee82e57774d6650f94aa06302435d6f44a055b9411698db8ecb85d9a3bcc91d0`
 
 Differences from the swift.org arm64 binary are listed in `DELTA.md`: identical export set (14884 names), same minos 13.0, sdk 15.2 and chained fixups; ours is built on Linux with Darling's ld64, so it adds `LC_ENCRYPTION_INFO_64` and a `/usr/lib/libc++abi.dylib` load command, records no linker tool in `LC_BUILD_VERSION`, and is ad-hoc signed.
