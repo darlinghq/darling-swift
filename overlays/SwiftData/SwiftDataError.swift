@@ -74,6 +74,7 @@ public struct SwiftDataError: Error, Hashable {
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
 extension SwiftDataError {
 	/// Lets `case .unsupportedPredicate:` match a thrown error of any type.
+	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
 	public static func ~= (lhs: SwiftDataError, rhs: any Error) -> Bool {
 		guard let error = rhs as? SwiftDataError else { return false }
 		return error == lhs

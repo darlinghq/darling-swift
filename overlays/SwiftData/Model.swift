@@ -18,13 +18,11 @@ extension Array: RelationshipCollection where Element: PersistentModel {
 	public typealias PersistentElement = Element
 }
 
-#if compiler(>=5.3) && $NonescapableTypes
 @available(swift 5.9)
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 extension Optional: RelationshipCollection where Wrapped: Sequence, Wrapped.Element: PersistentModel {
 	public typealias PersistentElement = Wrapped.Element
 }
-#endif
 
 /// The storage behind a model's properties.
 @available(swift 5.9)
@@ -32,15 +30,11 @@ extension Optional: RelationshipCollection where Wrapped: Sequence, Wrapped.Elem
 public protocol BackingData<Model> {
 	associatedtype Model: PersistentModel
 	init(for modelType: Self.Model.Type)
-	#if compiler(>=5.3) && $NonescapableTypes
 	var persistentModelID: PersistentIdentifier? { get set }
-	#endif
 	var metadata: Any { get }
 	@_disfavoredOverload func getValue<Value>(forKey: KeyPath<Self.Model, Value>) -> Value where Value: Decodable
 	func getValue<Value>(forKey: KeyPath<Self.Model, Value>) -> Value where Value: PersistentModel
-	#if compiler(>=5.3) && $NonescapableTypes
 	func getValue<Value>(forKey: KeyPath<Self.Model, Value?>) -> Value? where Value: PersistentModel
-	#endif
 	func getValue<Value, OtherModel>(forKey: KeyPath<Self.Model, Value>) -> Value
 	where Value: RelationshipCollection, OtherModel == Value.PersistentElement
 	func getValue<Value, OtherModel>(forKey: KeyPath<Self.Model, Value>) -> Value
@@ -48,9 +42,7 @@ public protocol BackingData<Model> {
 	func getTransformableValue<Value>(forKey: KeyPath<Self.Model, Value>) -> Value
 	@_disfavoredOverload func setValue<Value>(forKey: KeyPath<Self.Model, Value>, to newValue: Value) where Value: Encodable
 	func setValue<Value>(forKey: KeyPath<Self.Model, Value>, to newValue: Value) where Value: PersistentModel
-	#if compiler(>=5.3) && $NonescapableTypes
 	func setValue<Value>(forKey: KeyPath<Self.Model, Value?>, to newValue: Value?) where Value: PersistentModel
-	#endif
 	func setValue<Value, OtherModel>(forKey: KeyPath<Self.Model, Value>, to newValue: Value)
 	where Value: RelationshipCollection, OtherModel == Value.PersistentElement
 	func setValue<Value, OtherModel>(forKey: KeyPath<Self.Model, Value>, to newValue: Value)
@@ -126,11 +118,9 @@ extension PersistentModel {
 	public func getValue<Value>(forKey: KeyPath<Self, Value>) -> Value where Value: PersistentModel {
 		return persistentBackingData.getValue(forKey: forKey)
 	}
-	#if compiler(>=5.3) && $NonescapableTypes
 	public func getValue<Value>(forKey: KeyPath<Self, Value?>) -> Value? where Value: PersistentModel {
 		return persistentBackingData.getValue(forKey: forKey)
 	}
-	#endif
 	public func getValue<Value, OtherModel>(forKey: KeyPath<Self, Value>) -> Value
 	where Value: RelationshipCollection, OtherModel == Value.PersistentElement {
 		return persistentBackingData.getValue(forKey: forKey)
@@ -148,11 +138,9 @@ extension PersistentModel {
 	public func setValue<Value>(forKey: KeyPath<Self, Value>, to newValue: Value) where Value: PersistentModel {
 		persistentBackingData.setValue(forKey: forKey, to: newValue)
 	}
-	#if compiler(>=5.3) && $NonescapableTypes
 	public func setValue<Value>(forKey: KeyPath<Self, Value?>, to newValue: Value?) where Value: PersistentModel {
 		persistentBackingData.setValue(forKey: forKey, to: newValue)
 	}
-	#endif
 	public func setValue<Value, OtherModel>(forKey: KeyPath<Self, Value>, to newValue: Value)
 	where Value: RelationshipCollection, OtherModel == Value.PersistentElement {
 		persistentBackingData.setValue(forKey: forKey, to: newValue)

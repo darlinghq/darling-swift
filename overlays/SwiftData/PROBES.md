@@ -34,9 +34,11 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
 - **P17: entity names.** `Schema.entityName(for:)` for nested, generic and module-qualified types (Darling: `String(describing:)`).
 - **P18: `Schema.createSchema(versionedSchema:)`.** What it throws (Darling never throws).
 - **P19: `Schema.Entity.cachedEntityNamesChain(for:)`.** The chain for a model with a superclass.
-- **P21: `CloudKitDatabase.automatic`.** Whether `ModelConfiguration.cloudKitContainerIdentifier` is set when no entitlement exists
-  (Darling: nil).
-- **P22: `GroupContainer.automatic`.** The same for `groupAppContainerIdentifier` (Darling: nil).
 - **P23: name from a URL.** The `name` of `ModelConfiguration(url:)` (Darling: the file name without its extension).
 - **P24: configuration equality.** Which fields `==` and `hash(into:)` use.
 - **P25: `_isDocumentSource`.** What the flag changes; Darling stores it.
+- **P26: group container store directory.** The directory macOS gives a `.identifier(group)` store (Darling:
+  `~/Library/Group Containers/<group>/Library/Application Support`).
+
+Closed without a probe: `CloudKitDatabase.automatic` and `GroupContainer.automatic` mean the entitlement's container and
+give no identifier without one (documented in the `ModelConfiguration` initializer reference), which is what Darling does.

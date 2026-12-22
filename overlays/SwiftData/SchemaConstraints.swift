@@ -27,6 +27,8 @@ func keyPath<T: PersistentModel>(named name: String, in type: T.Type) throws -> 
 
 extension Schema {
 	/// An index over key paths of a model.
+	@available(swift 5.9)
+	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
 	final public class Index<T>: SchemaProperty, CustomDebugStringConvertible, Hashable, Codable, NamedConstraint where T: PersistentModel {
 		public enum Types<P> where P: PersistentModel {
 			case binary([PartialKeyPath<P>])
@@ -107,6 +109,8 @@ extension Schema {
 	}
 
 	/// A uniqueness constraint over key paths of a model.
+	@available(swift 5.9)
+	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
 	final public class Unique<T>: SchemaProperty, CustomDebugStringConvertible, Hashable, Codable, NamedConstraint where T: PersistentModel {
 		final public var name: String = ""
 		final public var originalName: String = ""

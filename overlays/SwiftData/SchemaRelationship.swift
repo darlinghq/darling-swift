@@ -6,7 +6,6 @@ import Foundation
 
 extension Schema {
 	/// A relationship from an entity to another entity.
-	@available(swift 5.9)
 	@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 	final public class Relationship: SchemaProperty, CustomDebugStringConvertible {
 		final public var name: String
@@ -26,6 +25,8 @@ extension Schema {
 			return !(valueType is any RelationshipCollection.Type)
 		}
 
+		@available(swift 5.9)
+		@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 		public enum DeleteRule: String, Codable {
 			case noAction
 			case nullify
@@ -33,6 +34,8 @@ extension Schema {
 			case deny
 		}
 
+		@available(swift 5.9)
+		@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 		public struct Option: Codable, Hashable, CustomDebugStringConvertible {
 			private let name: String
 

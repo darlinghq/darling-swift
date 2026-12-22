@@ -31,7 +31,7 @@ public struct ModelConfiguration: Identifiable, Hashable {
 		}
 		let kind: Kind
 
-		// probe: P21 (what .automatic resolves to without an iCloud entitlement)
+		// .automatic is the entitlement's container and nil without one (documented), so no identifier is set.
 		public static var automatic: ModelConfiguration.CloudKitDatabase { return CloudKitDatabase(kind: .automatic) }
 		public static var none: ModelConfiguration.CloudKitDatabase { return CloudKitDatabase(kind: .none) }
 		public static func `private`(_ privateDBName: String) -> ModelConfiguration.CloudKitDatabase {
@@ -49,7 +49,7 @@ public struct ModelConfiguration: Identifiable, Hashable {
 		}
 		let kind: Kind
 
-		// probe: P22 (what .automatic resolves to without an application group entitlement)
+		// .automatic is the entitlement's container and nil without one (documented), so no identifier is set.
 		public static var automatic: ModelConfiguration.GroupContainer { return GroupContainer(kind: .automatic) }
 		public static var none: ModelConfiguration.GroupContainer { return GroupContainer(kind: .none) }
 		public static func identifier(_ groupName: String) -> ModelConfiguration.GroupContainer {
@@ -65,25 +65,21 @@ public struct ModelConfiguration: Identifiable, Hashable {
 		self.init(nil, schema: Schema(forTypes), isStoredInMemoryOnly: isStoredInMemoryOnly)
 	}
 
-	#if compiler(>=5.3) && $NonescapableTypes
 	public init(_ name: String? = nil, schema: Schema? = nil, isStoredInMemoryOnly: Bool = false, allowsSave: Bool = true, groupContainer: ModelConfiguration.GroupContainer = .automatic, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic) {
 		let storeName = name ?? "default"
 		// An in-memory store has no file; the documented default store is Application Support/default.store.
 		let url = isStoredInMemoryOnly
 			? URL(fileURLWithPath: "/dev/null")
-			: ModelConfiguration.defaultDirectory.appendingPathComponent("\(storeName).store")
+			: ModelConfiguration.directory(for: groupContainer).appendingPathComponent("\(storeName).store")
 		self.init(storeName, schema: schema, url: url, isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: allowsSave,
 			groupContainer: groupContainer, cloudKitDatabase: cloudKitDatabase)
 	}
-	#endif
 
-	#if compiler(>=5.3) && $NonescapableTypes
 	public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic) {
 		// probe: P23 (the name macOS gives a configuration made from a URL alone)
 		self.init(name ?? url.deletingPathExtension().lastPathComponent, schema: schema, url: url, isStoredInMemoryOnly: false,
 			allowsSave: allowsSave, groupContainer: .none, cloudKitDatabase: cloudKitDatabase)
 	}
-	#endif
 
 	@_spi(SwiftDataPrivate)
 	public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic, isDocument: Bool) {
@@ -102,6 +98,14 @@ public struct ModelConfiguration: Identifiable, Hashable {
 		self.cloudKitDatabase = cloudKitDatabase
 		if case .identifier(let group) = groupContainer.kind { self.groupAppContainerIdentifier = group } else { self.groupAppContainerIdentifier = nil }
 		if case .privateDatabase(let database) = cloudKitDatabase.kind { self.cloudKitContainerIdentifier = database } else { self.cloudKitContainerIdentifier = nil }
+	}
+
+	/// `.identifier(group)` keeps the store in the group's container, where macOS keeps application group data. Without an
+	/// entitlement `.automatic` has no container (the documentation says the group container is the entitlement's), so the
+	/// store goes to Application Support. // probe: P26 (the exact directory under the group container)
+	private static func directory(for group: GroupContainer) -> URL {
+		guard case .identifier(let name) = group.kind else { return defaultDirectory }
+		return URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Group Containers/\(name)/Library/Application Support")
 	}
 
 	private static var defaultDirectory: URL {

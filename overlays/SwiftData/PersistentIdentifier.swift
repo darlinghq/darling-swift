@@ -5,8 +5,7 @@
 import Foundation
 
 /// The identity of a persistent model: the store that holds it, its entity and its primary key.
-@available(swift 5.9)
-@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
 public struct PersistentIdentifier: Hashable, Identifiable, Equatable, Comparable, Codable, Sendable {
 	public let id: PersistentIdentifier.ID
 
@@ -14,11 +13,9 @@ public struct PersistentIdentifier: Hashable, Identifiable, Equatable, Comparabl
 		return id.entityName
 	}
 
-	#if compiler(>=5.3) && $NonescapableTypes
 	public var storeIdentifier: String? {
 		return id.storeIdentifier
 	}
-	#endif
 
 	// probe: P2 (the keys and value shapes macOS encodes an identifier with)
 	private enum CodingKeys: String, CodingKey {
