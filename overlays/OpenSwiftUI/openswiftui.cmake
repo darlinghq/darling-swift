@@ -525,6 +525,11 @@ add_darling_swift_library(TipKit
     SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Tips.swift"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Store.swift"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipNSPopover.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Events.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/EventPredicate.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Options.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipContent.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/PopoverTip.swift"
     MODULES SwiftUI AppKit Foundation Combine
     FLAGS ${osui_swiftui_test_flags}
     LIBRARIES AppKit Foundation)
