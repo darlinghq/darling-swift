@@ -51,7 +51,7 @@ let (dwOK, _) = dw.compareExchange(expected: DoubleWord(first: 1, second: 2), de
 check(dwOK && dw.load(ordering: .relaxed) == DoubleWord(first: 3, second: 4), "a double-word compare-exchange")
 
 let shared = ManagedAtomic<Int>(0)
-dispatch_apply(8, dispatch_get_global_queue(0, 0)) { _ in
+DispatchQueue.concurrentPerform(iterations: 8) { _ in
     for _ in 0..<10_000 { shared.wrappingIncrement(ordering: .relaxed) }
 }
 check(shared.load(ordering: .relaxed) == 80_000, "increments from 8 threads are not lost")
