@@ -5,7 +5,7 @@
 import Foundation
 
 @available(swift 5.9)
-@available(macOS 15, iOS 18, tvOS 18, watchOS 10, visionOS 2, *)
+@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
 /// A store that holds models as snapshots; ModelContainer routes a configuration to one.
 public protocol DataStore: AnyObject {
 	associatedtype Configuration: DataStoreConfiguration where Self == Self.Configuration.Store

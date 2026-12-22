@@ -5,13 +5,14 @@
 import Foundation
 
 /// What to fetch: a predicate, sort descriptors, a window and the fetch options.
+@available(swift 5.9)
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 public struct FetchDescriptor<T> where T: PersistentModel {
 	public var predicate: Predicate<T>?
 	public var sortBy: [SortDescriptor<T>]
 	public var fetchLimit: Int?
 	public var fetchOffset: Int?
-	// probe: P26 (the default of includePendingChanges)
+	// Apple's documentation: true by default.
 	public var includePendingChanges: Bool
 	public var propertiesToFetch: [PartialKeyPath<T>]
 	public var relationshipKeyPathsForPrefetching: [PartialKeyPath<T>]

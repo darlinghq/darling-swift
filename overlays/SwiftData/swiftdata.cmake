@@ -29,15 +29,6 @@ if (TARGET swiftObservation)
 		LIBRARIES Foundation)
 endif()
 
-# A test-only build of the same sources with -enable-testing, so the tests can `@testable import SwiftData` (internals stay
-# internal in the shipping build under library evolution). Not installed, off by default; the tests that need it are
-# overlays/tests/swiftdata_store.swift and later. It must keep the module name SwiftData.
-option(SWIFTDATA_TESTING_BUILD "Also build SwiftData with -enable-testing for the @testable tests" OFF)
-if (SWIFTDATA_TESTING_BUILD AND TARGET swiftObservation)
-	add_darling_swift_library(SwiftDataTesting
-		FRAMEWORK
-		SOURCES ${swiftdata_sources}
-		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin Observation
-		FLAGS ${overlay_shims} -module-name SwiftData -enable-testing
-		LIBRARIES Foundation)
-endif()
+# Tests that need internals (overlays/tests/swiftdata_store.swift) use build-testing.sh: a -enable-testing build of the same
+# sources into its own module directory, never installed. add_darling_swift_library cannot make it: it would put a second
+# SwiftData module in the shipping module directory.

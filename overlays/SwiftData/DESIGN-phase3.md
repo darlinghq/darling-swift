@@ -608,7 +608,7 @@ UUID, Date, URL attributes; **no inheritance**). New tests: `swiftdata_store.swi
 
 ### 10.1 How internal layers are tested
 
-**Choice: a test-only `-enable-testing` build of the same sources** (a second cmake target `SwiftDataTesting`, same module name, not installed, staged
+**Choice: a test-only `-enable-testing` build of the same sources** (`build-testing.sh`, same module name, own module dir, not installed, staged
 for tests), and tests that need internals use `@testable import SwiftData`. `check-exports.py` runs on the shipping build only.
 Why not prove the layers through the public path: the container and context arrive in S12 and S13; S4 to S11 (codec, backing data, snapshot,
 store, file) would be untested for eight commits, and later a failure through the public path would not say which layer broke. The cost is a second

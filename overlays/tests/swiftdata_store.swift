@@ -141,7 +141,13 @@ if case .incompatible = verdict(schema(person(name, attribute("years", Int.self)
 if case .incompatible(let why) = verdict(schema(person(name, attribute("age", String.self), nick, pets), thing)) { check(why.contains("type changed"), "a type change is incompatible") } else { check(false, "a type change is incompatible") }
 if case .incompatible = verdict(schema(person(name, age, attribute("nick", String.self), pets), thing)) {} else { check(false, "optional to required with no default is incompatible") }
 check(verdict(schema(person(name, age, attribute("nick", String.self, defaultValue: ""), pets), thing)) == .lightweight, "optional to required with a default is lightweight")
-check(verdict(schema(person(name, age, attribute("nick", String?.self, options: [.unique]), pets), thing)) != .lightweight, "an attribute that became unique is not lightweight")
+if case .incompatible(let why) = verdict(schema(person(name, age, attribute("nick", String?.self, options: [.unique]), pets), thing)) { check(why.contains("became unique"), "an attribute that became unique is incompatible") } else { check(false, "an attribute that became unique is incompatible") }
+let constrained = person(name, age, nick, pets)
+constrained.uniquenessConstraints = [["name"]]
+if case .incompatible(let why) = verdict(schema(constrained, thing)) { check(why.contains("uniqueness constraint"), "a new uniqueness constraint is incompatible") } else { check(false, "a new uniqueness constraint is incompatible") }
+let derived = person(name, age, nick, pets)
+derived.superentityName = "Thing"
+if case .incompatible(let why) = verdict(schema(derived, thing)) { check(why.contains("superentity"), "a superentity change is incompatible") } else { check(false, "a superentity change is incompatible") }
 if case .incompatible = verdict(schema(person(name, age, nick, relationship("pets", [Thing].self, to: "Other")), thing)) {} else { check(false, "a destination change is incompatible") }
 if case .incompatible = verdict(schema(person(name, age, nick, relationship("pets", Thing?.self, to: "Thing")), thing)) {} else { check(false, "a to-many to to-one change is incompatible") }
 check(verdict(schema(person(name, age, nick, relationship("pets", [Thing].self, to: "Thing", rule: .cascade)), thing)) == .lightweight, "a delete rule change is lightweight")
