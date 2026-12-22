@@ -18,18 +18,20 @@ documentation. No Apple binary or private source was read, and the interface is 
 
 ## Exports
 
-839 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
+840 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
 
-- `DataStoreConfiguration`, `ModelConfiguration.validate()`, `MigrationStage`, `SchemaMigrationPlan`: they name `DataStore`,
-  `ModelContext` or `DefaultStore`, which come with the container and context.
+- `DataStoreConfiguration`, `ModelConfiguration.validate()` and its witness table, `MigrationStage`, `SchemaMigrationPlan`: they
+  name `DataStore`, `ModelContext` or `DefaultStore`, which come with the container and context.
 - `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; the `Schema._coreData...` methods: need the context
   and CoreData.
 - `Schema.Attribute.Option.transformable(by: ValueTransformer.Type)`: Darling's Foundation has no `NSValueTransformer`.
 - `BackingData._superClassBackingData` and `_generateCurrentClassBackingData`: model inheritance (macOS 26), no data to build on.
 - `SwiftDataError._explanation`: probe P1.
-- Three names Swift 6.3.3 does not emit: the initializing entry points (`init`) of the two convenience initializers of `Schema`,
-  and the `CompositeAttribute` method lookup function; and the witness tables of `Schema.Index<T>` and `Schema.Unique<T>` for
-  `SchemaProperty` (the compiler emits the generic pattern instead).
+- Five names that Swift 6.3.3 (the toolchain used here) does not emit from the source that gives every other name in
+  these groups: the initializing entry points (`init`) of the two convenience initializers of `Schema`, the protocol witness
+  tables of `Schema.Index<T>` and `Schema.Unique<T>` for `SchemaProperty`, and those of `[A]` and `A?` for
+  `RelationshipCollection`. The `.tbd` is from Apple's own compiler (swiftlang 6.2); that the difference comes from the compiler
+  version is a guess. Making the two initializers designated adds four vtable names the `.tbd` lacks, so they stay missing.
 
 Run `check-exports.py <SwiftData.tbd> <built SwiftData> llvm-nm --list` for the current numbers.
 

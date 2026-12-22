@@ -188,4 +188,91 @@ check(memory == ModelConfiguration(isStoredInMemoryOnly: true) && memory.hashVal
 check(memory != onDisk && onDisk != ModelConfiguration("shop", schema: schema, isStoredInMemoryOnly: false, allowsSave: true, groupContainer: .identifier("group.x"), cloudKitDatabase: .private("icloud.x")), "configurations differ by name or by allowsSave")
 check(onDisk != ModelConfiguration("shop", schema: Schema([Person.self]), isStoredInMemoryOnly: false, allowsSave: false, groupContainer: .identifier("group.x"), cloudKitDatabase: .private("icloud.x")), "configurations differ by schema")
 
+// Models with unannotated relationships, constraints in the metadata and a shared metadata object.
+final class Item: PersistentModel {
+    var persistentBackingData: any BackingData<Item>
+    init(backingData: any BackingData<Item>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] { [] }
+}
+
+final class Shop: PersistentModel {
+    var persistentBackingData: any BackingData<Shop>
+    init(backingData: any BackingData<Shop>) { persistentBackingData = backingData }
+    static let titleAttribute = Schema.Attribute(.unique, originalName: "oldTitle")
+    static var schemaMetadata: [Schema.PropertyMetadata] {
+        [
+            .init(name: "title", keypath: \Shop.title, defaultValue: "untitled", metadata: titleAttribute),
+            .init(name: "items", keypath: \Shop.items),
+            .init(name: "owner", keypath: \Shop.owner),
+            .init(name: "maybeItems", keypath: \Shop.maybeItems),
+            .init(name: "size", keypath: \Shop.size, defaultValue: 3),
+            .init(name: "uniqueTitle", keypath: \Shop.title, metadata: Schema.Unique<Shop>([\Shop.title], [\Shop.size])),
+            .init(name: "titleIndex", keypath: \Shop.title, metadata: Schema.Index<Shop>([\Shop.title])),
+        ]
+    }
+    var title: String { get { getValue(forKey: \.title) } set { setValue(forKey: \.title, to: newValue) } }
+    var items: [Item] { get { getValue(forKey: \.items) } set { setValue(forKey: \.items, to: newValue) } }
+    var owner: Person? { get { getValue(forKey: \.owner) } set { setValue(forKey: \.owner, to: newValue) } }
+    var maybeItems: [Item]? { get { getValue(forKey: \.maybeItems) } set { setValue(forKey: \.maybeItems, to: newValue) } }
+    var size: Int { get { getValue(forKey: \.size) } set { setValue(forKey: \.size, to: newValue) } }
+}
+
+let shop = Shop(backingData: Shop.createBackingData())
+check(shop.title == "untitled" && shop.size == 3 && shop.items.isEmpty && shop.owner == nil, "an unset property reads as the metadata default")
+shop.size = 9
+check(shop.size == 9 && Shop(backingData: Shop.createBackingData()).size == 3, "a set value is kept per model")
+
+let shopSchema = Schema([Shop.self, Item.self, Person.self])
+let shopEntity = shopSchema.entitiesByName["Shop"]!
+check(shopEntity.relationshipsByName["items"]?.destination == "Item" && shopEntity.relationshipsByName["items"]?.isToOneRelationship == false, "an unannotated [Item] is a to-many relationship")
+check(shopEntity.relationshipsByName["owner"]?.destination == "Person" && shopEntity.relationshipsByName["owner"]?.isToOneRelationship == true, "an unannotated Person? is a to-one relationship")
+check(shopEntity.relationshipsByName["maybeItems"]?.destination == "Item" && shopEntity.relationshipsByName["maybeItems"]?.isToOneRelationship == false, "an unannotated [Item]? is a to-many relationship")
+check(shopEntity.attributesByName["size"]?.defaultValue as? Int == 3 && shopEntity.attributesByName["size"]?.isOptional == false, "an unannotated Int is an attribute with its default")
+check(shopEntity.attributesByName["title"]?.originalName == "oldTitle" && shopEntity.attributesByName["title"]?.defaultValue as? String == "untitled", "originalName and defaultValue come from the metadata")
+check(shopEntity.uniquenessConstraints == [["title"], ["size"]] && shopEntity.indices == [["title"]], "constraints in the metadata become name lists")
+check(shopEntity.storedProperties.count == 5, "constraints are not stored properties")
+check(Shop.titleAttribute.name == "" && Shop.titleAttribute.valueType == Any.self && Shop.titleAttribute.defaultValue == nil, "building a schema leaves the model's metadata alone")
+
+// A schema's entities are its own: editing one does not reach another schema built from the same type.
+let first = Schema([Person.self]), second = Schema([Person.self])
+first.entitiesByName["Person"]!.attributesByName["name"]!.hashModifier = "edited"
+check(second.entitiesByName["Person"]!.attributesByName["name"]!.hashModifier == nil, "schemas built from one type do not share attributes")
+Schema.purgeSchemaCaches()
+check(Schema([Person.self]) == second && Schema([Person.self]).entitiesByName["Person"]!.attributesByName["name"]!.hashModifier == nil, "a schema built after purgeSchemaCaches equals the cached one")
+
+// Subentities hash after the parent link is set.
+let kids = (0..<5).map { Schema.Entity("Kid\($0)") }
+let family = Schema.Entity("Family", subentities: kids[0], kids[1], kids[2], kids[3], kids[4])
+check(kids.allSatisfy { family.subentities.contains($0) && $0.superentityName == "Family" }, "every subentity is found in its parent's set")
+
+// Index, Unique and CompositeAttribute round trips.
+let index = Schema.Index<Shop>(.binary([\Shop.title, \Shop.size]), .rtree([\Shop.size]))
+let indexBack = try JSONDecoder().decode(Schema.Index<Shop>.self, from: JSONEncoder().encode(index))
+check(indexBack == index && indexBack.indices.count == 2, "an index survives a JSON round trip")
+check(index != Schema.Index<Shop>(.binary([\Shop.title, \Shop.size]), .binary([\Shop.size])), "an rtree index differs from a binary one")
+let unique = Schema.Unique<Shop>([\Shop.title], [\Shop.size, \Shop.title])
+let uniqueBack = try JSONDecoder().decode(Schema.Unique<Shop>.self, from: JSONEncoder().encode(unique))
+check(uniqueBack == unique && uniqueBack.constraints.count == 2 && uniqueBack.constraints[1].count == 2, "a uniqueness constraint survives a JSON round trip")
+check(unique != Schema.Unique<Shop>([\Shop.title]), "uniqueness constraints with other key paths differ")
+let part1 = Schema.Attribute(name: "x", valueType: Double.self), part2 = Schema.Attribute(name: "y", valueType: Double.self)
+let point = Schema.CompositeAttribute(name: "point", valueType: CGPoint.self)
+point.properties = [part1, part2]
+let pointBack = try JSONDecoder().decode(Schema.CompositeAttribute.self, from: JSONEncoder().encode(point))
+check(pointBack.properties == [part1, part2] && pointBack.name == "point", "a composite attribute keeps its parts through a JSON round trip")
+check(pointBack != Schema.CompositeAttribute(name: "point", valueType: CGPoint.self), "composite attributes with other parts differ")
+
+// An identifier without a store encodes and decodes.
+let loose = ann.persistentModelID
+let looseBack = try JSONDecoder().decode(Wrapper.self, from: JSONEncoder().encode(Wrapper(id: loose)))
+check(looseBack.id == loose && looseBack.id.storeIdentifier == nil, "an identifier with no store survives a JSON round trip")
+let withStore = try PersistentIdentifier.identifier(for: "s", entityName: "Person", primaryKey: "k")
+check(withStore != loose && !(withStore < loose && loose < withStore), "an identifier with a store differs from one without")
+
+// The default store path.
+let defaultConfig = ModelConfiguration("shop2")
+check(defaultConfig.url.path.hasSuffix("/shop2.store") && defaultConfig.url.deletingLastPathComponent().lastPathComponent == "Application Support", "the default store is Application Support/<name>.store")
+let grouped = ModelConfiguration("shop3", groupContainer: .identifier("group.test"))
+check(grouped.url.path.hasSuffix("/Group Containers/group.test/Library/Application Support/shop3.store"), "a group container store lives in the group's container")
+check(ModelConfiguration(isStoredInMemoryOnly: false).url.lastPathComponent == "default.store", "the default configuration is default.store")
+
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }
