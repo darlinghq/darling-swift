@@ -4,6 +4,11 @@
 # (apple/swift tag swift-5.2.2-RELEASE, stdlib/public/Darwin/<Framework>). Included from the parent CMakeLists.txt
 # when the Swift toolchain was found, so ${OVERLAYS} and ${overlay_shims} are set.
 
+# Darling names in DARLING_SWIFT_SDK_OVERLAYS the modules whose framework headers and implementation it carries.
+if (NOT DEFINED DARLING_SWIFT_SDK_OVERLAYS)
+	message(STATUS "DARLING_SWIFT_SDK_OVERLAYS is not set (older darling): the overlays it would list stay prebuilt")
+endif()
+
 add_darling_swift_library(IOKit
 	SOURCES "${OVERLAYS}/IOKit/IOReturn.swift"
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
@@ -141,3 +146,15 @@ else ()
 		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
 		LIBRARIES Accelerate)
 endif ()
+
+# SafariServices: SFSafariServicesAvailable. Darling has no Safari and defines neither of the two symbols the function
+# reads, so they are left to flat lookup (-U; the header declares them weak imports) and it answers false.
+if (SafariServices IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(SafariServices
+		SOURCES "${OVERLAYS}/SafariServices/SafariServices.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LINK_FLAGS -Wl,-U,__SFSafariServicesAvailable -Wl,-U,__SFSafariServicesVersion
+		LIBRARIES SafariServices Foundation)
+endif()
