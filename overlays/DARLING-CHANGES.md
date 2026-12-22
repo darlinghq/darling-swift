@@ -474,3 +474,11 @@ notices. The wrappers link Darling's typed vDSP functions.
 The Swift 5.2.2 vForce wrapper uses Darling's C vMisc implementation through
 the vForce Clang submodule. Its provenance and license follow the other files
 in `overlays/Accelerate/Swift522`.
+
+The source overlay also builds the vImage wrappers (`vImage.Options`, `vImage_Buffer`, `vImage_CGImageFormat`,
+`vImageConverter`, `vImage.Error`) from
+[Swift 5.2.2](https://github.com/swiftlang/swift/tree/d66af16429153d81a8f5791a6da9d9b3d4b61bc7/stdlib/public/Darwin/Accelerate)
+under Apache-2.0 with the Swift Runtime Library Exception. The five files in `overlays/Accelerate/Swift522` keep their
+license notices, with trailing whitespace normalized. `vImage_CVImageFormat.swift`, the Core Video converters and the
+converter buffer-order queries are not built, because Darling's vImage declares no Core Video image formats or
+`vImage.BufferType`. The wrappers link the C vImage library.

@@ -110,21 +110,28 @@ add_darling_swift_library(simd
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims})
 
-# The opt-in Accelerate overlay adds the Swift 5.2.2 vDSP geometry, interpolation and vForce wrappers to BNNS and replaces
+# The opt-in Accelerate overlay adds the Swift 5.2.2 vDSP geometry, interpolation, vForce and vImage wrappers to BNNS and replaces
 # the default BNNS-only overlay below; it does not yet cover the rest of the legacy export surface.
-option(DARLING_SWIFT_ACCELERATE_BNNS "Build the opt-in source Swift Accelerate overlay with the vDSP and vForce wrappers" OFF)
+option(DARLING_SWIFT_ACCELERATE_BNNS "Build the opt-in source Swift Accelerate overlay with the vDSP, vForce and vImage wrappers" OFF)
 if (DARLING_SWIFT_ACCELERATE_BNNS)
 	add_darling_swift_library(Accelerate
 		SOURCES
 			"${OVERLAYS}/Accelerate/BNNS.swift"
 			"${OVERLAYS}/Accelerate/VDSPClang.swift"
 			"${OVERLAYS}/Accelerate/VForceClang.swift"
+			"${OVERLAYS}/Accelerate/VImageClang.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vDSP_Geometry.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vDSP_Interpolation.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vForce_Operations.swift"
-		LIBRARIES vDSP vMisc)
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Converter.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
+		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+		LIBRARIES vDSP vMisc vImage)
 else ()
 	# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
 	# Accelerate.swiftinterface. Darling's BNNS.h lacks the descriptor types, so overlays/Accelerate/shims declares them.
