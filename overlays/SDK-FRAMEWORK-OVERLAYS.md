@@ -55,3 +55,50 @@ methods the overlay wraps. It is not a usable MLCompute API and has no `link fra
 
 `tests/mlcompute_overlay.swift` covers the exports and the Swift enums, and the descriptor and layer round trips when
 an MLCompute framework is loaded.
+## VideoToolbox
+
+`overlays/VideoToolbox` (`videotoolbox.cmake`) is written for Darling from the macOS 26 SDK's
+`VideoToolbox.swiftinterface`, `libswiftVideoToolbox.tbd` and VideoToolbox headers; it exports the 261 arm64 names
+of the SDK's .tbd. Swift 6.3.3 does not emit the initializing entry points (`fc`) of the
+`VTFrameRateConversionParameters` and `VTLowLatencyFrameInterpolationParameters` convenience initializers (a
+convenience initializer in an extension of an Objective-C class), so `FrameProcessor.swift` defines them with
+`@_silgen_name`: each sends the initializer's message to the allocated `self` it consumes. Its Clang module (`shims/`) includes Darling's C headers and declares the frame processor classes and
+protocols with the SDK's Swift names (`NS_REFINED_FOR_SWIFT` members, `VTFrameRateConversionParameters.SubmissionMode`)
+plus `VTRAWProcessingSessionRef` and `VTExtensionPropertiesKey`; it replaces Darling's Objective-C frame processor
+headers, which import the refined members unrefined.
+
+- The frame processor refinements (`supportedPixelFormats`, `interpolationPhase`, the parameter initializers,
+  `nextFrameCount` and the other optional requirements as optionals, `supportedScaleFactors`) forward to the
+  Objective-C members. `VTFrameProcessor.process(parameters:)` wraps `processWithParameters:frameOutputHandler:`;
+  without that method, or without CoreVideo's Swift `CVReadOnlyPixelBuffer`, the sequence throws
+  `VTFrameProcessorProcessingError`, and an output that matches no destination frame throws
+  `VTFrameProcessorInvalidParameterError`. Which destination frame macOS yields for each output, and in what order, is
+  not known: the X130 probe on macOS 26.1 threw -19740 before any element. There, `process(parameters:)` on a
+  processor whose session was never started aborts the process (SIGABRT from an unrecognized selector on the
+  framework's queue); the overlay does not reproduce that crash.
+- `VTMotionEstimationSession`, `VTHDRPerFrameMetadataGenerationSession`, `VTRAWProcessingSession`'s initializer,
+  `process(frame:)` and `updateParameter(values:)` (`kVTInvalidSessionErr`), and `VTVideoDecoderExtensionProperties`/
+  `VTRAWProcessorExtensionProperties` look their C functions and keys up with `dlsym`: Darling does not export them, so
+  they throw `kVTCouldNotCreateInstanceErr` or `kVTCouldNotFindExtensionErr` (an `NSError` in `NSOSStatusErrorDomain`,
+  the type macOS 26.1 throws; X130). As on macOS 26.1, a motion estimation session with a zero width or height (X130
+  probed 0x0) and an HDR session at 0 or fewer frames per second (or NaN) throw `kVTParameterErr`, and a RAW session for a format no processor handles throws
+  `kVTCouldNotCreateInstanceErr`.
+  `processingParameters` throws `kVTPropertyNotSupportedErr` and `parameters()` finishes at once: turning the C
+  parameter dictionaries into `Parameter` values is not implemented.
+- `VTDecompressionSessionCreate(allocator:...)` passes no output callback; `VTDecompressionSessionDecodeFrame(_:...)`
+  decodes through `VTDecompressionSessionDecodeFrameWithOutputHandler` and always reports nil tagged buffers.
+  `VTCompressionSessionEncodeMultiImageFrame` returns `noErr` and its handler then reports -12782 with no sample buffer,
+  as a session without multi-image support does on macOS 26.1 (X130). The handler runs on a global queue and
+  `infoFlagsOut` gets `.asynchronous`; unlike macOS, `VTCompressionSessionCompleteFrames` does not wait for the handler. Darling's CoreMedia overlay has
+  no `CMTaggedBuffer`, so these two declare the tagged buffer arrays as `[Never]` (the same calling convention) under
+  the SDK's mangled names (`@_silgen_name`).
+- `CVReadOnlyPixelBuffer` is part of CoreVideo.framework's Swift module on macOS, which Darling lacks.
+  `CoreVideo.swiftinterface` declares the members the overlay uses and is compiled into the Swift module directory
+  (so a module that imports CoreVideo after it is built sees these declarations too); the overlay weak-links the five
+  names it binds (`-U` through a clang response file), and `VTMotionEstimationSession.Motion` and
+  `VTFrameProcessorFrame.ReadOnlyFrame` values cannot be made until CoreVideo provides them.
+- The raw values of `BlockSize` (16, 4) and `HDRFormat` (`dolbyVision` is 1) come from a macOS 26.1 probe (X130).
+
+`tests/videotoolbox_overlay.swift` covers the value types, the frame processor refinements (through test classes,
+since Darling's frame processor configurations report unsupported), the multi-image encode status and the failing
+session paths. `VTDecompressionSessionDecodeFrame(_:sampleBuffer:...)` is not exercised: it needs encoded sample data.
