@@ -50,6 +50,16 @@ endif()
 # "@rpath/libswift" as hex, for finding images that need rewriting without running a tool at configure time.
 set(_rpath_marker "4072706174682f6c69627377696674")
 
+# A library built from source has no prebuilt left to take its name from (AppKit), so also take the names of the
+# swift<name> targets defined so far.
+get_property(targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(target IN LISTS targets)
+	if (target MATCHES "^swift(.+)$")
+		list(APPEND SWIFT_REWRITE_NAMES "${CMAKE_MATCH_1}")
+	endif()
+endforeach()
+list(REMOVE_DUPLICATES SWIFT_REWRITE_NAMES)
+
 set(change_args)
 foreach(name IN LISTS SWIFT_REWRITE_NAMES)
 	list(APPEND change_args -change "@rpath/libswift${name}.dylib" "/usr/lib/swift/libswift${name}.dylib")
