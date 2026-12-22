@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: Apache-2.0
+// Written for Darling from the declarations in the macOS 26 SDK's SwiftData.swiftinterface and Apple's public
+// documentation. No Apple binary or private source was read.
+
+import Foundation
+
+/// A property of an entity: an attribute, a relationship, or a constraint over properties.
+@available(swift 5.9)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+public protocol SchemaProperty: Decodable, Encodable, Hashable {
+	var name: String { get set }
+	var originalName: String { get set }
+	var valueType: any Any.Type { get set }
+	var isAttribute: Bool { get }
+	var isRelationship: Bool { get }
+	var isTransient: Bool { get }
+	var isOptional: Bool { get }
+	var isUnique: Bool { get }
+}
+
+@available(swift 5.9)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+extension SchemaProperty {
+	public var isAttribute: Bool { return false }
+	public var isRelationship: Bool { return false }
+	public var isTransient: Bool { return false }
+	public var isOptional: Bool { return false }
+}
+
+protocol OptionalType {
+	static var wrappedType: Any.Type { get }
+}
+
+extension Optional: OptionalType {
+	static var wrappedType: Any.Type { return Wrapped.self }
+}
+
+/// How schema files and coded schemas spell a value type (the module-qualified name `_typeByName` reads back).
+// probe: P8 (how macOS encodes a property's value type)
+func encodedTypeName(_ type: Any.Type) -> String {
+	return _typeName(type, qualified: true)
+}
+
+
+func isOptionalType(_ type: Any.Type) -> Bool {
+	return type is OptionalType.Type
+}
+
+extension Schema {
+	/// An attribute of an entity: a stored value of a property.
+	@available(swift 5.9)
+	@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+	public class Attribute: SchemaProperty, CustomDebugStringConvertible {
+		public var name: String
+		public var originalName: String
+		public var options: [Schema.Attribute.Option]
+		public var valueType: any Any.Type
+		public var defaultValue: Any?
+		public var isOptional: Bool
+		public var hashModifier: String?
+
+		@available(swift 5.9)
+		@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+		public struct Option {
+			enum Kind: Hashable {
+				case unique
+				case transformable(String)
+				case externalStorage
+				case allowsCloudEncryption
+				case preserveValueOnDeletion
+				case ephemeral
+				case spotlight
+			}
+			let kind: Kind
+
+			public static var unique: Schema.Attribute.Option { return Option(kind: .unique) }
+			// transformable(by: ValueTransformer.Type) is not provided: Darling's Foundation has no NSValueTransformer.
+			public static func transformable(by transformerName: String) -> Schema.Attribute.Option {
+				return Option(kind: .transformable(transformerName))
+			}
+			public static var externalStorage: Schema.Attribute.Option { return Option(kind: .externalStorage) }
+			public static var allowsCloudEncryption: Schema.Attribute.Option { return Option(kind: .allowsCloudEncryption) }
+			public static var preserveValueOnDeletion: Schema.Attribute.Option { return Option(kind: .preserveValueOnDeletion) }
+			public static var ephemeral: Schema.Attribute.Option { return Option(kind: .ephemeral) }
+			public static var spotlight: Schema.Attribute.Option { return Option(kind: .spotlight) }
+		}
+
+		#if compiler(>=5.3) && $NonescapableTypes
+		public init(_ options: Schema.Attribute.Option..., originalName: String? = nil, hashModifier: String? = nil) {
+			self.name = ""
+			self.originalName = originalName ?? ""
+			self.options = options
+			self.valueType = Any.self
+			self.defaultValue = nil
+			self.isOptional = false
+			self.hashModifier = hashModifier
+		}
+		#endif
+
+		#if compiler(>=5.3) && $NonescapableTypes
+		public init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option] = [], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) {
+			self.name = name
+			self.originalName = originalName ?? name
+			self.options = options
+			self.valueType = valueType
+			self.defaultValue = defaultValue
+			self.isOptional = isOptionalType(valueType)
+			self.hashModifier = hashModifier
+		}
+		#endif
+
+		// probe: P10 (the keys macOS encodes an attribute with)
+		private enum CodingKeys: String, CodingKey {
+			case name, originalName, options, valueType, isOptional, hashModifier
+		}
+
+		required public init(from decoder: any Decoder) throws {
+			let container = try decoder.container(keyedBy: CodingKeys.self)
+			self.name = try container.decode(String.self, forKey: .name)
+			self.originalName = try container.decode(String.self, forKey: .originalName)
+			self.options = try container.decode([Schema.Attribute.Option].self, forKey: .options)
+			let typeName = try container.decode(String.self, forKey: .valueType)
+			guard let type = _typeByName(typeName) else {
+				throw DecodingError.dataCorruptedError(forKey: .valueType, in: container, debugDescription: "Unknown value type \(typeName)")
+			}
+			self.valueType = type
+			self.defaultValue = nil
+			self.isOptional = try container.decode(Bool.self, forKey: .isOptional)
+			self.hashModifier = try container.decodeIfPresent(String.self, forKey: .hashModifier)
+		}
+
+		public func encode(to encoder: any Encoder) throws {
+			var container = encoder.container(keyedBy: CodingKeys.self)
+			try container.encode(name, forKey: .name)
+			try container.encode(originalName, forKey: .originalName)
+			try container.encode(options, forKey: .options)
+			try container.encode(encodedTypeName(valueType), forKey: .valueType)
+			try container.encode(isOptional, forKey: .isOptional)
+			try container.encodeIfPresent(hashModifier, forKey: .hashModifier)
+		}
+
+		public static func == (lhs: Schema.Attribute, rhs: Schema.Attribute) -> Bool {
+			return lhs.name == rhs.name && lhs.originalName == rhs.originalName && lhs.options == rhs.options
+				&& lhs.valueType == rhs.valueType && lhs.isOptional == rhs.isOptional && lhs.hashModifier == rhs.hashModifier
+		}
+
+		public func hash(into hasher: inout Hasher) {
+			hasher.combine(name)
+			hasher.combine(originalName)
+			hasher.combine(options)
+			hasher.combine(ObjectIdentifier(valueType))
+			hasher.combine(isOptional)
+			hasher.combine(hashModifier)
+		}
+
+		public var isAttribute: Bool { return true }
+		public var isRelationship: Bool { return false }
+		// A property marked @Transient is left out of the schema, so an attribute in it is never transient.
+		public var isTransient: Bool { return false }
+		public var isUnique: Bool { return options.contains(.unique) }
+		public var isTransformable: Bool {
+			return options.contains { if case .transformable = $0.kind { return true } else { return false } }
+		}
+
+		// probe: P11 (the text macOS prints for an attribute)
+		public var debugDescription: String {
+			return "Attribute(name: \(name), valueType: \(valueType), options: \(options))"
+		}
+
+		public var hashValue: Int {
+			var hasher = Hasher()
+			hash(into: &hasher)
+			return hasher.finalize()
+		}
+	}
+
+	/// An attribute made of several attributes.
+	@available(swift 5.9)
+	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
+	final public class CompositeAttribute: Schema.Attribute {
+		final public var properties: [Schema.Attribute]
+
+		override public init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option] = [], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) {
+			self.properties = []
+			super.init(name: name, originalName: originalName, options: options, valueType: valueType, defaultValue: defaultValue, hashModifier: hashModifier)
+		}
+
+		private enum CompositeKeys: String, CodingKey {
+			case properties
+		}
+
+		required public init(from decoder: any Decoder) throws {
+			let container = try decoder.container(keyedBy: CompositeKeys.self)
+			self.properties = try container.decode([Schema.Attribute].self, forKey: .properties)
+			try super.init(from: decoder)
+		}
+
+		override final public func encode(to encoder: any Encoder) throws {
+			try super.encode(to: encoder)
+			var container = encoder.container(keyedBy: CompositeKeys.self)
+			try container.encode(properties, forKey: .properties)
+		}
+
+		public static func == (lhs: Schema.CompositeAttribute, rhs: Schema.CompositeAttribute) -> Bool {
+			return (lhs as Schema.Attribute) == (rhs as Schema.Attribute) && lhs.properties == rhs.properties
+		}
+
+		override final public var debugDescription: String {
+			return "CompositeAttribute(name: \(name), properties: \(properties.map { $0.name }))"
+		}
+	}
+}
+
+extension Schema.Attribute.Option: Codable {
+	private enum CodingKeys: String, CodingKey {
+		case kind, transformer
+	}
+
+	// probe: P12 (the keys and values macOS encodes an attribute option with)
+	public init(from decoder: any Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		switch try container.decode(String.self, forKey: .kind) {
+		case "unique": self.kind = .unique
+		case "transformable": self.kind = .transformable(try container.decode(String.self, forKey: .transformer))
+		case "externalStorage": self.kind = .externalStorage
+		case "allowsCloudEncryption": self.kind = .allowsCloudEncryption
+		case "preserveValueOnDeletion": self.kind = .preserveValueOnDeletion
+		case "ephemeral": self.kind = .ephemeral
+		case "spotlight": self.kind = .spotlight
+		case let other:
+			throw DecodingError.dataCorruptedError(forKey: .kind, in: container, debugDescription: "Unknown option \(other)")
+		}
+	}
+
+	public func encode(to encoder: any Encoder) throws {
+		var container = encoder.container(keyedBy: CodingKeys.self)
+		switch kind {
+		case .unique: try container.encode("unique", forKey: .kind)
+		case .transformable(let name):
+			try container.encode("transformable", forKey: .kind)
+			try container.encode(name, forKey: .transformer)
+		case .externalStorage: try container.encode("externalStorage", forKey: .kind)
+		case .allowsCloudEncryption: try container.encode("allowsCloudEncryption", forKey: .kind)
+		case .preserveValueOnDeletion: try container.encode("preserveValueOnDeletion", forKey: .kind)
+		case .ephemeral: try container.encode("ephemeral", forKey: .kind)
+		case .spotlight: try container.encode("spotlight", forKey: .kind)
+		}
+	}
+}
+
+extension Schema.Attribute.Option: Hashable {
+	public static func == (lhs: Schema.Attribute.Option, rhs: Schema.Attribute.Option) -> Bool {
+		return lhs.kind == rhs.kind
+	}
+
+	public func hash(into hasher: inout Hasher) {
+		hasher.combine(kind)
+	}
+
+	public var hashValue: Int {
+		var hasher = Hasher()
+		hash(into: &hasher)
+		return hasher.finalize()
+	}
+}
+
+extension Schema.Attribute.Option: CustomDebugStringConvertible {
+	// probe: P11
+	public var debugDescription: String {
+		return "\(kind)"
+	}
+}
+
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, visionOS 1, *)
+extension Schema.Attribute: @unchecked Sendable {}
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, visionOS 1, *)
+extension Schema.Attribute.Option: Sendable {}
+@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
+extension Schema.CompositeAttribute: @unchecked Sendable {}
