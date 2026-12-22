@@ -60,56 +60,11 @@ public protocol PersistentModel: AnyObject, Observable, Hashable, Identifiable, 
 	associatedtype Root: PersistentModel = Self
 }
 
-/// The backing data of a model that no store holds: values live in memory, keyed by key path, and a property nobody set
-/// reads as the default the model's metadata declares.
-final class TransientBackingData<Model: PersistentModel>: BackingData {
-	private var values: [AnyKeyPath: Any] = [:]
-	var persistentModelID: PersistentIdentifier?
-	var metadata: Any { return Model.schemaMetadata }
-
-	init(for modelType: Model.Type) {}
-
-	private func stored<Value>(_ keyPath: KeyPath<Model, Value>) -> Value {
-		if let value = values[keyPath] as? Value { return value }
-		let declared = Model.schemaMetadata.first { $0.keypath == keyPath }?.defaultValue
-		if let value = declared as? Value { return value }
-		if let nilable = Value.self as? ExpressibleByNilLiteral.Type, let value = nilable.init(nilLiteral: ()) as? Value {
-			return value
-		}
-		if let empty = Value.self as? any RelationshipCollection.Type, let value = emptyCollection(empty) as? Value {
-			return value
-		}
-		// probe: P7 (what macOS does when a property with no default is read before it is set)
-		preconditionFailure("SwiftData: no value for \(keyPath) of \(Model.self)")
-	}
-
-	private func emptyCollection<C: RelationshipCollection>(_ type: C.Type) -> Any? {
-		return [C.PersistentElement]()
-	}
-
-	func getValue<Value>(forKey: KeyPath<Model, Value>) -> Value where Value: Decodable { return stored(forKey) }
-	func getValue<Value>(forKey: KeyPath<Model, Value>) -> Value where Value: PersistentModel { return stored(forKey) }
-	func getValue<Value>(forKey: KeyPath<Model, Value?>) -> Value? where Value: PersistentModel { return stored(forKey) }
-	func getValue<Value, OtherModel>(forKey: KeyPath<Model, Value>) -> Value
-	where Value: RelationshipCollection, OtherModel == Value.PersistentElement { return stored(forKey) }
-	func getValue<Value, OtherModel>(forKey: KeyPath<Model, Value>) -> Value
-	where Value: Decodable, Value: RelationshipCollection, OtherModel == Value.PersistentElement { return stored(forKey) }
-	func getTransformableValue<Value>(forKey: KeyPath<Model, Value>) -> Value { return stored(forKey) }
-	func setValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) where Value: Encodable { values[forKey] = newValue }
-	func setValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) where Value: PersistentModel { values[forKey] = newValue }
-	func setValue<Value>(forKey: KeyPath<Model, Value?>, to newValue: Value?) where Value: PersistentModel { values[forKey] = newValue }
-	func setValue<Value, OtherModel>(forKey: KeyPath<Model, Value>, to newValue: Value)
-	where Value: RelationshipCollection, OtherModel == Value.PersistentElement { values[forKey] = newValue }
-	func setValue<Value, OtherModel>(forKey: KeyPath<Model, Value>, to newValue: Value)
-	where Value: Encodable, Value: RelationshipCollection, OtherModel == Value.PersistentElement { values[forKey] = newValue }
-	func setTransformableValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) { values[forKey] = newValue }
-}
-
 @available(swift 5.9)
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 extension PersistentModel {
 	public static func createBackingData<P>() -> some BackingData<P> where P: PersistentModel {
-		return TransientBackingData(for: P.self)
+		return ModelBackingData(for: P.self)
 	}
 
 	@_disfavoredOverload public func getValue<Value>(forKey: KeyPath<Self, Value>) -> Value where Value: Decodable {

@@ -20,7 +20,8 @@ set(swiftdata_sources "${swiftdata_dir}/SwiftDataError.swift"
 	"${swiftdata_dir}/DataStore.swift"
 	"${swiftdata_dir}/DataStoreTypes.swift"
 	"${swiftdata_dir}/StoredSchema.swift"
-	"${swiftdata_dir}/StoredValue.swift")
+	"${swiftdata_dir}/StoredValue.swift"
+	"${swiftdata_dir}/ModelBackingData.swift")
 if (TARGET swiftObservation)
 	add_darling_swift_library(SwiftData
 		FRAMEWORK

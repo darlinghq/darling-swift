@@ -7,6 +7,8 @@ import Foundation
 enum StoredValueError: Error, Equatable {
 	/// The stored value cannot be read as the requested type (a different class, or an integer out of range).
 	case mismatch(stored: String, requested: String)
+	/// A required property has no value, default or baseline to save.
+	case noValue(property: String, entity: String)
 }
 
 /// One persisted attribute value in the class DefaultStore stores it as (DESIGN-phase3.md section 4.1). Scalars have their
@@ -26,6 +28,10 @@ enum StoredValue: Codable, Equatable {
 	/// `Decimal.description`, so no digit passes through a Double.
 	case decimal(String)
 	case json(Data)
+	/// A to-one relationship: the destination's identifier, nil when empty.
+	case ref(PersistentIdentifier?)
+	/// A to-many relationship, in the order it was set.
+	case refs([PersistentIdentifier])
 
 	private enum CodingKeys: String, CodingKey { case type, value }
 
@@ -44,6 +50,8 @@ enum StoredValue: Codable, Equatable {
 		case "url": self = .url(try container.decode(String.self, forKey: .value))
 		case "decimal": self = .decimal(try container.decode(String.self, forKey: .value))
 		case "json": self = .json(try container.decode(Data.self, forKey: .value))
+		case "ref": self = .ref(try container.decodeIfPresent(PersistentIdentifier.self, forKey: .value))
+		case "refs": self = .refs(try container.decode([PersistentIdentifier].self, forKey: .value))
 		default:
 			throw DecodingError.dataCorruptedError(forKey: .type, in: container, debugDescription: "unknown stored value type \(type)")
 		}
@@ -63,6 +71,8 @@ enum StoredValue: Codable, Equatable {
 		case .url(let value): try container.encode("url", forKey: .type); try container.encode(value, forKey: .value)
 		case .decimal(let value): try container.encode("decimal", forKey: .type); try container.encode(value, forKey: .value)
 		case .json(let value): try container.encode("json", forKey: .type); try container.encode(value, forKey: .value)
+		case .ref(let value): try container.encode("ref", forKey: .type); try container.encodeIfPresent(value, forKey: .value)
+		case .refs(let value): try container.encode("refs", forKey: .type); try container.encode(value, forKey: .value)
 		}
 	}
 }
@@ -136,6 +146,7 @@ extension StoredValue {
 		case .url(let value): if let result = URL(string: value) as? V { return result }
 		case .decimal(let value): if let result = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")) as? V { return result }
 		case .json(let value): return try JSONDecoder().decode(V.self, from: value)
+		case .ref, .refs: break
 		}
 		throw mismatch(type)
 	}

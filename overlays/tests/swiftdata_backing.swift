@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: Apache-2.0
+// SwiftData: ModelBackingData (internal, so this uses the -enable-testing build). Marker: SWIFTOVL-SWIFTDATA-1F60
+import Darwin
+import Foundation
+@testable import SwiftData
+
+let marker = "SWIFTOVL-SWIFTDATA-1F60"
+var failures = 0
+setvbuf(stdout, nil, _IONBF, 0)
+func check(_ condition: Bool, _ label: String) {
+    print(condition ? "ok:" : "FAIL:", label)
+    if !condition { failures += 1 }
+}
+
+final class Owner: PersistentModel {
+    var persistentBackingData: any BackingData<Owner>
+    init(backingData: any BackingData<Owner>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] {
+        [
+            .init(name: "name", keypath: \Owner.name, defaultValue: ""),
+            .init(name: "nick", keypath: \Owner.nick, defaultValue: nil),
+            .init(name: "age", keypath: \Owner.age, defaultValue: 7),
+            .init(name: "pets", keypath: \Owner.pets, defaultValue: nil, metadata: Schema.Relationship(deleteRule: .cascade)),
+            .init(name: "maybePets", keypath: \Owner.maybePets, defaultValue: nil, metadata: Schema.Relationship()),
+            .init(name: "required", keypath: \Owner.required),
+        ]
+    }
+    var name: String { get { getValue(forKey: \.name) } set { setValue(forKey: \.name, to: newValue) } }
+    var nick: String? { get { getValue(forKey: \.nick) } set { setValue(forKey: \.nick, to: newValue) } }
+    var age: Int { get { getValue(forKey: \.age) } set { setValue(forKey: \.age, to: newValue) } }
+    var pets: [Critter] { get { getValue(forKey: \.pets) } set { setValue(forKey: \.pets, to: newValue) } }
+    var maybePets: [Critter]? { get { getValue(forKey: \.maybePets) } set { setValue(forKey: \.maybePets, to: newValue) } }
+    var required: Int { get { getValue(forKey: \.required) } set { setValue(forKey: \.required, to: newValue) } }
+}
+
+final class Critter: PersistentModel {
+    var persistentBackingData: any BackingData<Critter>
+    init(backingData: any BackingData<Critter>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] {
+        [.init(name: "owner", keypath: \Critter.owner, defaultValue: nil, metadata: Schema.Relationship())]
+    }
+    var owner: Owner? { get { getValue(forKey: \.owner) } set { setValue(forKey: \.owner, to: newValue) } }
+}
+
+final class Host: BackingHost {
+    var models: [PersistentIdentifier: any PersistentModel] = [:]
+    var changes: [String] = []
+    func model(for identifier: PersistentIdentifier) -> (any PersistentModel)? { models[identifier] }
+    func registerChange(of source: any SnapshotSource, key: String) { changes.append("\(source.entityName).\(key)") }
+}
+
+func snap(_ model: some PersistentModel) -> [String: StoredValue] { try! backing(model).snapshotValues() }
+func backing(_ model: some PersistentModel) -> any SnapshotSource { model.persistentBackingData as! any SnapshotSource }
+
+// Defaults of an unattached model.
+let owner = Owner(backingData: Owner.createBackingData())
+check(owner.name == "" && owner.age == 7 && owner.nick == nil, "unset properties read as their declared defaults or nil")
+check(owner.pets.isEmpty && owner.maybePets == nil, "unset to-many reads as empty, an optional one as nil")
+check(Schema.modelType(named: "Owner") == Owner.self && Schema.modelType(named: "Critter") == Critter.self, "describing a model registers its type by entity name")
+
+// Setting, and reading back what was set.
+owner.name = "Ada"
+owner.pets = [Critter(backingData: Critter.createBackingData())]
+owner.maybePets = [Critter(backingData: Critter.createBackingData())]
+check(owner.name == "Ada" && owner.pets.count == 1 && owner.maybePets?.count == 1, "set values read back, including Optional<[Critter]>")
+let data = owner.persistentBackingData as! ModelBackingData<Owner>
+check(data.changed == ["name", "pets", "maybePets"], "changed holds exactly the keys that were set")
+
+// The snapshot: changed typed values encoded, defaults for the rest, references by identifier.
+do {
+    _ = try backing(owner).snapshotValues()
+    check(false, "snapshot of a required property with no value fails")
+} catch {
+    check(error as? StoredValueError == .noValue(property: "required", entity: "Owner"), "snapshot of a required property with no value fails naming it")
+}
+owner.required = 3
+let full = snap(owner)
+check(full["name"] == .string("Ada") && full["age"] == .int(7) && full["nick"] == .null, "snapshot: set value, default, nil optional")
+check(full["pets"] == .refs([owner.pets[0].persistentModelID]) && full["maybePets"] == .refs([owner.maybePets![0].persistentModelID]), "snapshot: to-many as identifiers")
+check(full["required"] == .int(3) && Set(full.keys) == ["name", "nick", "age", "pets", "maybePets", "required"], "snapshot holds every persisted property")
+
+// Hydration from a baseline: unchanged values come from it, changed ones win, relationships resolve through the host.
+let host = Host()
+let critter = Critter(backingData: Critter.createBackingData())
+host.models[critter.persistentModelID] = critter
+let id = try PersistentIdentifier.identifier(for: "s", entityName: "Owner", primaryKey: 1)
+let loaded = Owner(backingData: ModelBackingData<Owner>(baseline: [
+    "name": .string("Grace"), "nick": .string("G"), "age": .int(40), "pets": .refs([critter.persistentModelID]), "maybePets": .refs([]), "required": .int(1),
+], modelID: id, host: host))
+check(loaded.name == "Grace" && loaded.nick == "G" && loaded.age == 40 && loaded.required == 1, "attributes read from the baseline")
+check(loaded.pets.count == 1 && loaded.pets[0] === critter && loaded.maybePets?.isEmpty == true, "to-many resolves identifiers through the host, Optional<[Critter]> included")
+check(loaded.persistentModelID == id && (loaded.persistentBackingData as! any HostedBackingData).host === host, "the identifier and host are kept")
+loaded.age = 41
+check(loaded.age == 41 && host.changes == ["Owner.age"], "a set value wins over the baseline and tells the host")
+let reloaded = try backing(loaded).snapshotValues()
+check(reloaded["age"] == .int(41) && reloaded["name"] == .string("Grace") && reloaded["pets"] == .refs([critter.persistentModelID]), "snapshot: changed over baseline, unchanged from baseline")
+loaded.nick = nil
+check(loaded.nick == nil && snap(loaded)["nick"] == .null, "setting an optional to nil is a change to null")
+
+// To-one, set and cleared.
+let pet = Critter(backingData: Critter.createBackingData())
+check(pet.owner == nil, "an unset to-one reads as nil")
+pet.owner = loaded
+check(pet.owner === loaded && snap(pet)["owner"] == .ref(id), "a to-one reads back and snapshots as its identifier")
+pet.owner = nil
+check(pet.owner == nil && snap(pet)["owner"] == .ref(nil), "a cleared to-one reads nil and snapshots as an empty reference")
+let attached = Critter(backingData: ModelBackingData<Critter>(baseline: ["owner": .ref(id)], modelID: nil, host: host))
+host.models[id] = loaded
+check(attached.owner === loaded, "a to-one resolves through the host")
+host.models[id] = nil
+check(attached.owner == nil, "a to-one the host cannot find reads nil")
+
+if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }

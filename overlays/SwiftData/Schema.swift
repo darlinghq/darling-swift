@@ -69,6 +69,13 @@ final public class Schema: Codable, Hashable {
 
 	private static let entityCache = NSLock_Box<[ObjectIdentifier: Schema.Entity]>([:])
 
+	/// The model types seen so far by entity name, so a fetched row can be made into the right class.
+	private static let modelTypes = NSLock_Box<[String: any PersistentModel.Type]>([:])
+
+	static func modelType(named entityName: String) -> (any PersistentModel.Type)? {
+		return modelTypes.withLock { $0[entityName] }
+	}
+
 	// probe: P10
 	private enum CodingKeys: String, CodingKey {
 		case encodingVersion, version, entities
@@ -221,6 +228,7 @@ extension Schema {
 	static func entity(describing type: any PersistentModel.Type) -> Schema.Entity {
 		if let cached = entityCache.withLock({ $0[ObjectIdentifier(type)] }) { return cached.copy() }
 		let entity = describeUncached(type)
+		modelTypes.withLock { $0[entity.name] = type }
 		entityCache.withLock { $0[ObjectIdentifier(type)] = entity }
 		return entity.copy()
 	}
