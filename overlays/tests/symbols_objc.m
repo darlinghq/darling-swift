@@ -52,8 +52,9 @@ static void expect(BOOL ok, NSString *what)
 // variant, scope, style, reversal, inactive layers
 - (NSString *)recorded
 {
-	return [NSString stringWithFormat:@"%d%d%d%d%d", _settings[0], _settings[1], _settings[2], _settings[3],
-		_settings[4]];
+	NSString *settings = [NSString stringWithFormat:@"%d%d%d%d%d", _settings[0], _settings[1], _settings[2],
+		_settings[3], _settings[4]];
+	return _angle ? [settings stringByAppendingFormat:@" %@", _angle] : settings;
 }
 @end
 
@@ -256,12 +257,77 @@ static void testEffects(void)
 	expectRefused(bounce, @{@"settings": [NSData dataWithBytes:"\0\3\0\0\0" length:5]}, @"effect: unknown layer mode");
 }
 
+static void testVariableColor(void)
+{
+	Class cls = [NSSymbolVariableColorEffect class];
+	NSSymbolVariableColorEffect *plain = [NSSymbolVariableColorEffect effect];
+	expectEffect(plain, cls, @"00000", @"variable color effect");
+	expectEffect([plain effectWithCumulative], cls, @"00100", @"cumulative");
+	expectEffect([plain effectWithIterative], cls, @"00200", @"iterative");
+	expectEffect([plain effectWithReversing], cls, @"00010", @"reversing");
+	expectEffect([plain effectWithNonReversing], cls, @"00020", @"non reversing");
+	expectEffect([plain effectWithDimInactiveLayers], cls, @"00001", @"dim inactive layers");
+	expectEffect([plain effectWithHideInactiveLayers], cls, @"00002", @"hide inactive layers");
+	NSSymbolVariableColorEffect *all = [[[plain effectWithIterative] effectWithReversing] effectWithHideInactiveLayers];
+	expectEffect(all, cls, @"00212", @"settings accumulate");
+	expectEffect([[[all effectWithCumulative] effectWithNonReversing] effectWithDimInactiveLayers], cls, @"00121",
+		@"last of each exclusive pair wins");
+	expectEffect(all, cls, @"00212", @"intermediate unchanged");
+	expectEffect(plain, cls, @"00000", @"variable color receiver unchanged");
+	expectCopyAndCoding(all, @"variable color");
+}
+
+static void testNewerEffects(void)
+{
+	EXPECT_SCOPES(NSSymbolBreatheEffect);
+	EXPECT_SCOPES(NSSymbolRotateEffect);
+	EXPECT_SCOPES(NSSymbolWiggleEffect);
+	EXPECT_SCOPES(NSSymbolDrawOnEffect);
+	EXPECT_SCOPES(NSSymbolDrawOffEffect);
+	EXPECT_DIRECTIONS(NSSymbolBreatheEffect, breathePlainEffect, breathePulseEffect);
+	EXPECT_DIRECTIONS(NSSymbolRotateEffect, rotateClockwiseEffect, rotateCounterClockwiseEffect);
+	EXPECT_DIRECTIONS(NSSymbolWiggleEffect, wiggleClockwiseEffect, wiggleCounterClockwiseEffect);
+
+	Class wiggle = [NSSymbolWiggleEffect class];
+	expectEffect([NSSymbolWiggleEffect wiggleLeftEffect], wiggle, @"30000", @"wiggle left");
+	expectEffect([NSSymbolWiggleEffect wiggleRightEffect], wiggle, @"40000", @"wiggle right");
+	expectEffect([NSSymbolWiggleEffect wiggleUpEffect], wiggle, @"50000", @"wiggle up");
+	expectEffect([NSSymbolWiggleEffect wiggleDownEffect], wiggle, @"60000", @"wiggle down");
+	expectEffect([NSSymbolWiggleEffect wiggleForwardEffect], wiggle, @"70000", @"wiggle forward");
+	expectEffect([NSSymbolWiggleEffect wiggleBackwardEffect], wiggle, @"80000", @"wiggle backward");
+	NSSymbolWiggleEffect *angled = [NSSymbolWiggleEffect wiggleCustomAngleEffect:-30];
+	expectEffect([angled effectWithByLayer], wiggle, @"91000 -30", @"custom angle kept");
+	expectCopyAndCoding(angled, @"custom angle");
+
+	NSSymbolDrawOnEffect *on = [NSSymbolDrawOnEffect effect];
+	expectEffect([[on effectWithByLayer] effectWithIndividually], [on class], @"03000", @"draw on individually");
+	NSSymbolDrawOffEffect *off = [[NSSymbolDrawOffEffect effect] effectWithIndividually];
+	expectEffect(off, [NSSymbolDrawOffEffect class], @"03000", @"draw off individually");
+	expectEffect([off effectWithReversed], [off class], @"03010", @"draw off reversed");
+	expectEffect([[off effectWithReversed] effectWithNonReversed], [off class], @"03020", @"draw off non reversed");
+	expectCopyAndCoding([off effectWithReversed], @"draw off");
+
+	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+	id kept = [[[NSSymbolWiggleEffect wiggleCustomAngleEffect:12.5] effectWithWholeSymbol] retain];
+	[pool drain];
+	expectRecorded(kept, @"92000 12.5", @"retained angle outlives the pool");
+	[kept release];
+
+	NSData *custom = [NSData dataWithBytes:"\x09\0\0\0\0" length:5];
+	NSData *left = [NSData dataWithBytes:"\x03\0\0\0\0" length:5];
+	expectRefused(wiggle, @{@"settings": custom}, @"wiggle: custom angle missing");
+	expectRefused(wiggle, @{@"settings": custom, @"angle": @"up"}, @"wiggle: angle of a wrong class");
+	expectRefused(wiggle, @{@"settings": left, @"angle": @3}, @"wiggle: angle without a custom wiggle");
+}
+
 int main(void)
 {
 	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 	testRepeatBehavior();
 	testOptions();
 	testEffects();
+	testVariableColor();
+	testNewerEffects();
 	[pool drain];
 	printf("%d failure(s)\n", failures);
 	return failures != 0;

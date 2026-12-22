@@ -1,5 +1,6 @@
 // NSSymbolEffect and its subclasses. An effect is an immutable record of the factory that made it and of the
-// settings asked for since; each setting has one slot, so of two exclusive settings the last one wins (GUESS).
+// settings asked for since. Each setting has one slot, so of two exclusive settings the last one wins: the pages
+// say so for cumulative and iterative and for draw off's reversed and non-reversed, and it is a GUESS for the rest.
 #import <Symbols/Symbols.h>
 #import "NSSymbolCoding.h"
 
@@ -8,7 +9,11 @@
 
 enum { SlotVariant, SlotScope, SlotStyle, SlotReversal, SlotInactive };
 // SlotScope. 0 is "not asked for": the documentation names no default layer mode.
-enum { ScopeByLayer = 1, ScopeWholeSymbol };
+enum { ScopeByLayer = 1, ScopeWholeSymbol, ScopeIndividually };
+// SlotStyle, SlotReversal and SlotInactive, for the classes that have them.
+enum { StyleCumulative = 1, StyleIterative };
+enum { Reversing = 1, NonReversing };
+enum { InactiveDimmed = 1, InactiveHidden };
 
 @interface NSSymbolEffect ()
 + (instancetype)effectWithVariant:(unsigned char)variant;
@@ -39,8 +44,15 @@ enum { ScopeByLayer = 1, ScopeWholeSymbol };
 {
 	NSSymbolEffect *effect = [[[self class] alloc] init];
 	memcpy(effect->_settings, _settings, sizeof(_settings));
+	effect->_angle = [_angle retain];
 	effect->_settings[slot] = value;
 	return [effect autorelease];
+}
+
+- (void)dealloc
+{
+	[_angle release];
+	[super dealloc];
 }
 
 - (id)copyWithZone:(NSZone *)zone
@@ -53,10 +65,12 @@ enum { ScopeByLayer = 1, ScopeWholeSymbol };
 	return YES;
 }
 
-// GUESS: the coder key is Darling's own.
+// GUESS: the coder keys are Darling's own.
 - (void)encodeWithCoder:(NSCoder *)coder
 {
 	[coder encodeBytes:_settings length:sizeof(_settings) forKey:@"settings"];
+	if (_angle)
+		[coder encodeObject:_angle forKey:@"angle"];
 }
 
 - (instancetype)initWithCoder:(NSCoder *)coder
@@ -75,6 +89,14 @@ enum { ScopeByLayer = 1, ScopeWholeSymbol };
 			return SymbolsRefuse(self, coder, NSCoderReadCorruptError);
 	}
 	memcpy(_settings, bytes, sizeof(_settings));
+	id angle;
+	if (!SymbolsDecodeOptional(coder, @"angle", [NSNumber class], &angle))
+		return SymbolsRefuse(self, coder, NSCoderReadCorruptError);
+	// The custom wiggle is the one effect with an angle, and it cannot do without.
+	BOOL custom = [self isKindOfClass:[NSSymbolWiggleEffect class]] && _settings[SlotVariant] == 9;
+	if (custom != (angle != nil))
+		return SymbolsRefuse(self, coder, custom ? NSCoderValueNotFoundError : NSCoderReadCorruptError);
+	_angle = [angle retain];
 	return self;
 }
 
@@ -197,5 +219,216 @@ SCOPE_METHODS
 }
 
 SCOPE_METHODS
+
+@end
+
+@implementation NSSymbolVariableColorEffect
+
++ (const char *)settingLimits
+{
+	return "00222";
+}
+
++ (instancetype)effect
+{
+	return [self effectWithVariant:0];
+}
+
+- (instancetype)effectWithCumulative
+{
+	return [self effectBySetting:SlotStyle to:StyleCumulative];
+}
+
+- (instancetype)effectWithIterative
+{
+	return [self effectBySetting:SlotStyle to:StyleIterative];
+}
+
+- (instancetype)effectWithReversing
+{
+	return [self effectBySetting:SlotReversal to:Reversing];
+}
+
+- (instancetype)effectWithNonReversing
+{
+	return [self effectBySetting:SlotReversal to:NonReversing];
+}
+
+- (instancetype)effectWithDimInactiveLayers
+{
+	return [self effectBySetting:SlotInactive to:InactiveDimmed];
+}
+
+- (instancetype)effectWithHideInactiveLayers
+{
+	return [self effectBySetting:SlotInactive to:InactiveHidden];
+}
+
+@end
+
+@implementation NSSymbolBreatheEffect
+
++ (const char *)settingLimits
+{
+	return "22000";
+}
+
++ (instancetype)effect
+{
+	return [self effectWithVariant:0];
+}
+
++ (instancetype)breathePlainEffect
+{
+	return [self effectWithVariant:1];
+}
+
++ (instancetype)breathePulseEffect
+{
+	return [self effectWithVariant:2];
+}
+
+SCOPE_METHODS
+
+@end
+
+@implementation NSSymbolRotateEffect
+
++ (const char *)settingLimits
+{
+	return "22000";
+}
+
++ (instancetype)effect
+{
+	return [self effectWithVariant:0];
+}
+
++ (instancetype)rotateClockwiseEffect
+{
+	return [self effectWithVariant:1];
+}
+
++ (instancetype)rotateCounterClockwiseEffect
+{
+	return [self effectWithVariant:2];
+}
+
+SCOPE_METHODS
+
+@end
+
+@implementation NSSymbolWiggleEffect
+
++ (const char *)settingLimits
+{
+	return "92000";
+}
+
++ (instancetype)effect
+{
+	return [self effectWithVariant:0];
+}
+
++ (instancetype)wiggleClockwiseEffect
+{
+	return [self effectWithVariant:1];
+}
+
++ (instancetype)wiggleCounterClockwiseEffect
+{
+	return [self effectWithVariant:2];
+}
+
++ (instancetype)wiggleLeftEffect
+{
+	return [self effectWithVariant:3];
+}
+
++ (instancetype)wiggleRightEffect
+{
+	return [self effectWithVariant:4];
+}
+
++ (instancetype)wiggleUpEffect
+{
+	return [self effectWithVariant:5];
+}
+
++ (instancetype)wiggleDownEffect
+{
+	return [self effectWithVariant:6];
+}
+
++ (instancetype)wiggleForwardEffect
+{
+	return [self effectWithVariant:7];
+}
+
++ (instancetype)wiggleBackwardEffect
+{
+	return [self effectWithVariant:8];
+}
+
++ (instancetype)wiggleCustomAngleEffect:(double)angle
+{
+	NSSymbolWiggleEffect *effect = [self effectWithVariant:9];
+	effect->_angle = [@(angle) retain];
+	return effect;
+}
+
+SCOPE_METHODS
+
+@end
+
+@implementation NSSymbolDrawOnEffect
+
++ (const char *)settingLimits
+{
+	return "03000";
+}
+
++ (instancetype)effect
+{
+	return [self effectWithVariant:0];
+}
+
+SCOPE_METHODS
+
+- (instancetype)effectWithIndividually
+{
+	return [self effectBySetting:SlotScope to:ScopeIndividually];
+}
+
+@end
+
+@implementation NSSymbolDrawOffEffect
+
++ (const char *)settingLimits
+{
+	return "03020";
+}
+
++ (instancetype)effect
+{
+	return [self effectWithVariant:0];
+}
+
+SCOPE_METHODS
+
+- (instancetype)effectWithIndividually
+{
+	return [self effectBySetting:SlotScope to:ScopeIndividually];
+}
+
+- (instancetype)effectWithReversed
+{
+	return [self effectBySetting:SlotReversal to:Reversing];
+}
+
+- (instancetype)effectWithNonReversed
+{
+	return [self effectBySetting:SlotReversal to:NonReversing];
+}
 
 @end
