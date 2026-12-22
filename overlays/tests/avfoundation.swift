@@ -71,6 +71,14 @@ check(full.mediaSubtypes == [1, 2], "mediaSubtypes")
 check(same(full.presentationTimeStamp, stamp), "presentationTimeStamp")
 check(full.persistentTrackID == 5, "persistentTrackID")
 check(full.fileType == .mp4, "fileType")
+// Objective-C code stores NSString objects. In a Darling guest the runtime casts those to a typed name, but not a Swift
+// String in an Any.
+let fromObjC = AVError(.unknown, userInfo: [
+    AVErrorMediaTypeKey: AVMediaType.video.rawValue as NSString,
+    AVErrorFileTypeKey: AVFileType.mp4.rawValue as NSString,
+])
+check(fromObjC.mediaType == .video, "mediaType from an NSString")
+check(fromObjC.fileType == .mp4, "fileType from an NSString")
 let dictionary = CMTimeCopyAsDictionary(time, kCFAllocatorDefault)!.takeRetainedValue()
 check(same(AVError(.unknown, userInfo: [AVErrorTimeKey: dictionary]).time, time), "time from a CMTime dictionary")
 
