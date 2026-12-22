@@ -32,6 +32,14 @@ public struct PersistentIdentifier: Hashable, Identifiable, Equatable, Comparabl
 		self.id = id
 	}
 
+	/// The identifier of a model no store has saved: it has no store identifier and a key made here.
+	// probe: P6 (the shape of the temporary identifier macOS gives an unsaved model)
+	static func temporary(entityName: String) -> PersistentIdentifier {
+		return PersistentIdentifier(id: ID(
+			storeIdentifier: nil, entityName: entityName,
+			primaryKeyType: String(reflecting: UUID.self), primaryKey: UUID().uuidString))
+	}
+
 	public init(from decoder: any Decoder) throws {
 		let container = try decoder.container(keyedBy: CodingKeys.self)
 		self.id = ID(
