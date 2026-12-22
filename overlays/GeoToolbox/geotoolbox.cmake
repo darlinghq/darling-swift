@@ -2,7 +2,7 @@
 
 # GeoToolbox.framework: PlaceDescriptor (overlays/GeoToolbox/README.md). Included from the parent CMakeLists.txt,
 # so ${OVERLAYS} and ${overlay_shims} are set.
-# Off by default: exported names are still missing (README.md).
+# Off by default: exported names of the macOS library are still missing (README.md).
 option(DARLING_BUILD_SWIFT_GEOTOOLBOX "Build GeoToolbox.framework (incomplete: exported names are missing)" OFF)
 if (DARLING_BUILD_SWIFT_GEOTOOLBOX)
 	add_darling_swift_library(GeoToolbox

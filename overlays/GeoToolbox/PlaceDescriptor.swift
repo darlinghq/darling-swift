@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// GeoToolbox's public API, written for Darling from the SDK module interface and Apple's public documentation.
-// Coded format, description, equality and accessors are as guest probes G-XM10 to G-XM13 and G-XM15 showed them.
+// GeoToolbox's public API, written for Darling from the SDK's module interface and .tbd and Apple's public documentation.
+// Coded format, description, equality and accessors are as guest probes G-XM10 to G-XM15 showed them.
 // README.md lists what is left out and what is still unknown.
 
 @preconcurrency import Foundation
@@ -84,6 +84,11 @@ public struct PlaceDescriptor: Sendable, Equatable, Codable {
 	public let supportingRepresentations: [SupportingPlaceRepresentation]
 	// Always coded and required. ==, description and serviceIdentifier(for:) do not look at it.
 	private let internalSupportingRepresentations: [SupportingPlaceRepresentation]
+	// Coded only when set; == and description do not look at it (G-XM14).
+	public var _placemarkData: Data?
+
+	// Exported by name. G-XM14 saw only its runtime name and that it is a root Swift class.
+	public class __ {}
 
 	public init(representations: [PlaceRepresentation], commonName: String?,
 		supportingRepresentations: [SupportingPlaceRepresentation] = []) {
@@ -131,6 +136,22 @@ extension PlaceDescriptor {
 			}
 		}
 		return nil
+	}
+}
+
+// Members that GeoToolbox.tbd lists and the module interface does not (G-XM14).
+extension PlaceDescriptor {
+	public var wellKnownName: String? { commonName }
+	public var placeRepresentations: [PlaceRepresentation] { representations }
+	// Inferred from the name: G-XM14 found the export and did not call it.
+	public var supportingPlaceRepresentations: [SupportingPlaceRepresentation] { supportingRepresentations }
+	public func serviceIdentifierFor(serviceProvider: String) -> String? { serviceIdentifier(for: serviceProvider) }
+
+	// Failable by its mangled name; no input of G-XM14 made it return nil.
+	public init?(placeRepresentations: [PlaceRepresentation], wellKnownName: String?,
+		supportingPlaceRepresentations: [SupportingPlaceRepresentation]) {
+		self.init(representations: placeRepresentations, commonName: wellKnownName,
+			supportingRepresentations: supportingPlaceRepresentations)
 	}
 }
 

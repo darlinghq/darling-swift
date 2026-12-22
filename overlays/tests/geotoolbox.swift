@@ -1,4 +1,4 @@
-// GeoToolbox: PlaceDescriptor, with the values of guest probes G-XM10 to G-XM13 and G-XM15 of Apple's library.
+// GeoToolbox: PlaceDescriptor, with the values of guest probes G-XM10 to G-XM15 of Apple's library.
 // Needs a CoreLocation whose CLLocation has its accessors and NSSecureCoding. Marker: SWIFTOVL-GEOTOOLBOX-9D2E.
 import Darwin
 import Foundation
@@ -228,6 +228,70 @@ if case .address(let address) = back {
     check(address.hasPrefix("YnBsaXN0"), "c6 device location, JSON gives an address")
 } else {
     check(false, "c6 device location, JSON gives an address")
+}
+
+// The members the public module interface does not show (G-XM14), and the relations the probe showed.
+for (label, d) in [("G-XM14 coordinate", D(representations: [.coordinate(c1)], commonName: nil)),
+    ("G-XM14 public", D(representations: [.address("a"), .coordinate(c1)], commonName: "N",
+        supportingRepresentations: [.serviceIdentifiers(["p": "1"]), .serviceIdentifiers(["p": "2", "q": "3"])]))] {
+    check(d.wellKnownName == d.commonName && d.placeRepresentations == d.representations, "\(label) aliases")
+    check(d._placemarkData == nil, "\(label) _placemarkData is nil by default")
+    // Inferred, not observed: G-XM14 did not call supportingPlaceRepresentations.
+    check(d.supportingPlaceRepresentations == d.supportingRepresentations, "inferred: \(label) supporting alias")
+}
+func identifiers(_ d: D?) -> [String?] {
+    ["p", "q", "z", "", "com.apple.MapKit"].map { d?.serviceIdentifierFor(serviceProvider: $0) }
+}
+check(identifiers(two) == ["1", "3", nil, nil, nil], "G-XM14 serviceIdentifierFor(serviceProvider:)")
+let decodedInternal = try? decode(D.self, "{\"commonName\":\"N\",\"internalSupportingRepresentations\":"
+    + "[{\"serviceIdentifiers\":{\"_0\":{\"p\":\"7\",\"z\":\"9\"}}}],\"representations\":[\"a\"],"
+    + "\"supportingRepresentations\":[{\"serviceIdentifiers\":{\"_0\":{\"p\":\"1\"}}}]}")
+check(identifiers(decodedInternal) == ["1", nil, nil, nil, nil], "G-XM14 internal identifiers are not returned")
+
+let unset = D(representations: [], commonName: nil)
+var marked = unset
+marked._placemarkData = Data([1, 2, 3])
+let markedJSON = "{\"_placemarkData\":\"AQID\",\"internalSupportingRepresentations\":[],\"representations\":[],"
+    + "\"supportingRepresentations\":[]}"
+check(marked._placemarkData == Data([1, 2, 3]) && marked == unset, "G-XM14 _placemarkData set, == ignores it")
+check(json(marked) == markedJSON, "G-XM14 _placemarkData JSON")
+check((try? decode(D.self, markedJSON))?._placemarkData == Data([1, 2, 3]), "G-XM14 _placemarkData decoded")
+check(String(describing: marked) == plain, "G-XM14 description ignores _placemarkData")
+marked._placemarkData = nil
+check(marked._placemarkData == nil, "G-XM14 _placemarkData reset")
+check(json(marked) == json(unset), "inferred: no _placemarkData key after reset")
+
+let cases: [(String, [R], String?, [D.SupportingPlaceRepresentation])] = [
+    ("e0", [], nil, []), ("e1", [], "N", []), ("e2", [.address("a")], nil, []), ("e3", [.address("")], "", []),
+    ("e4", [.coordinate(c1)], "W", [.serviceIdentifiers(["p": "1"])]),
+    ("e5", [.coordinate(.init(latitude: 200, longitude: 0))], "N", []),
+    ("e6", [.address("a"), .coordinate(c1)], "N", []), ("e7", [], nil, [.serviceIdentifiers(["p": "1"])]),
+    ("e8", [.address("a")], "", []), ("e9", [.address("")], "N", []),
+]
+for (label, representations, name, supporting) in cases {
+    let d = D(placeRepresentations: representations, wellKnownName: name, supportingPlaceRepresentations: supporting)
+    check(d != nil && d?.representations == representations && d?.commonName == name
+        && d?.supportingRepresentations == supporting, "G-XM14 init \(label)")
+}
+
+// The nested class: its runtime name and superclass.
+check(NSStringFromClass(D.__.self) == "_TtCV10GeoToolbox15PlaceDescriptor2__", "G-XM14 class __ name")
+check(class_getSuperclass(D.__.self).map { NSStringFromClass($0) } == "_TtCs12_SwiftObject", "G-XM14 class __ superclass")
+
+// The .tbd's names of these members, each from the library under test.
+for name in ["13wellKnownNameSSSgvg", "13wellKnownNameSSSgvpMV", "14_placemarkData10Foundation0F0VSgvg",
+    "14_placemarkData10Foundation0F0VSgvs", "14_placemarkData10Foundation0F0VSgvM",
+    "14_placemarkData10Foundation0F0VSgvpMV", "20placeRepresentationsSayAC0C14RepresentationOGvg",
+    "20placeRepresentationsSayAC0C14RepresentationOGvpMV",
+    "010supportingC15RepresentationsSayAC010SupportingC14RepresentationOGvg",
+    "010supportingC15RepresentationsSayAC010SupportingC14RepresentationOGvpMV",
+    "20serviceIdentifierFor0E8ProviderSSSgSS_tF",
+    "20placeRepresentations13wellKnownName010supportingcF0ACSgSayAC0C14RepresentationOG_SSSgSayAC010SupportingcK0OGtcfC",
+    "2__Cfd", "2__CfD", "2__CMa", "2__CMm", "2__CMn", "2__CMo", "2__CMu", "2__CN"] {
+    var found = Dl_info()
+    let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$s10GeoToolbox15PlaceDescriptorV" + name)
+    check(symbol != nil && dladdr(symbol!, &found) != 0 && strcmp(found.dli_fname, image.dli_fname) == 0,
+        ".tbd export \(name)")
 }
 
 print(failures == 0 ? "PASS: \(marker)" : "FAIL: \(marker): \(failures) checks")
