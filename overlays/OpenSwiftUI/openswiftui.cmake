@@ -130,7 +130,15 @@ message(STATUS "OpenSwiftUI: ${openswiftui_swift_count} Swift files staged as th
 # umbrella over its directory; OpenObservationCxx has no public headers (its include directory is empty upstream).
 set(OSUI_MODMAPS "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-modulemaps")
 # file(CONFIGURE) writes only when the text changes: a newer module map would recompile what includes it.
-file(CONFIGURE OUTPUT "${OSUI_MODMAPS}/COpenSwiftUI.modulemap" CONTENT "module COpenSwiftUI {\n umbrella \"${OSUI_SRC}/Sources/COpenSwiftUI\"\n export *\n}\n" @ONLY)
+# The UIKit shims are for OpenSwiftUI's iOS targets (their sources are excluded below);
+# listing them in this umbrella would type-check them on macOS, where they need the full
+# UIKit-for-Mac surface. Exclude the whole Shims/UIKit directory from the module.
+file(GLOB _osui_uikit_shim_headers "${OSUI_SRC}/Sources/COpenSwiftUI/Shims/UIKit/*.h")
+set(_osui_uikit_excludes "")
+foreach(_osui_header IN LISTS _osui_uikit_shim_headers)
+	string(APPEND _osui_uikit_excludes " exclude header \"${_osui_header}\"\n")
+endforeach()
+file(CONFIGURE OUTPUT "${OSUI_MODMAPS}/COpenSwiftUI.modulemap" CONTENT "module COpenSwiftUI {\n umbrella \"${OSUI_SRC}/Sources/COpenSwiftUI\"\n${_osui_uikit_excludes} export *\n}\n" @ONLY)
 file(CONFIGURE OUTPUT "${OSUI_MODMAPS}/OpenObservationCxx.modulemap" CONTENT "module OpenObservationCxx {\n export *\n}\n" @ONLY)
 
 set(osui_clang "${SWIFT_TOOLCHAIN_USR}/bin/clang")
@@ -424,7 +432,7 @@ function(osui_stub framework version)
 endfunction()
 set(osui_stub_targets)
 # AppKit is Versions/C, as on macOS; the others are Versions/A.
-foreach(framework IN ITEMS CoreGraphics CoreText QuartzCore UniformTypeIdentifiers Security)
+foreach(framework IN ITEMS CoreGraphics CoreText QuartzCore UniformTypeIdentifiers Security DeveloperToolsSupport Metal)
 	osui_stub(${framework} A)
 	list(APPEND osui_stub_targets OpenSwiftUIStub${framework})
 endforeach()
