@@ -168,4 +168,36 @@ SYMBOLS_AVAILABLE_26
 - (instancetype)effectWithNonReversed;
 @end
 
+// The content transitions share the state of this abstract base class.
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolContentTransition : NSObject <NSCopying, NSSecureCoding> {
+	unsigned char _variant;
+	unsigned char _scope; // 0: not asked for
+}
+@end
+
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolAutomaticContentTransition : NSSymbolContentTransition
++ (instancetype)transition;
+@end
+
+@class NSSymbolMagicReplaceContentTransition;
+
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolReplaceContentTransition : NSSymbolContentTransition
++ (instancetype)transition;
++ (instancetype)replaceDownUpTransition;
++ (instancetype)replaceOffUpTransition;
++ (instancetype)replaceUpUpTransition;
++ (NSSymbolMagicReplaceContentTransition *)magicTransitionWithFallback:(NSSymbolReplaceContentTransition *)fallback SYMBOLS_AVAILABLE_15;
+- (instancetype)transitionWithByLayer;
+- (instancetype)transitionWithWholeSymbol;
+@end
+
+SYMBOLS_AVAILABLE_15
+@interface NSSymbolMagicReplaceContentTransition : NSSymbolContentTransition {
+	NSSymbolReplaceContentTransition *_fallback; // nil only after -init
+}
+@end
+
 NS_ASSUME_NONNULL_END

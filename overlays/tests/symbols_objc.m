@@ -63,6 +63,28 @@ static void expect(BOOL ok, NSString *what)
 @implementation TestBounce
 @end
 
+@interface NSSymbolContentTransition (Testing)
+- (NSString *)recorded;
+@end
+
+@implementation NSSymbolContentTransition (Testing)
+- (NSString *)recorded
+{
+	return [NSString stringWithFormat:@"%d%d", _variant, _scope];
+}
+@end
+
+@interface NSSymbolMagicReplaceContentTransition (Testing)
+- (NSString *)recorded;
+@end
+
+@implementation NSSymbolMagicReplaceContentTransition (Testing)
+- (NSString *)recorded
+{
+	return [NSString stringWithFormat:@"magic %@ [%@]", [super recorded], [_fallback recorded]];
+}
+@end
+
 static id roundTrip(id object)
 {
 	NSError *error = nil;
@@ -104,7 +126,7 @@ static id roundTrip(id object)
 }
 @end
 
-static id decodeForged(Class cls, NSDictionary *values, NSError **error)
+static NSData *forgedData(Class cls, NSDictionary *values)
 {
 	NSMutableData *data = [NSMutableData data];
 	NSKeyedArchiver *archiver = [[NSKeyedArchiver alloc] initForWritingWithMutableData:data];
@@ -115,7 +137,12 @@ static id decodeForged(Class cls, NSDictionary *values, NSError **error)
 	[archiver finishEncoding];
 	[archiver release];
 	[forger release];
-	return [NSKeyedUnarchiver unarchivedObjectOfClass:cls fromData:data error:error];
+	return data;
+}
+
+static id decodeForged(Class cls, NSDictionary *values, NSError **error)
+{
+	return [NSKeyedUnarchiver unarchivedObjectOfClass:cls fromData:forgedData(cls, values) error:error];
 }
 
 static void expectRefused(Class cls, NSDictionary *values, NSString *what)
@@ -320,6 +347,64 @@ static void testNewerEffects(void)
 	expectRefused(wiggle, @{@"settings": left, @"angle": @3}, @"wiggle: angle without a custom wiggle");
 }
 
+static void testTransitions(void)
+{
+	Class replace = [NSSymbolReplaceContentTransition class];
+	Class automatic = [NSSymbolAutomaticContentTransition class];
+	expectEffect([NSSymbolAutomaticContentTransition transition], automatic, @"00", @"automatic transition");
+	expectCopyAndCoding([NSSymbolAutomaticContentTransition transition], @"automatic");
+
+	NSSymbolReplaceContentTransition *plain = [NSSymbolReplaceContentTransition transition];
+	expectEffect(plain, replace, @"00", @"replace");
+	expectEffect([NSSymbolReplaceContentTransition replaceDownUpTransition], replace, @"10", @"down up");
+	expectEffect([NSSymbolReplaceContentTransition replaceOffUpTransition], replace, @"20", @"off up");
+	expectEffect([NSSymbolReplaceContentTransition replaceUpUpTransition], replace, @"30", @"up up");
+	NSSymbolReplaceContentTransition *offUp =
+		[[NSSymbolReplaceContentTransition replaceOffUpTransition] transitionWithByLayer];
+	expectEffect(offUp, replace, @"21", @"by layer keeps direction");
+	expectEffect([offUp transitionWithWholeSymbol], replace, @"22", @"last layer mode wins");
+	expectEffect(offUp, replace, @"21", @"intermediate unchanged");
+	expectEffect([plain transitionWithWholeSymbol], replace, @"02", @"whole symbol");
+	expectEffect(plain, replace, @"00", @"replace receiver unchanged");
+	expectCopyAndCoding(offUp, @"replace");
+
+	NSSymbolMagicReplaceContentTransition *magic =
+		[NSSymbolReplaceContentTransition magicTransitionWithFallback:offUp];
+	expectEffect(magic, [NSSymbolMagicReplaceContentTransition class], @"magic 00 [21]", @"magic keeps fallback");
+	expectCopyAndCoding(magic, @"magic");
+
+	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+	id kept = [[NSSymbolReplaceContentTransition
+		magicTransitionWithFallback:[NSSymbolReplaceContentTransition replaceUpUpTransition]] retain];
+	[pool drain];
+	expectRecorded(kept, @"magic 00 [30]", @"retained fallback outlives the pool");
+	[kept release];
+
+	// GUESS in the header: the fallback is non-null. Without one the object records none and will not decode.
+	NSSymbolReplaceContentTransition *none = nil;
+	NSSymbolMagicReplaceContentTransition *bare = [NSSymbolReplaceContentTransition magicTransitionWithFallback:none];
+	expectRecorded(bare, @"magic 00 [(null)]", @"nil fallback");
+	expect(roundTrip(bare) == nil, @"nil fallback is refused when decoded");
+
+	NSError *error = nil;
+	Class base = [NSSymbolContentTransition class];
+	expect(decodeForged(replace, @{@"int.variant": @3, @"int.scope": @2}, &error) != nil,
+		@"transition: forged archive decodes");
+	expectRefused(base, @{}, @"transition: nothing recorded");
+	expectRefused(replace, @{@"int.variant": @4, @"int.scope": @0}, @"transition: unknown variant");
+	expectRefused(replace, @{@"int.variant": @0, @"int.scope": @258}, @"transition: unknown layer mode");
+	Class magicClass = [NSSymbolMagicReplaceContentTransition class];
+	expectRefused(magicClass, @{@"int.variant": @0, @"int.scope": @0}, @"magic: no fallback");
+	expectRefused(magicClass, @{@"int.variant": @0, @"int.scope": @0, @"fallback": @1}, @"magic: wrong fallback class");
+
+	// With this unarchiver failWithError: records the error and returns, so the initializer goes on to return nil.
+	NSData *bad = forgedData(magicClass, @{@"int.variant": @0, @"int.scope": @0, @"fallback": @1});
+	NSKeyedUnarchiver *unarchiver = [[NSKeyedUnarchiver alloc] initForReadingFromData:bad error:&error];
+	expect(unarchiver && ![unarchiver decodeObjectOfClass:magicClass forKey:NSKeyedArchiveRootObjectKey]
+		&& [[unarchiver error] code] == NSCoderReadCorruptError, @"magic: wrong fallback class, error recorded");
+	[unarchiver release];
+}
+
 int main(void)
 {
 	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
@@ -328,6 +413,7 @@ int main(void)
 	testEffects();
 	testVariableColor();
 	testNewerEffects();
+	testTransitions();
 	[pool drain];
 	printf("%d failure(s)\n", failures);
 	return failures != 0;
