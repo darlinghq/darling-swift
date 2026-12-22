@@ -245,8 +245,8 @@ check([Int].ValueType.self == Int.self && [Int].UnwrappedType.self == [Int].self
 check([1, 2, 3].sequence == [1, 2, 3] && Set([4]).sequence == Set([4]), "a sequence value is its own sequence")
 check(Bool.ValueType.self == Bool.self && URL.UnwrappedType.self == URL.self && AttributedString.ValueType.self == AttributedString.self,
       "standard types are their own value types")
-check(Int.max > 0 && ({ (a: some RangeComparableProperty, b: some RangeComparableProperty) in a is Int && b is Int })(3, 4), "Int is range comparable")
-check(Double(1) < Double(2), "Double is range comparable")
+func lower<V: RangeComparableProperty>(_ a: V, _ b: V) -> Bool { a < b }
+check(lower(3, 4) && !lower(4, 3) && lower(1.5, 2.5) && !lower(2.5, 1.5), "Int and Double are range comparable")
 
 let boolContext = context(Bool.self)
 check(!boolContext.isOptional && boolContext.title.key == "Title", "a context keeps its flag and title")
