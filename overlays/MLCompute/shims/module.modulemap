@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+// The MLCompute Clang module the overlay re-exports: the public Objective-C declarations its Swift API refers to
+// (MLComputeOverlay.h). No `link framework`: Darling has no MLCompute framework, and the declarations are weak.
+module MLCompute [system] {
+  header "MLComputeOverlay.h"
+  export *
+}

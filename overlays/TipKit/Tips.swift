@@ -34,7 +34,24 @@ import SwiftUI
             }
         }
 
+        public init<Donation>(_ event: Tips.Event<Donation>,
+                              _ eventBuilder: (PredicateExpressions.Variable<Tips.Event<Donation>>)
+                                  -> any EventPredicateExpression<Bool>)
+        where Donation: Decodable, Donation: Encodable, Donation: Sendable {
+            let variable = PredicateExpressions.Variable<Tips.Event<Donation>>()
+            let expression = UncheckedExpression(value: eventBuilder(variable))
+            evaluate = {
+                // A rule that throws (for example on a missing value) is not satisfied.
+                (try? expression.value.evaluate(PredicateBindings((variable, event)))) ?? false
+            }
+        }
+
         var isSatisfied: Bool { evaluate() }
+    }
+
+    // Predicate expressions are immutable values that are not declared Sendable.
+    private struct UncheckedExpression: @unchecked Sendable {
+        let value: any PredicateExpression<Bool>
     }
 
     public struct Action: Identifiable {
@@ -62,12 +79,6 @@ import SwiftUI
         public static func buildBlock(_ components: [Rule]...) -> [Rule] { components.flatMap { $0 } }
     }
 
-    @resultBuilder public enum OptionsBuilder {
-        public static func buildExpression(_ value: any TipOption) -> [any TipOption] { [value] }
-        public static func buildExpression(_ values: [any TipOption]) -> [any TipOption] { values }
-        public static func buildBlock(_ components: [any TipOption]...) -> [any TipOption] { components.flatMap { $0 } }
-    }
-
     public struct ConfigurationOption: Sendable {
         fileprivate let store: DatastoreLocation
         public struct DatastoreLocation: Equatable, Sendable {
@@ -81,6 +92,15 @@ import SwiftUI
         }
     }
 
+    /// Call before configure().
+    public static func resetDatastore() throws {
+        try Store.shared.reset()
+    }
+
+    public static func showAllTipsForTesting() {
+        Store.shared.showAll()
+    }
+
     public static func configure(_ configuration: [ConfigurationOption] = []) throws {
         let custom = configuration.last?.store.directory
         let base = try custom ?? FileManager.default.url(for: .applicationSupportDirectory,
@@ -90,8 +110,6 @@ import SwiftUI
         try Store.shared.configure(directory: base)
     }
 }
-
-public protocol TipOption: Sendable {}
 
 @_typeEraser(AnyTip)
 public protocol Tip: Identifiable, Sendable {
@@ -109,6 +127,9 @@ extension Tip {
     public typealias InvalidationReason = Tips.InvalidationReason
     public typealias Rule = Tips.Rule
     public typealias Action = Tips.Action
+    public typealias Event = Tips.Event
+    public typealias Option = TipOption
+    public typealias MaxDisplayCount = Tips.MaxDisplayCount
 
     public var id: String { String(describing: Self.self) }
     public var message: Text? { nil }
@@ -118,13 +139,13 @@ extension Tip {
     public var options: [any TipOption] { [] }
 
     public var status: Status {
-        Store.shared.status(id, eligible: rules.allSatisfy { $0.isSatisfied })
+        Store.shared.status(self)
     }
 
     public var shouldDisplay: Bool { status == .available }
 
     public var statusUpdates: AsyncStream<Status> {
-        Store.shared.updates(id, eligible: rules.allSatisfy { $0.isSatisfied })
+        Store.shared.updates(self)
     }
 
     public var shouldDisplayUpdates: AsyncMapSequence<AsyncStream<Status>, Bool> {
@@ -148,4 +169,15 @@ public struct AnyTip: Tip {
     public var actions: [Action] { tip.actions }
     public var rules: [Rule] { tip.rules }
     public var options: [any TipOption] { tip.options }
+}
+
+public struct TipKitError: Error, LocalizedError, Hashable {
+    private let message: String
+    public var description: String { message }
+    public var errorDescription: String? { message }
+    public static let tipsDatastoreAlreadyConfigured = TipKitError(message: "The tips datastore is already configured.")
+
+    public static func ~= (lhs: TipKitError, rhs: any Error) -> Bool {
+        rhs as? TipKitError == lhs
+    }
 }
