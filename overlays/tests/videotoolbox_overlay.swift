@@ -302,22 +302,27 @@ struct InterpolationEntryPoint {
 let rateName = "$sSo31VTFrameRateConversionParametersC12VideoToolboxE11sourceFrame04nextH011opticalFlow18interpolationPhase14submissionMode17destinationFramesABSgSo0a9ProcessorH0C_ALSo0ar7OpticalK0CSgSaySfGSo0abcd10SubmissionO0VSayALGtcfc"
 let interpolationName = "$sSo40VTLowLatencyFrameInterpolationParametersC12VideoToolboxE06sourceC008previousC018interpolationPhase17destinationFramesABSgSo016VTFrameProcessorC0C_AJSaySfGSayAJGtcfc"
 let frameA = NSObject(), frameB = NSObject(), frameC = NSObject(), frameD = NSObject(), flowE = NSObject()
-// Each receiver is scoped and watched weakly: it must be gone after the call, so a leaked retain fails the check
-// (an over-release crashes inside the scope).
+// Each receiver is watched weakly. The entry point's closure and result die in an inner scope, so only the local
+// receiver is left holding it: an over-release then frees it early (the alive check fails), a leaked retain keeps it
+// after the scope (the released check fails).
 for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] {
     weak var watched: FakeParameters?
     do {
         let rate = FakeParameters(succeed: succeed)
         watched = rate
-        if let call = entryPoint(rateName, rate, as: RateEntryPoint.self) {
-            let made = call.call(frameA, frameB, flow, [0.25, 0.5], 2, [frameC, frameD])
+        do {
+            if let call = entryPoint(rateName, rate, as: RateEntryPoint.self) {
+                let made = call.call(frameA, frameB, flow, [0.25, 0.5], 2, [frameC, frameD])
+                check((succeed ? made === rate : made == nil) && rate.source === frameA && rate.other === frameB
+                      && rate.flow === flow && rate.phase == [0.25, 0.5] && rate.mode == 2 && rate.frames.count == 2
+                      && rate.frames[0] === frameC && rate.frames[1] === frameD,
+                      "VTFrameRateConversionParameters fc (succeed: \(succeed), flow: \(flow != nil))")
+            } else {
+                check(false, "VTFrameRateConversionParameters fc exported")
+            }
+        }
+        withExtendedLifetime(rate) {
             check(watched != nil, "VTFrameRateConversionParameters fc leaves its receiver alive (succeed: \(succeed))")
-            check((succeed ? made === rate : made == nil) && rate.source === frameA && rate.other === frameB
-                  && rate.flow === flow && rate.phase == [0.25, 0.5] && rate.mode == 2 && rate.frames.count == 2
-                  && rate.frames[0] === frameC && rate.frames[1] === frameD,
-                  "VTFrameRateConversionParameters fc (succeed: \(succeed), flow: \(flow != nil))")
-        } else {
-            check(false, "VTFrameRateConversionParameters fc exported")
         }
     }
     autoreleasepool {}
@@ -325,15 +330,19 @@ for (succeed, flow) in [(true, nil), (false, nil), (true, flowE as AnyObject?)] 
     do {
         let interpolation = FakeParameters(succeed: succeed)
         watched = interpolation
-        if let call = entryPoint(interpolationName, interpolation, as: InterpolationEntryPoint.self) {
-            let made = call.call(frameA, frameB, [0.5], [frameC])
+        do {
+            if let call = entryPoint(interpolationName, interpolation, as: InterpolationEntryPoint.self) {
+                let made = call.call(frameA, frameB, [0.5], [frameC])
+                check((succeed ? made === interpolation : made == nil) && interpolation.source === frameA
+                      && interpolation.other === frameB && interpolation.phase == [0.5]
+                      && interpolation.frames.count == 1 && interpolation.frames[0] === frameC,
+                      "VTLowLatencyFrameInterpolationParameters fc (succeed: \(succeed))")
+            } else {
+                check(false, "VTLowLatencyFrameInterpolationParameters fc exported")
+            }
+        }
+        withExtendedLifetime(interpolation) {
             check(watched != nil, "VTLowLatencyFrameInterpolationParameters fc leaves its receiver alive (succeed: \(succeed))")
-            check((succeed ? made === interpolation : made == nil) && interpolation.source === frameA
-                  && interpolation.other === frameB && interpolation.phase == [0.5]
-                  && interpolation.frames.count == 1 && interpolation.frames[0] === frameC,
-                  "VTLowLatencyFrameInterpolationParameters fc (succeed: \(succeed))")
-        } else {
-            check(false, "VTLowLatencyFrameInterpolationParameters fc exported")
         }
     }
     autoreleasepool {}
