@@ -40,6 +40,26 @@ let substring = "xyz".dropFirst()
 check(LocalizedStringResource("s \(substring)").key == "s %@" && String(localized: "s \(substring)") == "s yz", "Substring interpolation")
 check(LocalizedStringResource("o \(object)").key == "o %@" && String(localized: "o \(object)").hasPrefix("o <NSObject: "), "NSObject interpolation")
 check(LocalizedStringResource("p \(placeholder: .uint)").key == "p %llu", "placeholder interpolation without a specifier")
+check(LocalizedStringResource("n \(Int8(3))").key == "n %d" && LocalizedStringResource("n \(Int16(3))").key == "n %d", "Int8 and Int16 interpolation keys")
+check(LocalizedStringResource("n \(Int64(3))").key == "n %lld" && String(localized: "n \(Int64(-3))") == "n -3", "Int64 interpolation key and value")
+check(LocalizedStringResource("n \(UInt16(3))").key == "n %u" && LocalizedStringResource("n \(UInt32(3))").key == "n %u", "UInt16 and UInt32 interpolation keys")
+check(LocalizedStringResource("n \(UInt64(3))").key == "n %llu" && String(localized: "n \(UInt64.max)") == "n 18446744073709551615", "UInt64 interpolation key and value")
+check(LocalizedStringResource("n \(CGFloat(2.5))").key == "n %lf", "CGFloat interpolation key")
+check(LocalizedStringResource("p \(placeholder: .int)").key == "p %lld" && LocalizedStringResource("p \(placeholder: .float)").key == "p %f"
+    && LocalizedStringResource("p \(placeholder: .double)").key == "p %lf" && LocalizedStringResource("p \(placeholder: .object)").key == "p %@",
+    "placeholder keys without a specifier")
+let placeholders: [String.LocalizationValue.Placeholder] = [.int, .uint, .float, .double, .object]
+var placeholderRoundTrips = true
+for placeholder in placeholders {
+    let decoded = try? JSONDecoder().decode(String.LocalizationValue.Placeholder.self, from: JSONEncoder().encode(placeholder))
+    if decoded != placeholder { placeholderRoundTrips = false }
+}
+check(placeholderRoundTrips, "Placeholder Codable round trip for every case")
+check((try? JSONDecoder().decode(String.LocalizationValue.Placeholder.self, from: Data(#"{"nope":{}}"#.utf8))) == nil, "an unknown Placeholder value fails to decode")
+struct Shout : FormatStyle {
+    func format(_ value: String) -> AttributedString { AttributedString(value.uppercased()) }
+}
+check(String(localized: "a \("hey", format: Shout())") == "a HEY" && LocalizedStringResource("a \("hey", format: Shout())").key == "a %@", "AttributedString-output format: interpolation")
 let en = Locale(identifier: "en_US")
 check(String(localized: "n \(1234, format: .number.locale(en))") == "n 1,234", "format: interpolation (\(String(localized: "n \(1234, format: .number.locale(en))")))")
 struct Fruit : CustomLocalizedStringResourceConvertible {
