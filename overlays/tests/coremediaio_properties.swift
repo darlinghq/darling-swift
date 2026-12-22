@@ -12,6 +12,7 @@ import Foundation
 var failures = 0
 func check(_ condition: Bool, _ label: String) {
     print(condition ? "ok:" : "FAIL:", label)
+    fflush(stdout)
     if !condition { failures += 1 }
 }
 
