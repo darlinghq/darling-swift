@@ -26,7 +26,7 @@ source; Apple's compiler is swiftlang 6.2), as in the earlier overlays.
 `overlays/tests/appintents.swift` uses `@testable import AppIntents`, because the resolver and context initializers are internal,
 as in the SDK. It needs the testing variant: `build-testing.sh <out-dir>` builds the same sources with `-enable-testing` into
 `<out-dir>/lib/AppIntentsTesting.dylib` (install name `@rpath/AppIntentsTesting.dylib`) and its own module directory, as the
-SwiftData overlay does. It is never installed. The shipping `AppIntents` framework built by `appintents.cmake` is a separate binary
+SwiftData overlay in darlinghq/darling-swift#245 does. It is never installed. The shipping `AppIntents` framework built by `appintents.cmake` is a separate binary
 without `-enable-testing`, and `check-exports.py` is run against that one.
 
 ## Open questions
