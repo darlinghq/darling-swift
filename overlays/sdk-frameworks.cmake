@@ -149,7 +149,7 @@ endif ()
 
 # AVFoundation: the Swift 5.2.2 sources (stdlib/public/Darwin/AVFoundation), with one edit in
 # AVCaptureVideoDataOutput.swift and NSValue.swift.gyb expanded. Its objects autolink the overlays in MODULES, so it
-# follows CoreText and QuartzCore.
+# follows CoreText and QuartzCore. AVFoundation re-exports AVFAudio, which the linker finds only if it is linked too.
 if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 	add_darling_swift_library(AVFoundation
 		SOURCES "${OVERLAYS}/AVFoundation/AVCaptureDevice.swift"
@@ -162,5 +162,5 @@ if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText QuartzCore UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
 		WEAK_MODULES Combine
 		FLAGS ${overlay_shims}
-		LIBRARIES AVFoundation CoreMedia Foundation)
+		LIBRARIES AVFoundation AVFAudio CoreMedia Foundation)
 endif()
