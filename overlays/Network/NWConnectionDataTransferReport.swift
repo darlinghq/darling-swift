@@ -113,7 +113,8 @@ extension NWConnection {
             self.report = report
         }
 
-        public func collect(queue: DispatchQueue, completion: @escaping (DataTransferReport) -> Void) {
+        @preconcurrency
+        public func collect(queue: DispatchQueue, completion: @escaping @Sendable (DataTransferReport) -> Void) {
             nw_data_transfer_report_collect(report, queue) { report in
                 completion(DataTransferReport(report))
             }
