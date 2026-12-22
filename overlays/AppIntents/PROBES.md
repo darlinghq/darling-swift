@@ -29,3 +29,6 @@ results.
 - **P11: `IntentModes.Current`.** `canContinueInForeground` and `debugDescription` for `.background` and `.foreground`.
 - **P12: `IntentCollectionSize` bounds.** Whether `init(min:max:)` traps on `min > max` or a negative value (Darling: traps).
 - **P14: `DisplayRepresentation.Image` encoding.** The JSON and property-list shape of the `Codable` conformance for each source kind, `isTemplate` and the display style (Darling: `source`, `isTemplate`, `isCircular`; the nested JSON of `source` is the synthesized `Codable` shape of Darling's own enum).
+- **P15: `AppIntentError` text.** `description` and `localizedStringResource` of each error (Darling: `AppIntentError.<name>`), and what the system's callers see for an error thrown with no intents service (P9).
+- **P16: `ConfirmationActionName` labels.** The accept and deny labels and alternatives of each named action (Darling: the verb, and "Cancel").
+- **P17: `ConfirmationConditions.lowConfidenceSource`.** Its raw value (Darling: 1).
