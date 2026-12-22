@@ -28,3 +28,30 @@ The imported call labels and Boolean conversions match Darling's CoreMedia heade
 `_CMTimebaseInitTrampoline` protocols and the `CMTimebase` initializers (`sourceClock:`, `sourceTimebase:` and the
 deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTimebaseCreateWithSourceTimebase`.
 The prebuilt library remains the fallback for installations built without Swift.
+
+## MLCompute
+
+`overlays/MLCompute` (`mlcompute.cmake`) is written for Darling from the macOS 26 SDK's `MLCompute.swiftinterface`,
+`libswiftMLCompute.tbd` and MLCompute headers; it exports the arm64 names of the SDK's .tbd. Darling has no MLCompute
+framework, so its Clang module (`shims/MLComputeOverlay.h`) is a minimal declaration of only what the Swift API refers
+to: the enums it names (`MLCPaddingPolicy` and `MLCPoolingType` refined for Swift), `MLCGraphCompletionHandler`, the two
+debug description functions, and the classes with just the `NS_REFINED_FOR_SWIFT` members and completion handler
+methods the overlay wraps. It is not a usable MLCompute API and has no `link framework`.
+
+- Every class and function there is `weak_import`, and the link leaves them to dynamic lookup (`-U`), so the library
+  loads without MLCompute; its refinements and `debugDescription` need an MLCompute framework loaded in the process.
+- `InitializingEntryPoints.swift` exports the initializing entry points (`fc`) of the 26 convenience initializers,
+  which the SDK's .tbd lists and the Swift 6.3 compiler does not emit for extensions of Objective-C classes. Each sends
+  the Objective-C class factory message to the allocated `self`'s own class, so an allocated subclass instance yields
+  that subclass (as observed on macOS, probe X129), releases `self` and returns the factory's object; they name no
+  MLCompute class.
+- The async `MLCInferenceGraph.execute` and `MLCTrainingGraph.executeForward`/`executeGradient`/
+  `executeOptimizerUpdate` resume when the completion handler runs, throwing its error if it has one, and ignore the
+  Objective-C method's `BOOL`. Observed on macOS 26.1 (probe X126): every call observed to return `NO` (a graph not
+  compiled yet, an unknown input name) also calls the handler exactly once with an `NSError` (domain
+  `com.apple.coreml.foundation`, code 1), which the async wrappers throw; none hang, and `executeGradient`/
+  `executeOptimizerUpdate` with no prior step return 0.0. `executeForward` with no input data on a compiled
+  graph raises `NSRangeException` from the Objective-C call (the handler is not called), which ends the process.
+
+`tests/mlcompute_overlay.swift` covers the exports and the Swift enums, and the descriptor and layer round trips when
+an MLCompute framework is loaded.
