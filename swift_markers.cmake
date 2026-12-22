@@ -17,3 +17,4 @@ function(add_swift_marker name)
 endfunction()
 
 add_swift_marker(Metal)
+add_swift_marker(ModelIO)

@@ -135,6 +135,7 @@ source build of one of these overlays has to remove its marker.
 | Marker | Why there is no source build yet | What a source build needs |
 |---|---|---|
 | `libswiftMetal` | Darling's Metal headers lack `NS_REFINED_FOR_SWIFT` on the methods the overlay wraps and the `MTLIndirectCommandBuffer` protocol | In darling-metal, the refinements, the protocol, the execute, reset, optimize and copy indirect commands, debug markers and default sample positions, and their methods |
+| `libswiftModelIO` | Darling's ModelIO headers declare the animated value classes and `MDLMatrix4x4Array` as bare interfaces, without the accessors the overlay wraps, and the framework has no module map | Those declarations and methods, a module map, and `simd_float4x4` in the overlay sources |
 
 `tests/swift_markers_test.cmake` checks what each set of architectures builds and installs.
 

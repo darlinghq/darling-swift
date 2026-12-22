@@ -5,7 +5,7 @@
 set(repo "${CMAKE_CURRENT_LIST_DIR}/..")
 set(dir "${CMAKE_CURRENT_BINARY_DIR}/swift_markers_test")
 # The markers that must exist. Listed here, not read from swift_markers.cmake, so that a lost one fails.
-set(names Metal)
+set(names Metal ModelIO)
 file(REMOVE_RECURSE "${dir}")
 
 # The start of a 64-bit Mach-O file (MH_MAGIC_64) and a dependency that makes a prebuilt need rewriting.
