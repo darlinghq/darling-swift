@@ -33,11 +33,11 @@ struct ProbeStoredError: _BridgedStoredNSError {
 // Error -> NSError
 let probe: Error = ProbeError.broken
 let nsProbe = probe as NSError
-check(nsProbe.localizedDescription() == "the probe is broken", "LocalizedError description reaches NSError (\(nsProbe.localizedDescription()))")
+check(nsProbe.localizedDescription == "the probe is broken", "LocalizedError description reaches NSError (\(nsProbe.localizedDescription))")
 check(probe.localizedDescription == "the probe is broken", "Error.localizedDescription")
 let coded = CodedError() as NSError
-check(coded.domain() == "org.darling.probe" && coded.code() == 42, "CustomNSError domain and code")
-check((coded.userInfo()?["detail"] as? String) == "custom", "CustomNSError user info")
+check(coded._domain == "org.darling.probe" && coded._code == 42, "CustomNSError domain and code")
+check(((coded._userInfo as? [String: Any])?["detail"] as? String) == "custom", "CustomNSError user info")
 
 // NSError -> Error
 let objcError = NSError(domain: "org.darling.stored", code: 7, userInfo: nil)!
@@ -56,7 +56,7 @@ check(String(describing: nilError).contains("nilError"), "nil NSError converts t
 // Throwing across an NSError
 func throwsCoded() throws { throw CodedError() }
 do { try throwsCoded() } catch let error as NSError {
-    check(error.code() == 42, "catch as NSError")
+    check(error._code == 42, "catch as NSError")
 }
 
 // NSNumber
