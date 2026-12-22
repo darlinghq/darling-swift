@@ -426,6 +426,12 @@ if (SWIFT_TOOLCHAIN_FOUND AND TARGET swiftDarwin)
 		reexport(swiftDarwin swift_DarwinFoundation${n} "${CMAKE_CURRENT_BINARY_DIR}/libswift_DarwinFoundation${n}.dylib")
 	endforeach()
 
+	# As the macOS SDK declares, libswiftDarwin re-exports libswift_Builtin_float. That one is a prebuilt
+	# (prebuilt_install.cmake), not a target, so reexport() cannot take it.
+	set(builtin_float "${CMAKE_CURRENT_SOURCE_DIR}/libswift_Builtin_float.dylib")
+	set_property(TARGET swiftDarwin APPEND_STRING PROPERTY LINK_FLAGS " -Wl,-reexport_library,${builtin_float} ")
+	set_property(TARGET swiftDarwin APPEND PROPERTY LINK_DEPENDS "${builtin_float}")
+
 	add_swift_darwin_reexport(swift_math swift_DarwinFoundation1)
 	add_swift_darwin_reexport(swift_stdio swift_DarwinFoundation2)
 	add_swift_darwin_reexport(swift_time swift_DarwinFoundation2)
