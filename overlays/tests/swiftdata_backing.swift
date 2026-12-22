@@ -23,6 +23,7 @@ final class Owner: PersistentModel {
             .init(name: "pets", keypath: \Owner.pets, defaultValue: nil, metadata: Schema.Relationship(deleteRule: .cascade)),
             .init(name: "maybePets", keypath: \Owner.maybePets, defaultValue: nil, metadata: Schema.Relationship()),
             .init(name: "required", keypath: \Owner.required),
+            .init(name: "friends", keypath: \Owner.friends, defaultValue: [Critter](), metadata: Schema.Relationship()),
         ]
     }
     var setterCalls = 0
@@ -31,6 +32,7 @@ final class Owner: PersistentModel {
     var age: Int { get { getValue(forKey: \.age) } set { setValue(forKey: \.age, to: newValue) } }
     var pets: [Critter] { get { getValue(forKey: \.pets) } set { setValue(forKey: \.pets, to: newValue) } }
     var maybePets: [Critter]? { get { getValue(forKey: \.maybePets) } set { setValue(forKey: \.maybePets, to: newValue) } }
+    var friends: [Critter] { get { getValue(forKey: \.friends) } set { setValue(forKey: \.friends, to: newValue) } }
     var required: Int { get { getValue(forKey: \.required) } set { setValue(forKey: \.required, to: newValue) } }
 }
 
@@ -46,7 +48,8 @@ final class Critter: PersistentModel {
 final class Host: BackingHost {
     var models: [PersistentIdentifier: any PersistentModel] = [:]
     var changes: [String] = []
-    func model(for identifier: PersistentIdentifier) -> (any PersistentModel)? { models[identifier] }
+    var hidden: Set<PersistentIdentifier> = []
+    func model(for identifier: PersistentIdentifier) -> (any PersistentModel)? { hidden.contains(identifier) ? nil : models[identifier] }
     func registerChange(of source: any SnapshotSource, key: String) { changes.append("\(source.entityName).\(key)") }
 }
 
@@ -78,7 +81,7 @@ owner.required = 3
 let full = snap(owner)
 check(full["name"] == .string("Ada") && full["age"] == .int(7) && full["nick"] == .null, "snapshot: set value, default, nil optional")
 check(full["pets"] == .refs([owner.pets[0].persistentModelID]) && full["maybePets"] == .refs([owner.maybePets![0].persistentModelID]), "snapshot: to-many as identifiers")
-check(full["required"] == .int(3) && Set(full.keys) == ["name", "nick", "age", "pets", "maybePets", "required"], "snapshot holds every persisted property")
+check(full["required"] == .int(3) && Set(full.keys) == ["name", "nick", "age", "pets", "maybePets", "required", "friends"], "snapshot holds every persisted property")
 
 // Hydration from a baseline: unchanged values come from it, changed ones win, relationships resolve through the host.
 let host = Host()
@@ -108,8 +111,11 @@ check(pet.owner == nil && snap(pet)["owner"] == .ref(nil), "a cleared to-one rea
 let attached = Critter(backingData: ModelBackingData<Critter>(baseline: ["owner": .ref(id)], modelID: nil, host: host))
 host.models[id] = loaded
 check(attached.owner === loaded, "a to-one resolves through the host")
-host.models[id] = nil
-check(attached.owner == nil, "a to-one the host cannot find reads nil")
+host.hidden = [id]
+do { _ = try (attached.persistentBackingData as! ModelBackingData<Critter>).resolve([id]); check(false, "an id a live host cannot find throws") } catch { check(error as? StoredValueError == .unresolved(id), "an id a live host cannot find throws instead of being dropped") }
+host.hidden = []
+let orphan = ModelBackingData<Critter>(baseline: ["owner": .ref(id)], modelID: nil, host: nil)
+check(try orphan.resolve([id]).isEmpty, "with no host nothing resolves and the result is empty")
 
 // Applying a value runs the model's own setter and registers no change (S6b).
 let applied = Owner(backingData: ModelBackingData<Owner>(baseline: ["name": .string("Old")], modelID: nil, host: host))
@@ -125,5 +131,22 @@ appliedBacking.reapply(forKey: "name", to: applied)
 check(applied.setterCalls == 2 && applied.name == "New" && appliedBacking.changed.isEmpty, "a read-then-write refresh fires the setter once and registers nothing")
 applied.name = "Typed"
 check(applied.setterCalls == 3 && appliedBacking.changed == ["name"] && host.changes == ["Owner.name"], "an ordinary set afterwards is a change again")
+
+// Findings 1 and 2: nil and empty differ for an Optional to-many, and a defaulted relationship snapshots without a baseline value.
+let optionalHost = Host()
+let nilled = Owner(backingData: Owner.createBackingData())
+nilled.maybePets = nil
+check(snap(nilled)["maybePets"] == .ref(nil), "an Optional to-many set to nil snapshots as an empty reference")
+nilled.maybePets = []
+check(snap(nilled)["maybePets"] == .refs([]), "set to an empty array it snapshots as no references")
+check(snap(Owner(backingData: Owner.createBackingData()))["maybePets"] == .ref(nil), "an unset Optional to-many snapshots as nil, like it reads")
+check(snap(Owner(backingData: Owner.createBackingData()))["pets"] == .refs([]), "an unset non-optional to-many snapshots as empty")
+func reloaded(_ values: [String: StoredValue]) -> Owner { Owner(backingData: ModelBackingData<Owner>(baseline: values, modelID: nil, host: optionalHost)) }
+check(reloaded(snap(nilled)).maybePets?.isEmpty == true, "empty reloads as empty")
+nilled.maybePets = nil
+check(reloaded(snap(nilled)).maybePets == nil, "nil reloads as nil")
+check(reloaded(snap(Owner(backingData: Owner.createBackingData()))).maybePets == nil, "unset reloads as nil")
+let hydratedWithout = reloaded(["name": .string("n"), "required": .int(1)])
+check(snap(hydratedWithout)["friends"] == .refs([]) && hydratedWithout.friends.isEmpty, "a relationship added after a row was written snapshots from its declared default")
 
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }

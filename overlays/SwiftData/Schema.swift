@@ -63,6 +63,7 @@ final public class Schema: Codable, Hashable {
 
 	/// Forgets the entities built for model types; the next schema built from a type reads its metadata again.
 	@_spi(SwiftDataPrivate)
+	// The model type registry is kept: a type's name does not change, and clearing it would let a clashing type replace one.
 	public static func purgeSchemaCaches() {
 		entityCache.withLock { $0.removeAll() }
 	}
@@ -71,6 +72,15 @@ final public class Schema: Codable, Hashable {
 
 	/// The model types seen so far by entity name, so a fetched row can be made into the right class.
 	private static let modelTypes = NSLock_Box<[String: any PersistentModel.Type]>([:])
+
+	/// Records `type` under `name`; returns a different type that already claimed it.
+	static func registerModelType(_ type: any PersistentModel.Type, as name: String) -> (any PersistentModel.Type)? {
+		return modelTypes.withLock { types in
+			if let existing = types[name], existing != type { return existing }
+			types[name] = type
+			return nil
+		}
+	}
 
 	static func modelType(named entityName: String) -> (any PersistentModel.Type)? {
 		return modelTypes.withLock { $0[entityName] }
@@ -228,7 +238,9 @@ extension Schema {
 	static func entity(describing type: any PersistentModel.Type) -> Schema.Entity {
 		if let cached = entityCache.withLock({ $0[ObjectIdentifier(type)] }) { return cached.copy() }
 		let entity = describeUncached(type)
-		modelTypes.withLock { $0[entity.name] = type }
+		if let other = registerModelType(type, as: entity.name) {
+			preconditionFailure("SwiftData: \(type) and \(other) both have the entity name \(entity.name)")
+		}
 		entityCache.withLock { $0[ObjectIdentifier(type)] = entity }
 		return entity.copy()
 	}

@@ -77,4 +77,36 @@ do { _ = try StoredValue.null.decoded(Int.self); check(false, "null as Int throw
 do { _ = try StoredValue.int(300).decoded(Int8.self); check(false, "an out of range int throws") } catch { check(error is StoredValueError, "an out of range int throws") }
 do { _ = try StoredValue.encoded(NSObject()); check(false, "a non-Encodable throws") } catch { check(error is StoredValueError, "a non-Encodable throws") }
 
+// Findings 3 and 6: non-finite doubles survive a plain JSONEncoder, precision survives, JSON values stay readable text.
+func viaJSON(_ value: StoredValue) throws -> StoredValue { try JSONDecoder().decode(StoredValue.self, from: JSONEncoder().encode(value)) }
+for special in [Double.nan, .infinity, -.infinity] {
+    let back = try viaJSON(.double(special))
+    if case .double(let read) = back { check(special.isNaN ? read.isNaN : read == special, "double \(special) survives a JSONEncoder") } else { check(false, "double \(special) survives a JSONEncoder") }
+}
+if case .date(let read) = try viaJSON(.date(.infinity)) { check(read == .infinity, "a non-finite date survives") } else { check(false, "a non-finite date survives") }
+let sum = 0.1 + 0.2, now = Date().timeIntervalSinceReferenceDate
+check(try viaJSON(.double(sum)) == .double(sum) && sum != 0.3, "0.1 + 0.2 keeps every bit")
+check(try viaJSON(.date(now)) == .date(now) && (try viaJSON(.double(Double.leastNonzeroMagnitude))) == .double(Double.leastNonzeroMagnitude), "a current Date and the smallest Double keep every bit")
+let text = JSONEncoder()
+text.outputFormatting = [.sortedKeys]
+check(String(decoding: try text.encode(StoredValue.json(Data("[1,2,3]".utf8))), as: UTF8.self) == "{\"type\":\"json\",\"value\":\"[1,2,3]\"}", "a JSON value is stored as its text, not base64")
+check(try viaJSON(.json(Data("{\"a\":1}".utf8))) == .json(Data("{\"a\":1}".utf8)), "JSON text reads back")
+check(try viaJSON(.ref(nil)) == .ref(nil) && (try viaJSON(.refs([]))) == .refs([]) && (try viaJSON(.ref(nil))) != .refs([]), "nil and empty references stay distinct in a file")
+
+// Finding 5: a second type claiming a registered entity name is reported.
+enum NamespaceA { final class Item: PersistentModel {
+    var persistentBackingData: any BackingData<Item>
+    init(backingData: any BackingData<Item>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] { [] }
+} }
+enum NamespaceB { final class Item: PersistentModel {
+    var persistentBackingData: any BackingData<Item>
+    init(backingData: any BackingData<Item>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] { [] }
+} }
+check(Schema.registerModelType(NamespaceA.Item.self, as: "ClashItem") == nil, "the first type claims a name")
+check(Schema.registerModelType(NamespaceA.Item.self, as: "ClashItem") == nil, "the same type may claim it again")
+check(Schema.registerModelType(NamespaceB.Item.self, as: "ClashItem") == NamespaceA.Item.self, "a different type claiming it is reported, not replaced")
+check(Schema.modelType(named: "ClashItem") == NamespaceA.Item.self, "the first claim stays registered")
+
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }

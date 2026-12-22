@@ -97,14 +97,26 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		return declaredDefault(name, keyPath)
 	}
 
-	private func related(_ identifier: PersistentIdentifier) -> (any PersistentModel)? {
-		return host?.model(for: identifier)
+	/// The models for stored identifiers. With a live host every one must resolve: dropping one would lose the link on the next
+	/// assignment. With no host (unattached, or its context died) nothing can resolve and the result is empty (probe: P58).
+	func resolve(_ identifiers: [PersistentIdentifier]) throws -> [any PersistentModel] {
+		guard let host else { return [] }
+		return try identifiers.map { identifier in
+			guard let model = host.model(for: identifier) else { throw StoredValueError.unresolved(identifier) }
+			return model
+		}
+	}
+
+	private func resolved(_ identifiers: [PersistentIdentifier]) -> [any PersistentModel] {
+		do { return try resolve(identifiers) } catch {
+			preconditionFailure("SwiftData: a relationship of \(Model.self) refers to a model its context cannot find: \(error)")
+		}
 	}
 
 	private func toOne<Value>(_ keyPath: KeyPath<Model, Value>) -> Value? {
 		let name = name(keyPath)
 		if let set = typed[name] { return set is ClearedReference ? nil : set as? Value }
-		if case .ref(let identifier?)? = baseline[name] { return related(identifier) as? Value }
+		if case .ref(let identifier?)? = baseline[name] { return resolved([identifier]).first as? Value }
 		return nil
 	}
 
@@ -112,9 +124,15 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	where Value: RelationshipCollection, OtherModel == Value.PersistentElement {
 		let name = name(keyPath)
 		if let value = typed[name] as? Value { return value }
-		if case .refs(let identifiers)? = baseline[name] {
-			let models = identifiers.compactMap { related($0) as? OtherModel }
-			if let value = models as? Value { return value }
+		switch baseline[name] {
+		case .refs(let identifiers)?:
+			if let value = resolved(identifiers).compactMap({ $0 as? OtherModel }) as? Value { return value }
+		case .ref(nil)?:
+			// nil is .ref(nil) and empty is .refs([]), so an Optional collection keeps the difference.
+			if let nilable = Value.self as? ExpressibleByNilLiteral.Type, let value = nilable.init(nilLiteral: ()) as? Value { return value }
+			if let value = emptyCollection(Value.self) as? Value { return value }
+		default:
+			break
 		}
 		return declaredDefault(name, keyPath)
 	}
@@ -165,9 +183,9 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 			} else if let stored = baseline[name] {
 				values[name] = stored
 			} else if let declared = metadata.defaultValue {
-				values[name] = try StoredValue.encoded(declared)
-			} else if isRelationship(name) {
-				values[name] = entity.relationshipsByName[name].map { isToMany($0) ? .refs([]) : .ref(nil) }
+				values[name] = try encode(declared, relationship: isRelationship(name))
+			} else if let relationship = entity.relationshipsByName[name] {
+				values[name] = !relationship.isToOneRelationship && !isOptionalType(relationship.valueType) ? .refs([]) : .ref(nil)
 			} else if entity.attributesByName[name]?.isOptional == true {
 				values[name] = .null
 			} else {
@@ -175,10 +193,6 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 			}
 		}
 		return values
-	}
-
-	private func isToMany(_ relationship: Schema.Relationship) -> Bool {
-		return !relationship.isToOneRelationship
 	}
 
 	private func encode(_ value: Any, relationship: Bool) throws -> StoredValue {
