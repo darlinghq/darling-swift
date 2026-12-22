@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: Apache-2.0
+// Written for Darling from the declarations in the macOS 26 SDK's SwiftData.swiftinterface and Apple's public
+// documentation (ModelConfiguration). No Apple binary or private source was read.
+
+import Foundation
+
+/// Where and how a container keeps its models.
+@available(swift 5.9)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+public struct ModelConfiguration: Identifiable, Hashable {
+	public let url: URL
+	public let name: String
+	public let groupAppContainerIdentifier: String?
+	public let cloudKitContainerIdentifier: String?
+	public let groupContainer: ModelConfiguration.GroupContainer
+	public let cloudKitDatabase: ModelConfiguration.CloudKitDatabase
+	public var schema: Schema?
+	public let allowsSave: Bool
+	public let isStoredInMemoryOnly: Bool
+	/// Whether the store belongs to a document (the document-based app scene sets it). // probe: P25 (what it changes)
+	@_spi(SwiftDataPrivate)
+	public let _isDocumentSource: Bool
+
+	@available(swift 5.9)
+	@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+	public struct CloudKitDatabase {
+		enum Kind: Hashable {
+			case automatic
+			case none
+			case privateDatabase(String)
+		}
+		let kind: Kind
+
+		// probe: P21 (what .automatic resolves to without an iCloud entitlement)
+		public static var automatic: ModelConfiguration.CloudKitDatabase { return CloudKitDatabase(kind: .automatic) }
+		public static var none: ModelConfiguration.CloudKitDatabase { return CloudKitDatabase(kind: .none) }
+		public static func `private`(_ privateDBName: String) -> ModelConfiguration.CloudKitDatabase {
+			return CloudKitDatabase(kind: .privateDatabase(privateDBName))
+		}
+	}
+
+	@available(swift 5.9)
+	@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+	public struct GroupContainer {
+		enum Kind: Hashable {
+			case automatic
+			case none
+			case identifier(String)
+		}
+		let kind: Kind
+
+		// probe: P22 (what .automatic resolves to without an application group entitlement)
+		public static var automatic: ModelConfiguration.GroupContainer { return GroupContainer(kind: .automatic) }
+		public static var none: ModelConfiguration.GroupContainer { return GroupContainer(kind: .none) }
+		public static func identifier(_ groupName: String) -> ModelConfiguration.GroupContainer {
+			return GroupContainer(kind: .identifier(groupName))
+		}
+	}
+
+	public init(isStoredInMemoryOnly: Bool = false) {
+		self.init(nil, schema: nil, isStoredInMemoryOnly: isStoredInMemoryOnly)
+	}
+
+	public init(for forTypes: any PersistentModel.Type..., isStoredInMemoryOnly: Bool = false) {
+		self.init(nil, schema: Schema(forTypes), isStoredInMemoryOnly: isStoredInMemoryOnly)
+	}
+
+	#if compiler(>=5.3) && $NonescapableTypes
+	public init(_ name: String? = nil, schema: Schema? = nil, isStoredInMemoryOnly: Bool = false, allowsSave: Bool = true, groupContainer: ModelConfiguration.GroupContainer = .automatic, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic) {
+		let storeName = name ?? "default"
+		// An in-memory store has no file; the documented default store is Application Support/default.store.
+		let url = isStoredInMemoryOnly
+			? URL(fileURLWithPath: "/dev/null")
+			: ModelConfiguration.defaultDirectory.appendingPathComponent("\(storeName).store")
+		self.init(storeName, schema: schema, url: url, isStoredInMemoryOnly: isStoredInMemoryOnly, allowsSave: allowsSave,
+			groupContainer: groupContainer, cloudKitDatabase: cloudKitDatabase)
+	}
+	#endif
+
+	#if compiler(>=5.3) && $NonescapableTypes
+	public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic) {
+		// probe: P23 (the name macOS gives a configuration made from a URL alone)
+		self.init(name ?? url.deletingPathExtension().lastPathComponent, schema: schema, url: url, isStoredInMemoryOnly: false,
+			allowsSave: allowsSave, groupContainer: .none, cloudKitDatabase: cloudKitDatabase)
+	}
+	#endif
+
+	@_spi(SwiftDataPrivate)
+	public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic, isDocument: Bool) {
+		self.init(name ?? url.deletingPathExtension().lastPathComponent, schema: schema, url: url, isStoredInMemoryOnly: false,
+			allowsSave: allowsSave, groupContainer: .none, cloudKitDatabase: cloudKitDatabase, isDocument: isDocument)
+	}
+
+	private init(_ name: String, schema: Schema?, url: URL, isStoredInMemoryOnly: Bool, allowsSave: Bool, groupContainer: GroupContainer, cloudKitDatabase: CloudKitDatabase, isDocument: Bool = false) {
+		self._isDocumentSource = isDocument
+		self.url = url
+		self.name = name
+		self.schema = schema
+		self.isStoredInMemoryOnly = isStoredInMemoryOnly
+		self.allowsSave = allowsSave
+		self.groupContainer = groupContainer
+		self.cloudKitDatabase = cloudKitDatabase
+		if case .identifier(let group) = groupContainer.kind { self.groupAppContainerIdentifier = group } else { self.groupAppContainerIdentifier = nil }
+		if case .privateDatabase(let database) = cloudKitDatabase.kind { self.cloudKitContainerIdentifier = database } else { self.cloudKitContainerIdentifier = nil }
+	}
+
+	private static var defaultDirectory: URL {
+		return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+			?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+	}
+
+	public var id: URL {
+		return url
+	}
+
+	// probe: P24 (which fields macOS compares and hashes; Darling uses all of them but the schema's identity)
+	public func hash(into hasher: inout Hasher) {
+		hasher.combine(url)
+		hasher.combine(name)
+		hasher.combine(allowsSave)
+		hasher.combine(isStoredInMemoryOnly)
+		hasher.combine(groupContainer.kind)
+		hasher.combine(cloudKitDatabase.kind)
+		hasher.combine(schema)
+	}
+
+	public static func == (lhs: ModelConfiguration, rhs: ModelConfiguration) -> Bool {
+		return lhs.url == rhs.url && lhs.name == rhs.name && lhs.allowsSave == rhs.allowsSave
+			&& lhs.isStoredInMemoryOnly == rhs.isStoredInMemoryOnly && lhs.groupContainer.kind == rhs.groupContainer.kind
+			&& lhs.cloudKitDatabase.kind == rhs.cloudKitDatabase.kind && lhs.schema == rhs.schema
+	}
+
+	@available(swift 5.9)
+	@available(iOS 17, tvOS 17, watchOS 10, macOS 14, *)
+	public typealias ID = URL
+
+	public var hashValue: Int {
+		var hasher = Hasher()
+		hash(into: &hasher)
+		return hasher.finalize()
+	}
+}
+
+@available(swift 5.9)
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+extension ModelConfiguration: CustomDebugStringConvertible {
+	// probe: P11
+	public var debugDescription: String {
+		return "ModelConfiguration(name: \(name), url: \(url.path), inMemory: \(isStoredInMemoryOnly), allowsSave: \(allowsSave))"
+	}
+}
+
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, visionOS 1, *)
+extension ModelConfiguration: Sendable {}
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, visionOS 1, *)
+extension ModelConfiguration.GroupContainer: Sendable {}
+@available(macOS 14, iOS 17, tvOS 17, watchOS 10, visionOS 1, *)
+extension ModelConfiguration.CloudKitDatabase: Sendable {}
