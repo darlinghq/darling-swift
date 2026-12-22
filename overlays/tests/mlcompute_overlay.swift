@@ -12,11 +12,19 @@ import MLCompute
 var failures = 0
 func check(_ condition: Bool, _ label: String) {
     print(condition ? "ok:" : "FAIL:", label)
+    fflush(stdout)
     if !condition { failures += 1 }
 }
 
 func exported(_ name: String) -> Bool {
     return dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) != nil
+}
+
+// The MLC* classes are weak and NULL without a framework; print each pointer before anything uses it.
+for name in ["MLCTensor", "MLCTensorDescriptor", "MLCPoolingDescriptor", "MLCConvolutionDescriptor",
+             "MLCEmbeddingDescriptor", "MLCSliceLayer", "MLCTrainingGraph"] {
+    print("class \(name):", NSClassFromString(name) != nil ? "non-NULL" : "NULL")
+    fflush(stdout)
 }
 
 // The library's own entry points, which inlined client code does not reach.
