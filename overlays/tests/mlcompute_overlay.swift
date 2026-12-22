@@ -131,6 +131,77 @@ class FakeFactory: NSObject {
         factoryLog.append("\(self) normalization \(ints(shape)!) \(beta == nil) \(gamma == nil) \(epsilon)")
         return self.init()
     }
+    private class func note(_ text: String) -> AnyObject {
+        factoryLog.append("\(self) \(text)")
+        return self.init()
+    }
+    // The remaining factories: each records its own selector and arguments. Argument widths follow the macOS 26 SDK
+    // headers (NSUInteger is Int, BOOL is Bool, float is Float, every enum is int32_t).
+    @objc(tensorWithShape:randomInitializerType:) class func tensorRandom(_ shape: NSArray, _ random: Int32) -> AnyObject {
+        note("tensorWithShape:randomInitializerType: \(ints(shape)!) \(random)")
+    }
+    @objc(tensorWithShape:dataType:) class func tensorType(_ shape: NSArray, _ type: Int32) -> AnyObject {
+        note("tensorWithShape:dataType: \(ints(shape)!) \(type)")
+    }
+    @objc(tensorWithShape:data:dataType:) class func tensorData(_ shape: NSArray, _ data: AnyObject, _ kind: Int32) -> AnyObject {
+        note("tensorWithShape:data:dataType: \(ints(shape)!) \(Swift.type(of: data) == NSObject.self) \(kind)")
+    }
+    @objc(tensorWithShape:fillWithData:dataType:) class func tensorFill(_ shape: NSArray, _ fill: NSNumber, _ type: Int32) -> AnyObject {
+        note("tensorWithShape:fillWithData:dataType: \(ints(shape)!) \(Int(truncating: fill)) \(type)")
+    }
+    @objc(tensorWithSequenceLengths:sortedSequences:featureChannelCount:batchSize:randomInitializerType:)
+    class func sequenceRandom(_ lengths: NSArray, _ sorted: Bool, _ features: Int, _ batch: Int, _ random: Int32) -> AnyObject {
+        note("tensorWithSequenceLengths:sortedSequences:featureChannelCount:batchSize:randomInitializerType: "
+             + "\(ints(lengths)!) \(sorted) \(features) \(batch) \(random)")
+    }
+    @objc(tensorWithSequenceLengths:sortedSequences:featureChannelCount:batchSize:data:)
+    class func sequenceData(_ lengths: NSArray, _ sorted: Bool, _ features: Int, _ batch: Int, _ data: AnyObject?) -> AnyObject {
+        note("tensorWithSequenceLengths:sortedSequences:featureChannelCount:batchSize:data: "
+             + "\(ints(lengths)!) \(sorted) \(features) \(batch) \(data == nil)")
+    }
+    @objc(descriptorWithShape:sequenceLengths:sortedSequences:dataType:)
+    class func descriptorSequences(_ shape: NSArray, _ lengths: NSArray, _ sorted: Bool, _ type: Int32) -> AnyObject {
+        note("descriptorWithShape:sequenceLengths:sortedSequences:dataType: \(ints(shape)!) \(ints(lengths)!) \(sorted) \(type)")
+    }
+    @objc(descriptorWithEmbeddingCount:embeddingDimension:) class func embeddingPair(_ count: NSNumber, _ dimension: NSNumber) -> AnyObject {
+        note("descriptorWithEmbeddingCount:embeddingDimension: \(Int(truncating: count)) \(Int(truncating: dimension))")
+    }
+    @objc(layerWithReflectionPadding:) class func reflection(_ padding: NSArray) -> AnyObject {
+        note("layerWithReflectionPadding: \(ints(padding)!)")
+    }
+    @objc(layerWithSymmetricPadding:) class func symmetric(_ padding: NSArray) -> AnyObject {
+        note("layerWithSymmetricPadding: \(ints(padding)!)")
+    }
+    @objc(layerWithZeroPadding:) class func zero(_ padding: NSArray) -> AnyObject { note("layerWithZeroPadding: \(ints(padding)!)") }
+    @objc(layerWithConstantPadding:constantValue:) class func constant(_ padding: NSArray, _ value: Float) -> AnyObject {
+        note("layerWithConstantPadding:constantValue: \(ints(padding)!) \(value)")
+    }
+    @objc(layerWithSplitSectionLengths:dimension:) class func split(_ lengths: NSArray, _ dimension: Int) -> AnyObject {
+        note("layerWithSplitSectionLengths:dimension: \(ints(lengths)!) \(dimension)")
+    }
+    @objc(layerWithShape:) class func layerShape(_ shape: NSArray) -> AnyObject { note("layerWithShape: \(ints(shape)!)") }
+    @objc(layerWithShape:sampleMode:alignsCorners:) class func upsample(_ shape: NSArray, _ mode: Int32, _ aligns: Bool) -> AnyObject {
+        note("layerWithShape:sampleMode:alignsCorners: \(ints(shape)!) \(mode) \(aligns)")
+    }
+    @objc(sliceLayerWithStart:end:stride:) class func slice(_ start: NSArray, _ end: NSArray, _ stride: NSArray?) -> AnyObject {
+        note("sliceLayerWithStart:end:stride: \(ints(start)!) \(ints(end)!) \(String(describing: ints(stride)))")
+    }
+    @objc(layerWithReductionType:dimensions:) class func reduction(_ type: Int32, _ dimensions: NSArray) -> AnyObject {
+        note("layerWithReductionType:dimensions: \(type) \(ints(dimensions)!)")
+    }
+    @objc(layerWithDimensions:) class func transpose(_ dimensions: NSArray) -> AnyObject {
+        note("layerWithDimensions: \(ints(dimensions)!)")
+    }
+    @objc(maxPoolingDescriptorWithKernelSizes:strides:dilationRates:paddingPolicy:paddingSizes:)
+    class func maxPooling(_ kernel: NSArray, _ strides: NSArray, _ dilation: NSArray, _ policy: Int32, _ sizes: NSArray?) -> AnyObject {
+        note("maxPoolingDescriptorWithKernelSizes:strides:dilationRates:paddingPolicy:paddingSizes: "
+             + "\(ints(kernel)!) \(ints(strides)!) \(ints(dilation)!) \(policy) \(String(describing: ints(sizes)))")
+    }
+    @objc(l2NormPoolingDescriptorWithKernelSizes:strides:dilationRates:paddingPolicy:paddingSizes:)
+    class func l2Pooling(_ kernel: NSArray, _ strides: NSArray, _ dilation: NSArray, _ policy: Int32, _ sizes: NSArray?) -> AnyObject {
+        note("l2NormPoolingDescriptorWithKernelSizes:strides:dilationRates:paddingPolicy:paddingSizes: "
+             + "\(ints(kernel)!) \(ints(strides)!) \(ints(dilation)!) \(policy) \(String(describing: ints(sizes)))")
+    }
 }
 final class FakeSubclass: FakeFactory {}
 
@@ -197,6 +268,129 @@ checkEntryPoint("MLCLayerNormalizationLayer(normalizedShape:beta:gamma:...)",
                 "$sSo26MLCLayerNormalizationLayerC9MLComputeE15normalizedShape4beta5gamma15varianceEpsilonABSgSaySiG_So9MLCTensorCSgALSftcfc",
                 as: NormalizationEntryPoint.self,
                 makes: true, "normalization [5] true false 0.5") { $0.call([5], nil, NSObject(), 0.5) }
+
+// Every entry point, through the same fake receivers. Array-only factories share one wrapper.
+struct ArrayEntryPoint { let call: (__owned [Int]) -> AnyObject? }
+struct TensorRandomEntryPoint { let call: (__owned [Int], MLCRandomInitializerType) -> AnyObject? }
+struct TensorTypeEntryPoint { let call: (__owned [Int], MLCDataType) -> AnyObject? }
+struct TensorDataEntryPoint { let call: (__owned [Int], __owned AnyObject, MLCDataType) -> AnyObject? }
+struct TensorFillEntryPoint { let call: (__owned [Int], __owned NSNumber, MLCDataType) -> AnyObject? }
+struct SequenceRandomEntryPoint { let call: (__owned [Int], Bool, Int, Int, MLCRandomInitializerType) -> AnyObject? }
+struct SequenceDataEntryPoint { let call: (__owned [Int], Bool, Int, Int, __owned AnyObject?) -> AnyObject? }
+struct DescriptorSequencesEntryPoint { let call: (__owned [Int], __owned [Int], Bool, MLCDataType) -> AnyObject? }
+struct EmbeddingPairEntryPoint { let call: (Int, Int) -> AnyObject? }
+struct ConstantPaddingEntryPoint { let call: (__owned [Int], Float) -> AnyObject? }
+struct NormalizationNonOptionalEntryPoint { let call: (__owned [Int], __owned AnyObject, __owned AnyObject, Float) -> AnyObject? }
+struct SplitEntryPoint { let call: (__owned [Int], Int) -> AnyObject? }
+struct UpsampleEntryPoint { let call: (__owned [Int], MLCSampleMode, Bool) -> AnyObject? }
+struct SliceEntryPoint { let call: (__owned [Int], __owned [Int], __owned [Int]?) -> AnyObject? }
+struct ReductionEntryPoint { let call: (MLCReductionType, __owned [Int]) -> AnyObject? }
+
+func table<F>(_ label: String, _ name: String, _ type: F.Type, _ expected: String, _ call: (F) -> AnyObject?) {
+    checkEntryPoint(label, name, as: type, makes: true, expected, call)
+}
+table("MLCTensor(shape:randomInitializerType:)", "$sSo9MLCTensorC9MLComputeE5shape21randomInitializerTypeABSaySiG_So09MLCRandomeF0Vtcfc",
+      TensorRandomEntryPoint.self, "tensorWithShape:randomInitializerType: [2, 3] 1") { $0.call([2, 3], .uniform) }
+table("MLCTensor(shape:dataType:)", "$sSo9MLCTensorC9MLComputeE5shape8dataTypeABSaySiG_So07MLCDataE0Vtcfc",
+      TensorTypeEntryPoint.self, "tensorWithShape:dataType: [2, 3] 7") { $0.call([2, 3], .int32) }
+table("MLCTensor(shape:data:dataType:)", "$sSo9MLCTensorC9MLComputeE5shape4data0D4TypeABSaySiG_So0A4DataCSo07MLCDataE0Vtcfc",
+      TensorDataEntryPoint.self, "tensorWithShape:data:dataType: [2, 3] true 1") { $0.call([2, 3], NSObject(), .float32) }
+table("MLCTensor(shape:fillWithData:dataType:)", "$sSo9MLCTensorC9MLComputeE5shape12fillWithData8dataTypeABSaySiG_So8NSNumberCSo07MLCDataH0Vtcfc",
+      TensorFillEntryPoint.self, "tensorWithShape:fillWithData:dataType: [2, 3] 9 8") { $0.call([2, 3], 9 as NSNumber, .int8) }
+table("MLCTensor(sequenceLengths:...randomInitializerType:)",
+      "$sSo9MLCTensorC9MLComputeE15sequenceLengths15sortedSequences19featureChannelCount9batchSize21randomInitializerTypeABSgSaySiG_SbS2iSo09MLCRandommN0Vtcfc",
+      SequenceRandomEntryPoint.self,
+      "tensorWithSequenceLengths:sortedSequences:featureChannelCount:batchSize:randomInitializerType: [4, 2] true 8 3 2") {
+    $0.call([4, 2], true, 8, 3, .glorotUniform)
+}
+table("MLCTensor(sequenceLengths:...data:)",
+      "$sSo9MLCTensorC9MLComputeE15sequenceLengths15sortedSequences19featureChannelCount9batchSize4dataABSgSaySiG_SbS2iSo0A4DataCSgtcfc",
+      SequenceDataEntryPoint.self, "tensorWithSequenceLengths:sortedSequences:featureChannelCount:batchSize:data: [4, 2] false 8 3 true") {
+    $0.call([4, 2], false, 8, 3, nil)
+}
+table("MLCTensorDescriptor(shape:sequenceLengths:...)",
+      "$sSo19MLCTensorDescriptorC9MLComputeE5shape15sequenceLengths15sortedSequences8dataTypeABSgSaySiG_AISbSo07MLCDataJ0Vtcfc",
+      DescriptorSequencesEntryPoint.self, "descriptorWithShape:sequenceLengths:sortedSequences:dataType: [2, 3] [4, 5] true 5") {
+    $0.call([2, 3], [4, 5], true, .int64)
+}
+table("MLCEmbeddingDescriptor(embeddingCount:embeddingDimension:)",
+      "$sSo22MLCEmbeddingDescriptorC9MLComputeE14embeddingCount0D9DimensionABSgSi_Sitcfc",
+      EmbeddingPairEntryPoint.self, "descriptorWithEmbeddingCount:embeddingDimension: 10 4") { $0.call(10, 4) }
+table("MLCPaddingLayer(reflectionPadding:)", "$sSo15MLCPaddingLayerC9MLComputeE17reflectionPaddingABSaySiG_tcfc",
+      ArrayEntryPoint.self, "layerWithReflectionPadding: [1, 2]") { $0.call([1, 2]) }
+table("MLCPaddingLayer(symmetricPadding:)", "$sSo15MLCPaddingLayerC9MLComputeE16symmetricPaddingABSaySiG_tcfc",
+      ArrayEntryPoint.self, "layerWithSymmetricPadding: [3, 4]") { $0.call([3, 4]) }
+table("MLCPaddingLayer(zeroPadding:)", "$sSo15MLCPaddingLayerC9MLComputeE11zeroPaddingABSaySiG_tcfc",
+      ArrayEntryPoint.self, "layerWithZeroPadding: [5, 6]") { $0.call([5, 6]) }
+table("MLCPaddingLayer(constantPadding:constantValue:)", "$sSo15MLCPaddingLayerC9MLComputeE15constantPadding0D5ValueABSaySiG_Sftcfc",
+      ConstantPaddingEntryPoint.self, "layerWithConstantPadding:constantValue: [1, 2] 0.25") { $0.call([1, 2], 0.25) }
+table("MLCLayerNormalizationLayer(normalizedShape:beta:gamma:...) non-optional",
+      "$sSo26MLCLayerNormalizationLayerC9MLComputeE15normalizedShape4beta5gamma15varianceEpsilonABSgSaySiG_So9MLCTensorCAKSftcfc",
+      NormalizationNonOptionalEntryPoint.self, "layerWithNormalizedShape:beta:gamma:varianceEpsilon: [5] false false 0.5") {
+    $0.call([5], NSObject(), NSObject(), 0.5)
+}
+table("MLCSplitLayer(splitSectionLengths:dimension:)", "$sSo13MLCSplitLayerC9MLComputeE19splitSectionLengths9dimensionABSaySiG_Sitcfc",
+      SplitEntryPoint.self, "layerWithSplitSectionLengths:dimension: [2, 2] 3") { $0.call([2, 2], 3) }
+table("MLCUpsampleLayer(shape:)", "$sSo16MLCUpsampleLayerC9MLComputeE5shapeABSgSaySiG_tcfc",
+      ArrayEntryPoint.self, "layerWithShape: [7, 8]") { $0.call([7, 8]) }
+table("MLCUpsampleLayer(shape:sampleMode:alignsCorners:)",
+      "$sSo16MLCUpsampleLayerC9MLComputeE5shape10sampleMode13alignsCornersABSgSaySiG_So09MLCSampleF0VSbtcfc",
+      UpsampleEntryPoint.self, "layerWithShape:sampleMode:alignsCorners: [7, 8] 1 true") { $0.call([7, 8], .linear, true) }
+table("MLCSliceLayer(start:end:stride:)", "$sSo13MLCSliceLayerC9MLComputeE5start3end6strideABSgSaySiG_A2HSgtcfc",
+      SliceEntryPoint.self, "sliceLayerWithStart:end:stride: [0, 1] [2, 3] Optional([1, 2])") { $0.call([0, 1], [2, 3], [1, 2]) }
+table("MLCReductionLayer(reductionType:dimensions:)", "$sSo17MLCReductionLayerC9MLComputeE13reductionType10dimensionsABSgSo0aE0V_SaySiGtcfc",
+      ReductionEntryPoint.self, "layerWithReductionType:dimensions: 2 [1, 3]") { $0.call(.mean, [1, 3]) }
+table("MLCTransposeLayer(dimensions:)", "$sSo17MLCTransposeLayerC9MLComputeE10dimensionsABSgSaySiG_tcfc",
+      ArrayEntryPoint.self, "layerWithDimensions: [1, 0]") { $0.call([1, 0]) }
+table("MLCReshapeLayer(shape:)", "$sSo15MLCReshapeLayerC9MLComputeE5shapeABSgSaySiG_tcfc",
+      ArrayEntryPoint.self, "layerWithShape: [9, 1]") { $0.call([9, 1]) }
+// The pooling entry point picks one of three factories by type; the average one is covered above.
+for (type, selector) in [(MLCPoolingType.max, "max"), (.l2Norm, "l2Norm")] {
+    table("MLCPoolingDescriptor(type: \(selector))",
+          "$sSo20MLCPoolingDescriptorC9MLComputeE4type11kernelSizes7strides13dilationRates13paddingPolicyAbC0A4TypeO_Si6height_Si5widthtSi1y_Si1xtSiAM_SiANtAC010MLCPaddingK0Otcfc",
+          PoolingEntryPoint.self,
+          "\(selector)PoolingDescriptorWithKernelSizes:strides:dilationRates:paddingPolicy:paddingSizes: [2, 3] [4, 5] [6, 7] 0 nil") {
+        $0.call(type, (2, 3), (4, 5), (6, 7), .same)
+    }
+}
+
+// Regression: a pure Objective-C receiver class (not a Swift class). A Swift-defined class hides the failure: boxing
+// its metatype gives the class itself. For a pure Objective-C class, unsafeBitCast(cls, to: AnyObject.self) goes
+// through swift_getObjCClassMetadata, which returns a Swift wrapper record rather than the class object, so the
+// factory message went to a non-class (commit 9c4675c, reverted).
+let pureName = "DarlingPureObjCReceiver"
+var pureReceiver: UnsafeRawPointer?
+var pureShape: [Int]?
+let pureResult = NSObject()
+let pureFactory: @convention(c) (AnyObject, Selector, NSArray) -> UnsafeMutableRawPointer? = { receiver, _, shape in
+    pureReceiver = unsafeBitCast(receiver, to: UnsafeRawPointer.self)
+    pureShape = ints(shape)
+    return Unmanaged.passUnretained(pureResult).toOpaque()
+}
+if let pureClass = objc_allocateClassPair(NSObject.self, pureName, 0) {
+    objc_registerClassPair(pureClass)
+    let added = (objc_getMetaClass(pureName) as? AnyClass).map {
+        class_addMethod($0, NSSelectorFromString("tensorWithShape:"), unsafeBitCast(pureFactory, to: IMP.self), "@@:@")
+    }
+    check(added == true, "pure Objective-C class gets tensorWithShape: on its metaclass")
+    weak var watched: AnyObject?
+    do {
+        let receiver = class_createInstance(pureClass, 0) as AnyObject
+        watched = receiver
+        if let function = entryPoint("$sSo9MLCTensorC9MLComputeE5shapeABSaySiG_tcfc", receiver, as: TensorEntryPoint.self) {
+            let made = function.call([2, 3])
+            check(made === pureResult, "pure Objective-C receiver: the factory's object is returned")
+            check(pureReceiver == unsafeBitCast(pureClass, to: UnsafeRawPointer.self),
+                  "pure Objective-C receiver: the factory message goes to the class object")
+            check(pureShape == [2, 3], "pure Objective-C receiver: the shape argument arrives")
+        } else {
+            check(false, "pure Objective-C receiver: MLCTensor(shape:) fc exported")
+        }
+    }
+    check(watched == nil, "pure Objective-C receiver: fc releases its receiver")
+} else {
+    check(false, "allocate the pure Objective-C receiver class")
+}
 
 if NSClassFromString("MLCTensor") != nil {
     roundTrips()
