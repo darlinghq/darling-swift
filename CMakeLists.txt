@@ -456,4 +456,6 @@ set_target_properties(swiftWebKit PROPERTIES
 )
 install(TARGETS swiftWebKit DESTINATION libexec/darling/usr/lib/swift)
 
+include(swift_markers.cmake)
+
 include(prebuilt_install.cmake)

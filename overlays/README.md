@@ -122,6 +122,22 @@ The `unexported.txt` pattern `_$s*19CryptoBoringWrapper*` (the module name has 1
 
 The vectors are the standards' test data (no prose is copied) and were each recomputed on the host with openssl, python3 hashlib/hmac or libcrypto. The three files were built and run in a Darling guest, on a hand-overlaid copy of a `master` prefix with the Foundation overlay and CryptoKit.framework copied in (a refresh prefix plus this overlay, not a clean install and not `master`), and each printed its `PASS:` line: 27 `ok:` lines for the hash file, 64 for the AEAD file and 44 for the curves file, 0 `FAIL:`; 27 + 64 + 44 = 135, the count of the single program they were split from, which also passed. They are compiled by hand, not by any in-tree target, and only the arm64 Debug framework was tested. Not covered: SHA3-256 of "abc" (the NIST example files do not give it) and AES-GCM with an IV that is not 96 bits.
 
+## Arm64 marker libraries
+
+Some overlays have neither an arm64 prebuilt nor sources that compile against Darling yet. Their arm64 slice is a
+marker library (`swift_markers.cmake`) that defines only `__swift_FORCE_LOAD_$_swift<name>`, the symbol every client of
+an overlay binds. It is not an implementation: a program that needs any other symbol of the overlay fails with "symbol
+not found", at load for data and for chained fixups, or at the first call for a lazily bound function, so an app may
+start and stop later. With x86_64 also enabled, the installed file is fat and its x86_64 slice is the prebuilt as
+installed before; with x86_64 alone nothing changes. An arm64-only build no longer installs the x86_64 prebuilt. A
+source build of one of these overlays has to remove its marker.
+
+| Marker | Why there is no source build yet | What a source build needs |
+|---|---|---|
+| `libswiftMetal` | Darling's Metal headers lack `NS_REFINED_FOR_SWIFT` on the methods the overlay wraps and the `MTLIndirectCommandBuffer` protocol | In darling-metal, the refinements, the protocol, the execute, reset, optimize and copy indirect commands, debug markers and default sample positions, and their methods |
+
+`tests/swift_markers_test.cmake` checks what each set of architectures builds and installs.
+
 ## Prebuilt overlays
 
 The Swift runtime and the Swift 5.2.2 overlays that are not built from source yet are the unmodified files of swift.org's `swift-5.2.2-RELEASE-osx.pkg` (and the 6.3.3 runtime pkg); they stay byte-identical in this repository. The overlays name their dependencies as `@rpath/libswift*.dylib` and carry no `LC_RPATH`, and macOS 26 has no `@rpath` fallback, so `prebuilt_install.cmake` installs copies whose load-command paths differ: every `@rpath/libswiftX.dylib` dependency (and an `@rpath` install ID) becomes the absolute `/usr/lib/swift/libswiftX.dylib`. The copies are made in the build directory with the host `install_name_tool` that Darling builds from cctools-port, and are ad-hoc signed by `adhoc-sign` like every other image of the build. Only a reference to `@rpath/XCTest.framework` (a framework that comes with Xcode) is left.
