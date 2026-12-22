@@ -35,15 +35,15 @@ export SWIFT_BACKTRACE
 
 SWIFT_522_COMMIT=d66af16429153d81a8f5791a6da9d9b3d4b61bc7
 
-# Deployment targets of the dylibs this script replaces: the x86_64 prebuilts carry LC_VERSION_MIN_MACOSX 10.9 (sdk
-# 10.15.4; llvm-objdump --macho --private-headers), but Swift's macOS minimum is 10.13, so x86_64 uses
-# that; arm64 macOS starts at 11.0. A higher target would make every bind to a symbol newer than it strong, so a Mac
-# older than the target fails at load instead of at the call. The SDK version in the load commands stays that of the
-# SDK in use.
+# Deployment targets: arm64 macOS starts at 11.0. x86_64 uses 10.15, although the prebuilts this replaces carry
+# 10.9: below it the SDK's .tbd files give Swift libraries @rpath/ install names (libswiftCore below 10.14.4; the
+# symbols that Foundation.tbd and CoreGraphics.tbd assign to their Swift libraries below 10.15), and these dylibs have
+# no LC_RPATH. A higher target would make every bind to a symbol newer than it strong, so a Mac older than the target
+# fails at load instead of at the call. The SDK version in the load commands stays that of the SDK in use.
 deployment_target() {
 	case "$1" in
 		arm64) echo 11.0 ;;
-		x86_64) echo 10.13 ;;
+		x86_64) echo 10.15 ;;
 	esac
 }
 
@@ -69,7 +69,7 @@ for arch in "${ARCH_LIST[@]}"; do
 		*) echo "Unsupported architecture in ARCHS: $arch" >&2; exit 1 ;;
 	esac
 done
-for tool in clang python3 git swiftc llvm-lipo "$LD64_LLD"; do
+for tool in clang python3 git swiftc llvm-lipo llvm-otool "$LD64_LLD"; do
 	command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 1; }
 done
 [ -x "$SWIFT_TOOLCHAIN/bin/swiftc" ] || { echo "Missing swiftc in SWIFT_TOOLCHAIN=$SWIFT_TOOLCHAIN" >&2; exit 1; }
@@ -136,7 +136,7 @@ done
 # CKShare.ParticipantRole, ...); the aliases it declares are the same API. The renames follow the SDK's headers, not
 # the deployment target, so they are needed whatever target is used. The overlay's ParticipantType alias
 # (CKShare_Participant.swift:34) names CKShare_Participant_ParticipantType, which the SDK lacks; CloudKit.apinotes maps
-# CKShareParticipantType to CKShare.ParticipantType. That type is obsoleted only at macOS 16.0, above our 10.13/11.0 targets.
+# CKShareParticipantType to CKShare.ParticipantType. That type is obsoleted only at macOS 16.0, above our 10.15/11.0 targets.
 # (ParticipantRole, the old rewrite target, is a different enum.)
 patch_cloudkit() {
 	mkdir -p "$OUT/patched/CloudKit" || return 1
@@ -212,6 +212,23 @@ for m in "${MODULES[@]}"; do
 	rc=$?
 	set -e
 	[ "$rc" -eq 0 ] || fail=1
+done
+
+# Nothing here adds an LC_RPATH, so an @rpath/ load command would not resolve.
+for m in "${MODULES[@]}"; do
+	f=$OUT/dylibs/libswift$m.dylib
+	[ -f "$f" ] || continue
+	for arch in "${ARCH_LIST[@]}"; do
+		# llvm-otool exits 0 for a missing slice or a junk file; every slice built here loads libSystem.
+		entries=$(llvm-otool -arch "$arch" -L "$f") || entries=
+		if ! grep -q '/usr/lib/libSystem' <<< "$entries"; then
+			echo "$f ($arch): cannot read the load commands" >&2
+			fail=1
+		elif bad=$(grep -o '@rpath/[^ ]*' <<< "$entries"); then
+			echo "$f ($arch): unresolvable load command: ${bad//$'\n'/ }" >&2
+			fail=1
+		fi
+	done
 done
 
 exit "$fail"
