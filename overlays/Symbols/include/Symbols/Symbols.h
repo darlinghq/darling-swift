@@ -4,6 +4,11 @@
 // GUESS: equality is identity. The pages do not mention it, so -isEqual: and -hash are NSObject's.
 #import <Foundation/Foundation.h>
 
+#define SYMBOLS_AVAILABLE_14 \
+	API_AVAILABLE(macos(14.0), ios(17.0), tvos(17.0), watchos(10.0), visionos(1.0))
+#define SYMBOLS_DEPRECATED \
+	API_DEPRECATED("", macos(14.0, 27.3), ios(17.0, 27.3), tvos(17.0, 27.3), watchos(10.0, 27.3), \
+		visionos(1.0, 27.3))
 #define SYMBOLS_AVAILABLE_15 \
 	API_AVAILABLE(macos(15.0), ios(18.0), tvos(18.0), watchos(11.0), visionos(2.0))
 
@@ -21,6 +26,28 @@ SYMBOLS_AVAILABLE_15
 + (instancetype)behaviorPeriodicWithCount:(NSInteger)count;
 + (instancetype)behaviorPeriodicWithDelay:(double)delay;
 + (instancetype)behaviorPeriodicWithCount:(NSInteger)count delay:(double)delay;
+
+@end
+
+SYMBOLS_AVAILABLE_14
+@interface NSSymbolEffectOptions : NSObject <NSCopying, NSSecureCoding> {
+	id _repeatBehavior; // a NSSymbolEffectOptionsRepeatBehavior (macOS 15), nil: not asked for
+	NSNumber *_speed; // nil: not asked for
+}
+
++ (instancetype)options;
+
++ (instancetype)optionsWithRepeating SYMBOLS_DEPRECATED;
+- (instancetype)optionsWithRepeating SYMBOLS_DEPRECATED;
++ (instancetype)optionsWithRepeatCount:(NSInteger)count SYMBOLS_DEPRECATED;
+- (instancetype)optionsWithRepeatCount:(NSInteger)count SYMBOLS_DEPRECATED;
+
++ (instancetype)optionsWithNonRepeating;
+- (instancetype)optionsWithNonRepeating;
++ (instancetype)optionsWithRepeatBehavior:(NSSymbolEffectOptionsRepeatBehavior *)behavior SYMBOLS_AVAILABLE_15;
+- (instancetype)optionsWithRepeatBehavior:(NSSymbolEffectOptionsRepeatBehavior *)behavior SYMBOLS_AVAILABLE_15;
++ (instancetype)optionsWithSpeed:(double)speed;
+- (instancetype)optionsWithSpeed:(double)speed;
 
 @end
 

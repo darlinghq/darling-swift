@@ -28,6 +28,22 @@ static void expect(BOOL ok, NSString *what)
 }
 @end
 
+@interface NSSymbolEffectOptions (Testing)
+- (NSString *)recorded;
+@end
+
+@implementation NSSymbolEffectOptions (Testing)
+- (NSString *)recorded
+{
+	return [NSString stringWithFormat:@"[%@] %@", [_repeatBehavior recorded], _speed];
+}
+@end
+
+@interface TestOptions : NSSymbolEffectOptions
+@end
+@implementation TestOptions
+@end
+
 static id roundTrip(id object)
 {
 	NSError *error = nil;
@@ -123,10 +139,55 @@ static void testRepeatBehavior(void)
 	expectRefused(repeat, @{@"int.kind": @2, @"count": @"3"}, @"repeat behavior: count of a wrong class");
 }
 
+static void testOptions(void)
+{
+	Class repeat = [NSSymbolEffectOptionsRepeatBehavior class];
+	NSSymbolEffectOptions *base = [NSSymbolEffectOptions options];
+	expect([base class] == [NSSymbolEffectOptions class], @"options class");
+	expectRecorded(base, @"[(null)] (null)", @"options ask for nothing");
+
+	NSSymbolEffectOptions *fast = [base optionsWithSpeed:2];
+	NSSymbolEffectOptions *both = [fast optionsWithRepeatBehavior:[repeat behaviorPeriodicWithCount:3]];
+	expectRecorded(both, @"[2 3 (null)] 2", @"behavior keeps speed");
+	expectRecorded([both optionsWithSpeed:0.5], @"[2 3 (null)] 0.5", @"speed keeps behavior");
+	expectRecorded(base, @"[(null)] (null)", @"receiver unchanged");
+	expectRecorded(fast, @"[(null)] 2", @"intermediate unchanged");
+
+	expectRecorded([fast optionsWithRepeatCount:5], @"[2 5 (null)] 2", @"repeat count");
+	expectRecorded([fast optionsWithRepeating], @"[3 (null) (null)] 2", @"repeating");
+	expectRecorded([both optionsWithNonRepeating], @"[4 (null) (null)] 2", @"non repeating, last one wins");
+
+	expectRecorded([NSSymbolEffectOptions optionsWithSpeed:3], @"[(null)] 3", @"class speed");
+	expectRecorded([NSSymbolEffectOptions optionsWithRepeatCount:2], @"[2 2 (null)] (null)", @"class repeat count");
+	expectRecorded([NSSymbolEffectOptions optionsWithRepeating], @"[3 (null) (null)] (null)", @"class repeating");
+	expectRecorded([NSSymbolEffectOptions optionsWithNonRepeating], @"[4 (null) (null)] (null)",
+		@"class non repeating");
+	expectRecorded([NSSymbolEffectOptions optionsWithRepeatBehavior:[repeat behaviorContinuous]],
+		@"[1 (null) (null)] (null)", @"class repeat behavior");
+	NSSymbolEffectOptionsRepeatBehavior *none = nil;
+	expectRecorded([both optionsWithRepeatBehavior:none], @"[(null)] 2", @"nil behavior asks for none");
+	expect([[[TestOptions options] optionsWithSpeed:2] class] == [TestOptions class], @"subclass is kept");
+
+	expectCopyAndCoding(base, @"default options");
+	expectCopyAndCoding(both, @"options");
+
+	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+	NSSymbolEffectOptions *kept = [[fast optionsWithRepeatBehavior:[repeat behaviorPeriodicWithDelay:1.5]] retain];
+	[pool drain];
+	expectRecorded(kept, @"[2 (null) 1.5] 2", @"retained options outlive the pool");
+	[kept release];
+
+	NSError *error = nil;
+	expect(decodeForged([NSSymbolEffectOptions class], @{}, &error) != nil, @"options: forged archive decodes");
+	expectRefused([NSSymbolEffectOptions class], @{@"speed": @"fast"}, @"options: speed of a wrong class");
+	expectRefused([NSSymbolEffectOptions class], @{@"repeatBehavior": @1}, @"options: behavior of a wrong class");
+}
+
 int main(void)
 {
 	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 	testRepeatBehavior();
+	testOptions();
 	[pool drain];
 	printf("%d failure(s)\n", failures);
 	return failures != 0;
