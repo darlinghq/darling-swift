@@ -358,3 +358,393 @@ and an `init` accessor that calls `_$backingData.setValue(forKey: \.name, to: in
 `PersistentModel` value, a to-many with a `RelationshipCollection` value, a transformable with `getTransformableValue`. The model's
 initializer is `init(backingData:)` and stores the backing data through the `persistentBackingData` setter.
 `@Model` does not call anything that registers the model with a context; `ModelContext.insert` does.
+
+### 6.2 The `ModelBackingData<Model>` class (internal, final)
+
+State per object:
+
+- `modelID: PersistentIdentifier?` (the `BackingData.persistentModelID` requirement).
+- `baseline: [String: StoredValue]` (the last snapshot loaded or saved; empty for an unattached object).
+- `typed: [String: Any]` (values read or written through `getValue`/`setValue`, keyed by property name).
+- `changed: Set<String>` (properties set since the baseline).
+- `host: BackingHost?` (weak for the context). Protocol `BackingHost` has `model(for:) -> (any PersistentModel)?`, `registerChange(of:key:old:new:)`,
+  `isReadOnly`, and is implemented by `ModelContext` and by the store's read-only evaluator.
+- `isInserted`, `isDeleted`, `isFaulted` flags and `revision` (the store generation of the baseline).
+
+`getValue` family, by overload:
+
+| Overload (interface) | Behaviour |
+|---|---|
+| `getValue<V: Decodable>(forKey: KeyPath<Model, V>)` attribute | `typed[name]`, else decode `baseline[name]` (fast paths for scalars, JSON otherwise), else the `schemaMetadata` default, else nil for `Optional`, else trap with the existing P7 message |
+| `getValue<V: PersistentModel>` / `V?` | read `ref(id)` from `typed`/`baseline`, ask `host.model(for: id)`; no host: return what was set (an unattached model holds real objects) |
+| `getValue<V: RelationshipCollection, OtherModel>` (with and without `Decodable`) | same with `refs`; build `[Element]`, cast to `V` with the idiom already used in `emptyCollection` (`as? V` also covers `Optional<[Element]>`) |
+| `getTransformableValue` | decode `baseline[name]` as data through the named transformer, cache in `typed` |
+| `setValue` overloads | store in `typed[name]`, add to `changed`, call `host?.registerChange`; for a relationship also update the **inverse** (6.4) and insert an unattached target into the host's context |
+| `setTransformableValue` | store typed value; encoding happens when a snapshot is made |
+
+The snapshot of an object is: for every persisted property, `changed.contains(name) ? encode(typed[name]) : baseline[name]` (typed values
+are encoded lazily at snapshot time, so a getter/setter pair costs no encode). `DefaultSnapshot.init(from:relatedBackingDatas:)` casts the
+`any BackingData` to an internal `SnapshotSource` protocol that `ModelBackingData` adopts and reads that. A foreign `BackingData`
+type cannot be a source; no such type can exist except through the `@Model` macro, which always calls `createBackingData()`.
+
+### 6.3 Lifecycle
+
+1. `Person(name:)`: macro init -> `createBackingData()` -> unattached `ModelBackingData`; `init` accessors set values.
+2. `context.insert(person)`: the context assigns the temporary `persistentModelID`, sets `host = context`, `isInserted`, registers in
+   the identity map and pending-inserted set, and walks relationships: every unattached model reachable through `typed` relationship
+   values is inserted too (SwiftData inserts the graph; probe P36).
+3. `context.save()`: snapshots for inserted and changed backings -> `store.save` -> result remaps temporary identifiers; the
+   context rewrites `modelID` on backings and keys of the identity map, resets `baseline` to the saved snapshot and clears `changed`.
+4. `context.fetch`: snapshot -> `Model.init(backingData: ModelBackingData(baseline: snapshot, modelID:))` and a `host`, registered.
+5. `context.delete(model)`: `isDeleted`, pending-deleted set; delete rules run at `processPendingChanges` (section 7.2).
+6. Context deinit: backing data keeps `baseline`; reads of attributes keep working, relationship reads return nil/empty (probe P58).
+
+### 6.4 Applying values: inverse edits, rollback, refresh, reset
+
+`Schema.PropertyMetadata.keypath` of a class model is a `ReferenceWritableKeyPath<Model, Value>`. Writing `model[keyPath: kp] = value` runs the macro's
+setter, so it fires `withMutation` (Observation) and then calls our `setValue`. The framework therefore changes a model through its own key
+path instead of poking backing data, which is the only way to reach the generated registrar.
+
+Mechanism: an internal protocol `ApplyingKeyPath` with one method `apply(to: AnyObject, value: Any)`, adopted retroactively by
+`ReferenceWritableKeyPath` (extension in our module; the method opens `Root` and `Value`, casts the object and the value, and assigns).
+`ModelBackingData` has an `isApplying` counter; while it is non-zero, `setValue` stores the value and nothing else: no change
+registration, no inverse recursion, no undo entry. Uses:
+
+- **Inverse edit**: after a relationship set on side A is stored (and registered), the framework builds the new value for side B (ids resolved to
+  models through the host, array or optional of the right type) and applies it to B's key path. B's registrar fires; B's backing is marked changed
+  explicitly by the framework (applying suppressed the automatic registration) and the edit joins A's undo group.
+- **Rollback, refresh from another context, reset**: reset the backing's typed cache and baseline to the new snapshot, then for each key whose value
+  differs apply `model[keyPath: kp]` read back into itself (read, then write under `isApplying`), so Observation fires and the values observers read
+  are the new ones. Observers of `willSet` may already see the new value; probe P56 compares with Apple.
+- A `schemaMetadata` key path that is not a `ReferenceWritableKeyPath` is a programming error (see Revision 3, item 2): `assertionFailure` plus a log line naming the model and property; there is no silent fallback.
+
+Hydration and the macro's `init` accessor do not apply anything. Cost: one `Any` cast per applied property.
+
+## 7. ModelContext
+
+### 7.1 State
+
+- Identity map `[PersistentIdentifier: WeakModel]`; pending sets `inserted`, `changed`, `deleted` (strong).
+- `container`, `editingState` (made with a fresh UUID, `author` mirrors `editingState.author`), `autosaveEnabled`, `undoManager`,
+  `_trackAccessors`, store generation per store.
+- `init(_ container)` calls `store.initializeState(for: editingState)` on every store and registers itself weakly with the container;
+  `deinit` calls `invalidateState`.
+- `Equatable` is identity. `mainContext` autosaves (probe P28 for the default of other contexts).
+
+### 7.2 Operations
+
+- **insert(model)**: 6.3 step 2. Inserting an already inserted or saved-and-registered model is a no-op; a model attached to another context
+  is a precondition failure (P36).
+- **delete(model)**: marks `isDeleted`, moves to pending-deleted, removes from `changed`. Not-yet-saved inserts are simply dropped.
+- **processPendingChanges()**: runs before every fetch and save. (a) Delete-rule propagation to a fixed point:
+  `nullify` clears the reference on the other side (and the model's own inverse list), `cascade` deletes the destinations, `deny` records a
+  violation (surfaced at save as `SwiftDataError.modelValidationFailure`, probe P34/P38), `noAction` leaves dangling ids (reads of a
+  dangling to-one return nil, probe P34). (b) `minimumModelCount`/`maximumModelCount` check of every changed to-many. (c) Undo grouping boundary.
+  Timing follows CoreData's (propagation at `processPendingChanges`, not at `delete`), which the cocotron #1836 tests pin on macOS
+  (`tests/coredata-delete-rules.m`, `tests/coredata-context-undo.m`).
+- **save()**: `willSave` notification; `processPendingChanges`; throw on recorded violations; build `DataStoreSaveChangesRequest<S.Snapshot>`
+  per store (inserted, updated, deleted snapshots; `relatedBackingDatas` collects unattached targets the snapshots reference, which the
+  context then inserts and includes, looping until closed); call `store.save`; apply `remappedIdentifiers` and `snapshotsToReregister`;
+  clear pending sets; `didSave` with `userInfo` of `insertedIdentifiers`, `updatedIdentifiers`, `deletedIdentifiers` (probe P50).
+  A save with nothing pending does nothing and posts nothing. A failed save changes nothing in the context.
+- **rollback()**: discard inserts (forget them), restore `baseline`, clear `changed`/`deleted`.
+  **reset()** additionally forgets everything registered and posts `invalidatedAllIdentifiers` in a `didSave`-style notification (P50, P52).
+- **transaction(block:)**: run the block with autosave off, then `save()`; if the block throws, `rollback()` and rethrow (P39).
+- **model(for:)**: registered instance, else hydrate from `store.cachedSnapshots(for:editingState:)`, else a faulted model whose first read
+  traps; **registeredModel(for:)**: registered instance or nil (P33).
+- **insertedModelsArray / changedModelsArray / deletedModelsArray**: from the pending sets.
+- **fetch family, enumerate, delete(model:where:includeSubclasses:)**: section 5.1. `delete(model:where:)` is implemented as fetch (including
+  pending changes) then `delete` of each then `save()`, which honours delete rules whichever way Apple does it; `DefaultStore.delete(_:)`
+  (batch) is implemented for the protocol and tested directly, but no context path calls it until P40 shows Apple does.
+  `enumerate` fetches identifiers, then hydrates `batchSize` at a time with `cachedSnapshots`; models are released between batches unless
+  `allowEscapingMutations` (P41).
+- **Cross-context refresh** (pull, never push, because contexts are single-threaded): each store reports a generation (DefaultStore: an
+  `Int` bumped per committed save, plus the last generation per identifier). On `fetch`, `model(for:)`, `processPendingChanges` and `save`
+  the context asks DefaultStore (through an internal protocol, not the public one) which registered identifiers changed since its last sync and
+  replaces the baseline of those that have no local `changed` keys; dirty objects keep local values (property-level last writer wins,
+  P57). Custom stores get refresh only through fetch results.
+
+### 7.3 `PersistentModel` members that need a context
+
+| Member | Implementation |
+|---|---|
+| `modelContext` | `(persistentBackingData as? any HostedBackingData)?.host as? ModelContext`, nil when unattached or after the context died (P30) |
+| `hasChanges` | the backing is in the context's inserted, changed or deleted set (P30: unattached models report false) |
+| `isDeleted` | the backing's `isDeleted` flag, which stays set after the delete is saved (P30) |
+| `markDirty()` | `@_spi(SwiftDataPrivate)`, exported (listed in the `.tbd`); adds the backing to the changed set with an empty key set so the next save includes its snapshot and `changedModelsArray`/`updatedIdentifiers` contain it (P31) |
+| `_readAttributePathsFor`, `_readRelationshipPathsFor`, `_trackAccessors` | the first two return the key paths of `schemaMetadata` split by `metadata is Attribute/Relationship`; `_trackAccessors` is a stored flag, effect probed (P56) |
+
+These are extension members of `PersistentModel` and need no vtable.
+
+### 7.4 Autosave
+
+`autosaveEnabled` is true on `mainContext`; other contexts default to P28's answer. When a context with autosave on gets its first
+unsaved change in a run loop pass, it schedules one `RunLoop.current.perform(inModes: [.common])` that runs `processPendingChanges` then `save`,
+coalescing further changes. A failed autosave is logged and leaves changes pending. The context also saves on `NSApplicationWillTerminateNotification` and
+`NSApplicationWillResignActiveNotification`, subscribed by name so the framework does not link AppKit. A context on a thread without a
+spinning run loop never autosaves (documented; the usual case is the main thread or a `@ModelActor`, where the caller saves). Probe P28.
+
+### 7.5 Undo
+
+`undoManager` is nil by default (probe P29; SwiftUI assigns one). When set, every registered change creates an undo entry: property edits
+(old and new value, per property, by backing id), inserts (undo deletes), deletes (undo re-registers the model with its backing), in the
+manager's current group (CoreData groups per run-loop event unless the manager says otherwise, and the cocotron fix already pins
+registration without an open group on macOS). Undo and redo apply through the same path with registration disabled, then call
+`processPendingChanges`. Inverse-side edits belong to the edit that caused them.
+
+### 7.6 ModelActor and executors
+
+`ModelActor` is already a protocol of the public surface; the `@ModelActor` macro creates `modelContainer`, `modelExecutor` and
+`init(modelContainer:)`, which makes `DefaultSerialModelExecutor(modelContext: ModelContext(container))`. We provide:
+
+- `DefaultSerialModelExecutor`: a final-style class owning a private serial `DispatchQueue`; `enqueue(_ job: __owned ExecutorJob)` converts
+  the job to `UnownedJob` and runs it with `runSynchronously(on: asUnownedSerialExecutor())` on that queue; `asUnownedSerialExecutor()`
+  returns `UnownedSerialExecutor(ordinary: self)`. `modelContext` is a stored `let`.
+- `ModelActor.unownedExecutor`: `(modelExecutor as? any SerialModelExecutor)?.asUnownedSerialExecutor()`, trapping with a clear message for a non-serial executor.
+- `ModelActor.modelContext`: `modelExecutor.modelContext`.
+- `ModelActor` subscript `[id, as: T.Type]`: `registeredModel(for:)`, else `model(for:) as? T` (P55).
+
+History (`fetchHistory`, `deleteHistory`, `DefaultStore: HistoryProviding`) is phase 5; phase 5 adds its own records to the store file then (the format has a version field).
+
+## 8. ModelContainer, configuration, migration
+
+### 8.1 Container initialisation (`init(for:migrationPlan:configurations:)` and the `DataStoreConfiguration` forms)
+
+1. Build the schema (types, `Schema`, or the plan's last schema).
+2. No configuration given: one default `ModelConfiguration(schema:)` (P51).
+3. `validate()` every configuration (`ModelConfiguration.validate`: name length and characters, mapped to
+   `configurationFileNameTooLong`/`ConfigurationFileNameContainsInvalidCharacters`; P51 for the limits).
+4. Two configurations with equal name or URL: `duplicateConfiguration` (P51).
+5. A configuration schema must be a subset (by entity name) of the container schema, else `configurationSchemaNotFoundInContainerSchema`;
+   a nil configuration schema gets the container's.
+6. Create a store per configuration: `DefaultStore(config, migrationPlan:)` for `ModelConfiguration`; for other `DataStoreConfiguration`s,
+   open the existential (`C.Store(c, migrationPlan:)`), the associated-type constraint `Self == Configuration.Store` makes that legal.
+7. A store failing to open throws `loadIssueModelContainer` (with the underlying error in the description) (P38).
+8. Routing: entity name to the first store whose configuration schema contains it; entities in two configurations throw
+   `duplicateConfiguration` (P51).
+
+`mainContext` is made on first access (`@MainActor`) with `autosaveEnabled = true`. `erase()` calls `store.erase()` on all stores and
+posts `invalidatedAllIdentifiers` to live contexts; `deleteAllData()` calls `erase()` ignoring errors; `invalidate()` closes every store (further use
+throws); `==` is identity (P53). `remoteChange` is a `Notification.Name` constant only; phase 3 never posts it (no CloudKit or cross-process source).
+
+### 8.2 `ModelConfiguration: DataStoreConfiguration`
+
+`schema` already exists as a `var`. `validate()` has the name rule above and `allowsSave == false` is enforced by DefaultStore
+(save throws, P38). The in-memory configuration's URL is `/dev/null` (phase 2 decision); DefaultStore keys an in-memory
+database by the container, not the URL.
+
+### 8.3 Migration (`MigrationStage`, `SchemaMigrationPlan`)
+
+`MigrationStage` and `SchemaMigrationPlan` are declarations (already specified by the interface). Behaviour, in `DefaultStore.init`:
+
+1. A new file: write `StoredSchema` and version; done.
+2. An existing file: compare the stored `StoredSchema` with the requested one.
+   - Equal: open.
+   - Different without a plan: attempt lightweight inference: adding an optional or defaulted attribute, removing an attribute,
+     adding or removing an entity or relationship, renaming an attribute through `originalName`; anything else
+     (type change, required attribute with no default, relationship rule change that would orphan data) throws `loadIssueModelContainer`.
+   - Different with a plan: locate the stored `Schema.Version` among `plan.schemas`; absent: `unknownSchema`; stored newer than the target:
+     `backwardMigration`. Run the stages from the stored version to the target in order. **lightweight** applies the inferred transform to the
+     JSON rows. **custom** opens a temporary container for `fromVersion` on the same file, runs `willMigrate(context)`, saves, closes it, applies the
+     lightweight transform, opens a temporary container for `toVersion`, runs `didMigrate(context)`, saves. Both run on the same store
+     file but outside any open write transaction (DefaultStore commits between steps).
+3. Rows are rewritten in one transaction per stage; a failure rolls the stage back and throws.
+
+Entity rename has no `originalName` on `Schema.Entity`; it is a probe (P54). Persisted type changes are never silently converted.
+
+## 9. DefaultStore internals
+
+Layers: `DefaultStore` (protocol surface, one lock) -> `SnapshotTable` (per entity `[Int64 pk: DefaultSnapshot]` and unique-key maps) -> optional `StoreFile`.
+
+**Identifiers.** Store identifier: a UUID text persisted in the file, stable across opens (in-memory: fresh per container). Primary key: `Int64`
+per entity from a counter kept in the file; identifier made with `PersistentIdentifier.identifier(for: storeID, entityName:, primaryKey:)`
+(key type text is that function's `String(reflecting:)`; P32 asks Apple's key type).
+
+**save(request).**
+1. Reject when `configuration.allowsSave == false` (P38).
+2. Assign permanent identifiers to inserted snapshots; build `remappedIdentifiers` and rewrite every reference in inserted and updated snapshots
+   through `DataStoreSnapshot.copy(persistentIdentifier:remappedIdentifiers:)`.
+3. Unique constraints: an inserted snapshot whose tuple matches an existing row not deleted in this request is an **upsert**: the existing row takes the
+   new values, the temporary identifier remaps to the existing one, the merged snapshot goes in `snapshotsToReregister`. Duplicates inside the request:
+   the later one wins. An update that creates a duplicate throws `modelValidationFailure` (P37).
+4. Apply deletes; remove references to deleted identifiers from other snapshots (referential cleanup only; the context already applied delete rules and
+   sent the neighbours as updates).
+5. If a file is configured: build the new table, write the whole file atomically (9.1), then swap the in-memory table. On failure keep the old table.
+6. Return `DataStoreSaveChangesResult(for: identifier, remappedIdentifiers:, snapshotsToReregister:)`.
+
+**Other members.** `cachedSnapshots(for:editingState:)` returns committed snapshots for the identifiers that exist. `initializeState` and `invalidateState`
+do nothing (the table is shared and holds no per-state data; the defaults from the protocol extension would also do, but `DefaultStore` exports its own
+names, so they are empty methods, and P49 asks what Apple keeps there). `erase()` clears the table and rewrites an empty file (P52: whether Apple
+removes the file). `delete(_:)` (batch) removes matching rows with referential cleanup only (P40). `fetch...`: section 5.1.
+
+### 9.1 Persistence: atomic whole-file write versus SQLite
+
+All committed rows are in memory either way, so the file is only a durability copy, not a query engine. Weighed:
+
+| | Atomic whole-file write | SQLite (libsqlite3) |
+|---|---|---|
+| Code | one `StoreFile` of about 120 lines: encode table to JSON, write temp file, `fsync`, rename | shim module and header, a dozen C calls, schema, transactions, plus R3 header risk |
+| Per-save cost | O(store size) | O(changed rows) |
+| Crash safety | rename is atomic: old or new file, never partial | transaction rollback, equal |
+| Multi-process | last writer wins | locking, but no live sync is implemented either way |
+| Queries | none (memory) | none used (memory) |
+| Future pushdown | would need a new format | already there |
+
+**Decision: atomic whole-file write.** It is a third of the code, removes the header and linking risk, and every SQLite benefit (partial writes,
+queries) is unused in phase 3. The cost is per-save work proportional to the store, which is fine for guest-sized stores and recorded in R5; the file
+carries a format version so a later SQLite or pushdown format can migrate it. File: `{format: "DarlingSwiftData", version: 1, storeID, schema
+(StoredSchema), schemaVersion, counters, objects: [entity: [snapshot JSON]]}`. Open verifies the format and decodes every object (a bad one throws
+`loadIssueModelContainer`, nothing is skipped); the `.store` extension is kept. No two-process generation check: two processes on one file is
+unsupported (last writer wins, P57).
+
+## 10. Task list
+
+Rules: each task is one commit of at most 400 added plus deleted lines including tests; it lands when its test passes in a Darling guest and
+`check-exports.py` (on the shipping build) shows only the intended names newly exported and no `EXTRA`. A task exports a member only if that task
+has a test or caller for it; classes are declared early, members arrive with their implementation. Test clients are hand-written models. Fixtures:
+`overlays/tests/swiftdata_fixtures.swift` (Person, Pet, Tag for many-to-many, Item with `#Unique` and cascade, Note with a Codable struct, an enum,
+UUID, Date, URL attributes; **no inheritance**). New tests: `swiftdata_store.swift`, `swiftdata_context.swift`, `swiftdata_actor.swift`,
+`swiftdata_migration.swift`, `swiftdata_customstore.swift`; each prints its own `PASS: SWIFTOVL-SWIFTDATA-<hash>`.
+
+### 10.1 How internal layers are tested
+
+**Choice: a test-only `-enable-testing` build of the same sources** (a second cmake target `SwiftDataTesting`, same module name, not installed, staged
+for tests), and tests that need internals use `@testable import SwiftData`. `check-exports.py` runs on the shipping build only.
+Why not prove the layers through the public path: the container and context arrive in S12 and S13; S4 to S11 (codec, backing data, snapshot,
+store, file) would be untested for eight commits, and later a failure through the public path would not say which layer broke. The cost is a second
+build of one framework and the chance that `@testable` misbehaves with library evolution; the first step of S4 is to prove that on a two-line
+fixture and, if it fails, to fall back to the public path with S12 and S13 pulled forward.
+
+| # | Task | Files (under `overlays/SwiftData`) | Lines | Exports | Test and proof |
+|---|---|---|---|---|---|
+| S1 | `FetchDescriptor` (with `returnModelsAsFutures`, `triggerObservationChanges`, macOS 26 `Equatable`) and `FetchResultsCollection` | `FetchDescriptor.swift`, `FetchResultsCollection.swift`, cmake | 220 | 70 | defaults, mutation, equality, collection indexing, loader called once per batch, `RandomAccessCollection` laws; check-exports delta |
+| S2 | Empty public classes `ModelContext` and `ModelContainer` (no members yet except what the types need), `MigrationStage`, `SchemaMigrationPlan` | `Migration.swift`, `ModelContext.swift`, `ModelContainer.swift` | 110 | about 35 | a `SchemaMigrationPlan` type with lightweight and custom stages compiles and the closures take a `ModelContext`; check-exports. No real cycle: classes first, members later |
+| S3 | `DataStore` family: `DataStoreError`, `EditingState`, `DataStoreSnapshot`, `DataStoreSnapshotCodingKey`, `DataStoreFetchRequest/Result`, `DataStoreSaveChangesRequest/Result`, `DataStoreBatchDeleteRequest`, `DataStore` (+ default extension), `DataStoreBatching`, `DataStoreConfiguration` (+ default `validate`) | `DataStore.swift`, `DataStoreTypes.swift` | 300 | about 145 | `swiftdata_customstore.swift`: a 60-line in-memory type conforming to `DataStore` and `DataStoreBatching`, written from the public docs, compiles (its requirement set equals the SDK's); result initialisers; `EditingState` UUID |
+| S4 | `-enable-testing` cmake target and `StoredSchema` (encode, decode, compare, classify equal / lightweight / incompatible) | `swiftdata.cmake`, `StoredSchema.swift` | 230 | 0 | `@testable import` works on a fixture; classification table including a type change and a removed optional attribute |
+| S5 | `StoredValue` and its codec: scalar fast paths, Decimal text, JSON fallback, Optional, enum, composite | `StoredValue.swift` | 260 | 0 | every row of 4.1 round trips, nil and optional nil; mutation probe: make Decimal pass through Double, the exact-value test must fail |
+| S6a | `ModelBackingData<Model>` replaces `TransientBackingData`; `BackingHost`, `SnapshotSource`, `HostedBackingData`; the entity-type registry hook in `Schema.entity(describing:)` | `Model.swift`, `ModelBackingData.swift` | 300 | 0 | `tests/swiftdata.swift` passes unchanged (regression); changed-key tracking, defaults, to-many cast idiom incl. `Optional<[Pet]>`, snapshot of changed versus baseline values |
+| S6b | `ApplyingKeyPath` (retroactive on `ReferenceWritableKeyPath`) and the `isApplying` counter on the backing data; the assertion for a non-writable key path | `ApplyingKeyPath.swift`, `ModelBackingData.swift` | 150 | 0 | applying a value through the key path runs a fixture's setter (which counts calls) and registers no change; a read-then-write refresh fires the setter once |
+| S7 | `DefaultSnapshot` (init from backing data collecting related backing data, `copy` with remap, Codable via `DataStoreSnapshotCodingKey`) | `DefaultSnapshot.swift` | 220 | 16 | JSON round trip for every attribute kind, `copy` remaps references only, related backing datas collected |
+| S8 | `DefaultStore` core (in-memory): init (throws `DataStoreError.unsupportedFeature` for an entity with a superentity or subentities), identifier/name/schema/configuration, snapshot table, `save` (ids, remap, unique upsert, deletes, cleanup), `cachedSnapshots`, empty state methods, `erase` | `DefaultStore.swift`, `SnapshotTable.swift` | 380 | about 14 | store driven directly through internal request initialisers; a configuration with a subentity throws; insert, update, delete, remap, upsert, uniqueness error, erase; `allowsSave == false` throws |
+| S9a | `DefaultStore.fetch`: throwaway-model evaluation, sort chain, base order, offset then limit | `DefaultStoreFetch.swift` | 300 | about 3 | predicates written through the `PredicateExpressions.build_*` builders (as `tests/predicate.swift` does): equality, comparison, and/or/not, optional, string `contains`, to-one traversal; mutation probe: swap offset and limit order |
+| S9b | `fetchCount`, `fetchIdentifiers`, prefetch `relatedSnapshots`, nil-key-path sort rejection, `includePendingChanges` store semantics | `DefaultStoreFetch.swift` | 150 | about 3 | counts and identifiers agree with `fetch`; prefetch fills `relatedSnapshots` |
+| S10 | `DefaultStore.delete(_:)` (batch), `ModelConfiguration: DataStoreConfiguration` conformance and `validate()` | `DefaultStore.swift`, `ModelConfiguration.swift` | 200 | about 8 | batch delete by predicate and none; `validate` limits in one place flagged P51 |
+| S11 | `StoreFile`: atomic write, open, verify, decode; `invalidate`; schema check on open | `StoreFile.swift`, `DefaultStore.swift` | 260 | 0 | save, reopen: same rows and identifiers; corrupt object throws; a stray temp file is ignored; kill-before-rename leaves the old state |
+| S12 | `ModelContainer` initialisers (6), validation, store creation and routing, `datastoresByIdentifier`, `mainContext`, `erase`, `deleteAllData`, `invalidate`, `remoteChange` | `ModelContainer.swift` | 320 | about 40 | each init form, each configuration error, in-memory and file containers, a custom `DataStore`, `erase` |
+| S13 | `ModelContext` state: identity map, `insert` (graph), `delete`, `model(for:)`, `registeredModel(for:)`, model arrays, `hasChanges`, `rollback`, `reset` (with applying), `editingState`/`author` | `ModelContext.swift`, `ModelContextState.swift` | 360 | about 24 | insert/delete/rollback/reset on the fixtures; same-instance identity; unattached related model inserted; clean model released (weak reference observed) |
+| S14 | `processPendingChanges`: inverse maintenance through applying, delete rules (noAction, nullify, cascade, deny), min/max counts | `ModelContextRules.swift` | 340 | 2 | expectations ported from `tests/coredata-delete-rules.m`; both sides of an inverse update and observation fires on the inverse side |
+| S15 | `save`, `transaction`, `willSave`/`didSave`, remapping, upsert result handling, related-backing loop | `ModelContextSave.swift` | 330 | about 20 | notification keys; unique upsert re-registers; a failed save leaves pending state; transaction rollback on throw |
+| S16 | Cross-context pull refresh: store generation, changed-identifier query (internal protocol), refresh of clean models by applying | `ModelContextRefresh.swift`, `DefaultStore.swift` | 250 | 2 | two contexts on one container: A's save visible in B at the next fetch; B's dirty object keeps local values; observation fires on refresh |
+| S17 | Context fetch path: `fetch`, `fetchCount`, `fetchIdentifiers`, batched forms, `enumerate`, `delete(model:where:includeSubclasses:)`, pending overlay with the 5.1.1 order, `preferInMemory...` fallback | `ModelContextFetch.swift` | 380 | about 14 | pending inserts, deletes, edits change results (also through a cross-relationship predicate); offset/limit with pending changes; total order; custom store throwing `preferInMemoryFilter` |
+| S18 | `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; `_readAttributePathsFor`, `_readRelationshipPathsFor`, `_trackAccessors` | `ModelContextMembers.swift`, `Model.swift` | 150 | 18 | matrix: unattached, inserted, saved, deleted, after context deinit; `markDirty` adds to `changedModelsArray` |
+| S19 | Autosave: run-loop coalesced save, application notifications by name, failure logging | `ModelContextAutosave.swift` | 140 | about 8 | one run-loop pass saves without `save()`; disabled flag; two changes, one store save |
+| S20 | Undo: edits, inserts, deletes, undo and redo through applying | `ModelContextUndo.swift` | 340 | about 6 | `NSUndoManager` with `groupsByEvent` off: undo and redo of edit, insert, delete, inverse edit in one group; undo never registers itself |
+| S21 | `ModelActor` family: `ModelExecutor`, `SerialModelExecutor`, `DefaultSerialModelExecutor`, `ModelActor` extensions | `ModelActor.swift` | 200 | 43 | hand-expanded `@ModelActor` actor: work runs on the executor's queue, `modelContext` identity, subscript lookup, serial order |
+| S22a | Lightweight migration: inference from two `StoredSchema` values and the transform of the file's rows (no plan) | `StoreMigration.swift`, `DefaultStore.swift` | 250 | 0 new | V1 to V2 adds an attribute with a default; removes one; renames through `originalName`; a type change throws `loadIssueModelContainer`; data survives reopen |
+| S22b | Plan walking and custom stages with temporary containers | `StoreMigration.swift`, `DefaultStore.swift` | 250 | 0 new | custom stage dedupes; unknown version, backward migration errors; `willMigrate` sees the old schema, `didMigrate` the new |
+| S23 | `Schema.Attribute.Option.transformable(by: NSValueTransformer.Type)` and transformer-backed codec | `SchemaProperty.swift`, `StoredValue.swift` | 100 | 1 | a registered transformer round trips a custom type through the store |
+| S24 | `Schema._coreData...` and the `_SwiftData_CoreData` overlay framework | `SchemaCoreData.swift`, `overlays/_SwiftData_CoreData/*` | 340 | 4 + 4 (second `.tbd`) | typed model for the fixtures: names, attribute types per 4.2, delete rules, uniqueness, inverses; indexes behind a #1836 feature check |
+| S25 | Docs: `PLAN.md` (replace the CoreData wrapper design with section 2), `README.md` (counts), `PROBES.md` (P26 onwards) | docs | 80 | 0 | final `check-exports.py` run recorded in `README.md` |
+
+Total new exports about 495 across S1 to S24. Dependency order is the table order; S1, S2 and S5 are independent. S12 needs S8 to S11, S13 needs S6b, S14
+needs S13, S15 needs S14, S16 and S17 need S15, S18 to S20 follow S15, S22b follows S12 and S22a.
+
+## 11. Risks and blockers
+
+- **R1: no CoreData blocker for this design, but #1836 is needed for S24 indexes.** The SQLite store cannot hold a SwiftData schema (table in
+  2.1); the in-memory store is not persistent. `NSFetchIndexDescription` is only in
+  #1836. Persistent history is a stub (phase 5 will not use it either).
+- **R2: Foundation.** No blocker. `NSPredicate(Predicate)` is not built and would not map `@Model` key paths anyway. `NSValueTransformer` and
+  `NSUndoManager` are used under their Objective-C names. `Predicate.evaluate` reads key paths through the model's getters, so every evaluation
+  allocates throwaway models.
+- **R3: `-enable-testing` build.** `@testable` against a library-evolution framework is unproven here; S4 proves it first and has a stated fallback.
+- **R4: Observation through key paths.** Inverse edits, rollback, refresh and reset go through `ReferenceWritableKeyPath` (6.4) so Observation fires.
+  Risks: a non-writable `schemaMetadata` key path asserts (it cannot come from `@Model`); observers can see the new value in
+  `willSet`; the opened-existential cast is an `Any` conversion per property. P56 compares with Apple.
+- **R5: performance.** All committed rows live in memory, every save rewrites the whole file, every fetch evaluates predicates in Swift on throwaway models, and a context
+  hydrates results again. Fine for guest workloads; a large store is slow and large. SQL pushdown and a snapshot-value (not model)
+  evaluator are the planned follow-ups, behind the same store surface.
+- **R6: unknown Apple semantics.** Fetch errors and defaults, autosave timing, delete(model:where:) semantics, identifier shapes,
+  conflict policy and notification payloads are only partly documented. They are isolated behind constants and listed as probes; each
+  has a stated default in this document so work does not wait.
+- **R7: vtable-exact classes.** `ModelContext` and `ModelContainer` are non-final public classes: public methods must be in the class body and
+  the order of declarations affects nothing the `.tbd` checks, but adding a vtable member that is not in the `.tbd` fails `EXTRA`. Helper
+  methods go in `internal` extensions only.
+- **R8: model inheritance is out of phase 3 and rejected loudly** (`DefaultStore.init` throws `unsupportedFeature` for a superentity or subentities). `Root`, `_superClassBackingData`, `_generateCurrentClassBackingData` and subclass fetching are not
+  designed or tested here. The unresolved question is how a key path `\Sub.baseProp` maps to `\Base.baseProp` in `schemaMetadata` and in predicates.
+- **R9: macro plugin.** Real `@Model` code cannot be compiled on the Linux host, so tests use hand-written models. The first Xcode in-guest run
+  of a macro-using app is the proof of the macro-facing contract (section 6.1) and is outside these tasks.
+
+## 12. Probes for a Mac (continue from P25 in `PROBES.md`)
+
+Each is marked `// probe: Pn` where the default applies. All use public API on macOS 26.
+
+- **P26: fetch defaults and errors.** `FetchDescriptor.includePendingChanges` default; which combinations throw
+  `includePendingChangesWithBatchSize` and `sortingPendingChangesWithIdentifiers`; results of `includePendingChanges = false` with unsaved edits.
+- **P27: `FetchDescriptor` equality and flags.** Which fields `==` compares (how predicates compare), defaults and effects of
+  `returnModelsAsFutures` and `triggerObservationChanges`.
+- **P28: autosave.** Default `autosaveEnabled` of `mainContext` and of `ModelContext(container)`; what triggers an autosave (run loop turn, timer,
+  resign active, termination); what a failed autosave does; behaviour on a thread with no run loop.
+- **P29: undo.** Default `undoManager` of a new and of the main context; which edits register undo; grouping.
+- **P30: `modelContext`, `hasChanges`, `isDeleted`.** Values for an unattached model, after insert, after save, after property set,
+  after `delete` before and after save, and after the context is released.
+- **P31: `markDirty()`.** Effect on `hasChanges`, `changedModelsArray`, observation and save.
+- **P32: permanent identifiers.** `primaryKeyType` and `primaryKey` of a saved model's identifier (and `storeIdentifier` format, stability across
+  reopen); entity name for a subclass row; whether the same instance's `persistentModelID` changes at save; what `model(for:)` does with the old
+  temporary identifier afterwards.
+- **P33: `model(for:)` and `registeredModel(for:)`.** Result and first-access behaviour for an unknown or deleted identifier; whether
+  `registeredModel` forgets released clean models.
+- **P34: delete rules.** Timing of cascade (at `delete`, at `processPendingChanges`, at save), `noAction` dangling reads, the error and
+  its type for `deny`, and nullify's effect on the other side's values.
+- **P35: inverses.** Inverse inference when `inverse:` is omitted (one candidate, two candidates); ordering of to-many values; whether the
+  inverse side updates immediately on assignment; to-many without inverse behaviour.
+- **P36: insertion graph.** Whether assigning an unattached model to an inserted model's relationship inserts it; inserting a model that belongs to
+  another context; double insert.
+- **P37: uniqueness.** Upsert at save versus error, which instance survives when a registered one exists, composite `#Unique`, duplicates
+  inside one save, nil in a unique attribute.
+- **P38: save errors.** Error types and codes for a violated `minimumModelCount`, a denied delete, a store file that cannot be opened or is corrupt
+  (`loadIssueModelContainer` payload), and a save against `allowsSave == false`.
+- **P39: `transaction(block:)`.** Whether it saves, what a thrown error rolls back (only the block's changes or everything), nesting, autosave during the block.
+- **P40: `delete(model:where:includeSubclasses:)`.** Immediate versus pending, whether delete rules apply, whether it saves, effect on registered
+  instances, the nil-predicate case.
+- **P41: `enumerate`.** Faulting between batches, what `allowEscapingMutations` changes, behaviour of an escaped model.
+- **P42: collections.** `fetch(_:batchSize:)` laziness, element access after the row was deleted by another context, `count`.
+- **P43: predicate support.** Which expression nodes and key paths raise `unsupportedPredicate`/`unsupportedKeyPath`, whether at descriptor creation or
+  fetch time; which `SortDescriptor` forms raise `unsupportedSortDescriptor`.
+- **P44: predicate semantics.** nil versus value comparison, `!=` on nil, `localizedStandardContains`, case and diacritic handling of `==` and `contains`
+  on stores written by SQLite (Apple's path).
+- **P45: sort semantics.** nil placement, default string collation of `SortDescriptor<String>`, tie order, stability across fetches.
+- **P46: `DataStoreError` cases.** Who handles `preferInMemoryFilter`/`preferInMemorySort`/`unsupportedFeature`/`invalidPredicate` and what the context does.
+- **P47: snapshot coding.** The Codable shape of `DefaultSnapshot` for each attribute type and relationship; whether decoding needs `userInfo`.
+- **P48: `relatedBackingDatas`, `relatedSnapshots`, `snapshotsToReregister`.** Contents in plain inserts, relationship saves, prefetch and upsert.
+- **P49: editing state.** When `initializeState`/`invalidateState` are called, what `cachedSnapshots` returns, whether `author` appears anywhere without history.
+- **P50: notifications.** `willSave`/`didSave` object, `userInfo` keys and value types (`queryGeneration` type, set versus array of identifiers), delivery
+  thread, and when `invalidatedAllIdentifiers` is posted.
+- **P51: container validation.** `duplicateConfiguration` rules, the default configuration and URL when none is given, an empty configuration list,
+  directory creation, file name limits and forbidden characters, overlapping entities across configurations.
+- **P52: `erase`, `deleteAllData`, `invalidate`.** File removal versus emptying, effect on live contexts and models, notification, `invalidate()` meaning.
+- **P53: `ModelContainer.==`, `configurations` setter, `datastoresByIdentifier`.** Identity or value equality, effect of mutating either property, key format.
+- **P54: migration.** Version detection without a plan, which changes migrate without one, stage pairing, entity rename, which container and schema the custom
+  closures receive and whether they may save.
+- **P55: `ModelActor`.** Default autosave of an actor context, the executor's queue and QoS, subscript result for a missing identifier, behaviour of a context used off its executor.
+- **P56: Observation.** Whether rollback, reset, refresh from another context or inverse edits fire `withObservationTracking` on model properties; whether
+  `willSet`-time observers see the old or the new value; what `_trackAccessors` and `triggerObservationChanges` change.
+- **P57: concurrency and conflicts.** When a second context sees a first's save, what happens to its clean and dirty registered models, the conflict policy
+  for a property edited in both, and behaviour with two processes on one file.
+- **P58: detached models.** Reading attributes and relationships after the context is released or the model is deleted and saved.
+- **P59: prefetch and partial fetch.** Any observable effect of `propertiesToFetch` and `relationshipKeyPathsForPrefetching`.
+- **P60: `FetchResultsCollection` mutation.** Behaviour while the context saves during iteration.
+- **P61: CoreData model mapping.** Entity class names, attribute types per Swift type (UUID, URL, Decimal, enums, Codable structs and arrays), transformer
+  names, uniqueness constraints, fetch indices, `versionHashModifier`, relationship counts, and what `mergedWith` produces for clashing names.
+- **P62: attribute options.** Visible behaviour of `ephemeral`, `externalStorage`, `preserveValueOnDeletion`, and named transformer lookup timing.
+- **P63: in-memory stores.** The `url` of `ModelConfiguration(isStoredInMemoryOnly: true)`, whether two containers with the same name share data, and
+  what `erase` does to one.
+
+- **P64: Core Data store at a SwiftData URL.** What `ModelContainer(for:configurations: ModelConfiguration(url:))` does with an existing plain Core Data store
+  (with and without a compatible model), and the reverse: opening a SwiftData store through `NSPersistentContainer`.
+
+## 13. Not in phase 3
+
+History types and `fetchHistory`/`deleteHistory` (phase 5); `_SwiftData_SwiftUI` and `@Query` (needs OpenSwiftUI); CloudKit and
+the `remoteChange` source; Spotlight indexing and external storage (accepted and stored inline); SQL pushdown; cross-process live sync;
+model inheritance (all of it, including fetching subclasses) (`Root`, `_superClassBackingData`); the Linux `@Model` macro plugin (phase 7).
