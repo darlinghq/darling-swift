@@ -326,7 +326,7 @@ table("MLCPaddingLayer(constantPadding:constantValue:)", "$sSo15MLCPaddingLayerC
       ConstantPaddingEntryPoint.self, "layerWithConstantPadding:constantValue: [1, 2] 0.25") { $0.call([1, 2], 0.25) }
 table("MLCLayerNormalizationLayer(normalizedShape:beta:gamma:...) non-optional",
       "$sSo26MLCLayerNormalizationLayerC9MLComputeE15normalizedShape4beta5gamma15varianceEpsilonABSgSaySiG_So9MLCTensorCAKSftcfc",
-      NormalizationNonOptionalEntryPoint.self, "layerWithNormalizedShape:beta:gamma:varianceEpsilon: [5] false false 0.5") {
+      NormalizationNonOptionalEntryPoint.self, "normalization [5] false false 0.5") {
     $0.call([5], NSObject(), NSObject(), 0.5)
 }
 table("MLCSplitLayer(splitSectionLengths:dimension:)", "$sSo13MLCSplitLayerC9MLComputeE19splitSectionLengths9dimensionABSaySiG_Sitcfc",
@@ -375,7 +375,8 @@ if let pureClass = objc_allocateClassPair(NSObject.self, pureName, 0) {
     check(added == true, "pure Objective-C class gets tensorWithShape: on its metaclass")
     weak var watched: AnyObject?
     do {
-        let receiver = class_createInstance(pureClass, 0) as AnyObject
+        // A normal alloc/init (+1, owned), not class_createInstance, whose C-function result Swift treats as unretained.
+        let receiver: NSObject = (pureClass as! NSObject.Type).init()
         watched = receiver
         if let function = entryPoint("$sSo9MLCTensorC9MLComputeE5shapeABSaySiG_tcfc", receiver, as: TensorEntryPoint.self) {
             let made = function.call([2, 3])
@@ -387,6 +388,7 @@ if let pureClass = objc_allocateClassPair(NSObject.self, pureName, 0) {
             check(false, "pure Objective-C receiver: MLCTensor(shape:) fc exported")
         }
     }
+    print("step: pure Objective-C receiver scope left"); fflush(stdout)
     check(watched == nil, "pure Objective-C receiver: fc releases its receiver")
 } else {
     check(false, "allocate the pure Objective-C receiver class")
