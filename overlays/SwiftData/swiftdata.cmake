@@ -10,6 +10,7 @@ if (TARGET swiftObservation)
 			"${swiftdata_dir}/Model.swift" "${swiftdata_dir}/Schema.swift" "${swiftdata_dir}/SchemaEntity.swift"
 			"${swiftdata_dir}/SchemaProperty.swift" "${swiftdata_dir}/SchemaRelationship.swift"
 			"${swiftdata_dir}/SchemaConstraints.swift" "${swiftdata_dir}/ModelConfiguration.swift"
+		"${swiftdata_dir}/FetchDescriptor.swift" "${swiftdata_dir}/FetchResultsCollection.swift"
 		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin Observation
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)

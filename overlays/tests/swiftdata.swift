@@ -310,4 +310,37 @@ let misc = Schema([Misc.self]).entitiesByName["Misc"]!
 check(misc.relationships.isEmpty && misc.attributes.count == 4, "a Codable struct, [Struct] and [NonModel] stay attributes")
 check(misc.attributesByName["optionalThings"]?.isOptional == true && misc.attributesByName["payloads"]?.valueType == [Payload].self, "their value types and optionality are kept")
 
+// FetchDescriptor.
+let plain = FetchDescriptor<Person>()
+check(plain.predicate == nil && plain.sortBy.isEmpty && plain.fetchLimit == nil && plain.fetchOffset == nil, "a default descriptor fetches everything")
+check(plain.includePendingChanges && plain.propertiesToFetch.isEmpty && plain.relationshipKeyPathsForPrefetching.isEmpty, "the other defaults")
+check(!plain.returnModelsAsFutures && plain.triggerObservationChanges, "the SPI defaults")
+// What #Predicate expands to, written out: its expansion names FoundationEssentials, which Darling's Foundation does not provide.
+func nameIs(_ text: String) -> Predicate<Person> {
+    Predicate<Person> { person in
+        PredicateExpressions.build_Equal(lhs: PredicateExpressions.build_KeyPath(root: person, keyPath: \.name), rhs: PredicateExpressions.build_Arg(text))
+    }
+}
+let named = nameIs("Ann")
+var described = FetchDescriptor<Person>(predicate: named, sortBy: [SortDescriptor(\.name, order: .reverse)])
+check(described.predicate != nil && ((try? described.predicate!.evaluate(ann)) == true) && ((try? described.predicate!.evaluate(bob)) == false), "the predicate is kept and evaluates")
+check(described.sortBy.count == 1 && described.sortBy[0].order == .reverse, "the sort descriptors are kept")
+described.fetchLimit = 5; described.fetchOffset = 2; described.includePendingChanges = false
+described.propertiesToFetch = [\Person.name]; described.relationshipKeyPathsForPrefetching = [\Person.pets]
+check(described.fetchLimit == 5 && described.fetchOffset == 2 && !described.includePendingChanges, "the window and flag are mutable")
+check(described.propertiesToFetch == [\Person.name] && described.relationshipKeyPathsForPrefetching == [\Person.pets], "the key path lists are mutable")
+check(FetchDescriptor<Person>() == FetchDescriptor<Person>() && FetchDescriptor<Person>(predicate: named) == FetchDescriptor<Person>(predicate: named), "equal descriptors compare equal")
+var other = described
+check(other == described, "a copy equals its original")
+other.fetchLimit = 6
+check(other != described, "a different limit differs")
+other = described; other.sortBy = []
+check(other != described, "different sort descriptors differ")
+other = described; other.predicate = nameIs("Bob")
+check(other != described, "a different predicate differs")
+other = described; other.includePendingChanges = true
+check(other != described, "a different pending flag differs")
+other = described; other.propertiesToFetch = []
+check(other != described, "different properties to fetch differ")
+
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }
