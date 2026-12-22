@@ -64,7 +64,8 @@ check(a.intersection(Rect3D(origin: Point3D(x: 5, y: 5, z: 5), size: Size3D(widt
 
 // Float flavour, Hashable and Codable
 let f = Vector3DFloat(x: 1, y: 2, z: 3)
-check(f.length * f.length == 14, "Float vector length squared")
+// Float length*length is 14.000001 (sqrt rounds in Float), so compare with a tolerance.
+check(abs(f.length * f.length - 14) < 1e-4, "Float vector length squared")
 check(Set([Point3D(x: 1, y: 2, z: 3), Point3D(x: 1, y: 2, z: 3)]).count == 1, "points hash by value")
 do {
     let data = try JSONEncoder().encode(pose)
@@ -92,7 +93,9 @@ check(sing.inverse == nil, "singular inverse is nil")
 // Values measured on a Mac (probe X124)
 let tr = AffineTransform3D(scale: Size3D(width: 1, height: 1, depth: 1), rotation: .zero, translation: Vector3D(x: 1, y: 2, z: 3))
 let sc2 = AffineTransform3D(scale: Size3D(width: 2, height: 2, depth: 2), rotation: .zero, translation: Vector3D.zero)
-check(near(Vector3D(x: 1, y: 1, z: 1).applying(tr * sc2), Vector3D(x: 3, y: 4, z: 5)), "t * s applies s first")
+// Probe X124 applied (t * s) to the point (1,1,1), giving (3,4,5); a Vector3D takes only the linear part.
+let tp = Point3D(x: 1, y: 1, z: 1).applying(tr * sc2)
+check(near(tp.x, 3) && near(tp.y, 4) && near(tp.z, 5), "t * s applies s first")
 check((tr * sc2).matrix.columns.3 == simd_double3(1, 2, 3) && (sc2 * tr).matrix.columns.3 == simd_double3(2, 4, 6), "affine * is matrix order")
 let sh = Vector3D(x: 1, y: 2, z: 3).sheared(.xAxis(yShearFactor: 0.5, zShearFactor: 0.25))
 check(near(sh, Vector3D(x: 1, y: 2.5, z: 3.25)), "shear along x drives y and z")

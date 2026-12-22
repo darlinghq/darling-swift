@@ -7,9 +7,9 @@
 file(GLOB spatial_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/*.swift")
 add_darling_swift_library(Spatial
 	SOURCES ${spatial_sources}
-	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin simd
 	FLAGS ${overlay_shims}
 		-Xcc -fmodule-map-file=${CMAKE_CURRENT_LIST_DIR}/shims/module.modulemap
 	LINK_FLAGS -Wl,-unexported_symbols_list,${CMAKE_CURRENT_LIST_DIR}/unexported.txt
-	LIBRARIES Foundation)
+	LIBRARIES Foundation simd)
 set_property(TARGET swiftSpatial APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/unexported.txt")
