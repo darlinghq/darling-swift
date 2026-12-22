@@ -25,11 +25,12 @@ public struct FormattingOptions {
 	}
 
 	public init(locale: Locale) {
-		self.init(maximumLineWidth: ProbeDefaults.maximumLineWidth, maximumCellWidth: ProbeDefaults.maximumCellWidth, maximumRowCount: ProbeDefaults.maximumRowCount, includesColumnTypes: ProbeDefaults.includesColumnTypes)
+		self.init(maximumLineWidth: ProbeDefaults.maximumLineWidth)
 		self.locale = locale
 	}
 
-	public init(maximumLineWidth: Int, maximumCellWidth: Int = ProbeDefaults.maximumCellWidth, maximumRowCount: Int = ProbeDefaults.maximumRowCount, includesColumnTypes: Bool = ProbeDefaults.includesColumnTypes) {
+	// The defaults 50, 20 and true are the interface's (TabularData.swiftinterface, FormattingOptions.init).
+	public init(maximumLineWidth: Int, maximumCellWidth: Int = 50, maximumRowCount: Int = 20, includesColumnTypes: Bool = true) {
 		self.maximumLineWidth = maximumLineWidth
 		self.maximumCellWidth = maximumCellWidth
 		self.maximumRowCount = maximumRowCount
