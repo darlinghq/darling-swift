@@ -26,6 +26,19 @@ for (type, identifier) in identifiers {
 	check(type.identifier == identifier, "\(identifier) static type")
 }
 
+if #available(macOS 15.2, *) {
+	let newerIdentifiers: [(UTType, String)] = [
+		(.css, "public.css"), (.tarArchive, "public.tar-archive"), (.heics, "public.heics"),
+		(.exr, "com.ilm.openexr-image"), (.dng, "com.adobe.raw-image"), (.jpegxl, "public.jpeg-xl"),
+		(.geoJSON, "public.geojson"), (.linkPresentationMetadata, "com.apple.linkpresentation.metadata"),
+	]
+	for (type, identifier) in newerIdentifiers {
+		check(type.identifier == identifier, "\(identifier) static type")
+	}
+} else {
+	print("SKIP: the static types of macOS 15 need macOS 15.2")
+}
+
 check(UTType.applicationBundle.conforms(to: .bundle) && UTType.applicationBundle.conforms(to: .package), "app bundle conforms to bundle and package")
 check(UTType.png.isSubtype(of: .image) && UTType.image.isSupertype(of: .png), "png is an image")
 check(UTType.folder.supertypes.contains(.directory) && UTType.folder.supertypes.contains(.item), "folder supertypes")
