@@ -89,11 +89,20 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	# OS_OBJECT_SWIFT3 makes the dispatch headers declare the OS_dispatch_source_* protocols, as when Swift imports them.
 	file(GLOB DISPATCH_SOURCES "${OVERLAYS}/Dispatch/*.swift")
+	# libdispatch 1542's headers give the queue subclasses their Swift names and hide the workloop setters from Swift;
+	# the overlay supplies both under older headers (Darling+NewerSDK.swift).
+	set(dispatch_workloop_h "${DARLING_SWIFT_SDK}/usr/include/dispatch/workloop.h")
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${dispatch_workloop_h}")
+	file(STRINGS "${dispatch_workloop_h}" dispatch_swift_names REGEX "DispatchWorkloop")
+	set(dispatch_flags ${overlay_shims})
+	if (dispatch_swift_names)
+		list(APPEND dispatch_flags -DDARLING_DISPATCH_SWIFT_NAMES)
+	endif()
 	add_darling_swift_library(Dispatch
 		SOURCES ${DISPATCH_SOURCES}
 		MODULES ObjectiveC Darwin
 		WEAK_MODULES Combine
-		FLAGS ${overlay_shims}
+		FLAGS ${dispatch_flags}
 		NATIVE_SOURCES "${OVERLAYS}/Dispatch/Dispatch.mm"
 		NATIVE_FLAGS -std=c++17 -fobjc-arc -DOS_OBJECT_SWIFT3=1 -I${OVERLAYS}/Dispatch/include)
 
