@@ -4,6 +4,11 @@
 # (apple/swift tag swift-5.2.2-RELEASE, stdlib/public/Darwin/<Framework>). Included from the parent CMakeLists.txt
 # when the Swift toolchain was found, so ${OVERLAYS} and ${overlay_shims} are set.
 
+# Darling names in DARLING_SWIFT_SDK_OVERLAYS the modules whose framework headers and implementation it carries.
+if (NOT DEFINED DARLING_SWIFT_SDK_OVERLAYS)
+	message(STATUS "DARLING_SWIFT_SDK_OVERLAYS is not set (older darling): the overlays it would list stay prebuilt")
+endif()
+
 add_darling_swift_library(IOKit
 	SOURCES "${OVERLAYS}/IOKit/IOReturn.swift"
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
@@ -141,3 +146,15 @@ else ()
 		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
 		LIBRARIES Accelerate)
 endif ()
+
+# MetalKit: newMeshes(asset:device:) and the throwing vertex descriptor conversions. Its objects autolink the AppKit
+# overlay, so this block follows it.
+if (MetalKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(MetalKit
+		SOURCES "${OVERLAYS}/MetalKit/MetalKit.swift"
+		MODULES AppKit simd QuartzCore DeveloperToolsSupport Foundation CoreGraphics CoreText UniformTypeIdentifiers XPC
+			Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES MetalKit ModelIO Metal Foundation)
+endif()
