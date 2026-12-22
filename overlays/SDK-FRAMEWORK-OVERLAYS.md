@@ -28,3 +28,12 @@ The imported call labels and Boolean conversions match Darling's CoreMedia heade
 `_CMTimebaseInitTrampoline` protocols and the `CMTimebase` initializers (`sourceClock:`, `sourceTimebase:` and the
 deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTimebaseCreateWithSourceTimebase`.
 The prebuilt library remains the fallback for installations built without Swift.
+
+## SpriteKit
+
+`SKColor`, the `SKWarpGeometryGrid` initializer and replacing methods, and the playground quick looks, unmodified.
+`SpriteKitQuickLooks.swift` is the `.gyb` source expanded with `utils/gyb.py --line-directive ''` of the same tag. It needs
+the module map, the AppKit import and the warp grid of the main repository's SpriteKit. Darling's SpriteKit has no
+`_copyImageData`, so each quick look is an empty image.
+Sources: `stdlib/public/Darwin/SpriteKit` at the tag above (Apache License 2.0 with Runtime Library Exception). Built only when the main repository lists
+`SpriteKit` in `DARLING_SWIFT_SDK_OVERLAYS`. `tests/spritekit.swift` and `tests/spritekit.exports` cover it.
