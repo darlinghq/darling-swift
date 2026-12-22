@@ -205,9 +205,22 @@ class FakeFactory: NSObject {
 }
 final class FakeSubclass: FakeFactory {}
 
+@_silgen_name("mlc_fc_thunk") func mlcFcThunk()
+/// Layout read by mlcompute_fc_thunk.S: self at offset 16, the entry point at offset 24 (after the object header).
+final class FcBox {
+    let receiver: UnsafeMutableRawPointer
+    let target: UnsafeRawPointer
+    init(receiver: UnsafeMutableRawPointer, target: UnsafeRawPointer) { self.receiver = receiver; self.target = target }
+}
+
 func entryPoint<F>(_ name: String, _ receiver: AnyObject, as type: F.Type) -> F? {
     guard let function = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
-    return unsafeBitCast((function, Unmanaged.passRetained(receiver).toOpaque()), to: type)
+    // The receiver must not be a Swift closure context: -O then emits native swift_retain/swift_release on an Objective-C
+    // object, which over-releases it or writes past a pure Objective-C instance. The context is a native FcBox and the
+    // thunk (mlcompute_fc_thunk.S) moves self into x20.
+    let box = FcBox(receiver: Unmanaged.passRetained(receiver).toOpaque(), target: UnsafeRawPointer(function))
+    let thunk = unsafeBitCast(mlcFcThunk as @convention(c) () -> Void, to: UnsafeRawPointer.self)
+    return unsafeBitCast((thunk, Unmanaged.passRetained(box).toOpaque()), to: type)
 }
 
 /// Calls `call` on a fresh FakeSubclass receiver and checks the factory ran on FakeSubclass with `expected`, the result
@@ -375,7 +388,7 @@ if let pureClass = objc_allocateClassPair(NSObject.self, pureName, 0) {
     check(added == true, "pure Objective-C class gets tensorWithShape: on its metaclass")
     weak var watched: AnyObject?
     do {
-        // A normal alloc/init (+1, owned), not class_createInstance, whose C-function result Swift treats as unretained.
+        // The receiver reaches the entry point through entryPoint()'s FcBox thunk, never as a Swift closure context.
         let receiver: NSObject = (pureClass as! NSObject.Type).init()
         watched = receiver
         if let function = entryPoint("$sSo9MLCTensorC9MLComputeE5shapeABSaySiG_tcfc", receiver, as: TensorEntryPoint.self) {
