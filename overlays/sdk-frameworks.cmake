@@ -74,40 +74,6 @@ add_darling_swift_library(CoreText
 		-Xcc -fmodule-map-file=${OVERLAYS}/CoreText/shims/module.modulemap
 	LIBRARIES CoreText Foundation)
 
-# AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
-# NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
-# Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
-# import CoreText and QuartzCore, so its objects autolink libswiftCoreText and libswiftQuartzCore: declared, and after
-# those overlays, so that they are linked and a parallel clean build links it after them.
-file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
-add_darling_swift_library(AppKit
-	SOURCES ${APPKIT_OVERLAY_SOURCES}
-	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText QuartzCore Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	LIBRARIES AppKit Foundation)
-
-# Network: NWConnection, NWListener, NWPath and the other Swift types over the nw_* C API of libnetwork. It imports the
-# shim module _SwiftNetworkOverlayShims (overlays/shims/NetworkOverlayShims.h, part of ${overlay_shims}) and needs the
-# SDK's Network Clang module.
-file(GLOB NETWORK_SOURCES CONFIGURE_DEPENDS "${OVERLAYS}/Network/*.swift")
-add_darling_swift_library(Network
-	SOURCES ${NETWORK_SOURCES}
-	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	LIBRARIES Network Security)
-
-# CoreData: NSManagedObjectContext.fetch(_:) and count(for:) for NSFetchRequest<T> (typed results), the CocoaError
-# codes of CoreData and the NSFetchRequestResult conformances of NSNumber, NSDictionary, NSManagedObject and
-# NSManagedObjectID. CocoaError.swift and CoreData.mm are the 5.2.2 sources (stdlib/public/Darwin/CoreData),
-# unmodified; NSManagedObjectContext.swift is described in overlays/README.md. The generic methods call
-# -executeFetchRequest:error: and -countForFetchRequest:error: through overlays/shims/CoreDataOverlayShims.h.
-add_darling_swift_library(CoreData
-	SOURCES "${OVERLAYS}/CoreData/CocoaError.swift" "${OVERLAYS}/CoreData/NSManagedObjectContext.swift"
-	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	NATIVE_SOURCES "${OVERLAYS}/CoreData/CoreData.mm"
-	LIBRARIES CoreData Foundation)
-
 # Contacts: the CNError userInfo accessors.
 if (Contacts IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 	add_darling_swift_library(Contacts
@@ -147,6 +113,40 @@ if (OpenCL IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES OpenCL)
 endif()
 
+# AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
+# NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
+# Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
+# import CoreText and QuartzCore, so its objects autolink libswiftCoreText and libswiftQuartzCore: declared, and after
+# those overlays, so that they are linked and a parallel clean build links it after them.
+file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
+add_darling_swift_library(AppKit
+	SOURCES ${APPKIT_OVERLAY_SOURCES}
+	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText QuartzCore Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES AppKit Foundation)
+
+# Network: NWConnection, NWListener, NWPath and the other Swift types over the nw_* C API of libnetwork. It imports the
+# shim module _SwiftNetworkOverlayShims (overlays/shims/NetworkOverlayShims.h, part of ${overlay_shims}) and needs the
+# SDK's Network Clang module.
+file(GLOB NETWORK_SOURCES CONFIGURE_DEPENDS "${OVERLAYS}/Network/*.swift")
+add_darling_swift_library(Network
+	SOURCES ${NETWORK_SOURCES}
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES Network Security)
+
+# CoreData: NSManagedObjectContext.fetch(_:) and count(for:) for NSFetchRequest<T> (typed results), the CocoaError
+# codes of CoreData and the NSFetchRequestResult conformances of NSNumber, NSDictionary, NSManagedObject and
+# NSManagedObjectID. CocoaError.swift and CoreData.mm are the 5.2.2 sources (stdlib/public/Darwin/CoreData),
+# unmodified; NSManagedObjectContext.swift is described in overlays/README.md. The generic methods call
+# -executeFetchRequest:error: and -countForFetchRequest:error: through overlays/shims/CoreDataOverlayShims.h.
+add_darling_swift_library(CoreData
+	SOURCES "${OVERLAYS}/CoreData/CocoaError.swift" "${OVERLAYS}/CoreData/NSManagedObjectContext.swift"
+	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	NATIVE_SOURCES "${OVERLAYS}/CoreData/CoreData.mm"
+	LIBRARIES CoreData Foundation)
+
 # simd: the Equatable and Hashable conformances of simd_quatf and simd_quatd (the rest of the simd Swift API is inlined
 # from the SDK's headers and needs no library). Written from the public simd.swiftinterface.
 add_darling_swift_library(simd
@@ -154,10 +154,34 @@ add_darling_swift_library(simd
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims})
 
-# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
-# Accelerate.swiftinterface. Darling's BNNS.h lacks the descriptor types, so overlays/Accelerate/shims declares them.
-add_darling_swift_library(Accelerate
-	SOURCES "${OVERLAYS}/Accelerate/Accelerate.swift"
-	MODULES Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
-	LIBRARIES Accelerate)
+# The opt-in Accelerate overlay adds the Swift 5.2.2 vDSP geometry, interpolation, vForce and vImage wrappers to BNNS and replaces
+# the default BNNS-only overlay below; it does not yet cover the rest of the legacy export surface.
+option(DARLING_SWIFT_ACCELERATE_BNNS "Build the opt-in source Swift Accelerate overlay with the vDSP, vForce and vImage wrappers" OFF)
+if (DARLING_SWIFT_ACCELERATE_BNNS)
+	add_darling_swift_library(Accelerate
+		SOURCES
+			"${OVERLAYS}/Accelerate/BNNS.swift"
+			"${OVERLAYS}/Accelerate/VDSPClang.swift"
+			"${OVERLAYS}/Accelerate/VForceClang.swift"
+			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
+			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vDSP_Geometry.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vDSP_Interpolation.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vForce_Operations.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Converter.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
+		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+		LIBRARIES vDSP vMisc vImage)
+else ()
+	# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
+	# Accelerate.swiftinterface. Darling's BNNS.h lacks the descriptor types, so overlays/Accelerate/shims declares them.
+	add_darling_swift_library(Accelerate
+		SOURCES "${OVERLAYS}/Accelerate/Accelerate.swift"
+		MODULES Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
+		LIBRARIES Accelerate)
+endif ()

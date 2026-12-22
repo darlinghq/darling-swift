@@ -65,6 +65,13 @@ extension CGImage {
 
 extension CGImage {
   public var colorSpace: CGColorSpace? { return CGImageGetColorSpace(self) }
+  public var bitsPerComponent: Int { return CGImageGetBitsPerComponent(self) }
+  public var bitsPerPixel: Int { return CGImageGetBitsPerPixel(self) }
+  public var bytesPerRow: Int { return CGImageGetBytesPerRow(self) }
+  public var bitmapInfo: CGBitmapInfo { return CGImageGetBitmapInfo(self) }
+  public var alphaInfo: CGImageAlphaInfo { return CGImageGetAlphaInfo(self) }
+  public var renderingIntent: CGColorRenderingIntent { return CGImageGetRenderingIntent(self) }
+  public var shouldInterpolate: Bool { return CGImageGetShouldInterpolate(self) }
 }
 
 extension CGContext {

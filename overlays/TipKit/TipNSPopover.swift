@@ -5,6 +5,9 @@ import SwiftUI
 
 @MainActor
 public final class TipNSPopover: NSPopover {
+    private let presentation = Presentation()
+    private var tipID: String?
+
     public override var contentSize: NSSize {
         get { super.contentSize }
         set { super.contentSize = newValue }
@@ -15,33 +18,29 @@ public final class TipNSPopover: NSPopover {
         super.init()
         self.delegate = delegate
         behavior = .transient
-        contentViewController = NSHostingController(rootView: TipContent(tip: AnyTip(erasing: tip), action: actionHandler))
+        tipID = tip.id
+        // Observed rather than taken from the delegate, which belongs to the caller.
+        for name in [NSPopover.didShowNotification, NSPopover.didCloseNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(visibilityChanged),
+                                                   name: name, object: self)
+        }
+        let content = TipContent(tip: AnyTip(erasing: tip), action: actionHandler) { [weak self] in
+            self?.performClose(nil)
+        }
+        contentViewController = NSHostingController(rootView: content)
         contentSize = NSSize(width: 300, height: 160)
     }
 
     public required init?(coder: NSCoder) {
         super.init(coder: coder)
     }
-}
 
-private struct TipContent: View {
-    let tip: AnyTip
-    let action: @MainActor @Sendable (Tips.Action) -> Void
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let image = tip.image { image }
-            tip.title
-            if let message = tip.message { message }
-            ForEach(tip.actions) { item in
-                Button {
-                    item.handler()
-                    action(item)
-                } label: {
-                    item.label()
-                }
-            }
-        }
-        .padding()
+    // Did-show is posted again on every reposition.
+    @objc private func visibilityChanged(_ notification: Notification) {
+        presentation.show(notification.name == NSPopover.didShowNotification ? tipID : nil)
     }
 }
