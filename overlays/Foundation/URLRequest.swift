@@ -30,7 +30,9 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
 
     internal mutating func _applyMutation<ReturnType>(_ whatToDo : (NSMutableURLRequest) -> ReturnType) -> ReturnType {
         if !isKnownUniquelyReferenced(&_handle) {
-            let ref = _handle._uncopiedReference().mutableCopy() as! NSMutableURLRequest
+            let source = _handle._uncopiedReference()
+            let ref = source.mutableCopy() as! NSMutableURLRequest
+            _carryAssumesHTTP3(from: source, to: ref)
             _handle = _MutableHandle(adoptingReference: ref)
         }
         return whatToDo(_handle._uncopiedReference())
@@ -46,7 +48,9 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     }
 
     private init(_bridged request: __shared NSURLRequest) {
-        _handle = _MutableHandle(adoptingReference: request.mutableCopy() as! NSMutableURLRequest)
+        let copy = request.mutableCopy() as! NSMutableURLRequest
+        _carryAssumesHTTP3(from: request, to: copy)
+        _handle = _MutableHandle(adoptingReference: copy)
     }
 
     /// The URL of the receiver.
@@ -298,7 +302,10 @@ extension URLRequest : _ObjectiveCBridgeable {
 
     @_semantics("convertToObjectiveC")
     public func _bridgeToObjectiveC() -> NSURLRequest {
-        return _handle._uncopiedReference().copy() as! NSURLRequest
+        let source = _handle._uncopiedReference()
+        let copy = source.copy() as! NSURLRequest
+        _carryAssumesHTTP3(from: source, to: copy)
+        return copy
     }
 
     public static func _forceBridgeFromObjectiveC(_ input: NSURLRequest, result: inout URLRequest?) {
