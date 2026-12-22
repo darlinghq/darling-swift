@@ -6,6 +6,9 @@ set(swiftdata_dir "${CMAKE_CURRENT_LIST_DIR}")
 add_darling_swift_library(SwiftData
 	FRAMEWORK
 	SOURCES "${swiftdata_dir}/SwiftDataError.swift" "${swiftdata_dir}/PersistentIdentifier.swift"
-	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		"${swiftdata_dir}/Model.swift" "${swiftdata_dir}/Schema.swift" "${swiftdata_dir}/SchemaEntity.swift"
+		"${swiftdata_dir}/SchemaProperty.swift" "${swiftdata_dir}/SchemaRelationship.swift"
+		"${swiftdata_dir}/SchemaConstraints.swift" "${swiftdata_dir}/ModelConfiguration.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin Observation
 	FLAGS ${overlay_shims}
 	LIBRARIES Foundation)

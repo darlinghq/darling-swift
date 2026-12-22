@@ -61,7 +61,7 @@ Behaviour over Darling's CoreData (darling-cocotron, #1836 improves it), from th
 ## Phases
 
 1. (done here) Scaffolding, `check-exports.py`, `SwiftDataError`, `PersistentIdentifier`.
-2. Value types without a store: `ModelConfiguration`, the `DataStoreConfiguration` protocol, `MigrationStage`,
+2. (done, except what needs the context) Value types without a store: `ModelConfiguration`, the `DataStoreConfiguration` protocol, `MigrationStage`,
    `VersionedSchema`, `SchemaMigrationPlan`, `Schema.Version`, `SchemaProperty` and `Schema.Attribute`, `.Relationship`,
    `.Index`, `.Unique`, `.CompositeAttribute`, `.Entity`, `Schema` (646 names, the largest group; several commits).
 3. `PersistentModel`, `BackingData`, `RelationshipCollection`, `FetchResultsCollection`, `FetchDescriptor`.
