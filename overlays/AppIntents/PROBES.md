@@ -46,3 +46,4 @@ results.
   satisfies it (a marker-protocol requirement it does not enforce in the interface, or a conditional constraint).
 - **P22: `URLFromStringResolver` input.** What Apple accepts: text with no scheme, spaces, characters that need percent-encoding,
   empty text (Darling: whatever `URL(string:)` accepts, so the result follows the Foundation version).
+- **P23: `AppEnum` default resolvers.** The resolvers an enumeration's default specification holds (Darling: none).

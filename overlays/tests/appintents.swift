@@ -276,5 +276,24 @@ check(BoolFromStringResolver() == BoolFromStringResolver() && Set([URLFromString
       "resolvers are equal and hash alike")
 // END resolvers
 
+// BEGIN appenum
+enum Fruit: String, AppEnum {
+    case apple, pear
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Fruit" }
+    static var caseDisplayRepresentations: [Fruit: DisplayRepresentation] { [.apple: "Apple", .pear: "Pear"] }
+}
+check(Fruit.persistentIdentifier.hasSuffix("Fruit"), "an AppEnum is persistently identified by its type name")
+check(Fruit.typeDisplayRepresentation.name.key == "Fruit" && Fruit.apple.localizedStringResource.key == "Apple", "an AppEnum is displayed by its cases")
+check(Fruit.ValueType.self == Fruit.self && Fruit.UnwrappedType.self == Fruit.self, "an AppEnum is its own value type")
+check(specificationCount(Fruit.self) == 0, "an AppEnum's default specification is empty (P23)")
+check(Fruit(rawValue: "pear") == .pear && Fruit.apple.rawValue == "apple" && Fruit.allCases.count == 2, "an AppEnum is raw representable and iterable")
+check(Optional<Fruit>.UnwrappedType.self == Fruit.self && [Fruit].ValueType.self == Fruit.self, "optionals and arrays of an AppEnum are intent values")
+struct Count: AppValue {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Count" }
+    static var defaultResolverSpecification: some ResolverSpecification { EmptyResolverSpecification<Count>() }
+}
+check(Count.persistentIdentifier.hasSuffix("Count") && Count.ValueType.self == Count.self, "a plain AppValue gets the defaults")
+// END appenum
+
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures) checks")
 exit(failures == 0 ? 0 : 1)
