@@ -269,6 +269,21 @@ attributes (`canInflect` answers `false`).
 checks, case-insensitive storage and decoding as written, `InflectionRule`, `AttributedString` and
 `NSAttributedString` conversions, and the `morphology` Markdown extended attribute (including `failurePolicy`).
 
+## ListFormatStyle and PersonNameComponents.FormatStyle
+
+`ListFormatStyle`, `StringStyle`, `ICUListFormatter` and the `Sequence.formatted` members come from swift-foundation
+(`FoundationInternationalization/Formatting/ListFormatStyle.swift` and `ICUListFormatter.swift`, tag
+`swift-6.3.3-RELEASE`), compiled as they are; the ICU list formatter is already in the shim. `Range<Date>.formatted(_:)`
+(only the generic overload, in `FormattingSupport.swift`) is from `Date+IntervalFormatStyle.swift`; the other two
+overloads need `Date.IntervalFormatStyle`, which the overlay does not have.
+
+swift-foundation has no `PersonNameComponents.FormatStyle`: on macOS it sits on `NSPersonNameComponentsFormatter`.
+`Foundation/PersonNameComponents+FormatStyle.swift` does the same with Darling Foundation's
+`NSPersonNameComponentsFormatter`: `format(_:)` maps the four styles onto the formatter's styles, and the parse
+strategy (`.name`) uses `personNameComponents(from:)`, throwing `CocoaError.formatting` when it returns nil.
+
+`tests/list_format_style.swift` covers the list format style; `tests/foundation_person_name_formatting.swift` covers the person name format style.
+
 # How CryptoKit.framework differs from swift-crypto
 
 `CryptoKit.framework` is the `Crypto` module of [apple/swift-crypto](https://github.com/apple/swift-crypto) at tag
@@ -346,3 +361,124 @@ the differences below are made on a copy in the build directory, so there are no
   argument.
 - **Not in the framework:** `CorecryptoCurveType` and the SPI names listed in `README.md` under "What is not provided",
   which swift-crypto does not have.
+
+## Files compiled with FOUNDATION_FRAMEWORK
+
+`SWIFT_FOUNDATION_FRAMEWORK_FILES` in `swift-foundation-sources.cmake` lists upstream files whose Apple-framework
+variant the overlay needs: `SortDescriptor.swift`, `KeyPathComparator.swift`, `String+SortComparator.swift`,
+`Predicate/LocalizedString.swift`, and `PredicateEvaluation.swift` and `StringComparison.swift` (which used to be
+compiled as they are). At configure time `CMakeLists.txt` writes a copy of each into the build directory with
+`#if FOUNDATION_FRAMEWORK` replaced by `#if true` and `#if !FOUNDATION_FRAMEWORK` by `#if false`, and compiles that
+copy. This is the configuration Apple builds, so it defines the names that Apple's clients import: the `NSObject` key
+path initializers of `SortDescriptor`, `NSSortDescriptor(_: SortDescriptor)` and `SortDescriptor(_: NSSortDescriptor,
+comparing:)`, the `String.StandardComparator` selectors, `StringLocalizedStandardContains`, `StringLocalizedCompare`,
+`StringCaseInsensitiveCompare` and `PredicateEvaluate`.
+
+One more edit is applied to `SortDescriptor.swift`: Darling's `NSSortDescriptor.h` declares `key`, `selector` and
+`ascending` as methods where Apple's header has properties, so the copy calls `descriptor.key()`, `.selector()` and
+`.ascending()`. Declaring them as properties in the header makes that edit unnecessary.
+
+Still not usable this way: `Predicate/Archiving` imports `ReflectionInternal` and `AsyncMessage+AsyncSequence.swift` needs
+`Deque`; those need Darling-written replacements. The `NotificationCenter` message files compile this way with their
+Apple-internal imports stripped (see "NotificationCenter messages").
+
+## Calendar.RecurrenceRule and Locale.Components
+
+`Calendar.RecurrenceRule` is swift-foundation's `RecurrenceRule.swift`, unmodified, and its evaluator is a port of
+swift-foundation's own: `FoundationEssentials/Calendar/Calendar_Recurrence.swift` (the recurrence enumeration) and
+`Calendar_Enumerate.swift` (the date matching it builds on) are listed in `swift-foundation-sources.cmake` and compiled
+as they are from the pinned checkout (swift-6.3.3-RELEASE); the overlay keeps no copy. What Darling's Calendar (a wrapper over
+NSCalendar, not swift-foundation's Calendar) lacked, and was added instead of editing the upstream files:
+
+- `Calendar.Component.isRepeatedDay` and `.dayOfYear` (cases in the SDK's order), `DateComponents.dayOfYear` (now public)
+  and `.isRepeatedDay`, and their `setValue`/`value` handling.
+- `Calendar.dateComponents(_:from:)` computes `.dayOfYear` as the ordinality of the day in the year, `.isLeapMonth` (also whenever
+  `.month` is requested, as upstream) from ICU for the calendars that repeat a month number (`UCAL_IS_LEAP_MONTH` on a
+  `UCalendar` for the calendar's identifier and time zone) and `false` for the rest and returns `false` for
+  `.isRepeatedDay`. Known gap: Darling's ICU 66 has no `UCAL_IS_REPEATED_DAY` (swift-foundation-icu issue 62: upstream
+  only reads it in the Apple-framework build), so the repeated wall-clock day of a DST change is never reported;
+  `range`, `dateInterval` and `ordinality` treat `.dayOfYear` as `.day`.
+- `Calendar.ComponentSet` completed from upstream (isLeapMonth, isRepeatedDay, `count`, `highestSetUnit`, the `Set` and
+  variadic initializers), `Calendar.hasRepeatingMonths`, `Date.isValidForEnumeration`, `DateComponents.scaled(by:)` and
+  `ComparisonResult.init(_:_:)`, all copied from upstream; Darling's own `nextHigherUnit` was dropped for upstream's.
+- `DateComponents` has upstream's `==` (`isLeapMonth` nil equals false) and a matching hash: upstream's
+  `date(_:containsMatchingComponents:)` compares the components of a date, which report `isLeapMonth == false`, with the
+  caller's, which do not mention it; the synthesized `==` called every such match inexact.
+- `Calendar+Recurrence.swift` keeps only the `Codable` conformances, the ICU keyword keys and the other pieces
+  `RecurrenceRule` and `Locale.Components` need.
+
+Upstream's evaluator runs on Darling's NSCalendar for `date(from:)`, `dateComponents` and `range`, so results for rules
+that depend on a leap month or a repeated day (lunisolar calendars, DST repeats) are as good as NSCalendar's. `Calendar+Recurrence.swift` also gives `Calendar.MatchingPolicy`,
+`Calendar.RepeatedTimePolicy` and `Calendar.Identifier` the `Codable` conformances (and the ICU keyword key) that
+`RecurrenceRule` and `Locale.Components` need.
+
+`Locale.Components` is no longer excluded: `Locale+Components.swift` is compiled in full, together with upstream's
+`Locale+Components_ICU.swift` and `ICU+Enumeration.swift` and the ICU `uregion` and `ucol` headers in
+`shims/FoundationICU.h`. `Locale+Darling.swift` lost the `Locale.Language` members that the upstream file defines and
+gained `legacyKey(forKey:)` and `keywordValue(identifier:key:)` (ported from `Locale_ICU.swift`), `forceHourCycle` and
+`forceMeasurementSystem` (always nil: there are no user overrides) and `Calendar.Identifier(identifierString:)`.
+`Locale.Collation` is upstream's: it lowercases its normalized identifier in `init(_:)` and capitalizes it when decoding, so a
+decoded `Locale.Components` that has a collation does not compare equal to the original (identifier strings still match).
+The new calendar identifiers (bangla ... vietnamese) use the lower-case name for the Apple, CLDR and CoreFoundation
+strings, as swift-foundation's `Calendar.swift` (`cldrCalendarIdentifier`, `cfCalendarIdentifier`) does. Darling's
+NSCalendar does not create them, so `Calendar(identifier:)` falls back as for any other calendar it lacks.
+
+## NotificationCenter messages
+
+`NotificationCenter/{ActorQueueManager,AsyncMessage,MainActorMessage,NotificationCenterMessage}.swift` are compiled
+with `FOUNDATION_FRAMEWORK` on (see "Files compiled with FOUNDATION_FRAMEWORK"). Their `_ForSwiftFoundation` and
+`Foundation_Private` imports are stripped by CMake and replaced by `Foundation/NotificationCenter+Messages.swift`: an
+observer token over `addObserver(forName:object:queue:using:)`, a per-center queue manager kept as an associated object,
+and `_NSRuntimeIssuesLog`/`Logger.fault` over `os_log`. `AsyncMessage+AsyncSequence.swift` (needs `Deque`) and
+`NotificationCenter.swift` are not compiled, so `NotificationCenter.messages(of:for:)` is still missing.
+
+## AsyncBytes, lines and characters
+
+`AsyncBytes.swift` and `AsyncLines.swift` define `FileHandle.AsyncBytes`/`bytes`, `URL.AsyncBytes`/`resourceBytes`/`lines`,
+`URLSession.AsyncBytes`/`bytes(for:)`/`bytes(from:)`, `_AsyncBytesBuffer` and the `AsyncLineSequence`,
+`AsyncCharacterSequence` and `AsyncUnicodeScalarSequence` views. They are written from the public
+`Foundation.swiftinterface` (not swift-foundation). Inference: lines end at LF, CR or CRLF. `URLSession+AsyncTransfers.swift`
+adds `upload(for:fromFile:)`, `download(for:)` and `download(resumeFrom:)` over the completion-handler tasks
+(`upload(for:from:)` and `download(from:)` are not part of this file) (a download is moved to a new temporary file before the handler returns, as the
+session deletes its own). `URLSession.bytes(for:)` installs its own task delegate, so the `delegate:` argument of
+that call is ignored (documented limitation).
+
+## URL additions
+
+`URL+Additions.swift`: well-known directory statics, `URL.init(for:in:appropriateFor:create:)`, `append(components:)`,
+`append(queryItems:)`, cached/promised resource value members, new `URLResourceValues` getters, `URLComponents`
+`init(string:encodingInvalidCharacters:)`/`encodedHost`/`NSURLComponents` bridging, `URLRequest.assumesHTTP3Capable`
+(stored, no effect), `URLError.uploadTaskResumeData`, `NSURLCache.init(...directory:)`. Inference: `encodedHost` is
+percent-encoded, not punycode (the setter stores the value as given); `URL(resolvingAliasFileAt:)` returns its argument
+(Darling has no alias files). `URLComponents` bridges to and from `NSURLComponents` through the `percentEncoded*`
+properties. `URLRequest.assumesHTTP3Capable` is an associated object on the NSURLRequest that URLRequest's own copy and
+bridging carry across; a copy made by other code (`NSURLRequest.copy()`) does not carry it. Not done:
+`URLResourceValues.fileProtection` and `NSURLSessionTaskTransactionMetrics.remotePort` (header lacks the type or the
+name clashes with the NSNumber property).
+
+## Accelerate BNNS descriptor overlay
+
+The default build compiles `overlays/Accelerate/Accelerate.swift`, which holds `BNNS.Shape`, `BNNSScalar` and the typed
+`BNNSNDArrayDescriptor` initializer. `DARLING_SWIFT_ACCELERATE_BNNS` replaces it with the opt-in source overlay for
+isolated validation: the same BNNS API in `overlays/Accelerate/BNNS.swift`, built over Darling's BNNS types, plus the
+wrappers below. The opt-in overlay does not yet cover the rest of the legacy export surface. Its regression fixture checks
+exact buffer length, strided writes through the existing C random generator, and pointer identity. The API follows the
+public SDK and black-box descriptor checks on Intel macOS 26.7.3.
+
+The source overlay also builds the geometry and interpolation wrappers from
+[Swift 5.2.2](https://github.com/swiftlang/swift/tree/d66af16429153d81a8f5791a6da9d9b3d4b61bc7/stdlib/public/Darwin/Accelerate)
+under Apache-2.0 with the Swift Runtime Library Exception. The four files in
+`overlays/Accelerate/Swift522` come from that release with trailing whitespace normalized and retain their license
+notices. The wrappers link Darling's typed vDSP functions. 
+
+The Swift 5.2.2 vForce wrapper uses Darling's C vMisc implementation through
+the vForce Clang submodule. Its provenance and license follow the other files
+in `overlays/Accelerate/Swift522`.
+
+The source overlay also builds the vImage wrappers (`vImage.Options`, `vImage_Buffer`, `vImage_CGImageFormat`,
+`vImageConverter`, `vImage.Error`) from
+[Swift 5.2.2](https://github.com/swiftlang/swift/tree/d66af16429153d81a8f5791a6da9d9b3d4b61bc7/stdlib/public/Darwin/Accelerate)
+under Apache-2.0 with the Swift Runtime Library Exception. The five files in `overlays/Accelerate/Swift522` keep their
+license notices, with trailing whitespace normalized. `vImage_CVImageFormat.swift`, the Core Video converters and the
+converter buffer-order queries are not built, because Darling's vImage declares no Core Video image formats or
+`vImage.BufferType`. The wrappers link the C vImage library.

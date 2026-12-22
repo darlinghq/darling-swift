@@ -160,6 +160,27 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	foreach(file IN LISTS SWIFT_FOUNDATION_ESSENTIALS_FILES SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES)
 		list(APPEND FOUNDATION_UPSTREAM_SOURCES "${SWIFT_FOUNDATION_SOURCE_DIR}/Sources/${file}")
 	endforeach()
+	# The files that need FOUNDATION_FRAMEWORK: the copies differ from upstream in that condition only.
+	foreach(file IN LISTS SWIFT_FOUNDATION_FRAMEWORK_FILES)
+		set(upstream "${SWIFT_FOUNDATION_SOURCE_DIR}/Sources/${file}")
+		set(copy "${CMAKE_CURRENT_BINARY_DIR}/foundation-framework/${file}")
+		set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${upstream}")
+		file(READ "${upstream}" text)
+		string(REPLACE "#if FOUNDATION_FRAMEWORK" "#if true" text "${text}")
+		string(REPLACE "#if !FOUNDATION_FRAMEWORK" "#if false" text "${text}")
+		if (file MATCHES "/SortDescriptor\\.swift$")
+			# Darling's NSSortDescriptor.h declares key, selector and ascending as methods, Apple's as properties.
+			string(REPLACE "descriptor.key else" "descriptor.key() else" text "${text}")
+			string(REPLACE "descriptor.selector else" "descriptor.selector() else" text "${text}")
+			string(REPLACE "descriptor.ascending ?" "descriptor.ascending() ?" text "${text}")
+		endif()
+		if (file MATCHES "/NotificationCenter/")
+			# The Apple-internal modules these import carry no API the overlay uses (NSNotificationCenter is Darling's).
+			string(REGEX REPLACE "internal import (_ForSwiftFoundation|Foundation_Private[A-Za-z.]*)\n" "" text "${text}")
+		endif()
+		file(WRITE "${copy}" "${text}")
+		list(APPEND FOUNDATION_UPSTREAM_SOURCES "${copy}")
+	endforeach()
 	file(GLOB CMARK_SOURCES "${SWIFT_CMARK_SOURCE_DIR}/src/*.c" "${SWIFT_CMARK_SOURCE_DIR}/extensions/*.c")
 	set(cmark_includes_0 "${SWIFT_CMARK_SOURCE_DIR}/src/include")
 	set(cmark_includes_1 "${SWIFT_CMARK_SOURCE_DIR}/extensions/include")
@@ -204,9 +225,16 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	include(overlays/RelevanceKit/relevancekit.cmake)
+	# links the VideoToolbox, CoreVideo and Metal frameworks
+	if (COMPONENT_dev_gui_common AND COMPONENT_dev_gui_stubs_common)
+		include(overlays/VideoToolbox/videotoolbox.cmake)
+	endif()
+	include(overlays/CoreTransferable/coretransferable.cmake)
 	if (COMPONENT_dev_gui_common)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
+	include(overlays/MLCompute/mlcompute.cmake)
 
 	add_darling_swift_library(Feedback
 		PRIVATE_FRAMEWORK
@@ -254,6 +282,9 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 	set_property(TARGET swiftArgumentParserInternal APPEND PROPERTY
 		LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt")
+
+	# AtomicsInternal.framework (private): apple/swift-atomics (overlays/AtomicsInternal/PROVENANCE.md).
+	include(overlays/AtomicsInternal/atomics.cmake)
 
 
 
@@ -400,6 +431,12 @@ if (SWIFT_TOOLCHAIN_FOUND AND TARGET swiftDarwin)
 		add_dependencies(swift_DarwinFoundation${n} swiftDarwin_objects)
 		reexport(swiftDarwin swift_DarwinFoundation${n} "${CMAKE_CURRENT_BINARY_DIR}/libswift_DarwinFoundation${n}.dylib")
 	endforeach()
+
+	# As the macOS SDK declares, libswiftDarwin re-exports libswift_Builtin_float. That one is a prebuilt
+	# (prebuilt_install.cmake), not a target, so reexport() cannot take it.
+	set(builtin_float "${CMAKE_CURRENT_SOURCE_DIR}/libswift_Builtin_float.dylib")
+	set_property(TARGET swiftDarwin APPEND_STRING PROPERTY LINK_FLAGS " -Wl,-reexport_library,${builtin_float} ")
+	set_property(TARGET swiftDarwin APPEND PROPERTY LINK_DEPENDS "${builtin_float}")
 
 	add_swift_darwin_reexport(swift_math swift_DarwinFoundation1)
 	add_swift_darwin_reexport(swift_stdio swift_DarwinFoundation2)
