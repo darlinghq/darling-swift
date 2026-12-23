@@ -177,12 +177,6 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		file(READ "${upstream}" text)
 		string(REPLACE "#if FOUNDATION_FRAMEWORK" "#if true" text "${text}")
 		string(REPLACE "#if !FOUNDATION_FRAMEWORK" "#if false" text "${text}")
-		if (file MATCHES "/SortDescriptor\\.swift$")
-			# Darling's NSSortDescriptor.h declares key, selector and ascending as methods, Apple's as properties.
-			string(REPLACE "descriptor.key else" "descriptor.key() else" text "${text}")
-			string(REPLACE "descriptor.selector else" "descriptor.selector() else" text "${text}")
-			string(REPLACE "descriptor.ascending ?" "descriptor.ascending() ?" text "${text}")
-		endif()
 		if (file MATCHES "/NotificationCenter/")
 			# The Apple-internal modules these import carry no API the overlay uses (NSNotificationCenter is Darling's).
 			string(REGEX REPLACE "internal import (_ForSwiftFoundation|Foundation_Private[A-Za-z.]*)\n" "" text "${text}")
