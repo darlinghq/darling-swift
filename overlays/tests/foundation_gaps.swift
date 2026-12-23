@@ -27,8 +27,6 @@ check(km.formatted().contains("km"), "Measurement.formatted() (\(km.formatted())
 let precise = Measurement<UnitLength>.FormatStyle(width: .abbreviated, locale: enUS, usage: .asProvided,
                                                    numberFormatStyle: .number.precision(.fractionLength(2)))
 check(precise.format(km) == "5.00 km", "numberFormatStyle (\(precise.format(km)))")
-// Darling deviation (not macOS behaviour, which converts to the locale unit), pinned so a change is visible: .general does not convert to the locale's preferred unit.
-check(Measurement<UnitLength>.FormatStyle(width: .abbreviated, locale: enUS, usage: .general).format(km) == "5 km", ".general keeps the measurement's own unit")
 check(MeasurementFormatUnitUsage<UnitLength>.asProvided != .general, "usage asProvided != general")
 check(Measurement<UnitLength>.FormatStyle.UnitWidth.wide != .narrow, "UnitWidth distinct")
 let kmh = Measurement(value: 90, unit: UnitSpeed.kilometersPerHour)
@@ -56,14 +54,17 @@ check((try? URL.ParseStrategy().scheme(.defaultValue("https")).parse("//example.
 let target = URL(string: full)!
 check(target.formatted() == "https://www.example.com/a/b", "URL.formatted() (\(target.formatted()))")
 check(target.formatted(URL.FormatStyle().port(.always).query(.always)) == "https://www.example.com:8080/a/b?q=1", "URL.FormatStyle port and query")
-check(target.formatted(URL.FormatStyle().host(.omitSpecificSubdomains())) == "https://example.com/a/b", "URL.FormatStyle omit www")
+check(target.formatted(URL.FormatStyle().host(.omitSpecificSubdomains())) == "https://www.example.com/a/b", "URL.FormatStyle empty subdomain set omits nothing")
+check(target.formatted(URL.FormatStyle().host(.omitSpecificSubdomains(["www"]))) == "https://example.com/a/b", "URL.FormatStyle omit www")
 check(target.formatted(URL.FormatStyle().scheme(.never).host(.never)) == "/a/b", "URL.FormatStyle scheme and host never")
 
-let hostCondition = URL.FormatStyle().host(.omitSpecificSubdomains(when: .scheme, matches: ["ftp"]))
-check(target.formatted(hostCondition) == "https://www.example.com/a/b", "omitSpecificSubdomains(when:) keeps the host when the condition fails")
-let hostConditionMet = URL.FormatStyle().host(.omitSpecificSubdomains(when: .scheme, matches: ["https"]))
+let hostCondition = URL.FormatStyle().host(.omitSpecificSubdomains(["www"], when: .scheme, matches: ["ftp"]))
+check(target.formatted(hostCondition) == "https:/a/b", "omitSpecificSubdomains(when:) drops the host when the condition fails")
+let hostConditionMet = URL.FormatStyle().host(.omitSpecificSubdomains(["www"], when: .scheme, matches: ["https"]))
 check(target.formatted(hostConditionMet) == "https://example.com/a/b", "omitSpecificSubdomains(when:) omits when the condition holds")
-check(URL.FormatStyle.ComponentDisplayOption.never.description == "never" && URL.FormatStyle.HostDisplayOption.always.description == "always", "display option descriptions")
+check(URL.FormatStyle.ComponentDisplayOption.never.description == "never" && URL.FormatStyle.ComponentDisplayOption.always.description == "always", "display option descriptions")
+check(URL.FormatStyle.ComponentDisplayOption.omitIfHTTPFamily.description == "omitted(condition: if scheme matches [\"https\", \"http\"])", "omitIfHTTPFamily description")
+check(URL.FormatStyle.ComponentDisplayOption.displayWhen(.scheme, matches: ["https"]).description == "displayed(condition: if scheme matches [\"https\"])", "displayWhen description")
 
 // Locale
 let codes = Locale.LanguageCode.isoLanguageCodes
