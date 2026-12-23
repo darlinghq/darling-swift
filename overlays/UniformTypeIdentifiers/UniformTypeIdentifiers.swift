@@ -3,7 +3,8 @@
 // Darling's Objective-C UTType, which holds the type table, conformances and tag lookups; every member here
 // forwards to it. Built with library evolution, so apps reach UTType only through these symbols.
 //
-// Not included: the String and NSItemProvider extensions and the other URL extensions (only
+// Not included: the String extensions, the other NSItemProvider extensions (only loadDataRepresentation(for:) is
+// here) and the other URL extensions (only
 // appendingPathComponent(_:conformingTo:) is here), macOS 26's referenceAccessoryURL
 // and setDefaultHandler(to:completionHandler:), and the static types whose Objective-C constants Darling does not
 // export yet (css, heics, exr, dng, jpegxl, tarArchive, ahap, geoJSON, linkPresentationMetadata).
@@ -479,5 +480,13 @@ extension UTTagClass: Codable {
 
 	public init(from decoder: any Decoder) throws {
 		self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+	}
+}
+
+extension NSItemProvider {
+	/// Loads the data of the representation with the given content type.
+	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+	public func loadDataRepresentation(for contentType: UTType, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) -> Progress {
+		return loadDataRepresentation(forTypeIdentifier: contentType.identifier, completionHandler: completionHandler)
 	}
 }

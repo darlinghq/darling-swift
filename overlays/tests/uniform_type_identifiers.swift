@@ -50,7 +50,10 @@ check(UTType.png.preferredFilenameExtension == "png", "png preferred extension")
 check(UTType.png.preferredMIMEType == "image/png", "png preferred MIME type")
 check(UTType.png.tags[.filenameExtension]?.contains("png") == true, "png tags list its extension")
 check(UTType.png.tags[.mimeType]?.contains("image/png") == true, "png tags list its MIME type")
-check(UTType.folder.preferredFilenameExtension == nil && UTType.folder.tags[.filenameExtension] == nil, "folder has no extension")
+check(UTType.folder.preferredFilenameExtension == nil && UTType.folder.preferredMIMEType == nil, "folder has no preferred extension or MIME type")
+check(UTType.folder.tags[.filenameExtension] == nil && UTType.folder.tags[.mimeType] == nil, "folder has no extension or MIME type tags")
+// macOS also lists OSType tags.
+check(UTType.folder.tags[UTTagClass(rawValue: "com.apple.ostype")]?.contains("fold") == true, "folder tags list its OSType")
 check(UTTagClass.filenameExtension.rawValue == "public.filename-extension", "filenameExtension tag class")
 check(UTTagClass.mimeType.rawValue == "public.mime-type", "mimeType tag class")
 
@@ -85,6 +88,22 @@ do {
 	check(try JSONDecoder().decode([UTTagClass].self, from: tagData) == [.mimeType], "UTTagClass Codable round trip")
 } catch {
 	check(false, "Codable threw \(error)")
+}
+
+// NSItemProvider loads by content type.
+do {
+	let provider = NSItemProvider()
+	provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { completion in
+		completion(Data([1, 2, 3]), nil)
+		return nil
+	}
+	let done = DispatchSemaphore(value: 0)
+	nonisolated(unsafe) var loaded: Data?
+	_ = provider.loadDataRepresentation(for: .png) { data, _ in
+		loaded = data
+		done.signal()
+	}
+	check(done.wait(timeout: .now() + 10) == .success && loaded == Data([1, 2, 3]), "loadDataRepresentation(for:)")
 }
 
 print("failures=\(failures)")
