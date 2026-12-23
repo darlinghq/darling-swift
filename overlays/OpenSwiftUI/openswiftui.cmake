@@ -199,7 +199,7 @@ function(osui_native_slice out dir)
 		elseif (ext STREQUAL ".m")
 			set(lang -x objective-c -fobjc-arc)
 		elseif (ext STREQUAL ".mm")
-			set(lang -x objective-c++ -std=c++20 -nostdinc++ -isystem "${osui_libcxx}" -fobjc-arc)
+			set(lang -x objective-c++ -std=c++20 -nostdinc++ -isystem "${osui_libcxx}" -fobjc-arc -fno-objc-arc-exceptions)
 		else()
 			message(FATAL_ERROR "osui_native_objects: no rule for ${src}")
 		endif()
@@ -264,7 +264,7 @@ add_darling_swift_object(OpenObservation
 	SOURCES ${osui_oo_swift}
 	MODULES ${osui_overlay_modules}
 	FLAGS ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE)
-set(osui_common_native_flags ${osui_bridged} -fblocks -fno-objc-arc-exceptions -DOPENATTRIBUTEGRAPH -DOPENATTRIBUTEGRAPH_DARLING
+set(osui_common_native_flags ${osui_bridged} -fblocks -DOPENATTRIBUTEGRAPH -DOPENATTRIBUTEGRAPH_DARLING
 	-DOPENRENDERBOX_CF_CGTYPES=1 -include "${DARLING_SWIFT_SDK}/System/Library/Frameworks/CoreGraphics.framework/Headers/CoreGraphicsExport.h"
 	${osui_subframeworks})
 foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include osui_swift_runtime_includes)
@@ -351,7 +351,7 @@ endforeach()
 set(osui_shim_flags ${osui_subframeworks}
 	-DOPENSWIFTUI_SWIFTUI_ABI=1 -DOPENSWIFTUI_CF_CGTYPES=1 -DOPENRENDERBOX_CF_CGTYPES=1 -DOPENSWIFTUI_LINK_COREUI=0
 	-DOPENSWIFTUI_LINK_CORESVG=0 -DOPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH -DOPENSWIFTUI_DARLING=1 -Wno-undef-prefix
-	${osui_bridged} -fblocks -fmodules-cache-path=${osui_clang_modules})
+	${osui_bridged} -fblocks)
 foreach(map IN LISTS osui_shim_modulemaps)
 	list(APPEND osui_shim_flags -fmodule-map-file=${map})
 endforeach()
@@ -366,7 +366,8 @@ list(FILTER osui_modular_shims INCLUDE REGEX "/Overlay/CoreGraphics/[^/]*\\.m$|/
 set(osui_plain_shims ${osui_shim_sources})
 list(REMOVE_ITEM osui_plain_shims ${osui_modular_shims})
 osui_native_objects(osui_plain_objects SwiftUI SWIFT_MODULES FLAGS ${osui_shim_flags} SOURCES ${osui_plain_shims})
-osui_native_objects(osui_modular_objects SwiftUIModular SWIFT_MODULES FLAGS ${osui_shim_flags} -fmodules SOURCES ${osui_modular_shims})
+osui_native_objects(osui_modular_objects SwiftUIModular SWIFT_MODULES FLAGS ${osui_shim_flags} -fmodules
+	-fmodules-cache-path=${osui_clang_modules} SOURCES ${osui_modular_shims})
 set(osui_shim_objects ${osui_plain_objects} ${osui_modular_objects})
 list(LENGTH osui_shim_sources osui_shim_count)
 message(STATUS "OpenSwiftUI: ${osui_shim_count} C and Objective-C shim sources")
@@ -438,6 +439,9 @@ foreach(framework IN ITEMS CoreGraphics CoreText QuartzCore UniformTypeIdentifie
 endforeach()
 osui_stub(AppKit C)
 list(APPEND osui_stub_targets OpenSwiftUIStubAppKit)
+# SwiftUI re-exports CoreTransferable, as on macOS: Never.body moved there and applications still bind it to SwiftUI. Not in
+# osui_stub_targets, which would load it a second time without re-exporting it.
+osui_stub(CoreTransferable A)
 set(osui_linked_overlays AppKit CoreFoundation CoreGraphics CoreText Darwin Dispatch Foundation ObjectiveC UniformTypeIdentifiers os)
 set(osui_link_libraries ${osui_stub_targets} clang_rt_osx)
 set(osui_link_dependencies swiftSymbols swiftCombine ${osui_stub_targets})
@@ -481,8 +485,15 @@ add_darling_swift_library(SwiftUI
 	OBJECTS ${osui_shim_objects}
 	LINK_FLAGS -Wl,-flat_namespace -Wl,-undefined,suppress -Wl,-ignore_auto_link -Wl,-weak_library,${osui_combine}
 	LIBRARIES ${osui_link_libraries})
+# swiftCoreTransferable: OpenSwiftUI asks canImport(CoreTransferable), so without the order the exports of SwiftUI depend on
+# which of the two is built first.
 add_dependencies(swiftSwiftUI ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
-	OpenSwiftUIAttributeGraph OpenSwiftUIRenderBox)
+	OpenSwiftUIAttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
+reexport(swiftSwiftUI OpenSwiftUIStubCoreTransferable
+	"${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
+# ld64 looks for a re-exported library by install name when something links SwiftUI (TipKit, _QuickLook_SwiftUI).
+target_link_options(swiftSwiftUI INTERFACE
+	"LINKER:-dylib_file,/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable:${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
 
 # -undefined suppress lets the link succeed whatever is missing, so the build says what is: every name the framework imports
 # has to be defined by some library of this build tree or the Swift runtime, except the names of undefined-allowlist.txt

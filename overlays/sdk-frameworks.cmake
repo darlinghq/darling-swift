@@ -23,35 +23,6 @@ add_darling_swift_library(CoreAudio
 	FLAGS ${overlay_shims}
 	LIBRARIES CoreAudio)
 
-# Swift.org 5.0's CoreMedia overlay, adapted to the labels and Boolean
-# type imported from Darling's CoreMedia headers. The CoreMedia Clang module imports Foundation, so its objects
-# autolink libswiftFoundation: declared, so that it is linked and a parallel clean build links it after Foundation.
-add_darling_swift_library(CoreMedia
-	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
-	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
-	LIBRARIES CoreMedia)
-
-add_darling_swift_library(Compression
-	SOURCES "${OVERLAYS}/Compression/Compression.swift"
-	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	LIBRARIES compression)
-
-# Public NaturalLanguage overlays adapted from Swift 5.2.2, plus contextual result enumeration.
-# The Darling checkout opts in only with the matching framework headers and implementation.
-if (DARLING_BUILD_SWIFT_NATURALLANGUAGE)
-	add_darling_swift_library(NaturalLanguage
-		SOURCES "${OVERLAYS}/NaturalLanguage/NLLanguageRecognizer.swift"
-				"${OVERLAYS}/NaturalLanguage/NLTagger.swift"
-				"${OVERLAYS}/NaturalLanguage/NLTokenizer.swift"
-				"${OVERLAYS}/NaturalLanguage/NLContextualEmbedding.swift"
-				"${OVERLAYS}/NaturalLanguage/StringRanges.swift"
-		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
-		FLAGS ${overlay_shims}
-		NATIVE_SOURCES "${OVERLAYS}/NaturalLanguage/InstallNames.S"
-		LIBRARIES NaturalLanguage Foundation)
-endif()
-
 # UniformTypeIdentifiers: UTType and UTTagClass over the framework's Objective-C UTType
 # (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
 add_darling_swift_library(UniformTypeIdentifiers
@@ -73,6 +44,45 @@ add_darling_swift_library(CoreText
 	FLAGS ${overlay_shims} -package-name swift-coretext
 		-Xcc -fmodule-map-file=${OVERLAYS}/CoreText/shims/module.modulemap
 	LIBRARIES CoreText Foundation)
+
+# The CoreMedia and QuartzCore Clang modules (and the VideoToolbox overlay's imports) reach CoreText and
+# UniformTypeIdentifiers, so their objects autolink those overlays: declared, and defined after them, so that a parallel
+# clean build links them first.
+# Swift.org 5.0's CoreMedia overlay, adapted to the labels and Boolean
+# type imported from Darling's CoreMedia headers. The CoreMedia Clang module imports Foundation and CoreAudio, so its
+# objects autolink libswiftFoundation and libswiftCoreAudio: declared, so that they are linked and a parallel clean
+# build links it after them.
+add_darling_swift_library(CoreMedia
+	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
+	MODULES Foundation CoreAudio CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
+	LIBRARIES CoreMedia)
+
+add_darling_swift_library(QuartzCore
+	SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
+	MODULES Foundation CoreGraphics CoreText UniformTypeIdentifiers XPC CoreFoundation Dispatch ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES QuartzCore)
+
+add_darling_swift_library(Compression
+	SOURCES "${OVERLAYS}/Compression/Compression.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES compression)
+
+# Public NaturalLanguage overlays adapted from Swift 5.2.2, plus contextual result enumeration.
+# The Darling checkout opts in only with the matching framework headers and implementation.
+if (DARLING_BUILD_SWIFT_NATURALLANGUAGE)
+	add_darling_swift_library(NaturalLanguage
+		SOURCES "${OVERLAYS}/NaturalLanguage/NLLanguageRecognizer.swift"
+				"${OVERLAYS}/NaturalLanguage/NLTagger.swift"
+				"${OVERLAYS}/NaturalLanguage/NLTokenizer.swift"
+				"${OVERLAYS}/NaturalLanguage/NLContextualEmbedding.swift"
+				"${OVERLAYS}/NaturalLanguage/StringRanges.swift"
+		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		NATIVE_SOURCES "${OVERLAYS}/NaturalLanguage/InstallNames.S"
+		LIBRARIES NaturalLanguage Foundation)
+endif()
 
 # AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
 # NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of

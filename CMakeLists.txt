@@ -208,18 +208,12 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation CoreFoundation icucore)
 	set_property(TARGET swiftFoundation APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt")
 
-	add_darling_swift_library(QuartzCore
-		SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
-		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
-		FLAGS ${overlay_shims}
-		LIBRARIES QuartzCore)
-
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
 
 	add_darling_swift_library(DeveloperToolsSupport
 		FRAMEWORK
-		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift"
+		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift" "${OVERLAYS}/DeveloperToolsSupport/Previews.swift"
 		MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
