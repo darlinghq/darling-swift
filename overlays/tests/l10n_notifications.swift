@@ -8,11 +8,18 @@ func check(_ condition: Bool, _ label: String) {
     if !condition { failures += 1 }
 }
 
+// Numbers are formatted with the given locale (the current one by default), so every check of one names its locale.
+let en = Locale(identifier: "en_US"), posix = Locale(identifier: "en_US_POSIX")
+func equal(_ actual: String, _ expected: String) -> Bool {
+    if actual != expected { print("got \(actual.debugDescription), expected \(expected.debugDescription)") }
+    return actual == expected
+}
+
 // The test executable has no Localizable.strings, so localizing returns the formatted default value.
 let name = "Ada"
 check(String(localized: "Hello") == "Hello", "String(localized:) literal")
 check(String(localized: "Hello \(name)") == "Hello Ada", "String(localized:) with a String interpolation")
-check(String(localized: "\(3, specifier: "%lld") items, \(2.5, specifier: "%.1f") kg") == "3 items, 2.5 kg", "specifier interpolations")
+check(equal(String(localized: "\(3, specifier: "%lld") items, \(2.5, specifier: "%.1f") kg", locale: posix), "3 items, 2.5 kg"), "specifier interpolations")
 check(String(localized: "100% of \(name)") == "100% of Ada", "a literal percent sign survives formatting")
 check(String(localized: "key.greeting", defaultValue: "Hi \(name)") == "Hi Ada", "String(localized:defaultValue:)")
 let placeholderKey = LocalizedStringResource("Count: \(placeholder: .int, specifier: "%lld") of 100%").key
@@ -23,27 +30,28 @@ let literal: LocalizedStringResource = "Settings"
 check(literal.key == "Settings" && String(localized: literal) == "Settings", "LocalizedStringResource literal")
 let interpolated: LocalizedStringResource = "Welcome, \(name)"
 check(interpolated.key == "Welcome, %@" && String(localized: interpolated) == "Welcome, Ada", "LocalizedStringResource interpolation")
-let keyed = LocalizedStringResource("key.title", defaultValue: "Title \(7, specifier: "%lld")", table: "Missing")
-check(keyed.key == "key.title" && keyed.table == "Missing" && String(localized: keyed) == "Title 7", "LocalizedStringResource(_:defaultValue:table:)")
+let keyed = LocalizedStringResource("key.title", defaultValue: "Title \(7, specifier: "%lld")", table: "Missing", locale: posix)
+check(keyed.key == "key.title" && keyed.table == "Missing" && equal(String(localized: keyed), "Title 7"), "LocalizedStringResource(_:defaultValue:table:)")
 check(literal.localizedStringResource.key == literal.key, "CustomLocalizedStringResourceConvertible")
 check(String(localized: "Open \(literal)") == "Open Settings", "resource interpolation")
 
 // Interpolations without a specifier: the type picks the specifier, which is also the localization key.
 let object = NSObject()
-check(LocalizedStringResource("n \(3)").key == "n %lld" && String(localized: "n \(3)") == "n 3", "Int interpolation key and value")
+check(LocalizedStringResource("n \(3)").key == "n %lld" && equal(String(localized: "n \(3)", locale: posix), "n 3"), "Int interpolation key and value")
 check(LocalizedStringResource("n \(Int32(3))").key == "n %d", "Int32 interpolation key")
 check(LocalizedStringResource("n \(UInt8(3))").key == "n %u", "UInt8 interpolation key")
 check(LocalizedStringResource("n \(UInt(3))").key == "n %llu", "UInt interpolation key")
-check(LocalizedStringResource("n \(2.5)").key == "n %lf" && String(localized: "n \(2.5)") == "n 2.500000", "Double interpolation key and value")
+check(LocalizedStringResource("n \(2.5)").key == "n %lf" && equal(String(localized: "n \(2.5)", locale: posix), "n 2.500000"), "Double interpolation key and value")
 check(LocalizedStringResource("n \(Float(2.5))").key == "n %f", "Float interpolation key")
 let substring = "xyz".dropFirst()
 check(LocalizedStringResource("s \(substring)").key == "s %@" && String(localized: "s \(substring)") == "s yz", "Substring interpolation")
 check(LocalizedStringResource("o \(object)").key == "o %@" && String(localized: "o \(object)").hasPrefix("o <NSObject: "), "NSObject interpolation")
 check(LocalizedStringResource("p \(placeholder: .uint)").key == "p %llu", "placeholder interpolation without a specifier")
 check(LocalizedStringResource("n \(Int8(3))").key == "n %d" && LocalizedStringResource("n \(Int16(3))").key == "n %d", "Int8 and Int16 interpolation keys")
-check(LocalizedStringResource("n \(Int64(3))").key == "n %lld" && String(localized: "n \(Int64(-3))") == "n -3", "Int64 interpolation key and value")
+check(LocalizedStringResource("n \(Int64(3))").key == "n %lld" && equal(String(localized: "n \(Int64(-3))", locale: posix), "n -3"), "Int64 interpolation key and value")
 check(LocalizedStringResource("n \(UInt16(3))").key == "n %u" && LocalizedStringResource("n \(UInt32(3))").key == "n %u", "UInt16 and UInt32 interpolation keys")
-check(LocalizedStringResource("n \(UInt64(3))").key == "n %llu" && String(localized: "n \(UInt64.max)") == "n 18446744073709551615", "UInt64 interpolation key and value")
+check(LocalizedStringResource("n \(UInt64(3))").key == "n %llu" && equal(String(localized: "n \(UInt64.max)", locale: posix), "n 18446744073709551615"), "UInt64 interpolation key and value")
+check(equal(String(localized: "n \(UInt64.max)", locale: en), "n 18,446,744,073,709,551,615"), "UInt64 value with a grouping locale")
 check(LocalizedStringResource("n \(CGFloat(2.5))").key == "n %lf", "CGFloat interpolation key")
 check(LocalizedStringResource("p \(placeholder: .int)").key == "p %lld" && LocalizedStringResource("p \(placeholder: .float)").key == "p %f"
     && LocalizedStringResource("p \(placeholder: .double)").key == "p %lf" && LocalizedStringResource("p \(placeholder: .object)").key == "p %@",
@@ -60,7 +68,6 @@ struct Shout : FormatStyle {
     func format(_ value: String) -> AttributedString { AttributedString(value.uppercased()) }
 }
 check(String(localized: "a \("hey", format: Shout())") == "a HEY" && LocalizedStringResource("a \("hey", format: Shout())").key == "a %@", "AttributedString-output format: interpolation")
-let en = Locale(identifier: "en_US")
 check(String(localized: "n \(1234, format: .number.locale(en))") == "n 1,234", "format: interpolation (\(String(localized: "n \(1234, format: .number.locale(en))")))")
 struct Fruit : CustomLocalizedStringResourceConvertible {
     var name: String
@@ -82,9 +89,9 @@ try? #"""
 """#.write(to: URL(fileURLWithPath: bundleDirectory + "/en.lproj/Localizable.strings"), atomically: true, encoding: .utf8)
 if let bundle = Bundle(url: URL(fileURLWithPath: bundleDirectory)) {
     check(String(localized: "Hello \(name)", bundle: bundle) == "Bonjour Ada", "String(localized:bundle:) uses the strings table (\(String(localized: "Hello \(name)", bundle: bundle)))")
-    check(String(localized: "order \(5, specifier: "%lld") \(name)", bundle: bundle) == "Ada first, then 5", "a translation can reorder arguments")
-    let fromTable = LocalizedStringResource("key.title", defaultValue: "Title \(7, specifier: "%lld")", bundle: .atURL(URL(fileURLWithPath: bundleDirectory)))
-    check(String(localized: fromTable) == "Translated title 7", "LocalizedStringResource with a bundle URL")
+    check(equal(String(localized: "order \(5, specifier: "%lld") \(name)", bundle: bundle, locale: posix), "Ada first, then 5"), "a translation can reorder arguments")
+    let fromTable = LocalizedStringResource("key.title", defaultValue: "Title \(7, specifier: "%lld")", locale: posix, bundle: .atURL(URL(fileURLWithPath: bundleDirectory)))
+    check(equal(String(localized: fromTable), "Translated title 7"), "LocalizedStringResource with a bundle URL")
 } else {
     check(false, "test bundle at \(bundleDirectory)")
 }
