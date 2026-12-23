@@ -50,7 +50,10 @@ check(UTType.png.preferredFilenameExtension == "png", "png preferred extension")
 check(UTType.png.preferredMIMEType == "image/png", "png preferred MIME type")
 check(UTType.png.tags[.filenameExtension]?.contains("png") == true, "png tags list its extension")
 check(UTType.png.tags[.mimeType]?.contains("image/png") == true, "png tags list its MIME type")
-check(UTType.folder.preferredFilenameExtension == nil && UTType.folder.tags.isEmpty, "folder has no tags")
+check(UTType.folder.preferredFilenameExtension == nil && UTType.folder.preferredMIMEType == nil, "folder has no preferred extension or MIME type")
+check(UTType.folder.tags[.filenameExtension] == nil && UTType.folder.tags[.mimeType] == nil, "folder has no extension or MIME type tags")
+// macOS also lists OSType tags.
+check(UTType.folder.tags[UTTagClass(rawValue: "com.apple.ostype")]?.contains("fold") == true, "folder tags list its OSType")
 check(UTTagClass.filenameExtension.rawValue == "public.filename-extension", "filenameExtension tag class")
 check(UTTagClass.mimeType.rawValue == "public.mime-type", "mimeType tag class")
 
