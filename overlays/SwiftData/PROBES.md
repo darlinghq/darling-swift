@@ -17,7 +17,7 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
 - **P7: reading an unset property.** What `getValue(forKey:)` does for a property with no default that was never set
   (Darling traps with a message).
 - **P8: encoded value types.** How `Schema.Attribute`, `.Relationship` and `PropertyMetadata` encode `valueType` in JSON
-  (Darling: the module-qualified type name).
+  (Darling: the mangled type name; the readable name of a generic type cannot be read back).
 - **P9: transformer type versus name.** Whether `transformable(by: SomeTransformer.self)` equals `transformable(by: "SomeTransformer")`
   (not implemented for the type: Darling's Foundation has no `ValueTransformer`).
 - **P10: encoded schema.** The JSON keys and shapes of `Schema`, `Schema.Entity`, `.Attribute`, `.Relationship`, `.Index` and `.Unique`

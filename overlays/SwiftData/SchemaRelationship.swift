@@ -124,7 +124,7 @@ extension Schema {
 			try container.encode(name, forKey: .name)
 			try container.encode(originalName, forKey: .originalName)
 			try container.encode(options, forKey: .options)
-			try container.encode(encodedTypeName(valueType), forKey: .valueType)
+			try container.encode(try encodedTypeName(valueType), forKey: .valueType)
 			try container.encode(destination, forKey: .destination)
 			try container.encode(deleteRule, forKey: .deleteRule)
 			try container.encodeIfPresent(inverseName, forKey: .inverseName)

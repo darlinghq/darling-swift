@@ -35,10 +35,14 @@ extension Optional: OptionalType {
 	static var wrappedType: Any.Type { return Wrapped.self }
 }
 
-/// How schema files and coded schemas spell a value type (the module-qualified name `_typeByName` reads back).
+/// How schema files and coded schemas spell a value type: the mangled name, because `_typeByName` cannot read back the
+/// readable name of a generic type such as an array or an Optional.
 // probe: P8 (how macOS encodes a property's value type)
-func encodedTypeName(_ type: Any.Type) -> String {
-	return _typeName(type, qualified: true)
+func encodedTypeName(_ type: Any.Type) throws -> String {
+	guard let name = _mangledTypeName(type) else {
+		throw EncodingError.invalidValue(type, .init(codingPath: [], debugDescription: "No mangled name for value type \(type)"))
+	}
+	return name
 }
 
 
@@ -130,7 +134,7 @@ extension Schema {
 			try container.encode(name, forKey: .name)
 			try container.encode(originalName, forKey: .originalName)
 			try container.encode(options, forKey: .options)
-			try container.encode(encodedTypeName(valueType), forKey: .valueType)
+			try container.encode(try encodedTypeName(valueType), forKey: .valueType)
 			try container.encode(isOptional, forKey: .isOptional)
 			try container.encodeIfPresent(hashModifier, forKey: .hashModifier)
 		}

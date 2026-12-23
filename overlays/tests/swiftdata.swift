@@ -130,6 +130,8 @@ check(attributeBack == attribute && attributeBack.valueType == Int.self && attri
 check(attribute != Schema.Attribute(name: "age", options: [.unique], valueType: Int.self), "attributes with different options differ")
 check(attribute != Schema.Attribute(name: "age", options: [.unique, t1], valueType: Double.self), "attributes with different value types differ")
 check(Set([attribute, attributeBack]).count == 1, "equal attributes hash alike")
+let generic = Schema.Attribute(name: "scores", valueType: [String: Int]?.self)
+check((try? JSONDecoder().decode(Schema.Attribute.self, from: JSONEncoder().encode(generic)))?.valueType == [String: Int]?.self, "an attribute of a generic type survives a JSON round trip")
 let composite = Schema.CompositeAttribute(name: "point", valueType: CGPoint.self)
 check(composite.properties.isEmpty && composite.name == "point", "a composite attribute starts without parts")
 
