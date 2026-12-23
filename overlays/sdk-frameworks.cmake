@@ -106,11 +106,12 @@ if (Photos IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES Photos Foundation)
 endif()
 
-# Vision: the VNFaceLandmarkRegion2D point arrays.
+# Vision: the VNFaceLandmarkRegion2D point arrays. Vision.h imports CoreMedia (via VNImageRequestHandler.h), which
+# reaches CoreAudio, CoreText and UniformTypeIdentifiers, so declare all four for parallel builds.
 if (Vision IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 	add_darling_swift_library(Vision
 		SOURCES "${OVERLAYS}/Vision/Vision.swift"
-		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
 		WEAK_MODULES Combine
 		FLAGS ${overlay_shims}
 		LIBRARIES Vision Foundation)
