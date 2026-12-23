@@ -460,6 +460,9 @@ if (TARGET swift_DarwinFoundation1)
 endif()
 install(TARGETS swift_errno DESTINATION libexec/darling/usr/lib/swift)
 
+# Code-free re-exporters; they need no Swift toolchain, so they are built (and installed) without one.
+include(overlays/ExtensionFoundation/extensionfoundation.cmake)
+
 set(DYLIB_INSTALL_NAME "/usr/lib/swift/libswiftWebKit.dylib")
 add_darling_library(swiftWebKit SHARED
 	libswiftWebKit.S
