@@ -143,7 +143,7 @@ extension Schema {
 			self.name = try container.decode(String.self, forKey: .name)
 			self.superentityName = try container.decodeIfPresent(String.self, forKey: .superentityName)
 			self.subentities = try container.decode(Set<Schema.Entity>.self, forKey: .subentities)
-			let attributes = try container.decode([Schema.Attribute].self, forKey: .attributes)
+			let attributes = try container.decode([Schema.DecodedAttribute].self, forKey: .attributes).map { $0.attribute }
 			let relationships = try container.decode([Schema.Relationship].self, forKey: .relationships)
 			self.storedProperties = attributes + relationships
 			self.inheritedProperties = []

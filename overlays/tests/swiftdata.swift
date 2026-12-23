@@ -266,6 +266,18 @@ check(pointBack != bare && !(pointBack == bare), "composite attributes with othe
 check(Set([point, pointBack, bare]).count == 2 && [point: 1][bare] == nil && [point: 1][pointBack] == 1, "a set and a dictionary tell composite parts apart")
 check(bare != Schema.Attribute(name: "point", valueType: CGPoint.self), "a composite attribute differs from a plain one")
 
+let outer = Schema.CompositeAttribute(name: "outer", valueType: CGPoint.self)
+outer.properties = [point]
+let composed = Schema(Schema.Entity("Shape", properties: outer))
+let composedBack = try JSONDecoder().decode(Schema.self, from: JSONEncoder().encode(composed))
+check(composedBack == composed, "a schema with nested composite attributes survives a JSON round trip")
+let composedFile = FileManager.default.temporaryDirectory.appendingPathComponent("swiftdata-test-\(getpid()).composite")
+try composed.save(to: composedFile)
+check(try Schema.load(from: composedFile) == composed, "a schema with composite attributes survives save and load")
+try? FileManager.default.removeItem(at: composedFile)
+let outerBack = try JSONDecoder().decode(Schema.CompositeAttribute.self, from: JSONEncoder().encode(outer))
+check(outerBack == outer && outerBack.properties.first is Schema.CompositeAttribute, "a nested composite attribute stays composite")
+
 // An identifier without a store encodes and decodes.
 let loose = ann.persistentModelID
 let looseBack = try JSONDecoder().decode(Wrapper.self, from: JSONEncoder().encode(Wrapper(id: loose)))

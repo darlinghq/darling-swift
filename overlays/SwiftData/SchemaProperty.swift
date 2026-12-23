@@ -177,6 +177,20 @@ extension Schema {
 		}
 	}
 
+	/// An attribute read from a schema: a composite one when it has parts, which decoding as `Attribute` would drop.
+	struct DecodedAttribute: Decodable {
+		let attribute: Schema.Attribute
+
+		private enum Keys: String, CodingKey {
+			case properties
+		}
+
+		init(from decoder: any Decoder) throws {
+			let container = try decoder.container(keyedBy: Keys.self)
+			attribute = container.contains(.properties) ? try Schema.CompositeAttribute(from: decoder) : try Schema.Attribute(from: decoder)
+		}
+	}
+
 	/// An attribute made of several attributes.
 	@available(swift 5.9)
 	@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
@@ -200,7 +214,7 @@ extension Schema {
 
 		required public init(from decoder: any Decoder) throws {
 			let container = try decoder.container(keyedBy: CompositeKeys.self)
-			self.properties = try container.decode([Schema.Attribute].self, forKey: .properties)
+			self.properties = try container.decode([Schema.DecodedAttribute].self, forKey: .properties).map { $0.attribute }
 			try super.init(from: decoder)
 		}
 
