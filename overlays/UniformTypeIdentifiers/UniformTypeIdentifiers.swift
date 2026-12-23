@@ -125,17 +125,28 @@ extension UTType: ReferenceConvertible {
 	}
 }
 
+// macOS encodes a built-in type as a dictionary of its identifier and an index, any other type as its identifier
+// alone, and decodes both. The index is private to it, so here every type is encoded as its identifier.
 extension UTType: Codable {
+	private enum CodingKeys: CodingKey {
+		case identifier
+	}
+
 	public func encode(to encoder: any Encoder) throws {
 		var container = encoder.singleValueContainer()
 		try container.encode(identifier)
 	}
 
 	public init(from decoder: any Decoder) throws {
-		let container = try decoder.singleValueContainer()
-		let identifier = try container.decode(String.self)
+		let identifier: String
+		if let fields = try? decoder.container(keyedBy: CodingKeys.self) {
+			identifier = try fields.decode(String.self, forKey: .identifier)
+		} else {
+			identifier = try decoder.singleValueContainer().decode(String.self)
+		}
 		guard let type = UTType(identifier) else {
-			throw DecodingError.dataCorruptedError(in: container, debugDescription: "\(identifier) is not a valid type identifier")
+			throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+				debugDescription: "\(identifier) is not a valid type identifier"))
 		}
 		self = type
 	}
