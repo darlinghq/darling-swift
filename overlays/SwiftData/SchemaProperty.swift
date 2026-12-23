@@ -22,7 +22,8 @@ public protocol SchemaProperty: Decodable, Encodable, Hashable {
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 extension SchemaProperty {
 	public var isAttribute: Bool { return false }
-	public var isRelationship: Bool { return false }
+	// Schema.Relationship has no member of its own for this in the SDK's interface or .tbd, so the default answers for it.
+	public var isRelationship: Bool { return self is Schema.Relationship }
 	public var isTransient: Bool { return false }
 	public var isOptional: Bool { return false }
 }
