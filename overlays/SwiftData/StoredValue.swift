@@ -143,7 +143,8 @@ extension StoredValue {
 			guard let encodable = value as? any Encodable else {
 				throw StoredValueError.mismatch(stored: String(describing: Swift.type(of: value)), requested: "Encodable")
 			}
-			// Stored values are compared as bytes, and unsorted keys change order from one process to the next.
+			// Compared as bytes, so keys are sorted. Sets and dictionaries with non-String keys encode as arrays and can
+			// still differ between equal values.
 			let encoder = JSONEncoder()
 			encoder.outputFormatting = [.sortedKeys]
 			return .json(try encoder.encode(encodable))
