@@ -1,0 +1,8 @@
+# Stored instance properties of frozen SwiftUI types, in declaration order, as SwiftUI's public module interface of the
+# macOS 26 SDK declares them: clients built against SwiftUI create these values themselves (from inlinable initializers
+# and functions) and lay them out from this list. One type per line: the name, then name:type for each stored property,
+# separated by tabs, with the types as the ABI descriptor prints them (generic parameters as τ_depth_index). Checked by
+# openswiftui_frozen_types.sh.
+AnyShape	storage:SwiftUI.AnyShapeBox
+TupleTableColumnContent	value:τ_0_2
+_GridAlignmentModifier	alignment:SwiftUI.AlignmentKey

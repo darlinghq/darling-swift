@@ -1,7 +1,7 @@
 # Types that SwiftUI (with SwiftUICore) declares @frozen in its public module interface of the macOS 26 SDK and that this
 # SwiftUI also declares at the top level: clients built against SwiftUI pass them by value, so they must be frozen here too,
-# with the same stored properties. One name per line. Not listed yet because their stored properties differ here:
-# AnyShape, TupleTableColumnContent, _GridAlignmentModifier, _HoverRegionModifier. Checked by openswiftui_frozen_types.sh.
+# with the same stored properties (swiftui_frozen_layouts.txt lists them for some). One name per line. Not listed yet
+# because its stored properties differ here: _HoverRegionModifier. Checked by openswiftui_frozen_types.sh.
 AccessibilityHeadingLevel
 Alignment
 AlignmentKey
@@ -13,6 +13,7 @@ Animation
 AnyGesture
 AnyGradient
 AnyLayout
+AnyShape
 AnyShapeStyle
 AnyTransition
 AnyView
@@ -87,6 +88,7 @@ Text
 TextAlignment
 Transaction
 TransitionPhase
+TupleTableColumnContent
 TupleView
 UnevenRoundedRectangle
 UnitPoint
@@ -139,6 +141,7 @@ _ForegroundStyleModifier
 _FrameLayout
 _GeometryActionModifier
 _GeometryGroupEffect
+_GridAlignmentModifier
 _HSpacer
 _HStackLayout
 _HiddenModifier
