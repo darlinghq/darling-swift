@@ -41,6 +41,8 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
 - **P25: `_isDocumentSource`.** What the flag changes; Darling stores it.
 - **P26: group container store directory.** The directory macOS gives a `.identifier(group)` store (Darling:
   `~/Library/Group Containers/<group>/Library/Application Support`).
+- **P66: composite equality.** Whether `!=`, `Set` and `Dictionary` see a composite attribute's parts, and whether a
+  composite can equal a plain attribute (Darling: parts count, and it cannot).
 
 Closed without a probe: `CloudKitDatabase.automatic` and `GroupContainer.automatic` mean the entitlement's container and
 give no identifier without one (documented in the `ModelConfiguration` initializer reference), which is what Darling does.

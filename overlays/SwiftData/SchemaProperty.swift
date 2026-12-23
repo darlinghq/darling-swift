@@ -143,6 +143,8 @@ extension Schema {
 		public static func == (lhs: Schema.Attribute, rhs: Schema.Attribute) -> Bool {
 			return lhs.name == rhs.name && lhs.originalName == rhs.originalName && lhs.options == rhs.options
 				&& lhs.valueType == rhs.valueType && lhs.isOptional == rhs.isOptional && lhs.hashModifier == rhs.hashModifier
+				// `!=`, Set and Dictionary use this `==` for composites too. // probe: P66
+				&& (lhs as? Schema.CompositeAttribute)?.properties == (rhs as? Schema.CompositeAttribute)?.properties
 		}
 
 		public func hash(into hasher: inout Hasher) {
@@ -210,7 +212,7 @@ extension Schema {
 
 		@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
 		public static func == (lhs: Schema.CompositeAttribute, rhs: Schema.CompositeAttribute) -> Bool {
-			return (lhs as Schema.Attribute) == (rhs as Schema.Attribute) && lhs.properties == rhs.properties
+			return (lhs as Schema.Attribute) == (rhs as Schema.Attribute)
 		}
 
 		override final public var debugDescription: String {
