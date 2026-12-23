@@ -143,7 +143,10 @@ extension StoredValue {
 			guard let encodable = value as? any Encodable else {
 				throw StoredValueError.mismatch(stored: String(describing: Swift.type(of: value)), requested: "Encodable")
 			}
-			return .json(try JSONEncoder().encode(encodable))
+			// Stored values are compared as bytes, and unsorted keys change order from one process to the next.
+			let encoder = JSONEncoder()
+			encoder.outputFormatting = [.sortedKeys]
+			return .json(try encoder.encode(encodable))
 		}
 	}
 
