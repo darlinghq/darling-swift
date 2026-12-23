@@ -7,13 +7,21 @@ import SwiftUI
 public final class TipNSPopover: NSPopover {
     private let presentation = Presentation()
     private var tipID: String?
+    private var content: TipContent?
+
+    public var imageSize: CGSize = .zero {
+        didSet {
+            content?.imageSize = imageSize
+            if let content { (contentViewController as? NSHostingController<TipContent>)?.rootView = content }
+        }
+    }
 
     public override var contentSize: NSSize {
         get { super.contentSize }
         set { super.contentSize = newValue }
     }
 
-    @preconcurrency public required init(_ tip: some Tip, delegate: (any NSPopoverDelegate)? = nil,
+    @preconcurrency public required init(_ tip: any Tip, delegate: (any NSPopoverDelegate)? = nil,
                          actionHandler: @escaping @MainActor @Sendable (Tips.Action) -> Void = { _ in }) {
         super.init()
         self.delegate = delegate
@@ -27,6 +35,7 @@ public final class TipNSPopover: NSPopover {
         let content = TipContent(tip: AnyTip(erasing: tip), action: actionHandler) { [weak self] in
             self?.performClose(nil)
         }
+        self.content = content
         contentViewController = NSHostingController(rootView: content)
         contentSize = NSSize(width: 300, height: 160)
     }
