@@ -18,7 +18,7 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
   (Darling traps with a message).
 - **P8: encoded value types.** How `Schema.Attribute`, `.Relationship` and `PropertyMetadata` encode `valueType` in JSON
   (Darling: the mangled type name; the readable name of a generic type cannot be read back. A private or local type
-  encodes, but decoding it fails).
+  encodes, but decoding it, `Schema.load(from:)` included, throws a `DecodingError` saying "Unknown value type").
 - **P8a: `isRelationship`.** The SDK declares no `Schema.Relationship.isRelationship`, so the `SchemaProperty` default answers
   (Darling: true for a relationship).
 - **P9: transformer type versus name.** Whether `transformable(by: SomeTransformer.self)` equals `transformable(by: "SomeTransformer")`

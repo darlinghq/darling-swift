@@ -35,6 +35,11 @@ documentation. No Apple binary or private source was read, and the interface is 
 
 Run `check-exports.py <SwiftData.tbd> <built SwiftData> llvm-nm --list` for the current numbers.
 
+## Limits
+
+- A private or local value type encodes by its mangled name, which cannot be resolved again: `Schema.load(from:)` and any
+  other decode of such a schema throw a `DecodingError` saying "Unknown value type".
+
 ## Open questions
 
 `PROBES.md`.
