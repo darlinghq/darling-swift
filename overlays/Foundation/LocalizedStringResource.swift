@@ -6,8 +6,8 @@
 //===----------------------------------------------------------------------===//
 
 // String.LocalizationValue, LocalizedStringResource and String(localized:), written for Darling from Apple's public
-// API documentation (macOS 12/13 Foundation). Only the API macOS 26 apps import is provided; there's no
-// FormatStyle support. The AttributedString forms are in AttributedString+Localized.swift.
+// API documentation (macOS 12/13 Foundation). Only the API macOS 26 apps import is provided.
+// The AttributedString forms are in AttributedString+Localized.swift.
 // A localization value keeps the format key built from its literal segments and interpolations ("Hello %@") and the
 // interpolated arguments. Localizing looks the key up in the bundle's strings table and formats the result with the
 // arguments.
@@ -123,9 +123,10 @@ extension String {
                 && zip(a._argumentValues, b._argumentValues).allSatisfy { $0.isEqual($1.value) }
         }
 
-        public enum Placeholder : Hashable, Sendable {
+        @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+        public enum Placeholder : Codable, Hashable, Sendable {
             case int
-            case unsignedInt
+            case uint
             case float
             case double
             case object
@@ -138,35 +139,87 @@ extension String {
             internal var _attributedArguments: [Int : _AttributedArgument] = [:]
             internal var _hasPlaceholder = false
 
+            @_semantics("localization.interpolation_init")
             public init(literalCapacity: Int, interpolationCount: Int) {
                 _key.reserveCapacity(literalCapacity + 2 * interpolationCount)
                 _arguments.reserveCapacity(interpolationCount)
             }
 
+            @_semantics("localization.interpolation.appendLiteral")
             public mutating func appendLiteral(_ literal: String) {
                 // A literal "%" must survive formatting.
                 _key += literal.replacingOccurrences(of: "%", with: "%%")
             }
 
+            @_semantics("localization.interpolation.appendInterpolation_@_specifier")
             public mutating func appendInterpolation(_ string: String) {
                 _key += "%@"
                 _arguments.append(string)
                 _argumentValues.append(_EquatableValue(string))
             }
 
+            @_alwaysEmitIntoClient @_semantics("localization.interpolation.appendInterpolation_@_specifier")
+            public mutating func appendInterpolation(_ substring: Substring) {
+                self.appendInterpolation(String(substring))
+            }
+
+            @available(*, deprecated, message: "Localized string interpolation produces an unlocalized, debug description for this type of value. Use String(describing:) to make this explicit and silence this warning or provide a different value that has built-in support or conforms to CustomLocalizedStringResourceConvertible.")
+            @_alwaysEmitIntoClient @_semantics("localization.interpolation.appendInterpolation_@_specifier")
+            public mutating func appendInterpolation<T>(_ object: T) {
+                self.appendInterpolation(String(describing: object))
+            }
+
+            @_semantics("localization.interpolation.appendInterpolation_@_specifier")
+            public mutating func appendInterpolation<Subject : NSObject>(_ subject: Subject) {
+                _key += "%@"
+                _arguments.append(subject)
+                _argumentValues.append(_EquatableValue(subject))
+            }
+
+            @_transparent
+            public mutating func appendInterpolation<T : _FormatSpecifiable>(_ value: T) {
+                appendInterpolation(value, specifier: formatSpecifier(T.self))
+            }
+
+            @_semantics("localization.interpolation.appendInterpolation_param_specifier")
             public mutating func appendInterpolation<T : _FormatSpecifiable>(_ value: T, specifier: String) {
                 _key += specifier
                 _arguments.append(value._arg)
                 _argumentValues.append(_EquatableValue(value))
             }
 
+            @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+            @_semantics("localization.interpolation.appendInterpolation_@_specifier")
             public mutating func appendInterpolation<T : CustomLocalizedStringResourceConvertible>(_ value: T) {
                 _key += "%@"
                 _arguments.append(String(localized: value.localizedStringResource))
                 _argumentValues.append(_EquatableValue(value.localizedStringResource))
             }
 
+            /// The formatted text is made when the value is interpolated, with the style's own locale, so `==` compares
+            /// the text formatted that way, not the value and style. Whether Apple formats later with the resource's
+            /// locale is an open Mac probe.
+            @preconcurrency @_semantics("localization.interpolation.appendInterpolation_@_specifier")
+            public mutating func appendInterpolation<T, F : FormatStyle & Sendable>(_ value: T, format: F)
+                where T : Sendable, T == F.FormatInput, F.FormatOutput : StringProtocol {
+                appendInterpolation(String(format.format(value)))
+            }
+
+            @preconcurrency @_semantics("localization.interpolation.appendInterpolation_@_specifier")
+            public mutating func appendInterpolation<T, F : FormatStyle & Sendable>(_ value: T, format: F)
+                where T : Sendable, T == F.FormatInput, F.FormatOutput : AttributedStringProtocol {
+                appendInterpolation(AttributedString(format.format(value)))
+            }
+
+            @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+            @_semantics("localization.interpolation.appendInterpolation_@_specifier")
+            public mutating func appendInterpolation<C : Collection>(_ value: C, format: ListFormatStyle<StringStyle, [String]>)
+                where C.Element : CustomLocalizedStringResourceConvertible {
+                appendInterpolation(format.format(value.map { String(localized: $0.localizedStringResource) }))
+            }
+
             /// Localizing into an `AttributedString` inserts `attrStr` with its attributes; into a `String`, its text.
+            @_semantics("localization.interpolation.appendInterpolation_@_specifier")
             public mutating func appendInterpolation(_ attrStr: AttributedString, options: AttributedString.InterpolationOptions = []) {
                 let argument = _AttributedArgument(string: attrStr, options: options)
                 _key += "%@"
@@ -175,12 +228,20 @@ extension String {
                 _argumentValues.append(_EquatableValue(argument))
             }
 
-            @_alwaysEmitIntoClient
+            @_alwaysEmitIntoClient @_semantics("localization.interpolation.appendInterpolation_@_specifier")
             public mutating func appendInterpolation(_ attributedSubstring: AttributedSubstring, options: AttributedString.InterpolationOptions = []) {
                 self.appendInterpolation(AttributedString(attributedSubstring), options: options)
             }
 
+            @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+            @_transparent
+            public mutating func appendInterpolation(placeholder: Placeholder) {
+                appendInterpolation(placeholder: placeholder, specifier: placeholderFormatSpecifier(placeholder))
+            }
+
             /// Adds a specifier to the key without an argument, for keys shared with other localized strings.
+            @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+            @_semantics("localization.interpolation.appendInterpolation_param_specifier")
             public mutating func appendInterpolation(placeholder: Placeholder, specifier: String) {
                 _key += specifier
                 _hasPlaceholder = true
@@ -203,6 +264,32 @@ extension String {
     public init(localized resource: LocalizedStringResource) {
         let format = resource._bundle?.localizedString(forKey: resource.key, value: resource._defaultValue._key, table: resource.table) ?? resource._defaultValue._key
         self = resource._defaultValue._formatted(format, locale: resource.locale)
+    }
+}
+
+@_semantics("constant_evaluable") @_alwaysEmitIntoClient
+internal func formatSpecifier<T>(_ type: T.Type) -> String {
+    switch type {
+    case is Int.Type, is Int64.Type: return "%lld"
+    case is Int8.Type, is Int16.Type, is Int32.Type: return "%d"
+    case is UInt.Type, is UInt64.Type: return "%llu"
+    case is UInt8.Type, is UInt16.Type, is UInt32.Type: return "%u"
+    case is Float.Type: return "%f"
+    case is CGFloat.Type, is Double.Type: return "%lf"
+    default: return "%@"
+    }
+}
+
+@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+@_alwaysEmitIntoClient @_semantics("constant_evaluable")
+internal func placeholderFormatSpecifier(_ placeholder: String.LocalizationValue.Placeholder) -> String {
+    switch placeholder {
+    case .int: return "%lld"
+    case .uint: return "%llu"
+    case .float: return "%f"
+    case .double: return "%lf"
+    case .object: return "%@"
+    default: return "%@"
     }
 }
 
