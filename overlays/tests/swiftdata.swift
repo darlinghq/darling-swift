@@ -261,7 +261,8 @@ let point = Schema.CompositeAttribute(name: "point", valueType: CGPoint.self)
 point.properties = [part1, part2]
 let pointBack = try JSONDecoder().decode(Schema.CompositeAttribute.self, from: JSONEncoder().encode(point))
 check(pointBack.properties == [part1, part2] && pointBack.name == "point", "a composite attribute keeps its parts through a JSON round trip")
-check(pointBack != Schema.CompositeAttribute(name: "point", valueType: CGPoint.self), "composite attributes with other parts differ")
+// Not `!=`: that goes through the base class's Equatable conformance, which never calls the subclass's `==`.
+check(!(pointBack == Schema.CompositeAttribute(name: "point", valueType: CGPoint.self)), "composite attributes with other parts differ")
 
 // An identifier without a store encodes and decodes.
 let loose = ann.persistentModelID
