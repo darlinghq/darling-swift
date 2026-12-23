@@ -8,7 +8,7 @@ func check(_ condition: Bool, _ label: String) {
     if !condition { failures += 1 }
 }
 
-// Numbers are formatted with the given locale (the current one by default), so every check of one names its locale.
+// Numbers are formatted with the given locale (the current one by default), so every check of an exact one names its locale.
 let en = Locale(identifier: "en_US"), posix = Locale(identifier: "en_US_POSIX")
 func equal(_ actual: String, _ expected: String) -> Bool {
     if actual != expected { print("got \(actual.debugDescription), expected \(expected.debugDescription)") }
@@ -32,6 +32,11 @@ let interpolated: LocalizedStringResource = "Welcome, \(name)"
 check(interpolated.key == "Welcome, %@" && String(localized: interpolated) == "Welcome, Ada", "LocalizedStringResource interpolation")
 let keyed = LocalizedStringResource("key.title", defaultValue: "Title \(7, specifier: "%lld")", table: "Missing", locale: posix)
 check(keyed.key == "key.title" && keyed.table == "Missing" && equal(String(localized: keyed), "Title 7"), "LocalizedStringResource(_:defaultValue:table:)")
+// Two locales that group differently, so no single locale used in place of the resource's own gives both.
+func large(_ locale: Locale) -> String { String(localized: LocalizedStringResource("n \(1234567)", locale: locale)) }
+check(equal(large(en), "n 1,234,567") && equal(large(posix), "n 1234567"), "LocalizedStringResource formats with its own locale")
+let current = String(localized: "n \(1234567)", locale: .current)
+check(equal(String(localized: "n \(1234567)"), current) && equal(String(localized: LocalizedStringResource("n \(1234567)")), current), "the default locale is the current one")
 check(literal.localizedStringResource.key == literal.key, "CustomLocalizedStringResourceConvertible")
 check(String(localized: "Open \(literal)") == "Open Settings", "resource interpolation")
 
