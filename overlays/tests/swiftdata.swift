@@ -14,8 +14,10 @@ func check(_ condition: Bool, _ label: String) {
 }
 
 var image = Dl_info()
-if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$s9SwiftData15SwiftDataErrorVMa"), dladdr(symbol, &image) != 0 {
+if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$s9SwiftData0aB5ErrorVMa"), dladdr(symbol, &image) != 0 {
     print("LOADED: \(marker): \(String(cString: image.dli_fname))")
+} else {
+    check(false, "the library that defines SwiftDataError is found")
 }
 
 // SwiftDataError: constants are equal to themselves, distinct from each other, hash consistently.
