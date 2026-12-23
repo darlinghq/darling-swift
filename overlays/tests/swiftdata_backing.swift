@@ -45,10 +45,16 @@ final class Critter: PersistentModel {
     var owner: Owner? { get { getValue(forKey: \.owner) } set { setValue(forKey: \.owner, to: newValue) } }
 }
 
+struct Opaque {}  // not Codable, as a transformable type may be
+
 final class Tagged: PersistentModel {
     var persistentBackingData: any BackingData<Tagged>
     init(backingData: any BackingData<Tagged>) { persistentBackingData = backingData }
-    static var schemaMetadata: [Schema.PropertyMetadata] { [.init(name: "tag", keypath: \Tagged.tag, defaultValue: "new" as String?)] }
+    static var schemaMetadata: [Schema.PropertyMetadata] {
+        [.init(name: "tag", keypath: \Tagged.tag, defaultValue: "new" as String?),
+         .init(name: "color", keypath: \Tagged.color, defaultValue: nil, metadata: Schema.Attribute(.transformable(by: "X")))]
+    }
+    var color: Opaque? { get { getTransformableValue(forKey: \.color) } set { setTransformableValue(forKey: \.color, to: newValue) } }
     var tag: String? { get { getValue(forKey: \.tag) } set { setValue(forKey: \.tag, to: newValue) } }
 }
 
@@ -78,6 +84,9 @@ let stored = Tagged(backingData: ModelBackingData<Tagged>(baseline: ["tag": .str
 check(stored.getTransformableValue(forKey: \.tag) == "kept", "a transformable read takes the baseline over the default")
 stored.tag = "set"
 check(stored.getTransformableValue(forKey: \.tag) == "set", "a transformable read takes a set value over the baseline")
+
+let unsetRow = snap(Tagged(backingData: Tagged.createBackingData()))
+check(unsetRow["color"] == .null && Tagged(backingData: ModelBackingData<Tagged>(baseline: unsetRow, modelID: nil, host: nil)).color == nil, "an unset Optional of a non-Codable type reloads as nil")
 
 // Setting, and reading back what was set.
 owner.name = "Ada"
