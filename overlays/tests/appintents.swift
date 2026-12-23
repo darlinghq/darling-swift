@@ -71,18 +71,24 @@ check(threeArg.categoryName?.key == "Notes" && threeArg.searchKeywords.count == 
 func parts(_ dialog: IntentDialog) -> [String: Any] {
     Dictionary(uniqueKeysWithValues: Mirror(reflecting: dialog).children.compactMap { child in child.label.map { ($0, child.value) } })
 }
+// The property is stored and holds nil. `parts[name] as? T? == .some(nil)` is false for a nil Optional held in Any.
+func isNil(_ parts: [String: Any], _ name: String) -> Bool {
+    guard let value = parts[name] else { return false }
+    let mirror = Mirror(reflecting: value)
+    return mirror.displayStyle == .optional && mirror.children.isEmpty
+}
 let plain = parts("Done")
 check((plain["full"] as? LocalizedStringResource)?.key == "Done", "a literal dialog is the full text")
-check(plain["supporting"] as? LocalizedStringResource? == .some(nil) && plain["systemImageName"] as? String? == .some(nil),
+check(isNil(plain, "supporting") && isNil(plain, "systemImageName"),
       "a literal dialog has no supporting text or image")
 let spoken = parts(IntentDialog(full: "Saved note", supporting: "Saved", systemImageName: "checkmark"))
 check((spoken["supporting"] as? LocalizedStringResource?)??.key == "Saved" && spoken["systemImageName"] as? String? == .some("checkmark"),
       "full, supporting text and symbol are kept")
 let fullOnly = parts(IntentDialog(full: "Saved", supporting: "S"))
 check((fullOnly["full"] as? LocalizedStringResource)?.key == "Saved" && (fullOnly["supporting"] as? LocalizedStringResource?)??.key == "S"
-    && fullOnly["systemImageName"] as? String? == .some(nil), "full and supporting without a symbol")
+    && isNil(fullOnly, "systemImageName"), "full and supporting without a symbol")
 let withSymbol = parts(IntentDialog(full: "Saved", systemImageName: "star"))
-check(withSymbol["supporting"] as? LocalizedStringResource? == .some(nil) && withSymbol["systemImageName"] as? String? == .some("star"),
+check(isNil(withSymbol, "supporting") && withSymbol["systemImageName"] as? String? == .some("star"),
       "full and symbol without supporting text")
 let interpolated: IntentDialog = "Saved \("three") notes"
 check((parts(interpolated)["full"] as? LocalizedStringResource)?.key == "Saved %@ notes", "interpolation builds a localization key")
