@@ -69,7 +69,7 @@ extension URL.FormatStyle {
             switch rule {
             case .always: return "always"
             case .never: return "never"
-            case .omitIfHTTPFamily: return "omitted(condition: if scheme matches [\"https\", \"http\"])"
+            case .omitIfHTTPFamily: return "omitted(condition: if scheme matches [\"http\", \"https\"])"
             case .displayWhen(let c, let set): return "displayed(condition: if \(c) matches \(set.sorted()))"
             case .omitWhen(let c, let set): return "omitted(condition: if \(c) matches \(set.sorted()))"
             }
@@ -89,15 +89,25 @@ extension URL.FormatStyle {
     /// When the host is shown, and which leading subdomains are dropped from it.
     public struct HostDisplayOption : Codable, Hashable, Sendable, CustomStringConvertible {
         internal var base: ComponentDisplayOption
-        internal var omittedSubdomains: Set<String>?
+        internal var omittedSubdomains: Set<String> = []
         internal var omitsMultiLevel = false
+        internal var omissionCondition: ComponentDisplayOption?
 
         public var description: String {
-            guard let omitted = omittedSubdomains else { return base.description }
-            var text = "omitSpecificSubdomains(\(omitted.sorted()), includeMultiLevelSubdomains: \(omitsMultiLevel))"
-            if base != .always { text += " \(base)" }
-            return text
+            let condition: ComponentDisplayOption
+            switch base.rule {
+            case .always: condition = omissionCondition ?? base
+            case .displayWhen: condition = base
+            default: return base.description
+            }
+            var text = "always"
+            if case .displayWhen(let c, let set) = condition.rule { text = "if \(c) matches \(Self.list(set))" }
+            if text == "always" { text = "no condition" }
+            // Foundation's description has no closing parenthesis.
+            return "displayed(omitMultiLevelSubdomains: \(omitsMultiLevel), omitSpecificSubdomains: \(Self.list(omittedSubdomains)), condition: \(text)"
         }
+
+        private static func list(_ set: Set<String>) -> String { "\(set.sorted())" }
 
         public static var always: HostDisplayOption { .init(base: .always) }
         public static var never: HostDisplayOption { .init(base: .never) }
@@ -109,27 +119,39 @@ extension URL.FormatStyle {
             .init(base: .omitWhen(component, matches: requirements))
         }
 
-        /// Drops the listed leading subdomains.
+        /// Drops the first subdomain if it is listed. With multi-level omission only the subdomain next to
+        /// the registered domain is kept, and that one is dropped too if it is listed.
         public static func omitSpecificSubdomains(_ subdomainsToOmit: Set<String> = Set(), includeMultiLevelSubdomains omitMultiLevelSubdomains: Bool = false) -> HostDisplayOption {
             .init(base: .always, omittedSubdomains: subdomainsToOmit, omitsMultiLevel: omitMultiLevelSubdomains)
         }
 
         public static func omitSpecificSubdomains(_ subdomainsToOmit: Set<String> = Set(), includeMultiLevelSubdomains omitMultiLevelSubdomains: Bool = false, when component: Component, matches requirements: Set<String>) -> HostDisplayOption {
-            // The condition decides whether the host is shown at all.
-            .init(base: .displayWhen(component, matches: requirements), omittedSubdomains: subdomainsToOmit, omitsMultiLevel: omitMultiLevelSubdomains)
+            let condition = ComponentDisplayOption.displayWhen(component, matches: requirements)
+            // QUIRK: with nothing to omit, the condition decides whether the host is shown at all; otherwise it
+            // only gates the omission. Black-box observation, macOS 26.7.3. Test: foundation_gaps.swift.
+            if subdomainsToOmit.isEmpty && !omitMultiLevelSubdomains {
+                return .init(base: condition)
+            }
+            return .init(base: .always, omittedSubdomains: subdomainsToOmit, omitsMultiLevel: omitMultiLevelSubdomains, omissionCondition: condition)
         }
 
         internal func strip(_ host: String) -> String {
-            guard let drop = omittedSubdomains, !drop.isEmpty else { return host }
-            let labels = host.split(separator: ".", omittingEmptySubsequences: false)
-            // Keep at least the registrable pair: "example.com".
-            let longest = omitsMultiLevel ? labels.count - 2 : Swift.min(1, labels.count - 2)
-            guard longest >= 1 else { return host }
-            for count in stride(from: longest, through: 1, by: -1)
-            where drop.contains(labels.prefix(count).joined(separator: ".")) {
-                return labels.dropFirst(count).joined(separator: ".")
+            var labels = host.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+            // The registered domain is kept. There is no public suffix list here, so names such as
+            // "example.co.uk" are recognised by their usual second-level labels.
+            var domain = 2
+            if labels.count > 2, labels[labels.count - 1].count == 2,
+               ["ac", "co", "com", "edu", "gov", "net", "org"].contains(labels[labels.count - 2]),
+               labels.count > 3 {
+                domain = 3
             }
-            return host
+            if omitsMultiLevel && labels.count > domain + 1 {
+                labels.removeFirst(labels.count - domain - 1)
+            }
+            if labels.count > domain && omittedSubdomains.contains(labels[0]) {
+                labels.removeFirst()
+            }
+            return labels.joined(separator: ".")
         }
     }
 }
@@ -184,7 +206,8 @@ extension URL.FormatStyle : Foundation.FormatStyle {
 
         var out = ""
         if shows(scheme), let s = text(.scheme) { out += s + ":" }
-        let hostText = shows(host.base) ? text(.host).map { host.strip($0) } : nil
+        let omits = host.omissionCondition.map(shows) ?? true
+        let hostText = shows(host.base) ? text(.host).map { omits ? host.strip($0) : $0 } : nil
         let userText = shows(user) ? text(.user) : nil
         if hostText != nil || userText != nil {
             if shows(scheme) && text(.scheme) != nil { out += "//" }

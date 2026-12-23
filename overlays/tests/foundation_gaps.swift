@@ -58,12 +58,23 @@ check(target.formatted(URL.FormatStyle().host(.omitSpecificSubdomains())) == "ht
 check(target.formatted(URL.FormatStyle().host(.omitSpecificSubdomains(["www"]))) == "https://example.com/a/b", "URL.FormatStyle omit www")
 check(target.formatted(URL.FormatStyle().scheme(.never).host(.never)) == "/a/b", "URL.FormatStyle scheme and host never")
 
-let hostCondition = URL.FormatStyle().host(.omitSpecificSubdomains(["www"], when: .scheme, matches: ["ftp"]))
-check(target.formatted(hostCondition) == "https:/a/b", "omitSpecificSubdomains(when:) drops the host when the condition fails")
-let hostConditionMet = URL.FormatStyle().host(.omitSpecificSubdomains(["www"], when: .scheme, matches: ["https"]))
-check(target.formatted(hostConditionMet) == "https://example.com/a/b", "omitSpecificSubdomains(when:) omits when the condition holds")
+// Expected values observed on macOS 26.7.3.
+func formattedHost(_ url: String, _ option: URL.FormatStyle.HostDisplayOption) -> String {
+    URL(string: url)!.formatted(URL.FormatStyle().host(option))
+}
+let deep = "https://www.a.www.example.com/a"
+check(formattedHost(deep, .omitSpecificSubdomains(["www"])) == "https://a.www.example.com/a", "one listed subdomain is dropped")
+check(formattedHost(deep, .omitSpecificSubdomains(includeMultiLevelSubdomains: true)) == "https://www.example.com/a", "multi-level omission keeps one subdomain")
+check(formattedHost(deep, .omitSpecificSubdomains(["www"], includeMultiLevelSubdomains: true)) == "https://example.com/a", "multi-level omission with www")
+check(formattedHost("https://www.com/a", .omitSpecificSubdomains(["www"])) == "https://www.com/a", "the domain itself is kept")
+check(formattedHost("https://www.example.co.uk/a", .omitSpecificSubdomains(includeMultiLevelSubdomains: true)) == "https://www.example.co.uk/a", "co.uk is a suffix")
+check(formattedHost(full, .omitSpecificSubdomains(when: .scheme, matches: ["ftp"])) == "https:/a/b", "nothing to omit: the condition hides the host")
+check(formattedHost(full, .omitSpecificSubdomains(["www"], when: .scheme, matches: ["ftp"])) == "https://www.example.com/a/b", "the omission is skipped when the condition fails")
+check(formattedHost(full, .omitSpecificSubdomains(["www"], when: .scheme, matches: ["https"])) == "https://example.com/a/b", "the omission applies when the condition holds")
+check(URL.FormatStyle.HostDisplayOption.always.description == "displayed(omitMultiLevelSubdomains: false, omitSpecificSubdomains: [], condition: no condition", "host description (\(URL.FormatStyle.HostDisplayOption.always))")
+check(URL.FormatStyle.HostDisplayOption.omitSpecificSubdomains(["www"], when: .scheme, matches: ["https"]).description == "displayed(omitMultiLevelSubdomains: false, omitSpecificSubdomains: [\"www\"], condition: if scheme matches [\"https\"]", "conditional host description")
 check(URL.FormatStyle.ComponentDisplayOption.never.description == "never" && URL.FormatStyle.ComponentDisplayOption.always.description == "always", "display option descriptions")
-check(URL.FormatStyle.ComponentDisplayOption.omitIfHTTPFamily.description == "omitted(condition: if scheme matches [\"https\", \"http\"])", "omitIfHTTPFamily description")
+check(URL.FormatStyle.ComponentDisplayOption.omitIfHTTPFamily.description == "omitted(condition: if scheme matches [\"http\", \"https\"])", "omitIfHTTPFamily description")
 check(URL.FormatStyle.ComponentDisplayOption.displayWhen(.scheme, matches: ["https"]).description == "displayed(condition: if scheme matches [\"https\"])", "displayWhen description")
 
 // Locale
