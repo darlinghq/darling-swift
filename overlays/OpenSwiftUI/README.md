@@ -89,7 +89,7 @@ Read this before turning it on in a build that is installed.
 - **A SwiftUI inside a prefix shadows the installed one.** A guest prefix (`DPREFIX`) that was made from a deploy that already has its own `System/Library/Frameworks/SwiftUI.framework` uses that one, not the one in `libexec/darling`; a program then runs the old framework against the new libraries (an old SwiftUI's imports of `OpenAttributeGraph` names that the new library does not have made the first `NSHostingView` abort with `dyld: a collected missing symbol was called`). Install the framework into the prefix as well, or remove the prefix's copy, and check with the md5 of the file the process maps. `tests/run_swiftui_smoke.sh` uses a fresh prefix.
 - The build checks the names itself: `check-undefined.py` runs after the link and fails the build on any imported name that no library of the build defines (`undefined-allowlist.txt` is empty).
 
-Frameworks that ld64 cannot read in a build tree (it reads every library a flat link names, and what those re-export, by install name) are linked as empty stubs with the right install name: CoreGraphics, CoreText, QuartzCore, AppKit, UniformTypeIdentifiers, Security. dyld loads the real ones through them.
+Frameworks that ld64 cannot read in a build tree (it reads every library a flat link names, and what those re-export, by install name) are linked as empty stubs with the right install name: CoreGraphics, CoreText, QuartzCore, AppKit, UniformTypeIdentifiers, Security. dyld loads the real ones through them. CoreTransferable is a stub too, and re-exported: `Never.body` is defined there and applications bind it to SwiftUI.
 
 ## Tests
 

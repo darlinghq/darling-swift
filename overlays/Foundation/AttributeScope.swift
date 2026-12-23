@@ -146,10 +146,10 @@ internal func _loadDefaultAttributes() -> [String : any AttributedStringKey.Type
                 "$s10Foundation15AttributeScopesO5UIKitE0D10AttributesVN",
                 "/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore"
             ),
-            // SwiftUI
+            // SwiftUI (Darling has no separate SwiftUICore.framework)
             (
                 "$s10Foundation15AttributeScopesO7SwiftUIE0D12UIAttributesVN",
-                "/System/Library/Frameworks/SwiftUICore.framework/SwiftUICore"
+                "/System/Library/Frameworks/SwiftUI.framework/SwiftUI"
             ),
             // Accessibility
             (
