@@ -31,12 +31,13 @@ if #available(macOS 15.2, *) {
 		(.css, "public.css"), (.tarArchive, "public.tar-archive"), (.heics, "public.heics"),
 		(.exr, "com.ilm.openexr-image"), (.dng, "com.adobe.raw-image"), (.jpegxl, "public.jpeg-xl"),
 		(.geoJSON, "public.geojson"), (.linkPresentationMetadata, "com.apple.linkpresentation.metadata"),
+		(.ahap, "com.apple.haptics.ahap"),
 	]
 	for (type, identifier) in newerIdentifiers {
 		check(type.identifier == identifier, "\(identifier) static type")
 	}
 } else {
-	print("SKIP: the static types of macOS 15 need macOS 15.2")
+	print("SKIP: the static types of macOS 14 and 15 need macOS 15.2")
 }
 
 check(UTType.applicationBundle.conforms(to: .bundle) && UTType.applicationBundle.conforms(to: .package), "app bundle conforms to bundle and package")

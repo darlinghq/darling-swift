@@ -5,7 +5,7 @@
 //
 // Not included: the String and NSItemProvider extensions and the other URL extensions (only
 // appendingPathComponent(_:conformingTo:) is here), macOS 26's referenceAccessoryURL
-// and setDefaultHandler(to:completionHandler:), and ahap, whose Objective-C constant Darling does not export.
+// and setDefaultHandler(to:completionHandler:).
 
 // The framework's Clang module: UTTypeReference (Darling's Objective-C UTType under its Swift name) and the UTType*
 // constants. Re-exported so that clients need no module map of their own.
@@ -297,6 +297,8 @@ extension UTType {
 }
 
 extension UTType {
+	@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, visionOS 1.0, *)
+	public static var ahap: UTType { UTType(_reference: UTTypeAHAP) }
 	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
 	public static var css: UTType { UTType(_reference: UTTypeCSS) }
 	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
