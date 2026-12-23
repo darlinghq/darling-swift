@@ -61,7 +61,11 @@ Every other change, the SPI headers and the source edits Darling's SDK needs (an
 
 ## What AttributeGraph.framework does not have
 
-It has the names of the sources under Apple's spelling, at the 2024 API level of OpenAttributeGraph; Apple's library (7.0.80) has more, which are not implemented.
+It has the names of the sources under Apple's spelling, at the 2024 API level of OpenAttributeGraph. Of the 778 names that Apple's library (7.0.80) exports, 128 are missing: a program that binds one of them does not load, or fails when it first uses it.
+
+A name that is present is not always a finished function. `AGCompareValues` always answers that the values differ, `Subgraph.withoutSubgraphInvalidation`, `Graph.withDeadline` and `AnyAttribute.breadthFirstSearch` stop the program, and the tracing, profiling and tree functions do nothing. Search the sources of OpenAttributeGraph for `TODO` for the full list.
+
+A build directory from before this framework still holds `libOpenAttributeGraph.dylib`. Delete that file: `check-undefined.py` reads every library in the build directory and would accept a name that only the old library has.
 
 ## Building
 
