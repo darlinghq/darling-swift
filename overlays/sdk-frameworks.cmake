@@ -144,10 +144,19 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 		LIBRARIES vDSP vMisc vImage)
 else ()
 	# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
-	# Accelerate.swiftinterface. Darling's BNNS.h lacks the descriptor types, so overlays/Accelerate/shims declares them.
+	# Accelerate.swiftinterface, and the Swift 5.2.2 vImage wrappers (vImage.Error, vImage.Options, the vImage_Buffer
+	# and vImage_CGImageFormat members and vImageConverter) over the vImage C API.
 	add_darling_swift_library(Accelerate
-		SOURCES "${OVERLAYS}/Accelerate/Accelerate.swift"
-		MODULES Dispatch CoreFoundation ObjectiveC Darwin
-		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
+		SOURCES
+			"${OVERLAYS}/Accelerate/BNNSShape.swift"
+			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Converter.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
+		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims}
 		LIBRARIES Accelerate)
 endif ()
