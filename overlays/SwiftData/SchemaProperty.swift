@@ -38,6 +38,7 @@ extension Optional: OptionalType {
 
 /// How schema files and coded schemas spell a value type: the mangled name, because `_typeByName` cannot read back the
 /// readable name of a generic type such as an array or an Optional.
+// A private or local type encodes but cannot be read back; throwing here would break saving a schema that has one.
 // probe: P8 (how macOS encodes a property's value type)
 func encodedTypeName(_ type: Any.Type) throws -> String {
 	guard let name = _mangledTypeName(type) else {
