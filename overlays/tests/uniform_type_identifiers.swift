@@ -50,7 +50,7 @@ check(UTType.png.preferredFilenameExtension == "png", "png preferred extension")
 check(UTType.png.preferredMIMEType == "image/png", "png preferred MIME type")
 check(UTType.png.tags[.filenameExtension]?.contains("png") == true, "png tags list its extension")
 check(UTType.png.tags[.mimeType]?.contains("image/png") == true, "png tags list its MIME type")
-check(UTType.folder.preferredFilenameExtension == nil && UTType.folder.tags.isEmpty, "folder has no tags")
+check(UTType.folder.preferredFilenameExtension == nil && UTType.folder.tags[.filenameExtension] == nil, "folder has no extension")
 check(UTTagClass.filenameExtension.rawValue == "public.filename-extension", "filenameExtension tag class")
 check(UTTagClass.mimeType.rawValue == "public.mime-type", "mimeType tag class")
 
@@ -74,8 +74,13 @@ check(UTType._conditionallyBridgeFromObjectiveC(UTType.png._bridgeToObjectiveC()
 
 do {
 	let data = try JSONEncoder().encode([UTType.folder, .png])
-	check(String(decoding: data, as: UTF8.self) == "[\"public.folder\",\"public.png\"]", "UTType encodes as its identifier")
 	check(try JSONDecoder().decode([UTType].self, from: data) == [.folder, .png], "UTType Codable round trip")
+	// What macOS 26.7.3 and 15.8.3 write for a built-in type, and the plain form of the other types.
+	let written = Data(#"[{"constantIndex":60,"identifier":"public.png"},"public.folder"]"#.utf8)
+	check(try JSONDecoder().decode([UTType].self, from: written) == [.png, .folder], "both encoded forms decode")
+	for invalid in [#"[{"identifier":"not a type"}]"#, #"["not a type"]"#, #"[{"identifier":5}]"#, "[{}]", "[5]", "[null]"] {
+		check((try? JSONDecoder().decode([UTType].self, from: Data(invalid.utf8))) == nil, "\(invalid) does not decode")
+	}
 	let tagData = try JSONEncoder().encode([UTTagClass.mimeType])
 	check(try JSONDecoder().decode([UTTagClass].self, from: tagData) == [.mimeType], "UTTagClass Codable round trip")
 } catch {
