@@ -67,6 +67,7 @@ func backing(_ model: some PersistentModel) -> any SnapshotSource { model.persis
 let owner = Owner(backingData: Owner.createBackingData())
 check(owner.name == "" && owner.age == 7 && owner.nick == nil, "unset properties read as their declared defaults or nil")
 check(owner.pets.isEmpty && owner.maybePets == nil, "unset to-many reads as empty, an optional one as nil")
+_ = Schema([Owner.self, Critter.self])
 check(Schema.modelType(named: "Owner") == Owner.self && Schema.modelType(named: "Critter") == Critter.self, "describing a model registers its type by entity name")
 
 let tagged = Tagged(backingData: Tagged.createBackingData())
@@ -146,18 +147,24 @@ check(applied.setterCalls == 3 && appliedBacking.changed == ["name"] && host.cha
 
 // Findings 1 and 2: nil and empty differ for an Optional to-many, and a defaulted relationship snapshots without a baseline value.
 let optionalHost = Host()
-let nilled = Owner(backingData: Owner.createBackingData())
+// A snapshot needs `required`, which has no default.
+func unsaved() -> Owner {
+    let owner = Owner(backingData: Owner.createBackingData())
+    owner.required = 1
+    return owner
+}
+let nilled = unsaved()
 nilled.maybePets = nil
 check(snap(nilled)["maybePets"] == .ref(nil), "an Optional to-many set to nil snapshots as an empty reference")
 nilled.maybePets = []
 check(snap(nilled)["maybePets"] == .refs([]), "set to an empty array it snapshots as no references")
-check(snap(Owner(backingData: Owner.createBackingData()))["maybePets"] == .ref(nil), "an unset Optional to-many snapshots as nil, like it reads")
-check(snap(Owner(backingData: Owner.createBackingData()))["pets"] == .refs([]), "an unset non-optional to-many snapshots as empty")
+check(snap(unsaved())["maybePets"] == .ref(nil), "an unset Optional to-many snapshots as nil, like it reads")
+check(snap(unsaved())["pets"] == .refs([]), "an unset non-optional to-many snapshots as empty")
 func reloaded(_ values: [String: StoredValue]) -> Owner { Owner(backingData: ModelBackingData<Owner>(baseline: values, modelID: nil, host: optionalHost)) }
 check(reloaded(snap(nilled)).maybePets?.isEmpty == true, "empty reloads as empty")
 nilled.maybePets = nil
 check(reloaded(snap(nilled)).maybePets == nil, "nil reloads as nil")
-check(reloaded(snap(Owner(backingData: Owner.createBackingData()))).maybePets == nil, "unset reloads as nil")
+check(reloaded(snap(unsaved())).maybePets == nil, "unset reloads as nil")
 let hydratedWithout = reloaded(["name": .string("n"), "required": .int(1)])
 check(snap(hydratedWithout)["friends"] == .refs([]) && hydratedWithout.friends.isEmpty, "a relationship added after a row was written snapshots from its declared default")
 
