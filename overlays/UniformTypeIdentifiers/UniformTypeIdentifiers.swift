@@ -3,7 +3,8 @@
 // Darling's Objective-C UTType, which holds the type table, conformances and tag lookups; every member here
 // forwards to it. Built with library evolution, so apps reach UTType only through these symbols.
 //
-// Not included: the String and NSItemProvider extensions and the other URL extensions (only
+// Not included: the String extensions, the other NSItemProvider extensions (only loadDataRepresentation(for:) is
+// here) and the other URL extensions (only
 // appendingPathComponent(_:conformingTo:) is here), macOS 26's referenceAccessoryURL
 // and setDefaultHandler(to:completionHandler:), and the static types whose Objective-C constants Darling does not
 // export yet (css, heics, exr, dng, jpegxl, tarArchive, ahap, geoJSON, linkPresentationMetadata).
@@ -297,21 +298,112 @@ extension UTType {
 	public static var log: UTType { UTType(_reference: UTTypeLog) }
 }
 
-// UTHardwareColor is bound by CoreDevice (type metadata, nominal type descriptor, hashValue and the Equatable,
-// Encodable and Decodable conformances). The cases of Apple's enum are not public, so values here are opaque: the
-// only case is `unknown`. Encoding writes the string "unknown"; decoding accepts any string as `unknown`, so that
-// a string value never fails the decoding of the struct that holds it. `swiftc` emits the manglings with library evolution.
+extension UTType {
+	// QUIRK: device models use the longest declared tag prefix. A matching color on a
+	// shorter prefix takes priority over an unqualified match. An unrecognized model
+	// falls back to the Apple device type. Evidence: black-box macOS 26.7.3 probes
+	// (tier 2). Test: tests/uti_device_model.swift.
+	public init?(_deviceModelCode model: String, enclosureColor color: UTHardwareColor?) {
+		let tagClass = UTTagClass(rawValue: "com.apple.device-model-code")
+		let iOSDevice = UTType("com.apple.ios-device")
+		let suffix = color?.modelTagSuffix
+		var unqualified: UTType?
+		var prefix = model.unicodeScalars[...]
+
+		func declarations(matching tag: String) -> [UTType] {
+			// Native device model matching is case sensitive. Read back the tag
+			// spelling because the registry's lookup collation may fold case.
+			UTType.types(tag: tag, tagClass: tagClass, conformingTo: nil).filter {
+				$0.isDeclared && $0.tags[tagClass]?.contains(tag) == true
+			}
+		}
+
+		while !prefix.isEmpty {
+			let tag = String(prefix)
+			if let suffix, let qualified = declarations(matching: tag + suffix).first {
+				self = qualified
+				return
+			}
+
+			// The iOS catalog also has indexed types, such as the iPhone 16 Pro's
+			// -1 and -2 variants, sharing an unqualified model tag.
+			if unqualified == nil || color != nil {
+				let declared = declarations(matching: tag)
+				if case .some(.indexed(let index)) = color, let iOSDevice,
+					let variant = declared.first(where: {
+						$0.identifier.hasPrefix("com.apple.") &&
+						$0.identifier.hasSuffix("-\(index)") && $0.conforms(to: iOSDevice)
+					}) {
+					self = variant
+					return
+				}
+				if unqualified == nil {
+					unqualified = declared.first
+					if suffix == nil, let unqualified {
+						self = unqualified
+						return
+					}
+				}
+			}
+
+			prefix = prefix.dropLast()
+		}
+
+		guard let device = unqualified ?? UTType("com.apple.device") else { return nil }
+		self = device
+	}
+}
+
+// UTHardwareColor crosses the CoreDevice and XCTHarness overlay ABI. The legacy
+// unknown case preserves support for strings written by earlier Darling builds.
 public enum UTHardwareColor: Sendable, Hashable, Codable {
+	case rgb(UInt8, UInt8, UInt8)
+	case indexed(Int32)
 	case unknown
 
+	fileprivate var modelTagSuffix: String? {
+		switch self {
+		case .rgb(let red, let green, let blue): "@ECOLOR=\(red),\(green),\(blue)"
+		case .indexed(let index): "@ECOLOR=\(index)"
+		case .unknown: nil
+		}
+	}
+
+	private enum CodingKeys: String, CodingKey {
+		case index
+		case rgb
+	}
+
 	public func encode(to encoder: any Encoder) throws {
-		var container = encoder.singleValueContainer()
-		try container.encode("unknown")
+		switch self {
+		case .rgb(let red, let green, let blue):
+			var fields = encoder.container(keyedBy: CodingKeys.self)
+			try fields.encode([red, green, blue], forKey: .rgb)
+		case .indexed(let index):
+			var fields = encoder.container(keyedBy: CodingKeys.self)
+			try fields.encode(index, forKey: .index)
+		case .unknown:
+			var legacy = encoder.singleValueContainer()
+			try legacy.encode("unknown")
+		}
 	}
 
 	public init(from decoder: any Decoder) throws {
-		_ = try decoder.singleValueContainer().decode(String.self)
-		self = .unknown
+		if (try? decoder.singleValueContainer().decode(String.self)) != nil {
+			self = .unknown
+			return
+		}
+
+		let fields = try decoder.container(keyedBy: CodingKeys.self)
+		if let rgb = try fields.decodeIfPresent([UInt8].self, forKey: .rgb) {
+			guard rgb.count == 3 else {
+				throw DecodingError.dataCorruptedError(forKey: .rgb, in: fields,
+					debugDescription: "Expected exactly three color components.")
+			}
+			self = .rgb(rgb[0], rgb[1], rgb[2])
+		} else {
+			self = .indexed(try fields.decode(Int32.self, forKey: .index))
+		}
 	}
 }
 
@@ -377,5 +469,13 @@ extension UTTagClass: Codable {
 
 	public init(from decoder: any Decoder) throws {
 		self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+	}
+}
+
+extension NSItemProvider {
+	/// Loads the data of the representation with the given content type.
+	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+	public func loadDataRepresentation(for contentType: UTType, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) -> Progress {
+		return loadDataRepresentation(forTypeIdentifier: contentType.identifier, completionHandler: completionHandler)
 	}
 }

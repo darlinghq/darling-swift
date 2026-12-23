@@ -22,8 +22,9 @@
 // method descriptor imply it); that apply stores the snapshot and reloads; that a table has one row per item (no
 // section header rows); that the table class installs itself as delegate only when the table has none (Darling's
 // NSTableView asks its delegate for cell views); that a missing item from the provider traps.
-// Left out because no application imports them: rowViewProvider, sectionHeaderViewProvider, defaultRowAnimation,
-// sectionIdentifier(forRow:), row(forSectionIdentifier:) and the Reference classes.
+// rowViewProvider is asked through the delegate's tableView:rowViewForRow:, so it is not called when the table has
+// another delegate. sectionHeaderViewProvider is stored but never called: the table has no section header rows (above).
+// Left out: defaultRowAnimation, sectionIdentifier(forRow:), row(forSectionIdentifier:) and the Reference classes.
 
 @_exported import Foundation
 
@@ -95,7 +96,7 @@ open class NSCollectionViewDiffableDataSource<SectionIdentifierType: Hashable, I
     }
 
     @objc(collectionView:viewForSupplementaryElementOfKind:atIndexPath:)
-    func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: String, at indexPath: IndexPath) -> NSView {
+    open func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: String, at indexPath: IndexPath) -> NSView {
         guard let provider = supplementaryViewProvider, let view = provider(collectionView, kind, indexPath) else {
             preconditionFailure("The supplementary view provider returned no view for \(kind) at \(indexPath)")
         }
@@ -106,6 +107,14 @@ open class NSCollectionViewDiffableDataSource<SectionIdentifierType: Hashable, I
 /// Provides the rows of an `NSTableView` from a snapshot of identifiers.
 open class NSTableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemIdentifierType: Hashable>: NSObject {
     public typealias CellProvider = (NSTableView, NSTableColumn, Int, ItemIdentifierType) -> NSView
+    public typealias RowViewProvider = (NSTableView, Int, AnyHashable) -> NSTableRowView
+    public typealias SectionHeaderViewProvider = (NSTableView, Int, SectionIdentifierType) -> NSView
+
+    /// Makes the row view of a row, given its item identifier.
+    open var rowViewProvider: RowViewProvider?
+
+    /// Stored only: section header rows are not shown yet.
+    open var sectionHeaderViewProvider: SectionHeaderViewProvider?
 
     private weak var host: NSTableView?
     private let cellProvider: CellProvider
@@ -148,6 +157,12 @@ open class NSTableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemId
     @objc(numberOfRowsInTableView:)
     func numberOfRowsInTableView(_ tableView: NSTableView) -> Int {
         return numberOfRows(in: tableView)
+    }
+
+    @objc(tableView:rowViewForRow:)
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        guard let provider = rowViewProvider, let identifier = itemIdentifier(forRow: row) else { return nil }
+        return provider(tableView, row, AnyHashable(identifier))
     }
 
     @objc(tableView:viewForTableColumn:row:)

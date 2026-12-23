@@ -18,35 +18,6 @@ add_darling_swift_library(CoreAudio
 	FLAGS ${overlay_shims}
 	LIBRARIES CoreAudio)
 
-# Swift.org 5.0's CoreMedia overlay, adapted to the labels and Boolean
-# type imported from Darling's CoreMedia headers. The CoreMedia Clang module imports Foundation, so its objects
-# autolink libswiftFoundation: declared, so that it is linked and a parallel clean build links it after Foundation.
-add_darling_swift_library(CoreMedia
-	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
-	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
-	LIBRARIES CoreMedia)
-
-add_darling_swift_library(Compression
-	SOURCES "${OVERLAYS}/Compression/Compression.swift"
-	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	LIBRARIES compression)
-
-# Public NaturalLanguage overlays adapted from Swift 5.2.2, plus contextual result enumeration.
-# The Darling checkout opts in only with the matching framework headers and implementation.
-if (DARLING_BUILD_SWIFT_NATURALLANGUAGE)
-	add_darling_swift_library(NaturalLanguage
-		SOURCES "${OVERLAYS}/NaturalLanguage/NLLanguageRecognizer.swift"
-				"${OVERLAYS}/NaturalLanguage/NLTagger.swift"
-				"${OVERLAYS}/NaturalLanguage/NLTokenizer.swift"
-				"${OVERLAYS}/NaturalLanguage/NLContextualEmbedding.swift"
-				"${OVERLAYS}/NaturalLanguage/StringRanges.swift"
-		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
-		FLAGS ${overlay_shims}
-		NATIVE_SOURCES "${OVERLAYS}/NaturalLanguage/InstallNames.S"
-		LIBRARIES NaturalLanguage Foundation)
-endif()
-
 # UniformTypeIdentifiers: UTType and UTTagClass over the framework's Objective-C UTType
 # (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
 add_darling_swift_library(UniformTypeIdentifiers
@@ -69,6 +40,45 @@ add_darling_swift_library(CoreText
 		-Xcc -fmodule-map-file=${OVERLAYS}/CoreText/shims/module.modulemap
 	LIBRARIES CoreText Foundation)
 
+# The CoreMedia and QuartzCore Clang modules (and the VideoToolbox overlay's imports) reach CoreText and
+# UniformTypeIdentifiers, so their objects autolink those overlays: declared, and defined after them, so that a parallel
+# clean build links them first.
+# Swift.org 5.0's CoreMedia overlay, adapted to the labels and Boolean
+# type imported from Darling's CoreMedia headers. The CoreMedia Clang module imports Foundation and CoreAudio, so its
+# objects autolink libswiftFoundation and libswiftCoreAudio: declared, so that they are linked and a parallel clean
+# build links it after them.
+add_darling_swift_library(CoreMedia
+	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
+	MODULES Foundation CoreAudio CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
+	LIBRARIES CoreMedia)
+
+add_darling_swift_library(QuartzCore
+	SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
+	MODULES Foundation CoreGraphics CoreText UniformTypeIdentifiers XPC CoreFoundation Dispatch ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES QuartzCore)
+
+add_darling_swift_library(Compression
+	SOURCES "${OVERLAYS}/Compression/Compression.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES compression)
+
+# Public NaturalLanguage overlays adapted from Swift 5.2.2, plus contextual result enumeration.
+# The Darling checkout opts in only with the matching framework headers and implementation.
+if (DARLING_BUILD_SWIFT_NATURALLANGUAGE)
+	add_darling_swift_library(NaturalLanguage
+		SOURCES "${OVERLAYS}/NaturalLanguage/NLLanguageRecognizer.swift"
+				"${OVERLAYS}/NaturalLanguage/NLTagger.swift"
+				"${OVERLAYS}/NaturalLanguage/NLTokenizer.swift"
+				"${OVERLAYS}/NaturalLanguage/NLContextualEmbedding.swift"
+				"${OVERLAYS}/NaturalLanguage/StringRanges.swift"
+		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		NATIVE_SOURCES "${OVERLAYS}/NaturalLanguage/InstallNames.S"
+		LIBRARIES NaturalLanguage Foundation)
+endif()
+
 # AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
 # NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
 # Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
@@ -84,7 +94,7 @@ add_darling_swift_library(AppKit
 # Network: NWConnection, NWListener, NWPath and the other Swift types over the nw_* C API of libnetwork. It imports the
 # shim module _SwiftNetworkOverlayShims (overlays/shims/NetworkOverlayShims.h, part of ${overlay_shims}) and needs the
 # SDK's Network Clang module.
-file(GLOB NETWORK_SOURCES "${OVERLAYS}/Network/*.swift")
+file(GLOB NETWORK_SOURCES CONFIGURE_DEPENDS "${OVERLAYS}/Network/*.swift")
 add_darling_swift_library(Network
 	SOURCES ${NETWORK_SOURCES}
 	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
@@ -110,10 +120,34 @@ add_darling_swift_library(simd
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims})
 
-# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
-# Accelerate.swiftinterface. Darling's BNNS.h lacks the descriptor types, so overlays/Accelerate/shims declares them.
-add_darling_swift_library(Accelerate
-	SOURCES "${OVERLAYS}/Accelerate/Accelerate.swift"
-	MODULES Dispatch CoreFoundation ObjectiveC Darwin
-	FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
-	LIBRARIES Accelerate)
+# The opt-in Accelerate overlay adds the Swift 5.2.2 vDSP geometry, interpolation, vForce and vImage wrappers to BNNS and replaces
+# the default BNNS-only overlay below; it does not yet cover the rest of the legacy export surface.
+option(DARLING_SWIFT_ACCELERATE_BNNS "Build the opt-in source Swift Accelerate overlay with the vDSP, vForce and vImage wrappers" OFF)
+if (DARLING_SWIFT_ACCELERATE_BNNS)
+	add_darling_swift_library(Accelerate
+		SOURCES
+			"${OVERLAYS}/Accelerate/BNNS.swift"
+			"${OVERLAYS}/Accelerate/VDSPClang.swift"
+			"${OVERLAYS}/Accelerate/VForceClang.swift"
+			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
+			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vDSP_Geometry.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vDSP_Interpolation.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vForce_Operations.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Converter.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
+		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+		LIBRARIES vDSP vMisc vImage)
+else ()
+	# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
+	# Accelerate.swiftinterface. Darling's BNNS.h lacks the descriptor types, so overlays/Accelerate/shims declares them.
+	add_darling_swift_library(Accelerate
+		SOURCES "${OVERLAYS}/Accelerate/Accelerate.swift"
+		MODULES Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/Accelerate/shims/module.modulemap
+		LIBRARIES Accelerate)
+endif ()

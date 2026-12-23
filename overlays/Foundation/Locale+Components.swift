@@ -14,12 +14,6 @@
 @preconcurrency import Glibc
 #endif
 
-// Darling: Locale.Components is excluded. Its icuIdentifier needs
-// Calendar.Identifier.legacyKeywordKey and TimeZone.legacyKeywordKey, and its Codable conformance needs a
-// Codable Calendar.Identifier; none of those exist in this overlay's Calendar and TimeZone, which come from
-// the Swift 5.4 SDK overlay rather than swift-foundation. Without icuIdentifier the type cannot produce the
-// locale identifier it exists to produce, so it is kept verbatim but not compiled. See DARLING-CHANGES.md.
-#if DARLING_LOCALE_COMPONENTS
 extension Locale {
 
     /// Represents locale-related attributes. You can use `Locale.Components` to create a `Locale` with specific overrides.
@@ -129,8 +123,6 @@ extension Locale {
         }
     }
 }
-#endif
-
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 extension Locale.LanguageCode : CustomDebugStringConvertible { }
 

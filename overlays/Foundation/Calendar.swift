@@ -74,6 +74,29 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         /// The Islamic Umm al-Qura calendar used in Saudi Arabia. This is based on astronomical calculation, instead of tabular behavior.
         @available(macOS 10.10, iOS 8.0, *)
         case islamicUmmAlQura
+
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case bangla
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case gujarati
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case kannada
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case malayalam
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case marathi
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case odia
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case tamil
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case telugu
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case vikram
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case dangi
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case vietnamese
     }
 
     /// An enumeration for the various components of a calendar date.
@@ -98,6 +121,12 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         case nanosecond
         case calendar
         case timeZone
+        @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
+        case isLeapMonth
+        @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
+        case isRepeatedDay
+        @available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
+        case dayOfYear
     }
 
     /// Returns the user's current calendar.
@@ -342,6 +371,8 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     /// - parameter date: The absolute time for which the calculation is performed.
     /// - returns: The range of absolute time values smaller can take on in larger at the time specified by date. Returns `nil` if larger is not logically bigger than smaller in the calendar, or the given combination of components does not make sense (or is a computation which is undefined).
     public func range(of smaller: Component, in larger: Component, for date: Date) -> Range<Int>? {
+        let smaller = smaller == .dayOfYear ? Component.day : smaller
+        let larger = larger == .dayOfYear ? Component.day : larger
         // Darling's CoreFoundation has no ICU field for these units and crashes on them.
         if Calendar._unitsWithoutICUField.contains(smaller) || Calendar._unitsWithoutICUField.contains(larger) {
             switch (smaller, larger) {
@@ -382,6 +413,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     /// - parameter date: The specified date.
     /// - returns: `true` if the starting time and duration of a component could be calculated, otherwise `false`.
     public func dateInterval(of component: Component, start: inout Date, interval: inout TimeInterval, for date: Date) -> Bool {
+        let component = component == .dayOfYear ? Component.day : component
         if component == .nanosecond || component == .calendar || component == .timeZone {
             // Darling's CoreFoundation has no ICU field for these units and crashes on them.
             return false
@@ -430,6 +462,8 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     /// - parameter date: The absolute time for which the calculation is performed.
     /// - returns: The ordinal number of smaller within larger at the time specified by date. Returns `nil` if larger is not logically bigger than smaller in the calendar, or the given combination of components does not make sense (or is a computation which is undefined).
     public func ordinality(of smaller: Component, in larger: Component, for date: Date) -> Int? {
+        let smaller = smaller == .dayOfYear ? Component.day : smaller
+        let larger = larger == .dayOfYear ? Component.day : larger
         if Calendar._unitsWithoutICUField.contains(smaller) || Calendar._unitsWithoutICUField.contains(larger) {
             // Darling's CoreFoundation has no ICU field for these units and crashes on them.
             guard let month = dateComponents([.month], from: date).month else { return nil }
@@ -513,8 +547,17 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
             units.remove(.quarter)
             units.insert(.month)
         }
+        // NSCalendar has no day of year, leap month or repeated day: the day of year is the ordinality of the day in the
+        // year, the leap month comes from ICU and the repeated day is always false (Darling's ICU 66 cannot report it).
+        let wantsDayOfYear = units.remove(.dayOfYear) != nil
+        // As upstream, asking for the month also reports isLeapMonth: the recurrence code compares it with false.
+        let wantsLeapMonth = units.remove(.isLeapMonth) != nil || units.contains(.month)
+        let wantsRepeatedDay = units.remove(.isRepeatedDay) != nil
         let flags = Int(bitPattern: Calendar._toCalendarUnit(units).rawValue)
         var result = DateComponents._unconditionallyBridgeFromObjectiveC(_ns.components(flags, from: date))
+        if wantsDayOfYear { result.dayOfYear = ordinality(of: .day, in: .year, for: date) }
+        if wantsLeapMonth { result.isLeapMonth = _isLeapMonth(date) }
+        if wantsRepeatedDay { result.isRepeatedDay = false }
         if components.contains(.quarter) {
             result.quarter = result.month.map { ($0 - 1) / 3 + 1 }
             if !components.contains(.month) {
@@ -983,6 +1026,8 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
             case .nanosecond: result |= NSCalendar.Unit.nanosecond.rawValue
             case .calendar: result |= NSCalendar.Unit.calendar.rawValue
             case .timeZone: result |= NSCalendar.Unit.timeZone.rawValue
+            case .isLeapMonth, .isRepeatedDay: break // no NSCalendar unit
+            case .dayOfYear: result |= NSCalendar.Unit.day.rawValue // the day unit, in the year
             }
         }
         return NSCalendar.Unit(rawValue: result)
@@ -1009,10 +1054,22 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         case .republicOfChina: return ("roc", cf(CFCalendarIdentifier.republicOfChinaCalendar), NSCalendarIdentifierRepublicOfChina)
         case .islamicTabular: return ("islamic-tbla", nil, NSCalendarIdentifierIslamicTabular)
         case .islamicUmmAlQura: return ("islamic-umalqura", nil, NSCalendarIdentifierIslamicUmmAlQura)
+        case .bangla: return ("bangla", "bangla", "bangla")
+        case .gujarati: return ("gujarati", "gujarati", "gujarati")
+        case .kannada: return ("kannada", "kannada", "kannada")
+        case .malayalam: return ("malayalam", "malayalam", "malayalam")
+        case .marathi: return ("marathi", "marathi", "marathi")
+        case .odia: return ("odia", "odia", "odia")
+        case .tamil: return ("tamil", "tamil", "tamil")
+        case .telugu: return ("telugu", "telugu", "telugu")
+        case .vikram: return ("vikram", "vikram", "vikram")
+        case .dangi: return ("dangi", "dangi", "dangi")
+        case .vietnamese: return ("vietnamese", "vietnamese", "vietnamese")
         }
     }
 
-    private static let _identifiers: [Identifier] = [.gregorian, .buddhist, .chinese, .coptic, .ethiopicAmeteMihret, .ethiopicAmeteAlem, .hebrew, .iso8601, .indian, .islamic, .islamicCivil, .japanese, .persian, .republicOfChina, .islamicTabular, .islamicUmmAlQura]
+    internal static let _allIdentifiers: [Identifier] = [.gregorian, .buddhist, .chinese, .coptic, .ethiopicAmeteMihret, .ethiopicAmeteAlem, .hebrew, .iso8601, .indian, .islamic, .islamicCivil, .japanese, .persian, .republicOfChina, .islamicTabular, .islamicUmmAlQura,
+        .bangla, .gujarati, .kannada, .malayalam, .marathi, .odia, .tamil, .telugu, .vikram, .dangi, .vietnamese]
 
     /// The identifier string Darling's NSCalendar and NSLocale accept for `identifier`.
     internal static func _toNSCalendarIdentifier(_ identifier: Identifier) -> String {
@@ -1021,7 +1078,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     }
 
     internal static func _fromNSCalendarIdentifier(_ identifier: String) -> Identifier {
-        for candidate in _identifiers {
+        for candidate in _allIdentifiers {
             let names = _names(candidate)
             if identifier == names.apple || identifier == names.coreFoundation || identifier == names.foundation {
                 return candidate
@@ -1174,4 +1231,9 @@ extension Calendar : Codable {
         try container.encode(self.firstWeekday, forKey: .firstWeekday)
         try container.encode(self.minimumDaysInFirstWeek, forKey: .minimumDaysInFirstWeek)
     }
+}
+
+@available(macOS 10.10, iOS 8.0, tvOS 9.0, watchOS 2.0, *)
+extension Calendar.Identifier : CustomDebugStringConvertible {
+    public var debugDescription: String { Calendar._names(self).apple }
 }

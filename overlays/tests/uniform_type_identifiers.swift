@@ -82,5 +82,21 @@ do {
 	check(false, "Codable threw \(error)")
 }
 
+// NSItemProvider loads by content type.
+do {
+	let provider = NSItemProvider()
+	provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { completion in
+		completion(Data([1, 2, 3]), nil)
+		return nil
+	}
+	let done = DispatchSemaphore(value: 0)
+	nonisolated(unsafe) var loaded: Data?
+	_ = provider.loadDataRepresentation(for: .png) { data, _ in
+		loaded = data
+		done.signal()
+	}
+	check(done.wait(timeout: .now() + 10) == .success && loaded == Data([1, 2, 3]), "loadDataRepresentation(for:)")
+}
+
 print("failures=\(failures)")
 exit(failures == 0 ? 0 : 1)

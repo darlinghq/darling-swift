@@ -25,6 +25,7 @@ extension NSObject : _KeyValueCodingAndObserving {}
 
 // From release/5.4 Foundation.swift.
 extension NSObject : CustomStringConvertible {}
+extension NSObject : CustomDebugStringConvertible {}
 
 public struct NSKeyValueObservedChange<Value> {
     public typealias Kind = NSKeyValueChange
