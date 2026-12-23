@@ -245,7 +245,12 @@ public enum POSIXErrorCode: Int32, Sendable {
   case EPROTO          = 100
   /// STREAM ioctl timeout.
   case ETIME           = 101
-    
+
+  /// Operation not supported on socket (the discrete value of <sys/errno.h> under __DARWIN_UNIX03).
+  case _EOPNOTSUPP_UNIX2003 = 102
+  /// Operation not supported on socket.
+  public static var EOPNOTSUPP: POSIXErrorCode { return ._EOPNOTSUPP_UNIX2003 }
+
   /// No such policy registered.
   case ENOPOLICY       = 103
     
@@ -258,9 +263,6 @@ public enum POSIXErrorCode: Int32, Sendable {
   case EQFULL          = 106
   /// Must be equal largest errno.
   public static var ELAST: POSIXErrorCode { return EQFULL }
-    
-  // FIXME: EOPNOTSUPP has different values depending on __DARWIN_UNIX03 and
-  // KERNEL.
 }
 
 #elseif os(Linux) || os(Android)
