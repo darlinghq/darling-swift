@@ -20,7 +20,9 @@ public struct PlaceDescriptor: Sendable, Equatable, Codable {
 			case (.coordinate(let a), .coordinate(let b)):
 				return a.latitude == b.latitude && a.longitude == b.longitude
 			case (.deviceLocation(let a), .deviceLocation(let b)):
-				// The left operand's isEqual: decides, as on macOS.
+				// QUIRK: the left operand's isEqual: decides whether two device locations are equal. Not
+				// documented. Evidence: black-box observation of Apple's library, loaded from the macOS shared
+				// cache into Darling on arm64 (tier 2). Test: tests/geotoolbox.swift, the equality checks.
 				return a.isEqual(b)
 			default:
 				return false
@@ -31,6 +33,11 @@ public struct PlaceDescriptor: Sendable, Equatable, Codable {
 			let latitude, longitude: Double
 		}
 
+		// QUIRK: a representation is coded as a single value: an address as a string, a coordinate as latitude and
+		// longitude, a device location as keyed-archive data. A string is always read as an address, so a device
+		// location does not come back from JSON. Not documented. Evidence: black-box observation of Apple's
+		// library, loaded from the macOS shared cache into Darling on arm64 (tier 2). Test:
+		// tests/geotoolbox.swift, the coded format checks.
 		public init(from decoder: any Decoder) throws {
 			let container = try decoder.singleValueContainer()
 			// A string is always an address, so as on macOS a device location does not come back from JSON,
@@ -82,7 +89,10 @@ public struct PlaceDescriptor: Sendable, Equatable, Codable {
 	public let commonName: String?
 	public let representations: [PlaceRepresentation]
 	public let supportingRepresentations: [SupportingPlaceRepresentation]
-	// Always coded and required. ==, description and serviceIdentifier(for:) do not look at it.
+	// QUIRK: internalSupportingRepresentations is always coded and required; ==, description and
+	// serviceIdentifier(for:) do not look at it. Not documented. Evidence: black-box observation of Apple's
+	// library, loaded from the macOS shared cache into Darling on arm64 (tier 2). Test: tests/geotoolbox.swift,
+	// the coded format and internal list checks.
 	private let internalSupportingRepresentations: [SupportingPlaceRepresentation]
 	// Coded only when set; == and description do not look at it (G-XM14).
 	public var _placemarkData: Data?
@@ -156,6 +166,9 @@ extension PlaceDescriptor {
 }
 
 extension PlaceDescriptor: CustomStringConvertible {
+	// QUIRK: the text of the description. Not documented. Evidence: black-box observation of Apple's library,
+	// loaded from the macOS shared cache into Darling on arm64 (tier 2). Test: tests/geotoolbox.swift, the
+	// description checks.
 	public var description: String {
 		"Place descriptor with CommonName: \(String(describing: commonName)) hasAddress: \(address != nil) "
 			+ "hasCoordinate: \(coordinate != nil) "
