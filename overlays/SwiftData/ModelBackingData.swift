@@ -86,9 +86,15 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		return [C.PersistentElement]()
 	}
 
+	// `typed[name] as? Value` would succeed with nil for a name never set when Value is Optional.
+	private func assigned<Value>(_ name: String, as type: Value.Type) -> Value? {
+		guard let set = typed[name] else { return nil }
+		return set as? Value
+	}
+
 	private func attribute<Value: Decodable>(_ keyPath: KeyPath<Model, Value>) -> Value {
 		let name = name(keyPath)
-		if let value = typed[name] as? Value { return value }
+		if let value = assigned(name, as: Value.self) { return value }
 		if let stored = baseline[name] {
 			do { return try stored.decoded(Value.self) } catch {
 				preconditionFailure("SwiftData: \(name) of \(Model.self) is stored as \(stored), not \(Value.self): \(error)")
@@ -123,7 +129,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	private func toMany<Value, OtherModel>(_ keyPath: KeyPath<Model, Value>, _ other: OtherModel.Type) -> Value
 	where Value: RelationshipCollection, OtherModel == Value.PersistentElement {
 		let name = name(keyPath)
-		if let value = typed[name] as? Value { return value }
+		if let value = assigned(name, as: Value.self) { return value }
 		switch baseline[name] {
 		case .refs(let identifiers)?:
 			if let value = resolved(identifiers).compactMap({ $0 as? OtherModel }) as? Value { return value }
@@ -148,7 +154,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	where Value: Decodable, Value: RelationshipCollection, OtherModel == Value.PersistentElement { return toMany(forKey, OtherModel.self) }
 	func getTransformableValue<Value>(forKey: KeyPath<Model, Value>) -> Value {
 		let name = name(forKey)
-		return typed[name] as? Value ?? declaredDefault(name, forKey)
+		return assigned(name, as: Value.self) ?? declaredDefault(name, forKey)
 	}
 
 	// MARK: Writing

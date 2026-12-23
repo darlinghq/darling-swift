@@ -45,6 +45,13 @@ final class Critter: PersistentModel {
     var owner: Owner? { get { getValue(forKey: \.owner) } set { setValue(forKey: \.owner, to: newValue) } }
 }
 
+final class Tagged: PersistentModel {
+    var persistentBackingData: any BackingData<Tagged>
+    init(backingData: any BackingData<Tagged>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] { [.init(name: "tag", keypath: \Tagged.tag, defaultValue: "new" as String?)] }
+    var tag: String? { get { getValue(forKey: \.tag) } set { setValue(forKey: \.tag, to: newValue) } }
+}
+
 final class Host: BackingHost {
     var models: [PersistentIdentifier: any PersistentModel] = [:]
     var changes: [String] = []
@@ -61,6 +68,11 @@ let owner = Owner(backingData: Owner.createBackingData())
 check(owner.name == "" && owner.age == 7 && owner.nick == nil, "unset properties read as their declared defaults or nil")
 check(owner.pets.isEmpty && owner.maybePets == nil, "unset to-many reads as empty, an optional one as nil")
 check(Schema.modelType(named: "Owner") == Owner.self && Schema.modelType(named: "Critter") == Critter.self, "describing a model registers its type by entity name")
+
+let tagged = Tagged(backingData: Tagged.createBackingData())
+check(tagged.tag == "new" && tagged.getTransformableValue(forKey: \.tag) == "new", "an unset Optional property reads as its declared default")
+tagged.tag = nil
+check(tagged.tag == nil && tagged.getTransformableValue(forKey: \.tag) == nil, "set to nil it reads as nil, not the default")
 
 // Setting, and reading back what was set.
 owner.name = "Ada"
