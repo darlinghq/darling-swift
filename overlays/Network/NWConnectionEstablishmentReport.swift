@@ -107,8 +107,9 @@ extension NWConnection {
         }
     }
 
+    @preconcurrency
     public func requestEstablishmentReport(queue: DispatchQueue,
-                                           completion: @escaping (EstablishmentReport?) -> Void) {
+                                           completion: @escaping @Sendable (EstablishmentReport?) -> Void) {
         nw_connection_access_establishment_report(nw, queue) { report in
             completion(report.map(EstablishmentReport.init))
         }

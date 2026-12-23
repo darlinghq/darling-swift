@@ -213,26 +213,27 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	# does not exist yet, so an overlay included earlier that imports ExtensionFoundation would silently never build it.
 	add_subdirectory(overlays/ExtensionFoundation EXCLUDE_FROM_ALL)
 
-	add_darling_swift_library(QuartzCore
-		SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
-		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
-		FLAGS ${overlay_shims}
-		LIBRARIES QuartzCore)
-
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
 
 	add_darling_swift_library(DeveloperToolsSupport
 		FRAMEWORK
-		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift"
+		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift" "${OVERLAYS}/DeveloperToolsSupport/Previews.swift"
 		MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	include(overlays/RelevanceKit/relevancekit.cmake)
+	# links the VideoToolbox, CoreVideo and Metal frameworks
+	if (COMPONENT_dev_gui_common AND COMPONENT_dev_gui_stubs_common)
+		include(overlays/VideoToolbox/videotoolbox.cmake)
+	endif()
+	include(overlays/CoreTransferable/coretransferable.cmake)
 	if (COMPONENT_dev_gui_common)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
+	include(overlays/MLCompute/mlcompute.cmake)
 
 	add_darling_swift_library(Feedback
 		PRIVATE_FRAMEWORK
@@ -278,6 +279,9 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 	set_property(TARGET swiftArgumentParserInternal APPEND PROPERTY
 		LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt")
+
+	# AtomicsInternal.framework (private): apple/swift-atomics (overlays/AtomicsInternal/PROVENANCE.md).
+	include(overlays/AtomicsInternal/atomics.cmake)
 
 
 
@@ -424,6 +428,12 @@ if (SWIFT_TOOLCHAIN_FOUND AND TARGET swiftDarwin)
 		add_dependencies(swift_DarwinFoundation${n} swiftDarwin_objects)
 		reexport(swiftDarwin swift_DarwinFoundation${n} "${CMAKE_CURRENT_BINARY_DIR}/libswift_DarwinFoundation${n}.dylib")
 	endforeach()
+
+	# As the macOS SDK declares, libswiftDarwin re-exports libswift_Builtin_float. That one is a prebuilt
+	# (prebuilt_install.cmake), not a target, so reexport() cannot take it.
+	set(builtin_float "${CMAKE_CURRENT_SOURCE_DIR}/libswift_Builtin_float.dylib")
+	set_property(TARGET swiftDarwin APPEND_STRING PROPERTY LINK_FLAGS " -Wl,-reexport_library,${builtin_float} ")
+	set_property(TARGET swiftDarwin APPEND PROPERTY LINK_DEPENDS "${builtin_float}")
 
 	add_swift_darwin_reexport(swift_math swift_DarwinFoundation1)
 	add_swift_darwin_reexport(swift_stdio swift_DarwinFoundation2)
