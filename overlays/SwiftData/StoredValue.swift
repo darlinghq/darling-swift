@@ -100,14 +100,21 @@ enum StoredValue: Codable, Equatable {
 	}
 }
 
-/// Lets the codec see through an Optional of any wrapped type.
+/// Lets the encoder see through an Optional of any wrapped type: a nil of a non-Codable type still has a stored form.
 protocol StoredOptional {
 	var storedWrapped: Any? { get }
+}
+
+extension Optional: StoredOptional {
+	var storedWrapped: Any? { return self }
+}
+
+/// The reading side, which needs a wrapped type it can decode.
+protocol StoredDecodableOptional {
 	static func storedDecode(_ stored: StoredValue) throws -> Self
 }
 
-extension Optional: StoredOptional where Wrapped: Decodable {
-	var storedWrapped: Any? { return self }
+extension Optional: StoredDecodableOptional where Wrapped: Decodable {
 	static func storedDecode(_ stored: StoredValue) throws -> Wrapped? {
 		if case .null = stored { return nil }
 		return try stored.decoded(Wrapped.self)
@@ -153,7 +160,7 @@ extension StoredValue {
 
 	/// The value of type `V` this stored value holds.
 	func decoded<V: Decodable>(_ type: V.Type) throws -> V {
-		if let optional = type as? any StoredOptional.Type {
+		if let optional = type as? any StoredDecodableOptional.Type {
 			guard let value = try optional.storedDecode(self) as? V else { throw mismatch(type) }
 			return value
 		}

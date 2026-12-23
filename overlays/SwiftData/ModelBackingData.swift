@@ -101,7 +101,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	}
 
 	private func decoded<Value>(_ stored: StoredValue, _ name: String) -> Value {
-		// An unset Optional is stored as null whatever it wraps, so this comes before the Decodable check.
+		// A nil Optional, unset or assigned, is stored as null whatever it wraps, so this comes before the Decodable check.
 		if case .null = stored, let nilable = Value.self as? ExpressibleByNilLiteral.Type,
 			let value = nilable.init(nilLiteral: ()) as? Value { return value }
 		// A transformable type that is not Decodable has no stored form yet.

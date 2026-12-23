@@ -72,6 +72,14 @@ check(try StoredValue.json(Data("\"red\"".utf8)).decoded(Color?.self) == .red, "
 check(try StoredValue.encoded(Optional<Color>.none as Any) == .null, "a nil enum is null")
 let doubleOptional: Int?? = .some(nil)
 check(try StoredValue.encoded(doubleOptional as Any) == .null, "an Int?? holding nil is null")
+struct Opaque {}  // not Codable
+for (value, label): (Any, String) in [(Optional<Opaque>.none as Any, "Opaque?"), (Optional<Opaque?>.none as Any, "Opaque??"),
+                                      (Optional<Opaque?>.some(nil) as Any, "Opaque?? holding nil")] {
+    do { check(try StoredValue.encoded(value) == .null, "a nil \(label) is null") } catch { check(false, "a nil \(label) is null: \(error)") }
+}
+do { _ = try StoredValue.encoded(Optional(Optional(Opaque())) as Any); check(false, "a set Opaque?? throws") } catch {
+    check(error as? StoredValueError == .mismatch(stored: "Opaque", requested: "Encodable"), "a set Opaque?? throws")
+}
 
 // Mismatches fail loudly.
 do { _ = try StoredValue.string("x").decoded(Int.self); check(false, "string as Int throws") } catch { check(error is StoredValueError, "string as Int throws") }

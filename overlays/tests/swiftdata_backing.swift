@@ -52,8 +52,15 @@ final class Tagged: PersistentModel {
     init(backingData: any BackingData<Tagged>) { persistentBackingData = backingData }
     static var schemaMetadata: [Schema.PropertyMetadata] {
         [.init(name: "tag", keypath: \Tagged.tag, defaultValue: "new" as String?),
-         .init(name: "color", keypath: \Tagged.color, defaultValue: nil, metadata: Schema.Attribute(.transformable(by: "X")))]
+         .init(name: "color", keypath: \Tagged.color, defaultValue: nil, metadata: Schema.Attribute(.transformable(by: "X"))),
+         .init(name: "nested", keypath: \Tagged.nested, defaultValue: nil, metadata: Schema.Attribute(.transformable(by: "X")))]
     }
+    convenience init(color: Opaque?, nested: Opaque??) {
+        self.init(backingData: Tagged.createBackingData())
+        self.color = color
+        self.nested = nested
+    }
+    var nested: Opaque?? { get { getTransformableValue(forKey: \.nested) } set { setTransformableValue(forKey: \.nested, to: newValue) } }
     var color: Opaque? { get { getTransformableValue(forKey: \.color) } set { setTransformableValue(forKey: \.color, to: newValue) } }
     var tag: String? { get { getValue(forKey: \.tag) } set { setValue(forKey: \.tag, to: newValue) } }
 }
@@ -87,6 +94,29 @@ check(stored.getTransformableValue(forKey: \.tag) == "set", "a transformable rea
 
 let unsetRow = snap(Tagged(backingData: Tagged.createBackingData()))
 check(unsetRow["color"] == .null && Tagged(backingData: ModelBackingData<Tagged>(baseline: unsetRow, modelID: nil, host: nil)).color == nil, "an unset Optional of a non-Codable type reloads as nil")
+
+// An assigned nil of a non-Codable Optional saves as null and reloads as nil; a value of such a type cannot be saved.
+func saveAndReload(_ model: Tagged, _ label: String) {
+    do {
+        let row = try backing(model).snapshotValues()
+        let saved = try JSONDecoder().decode([String: StoredValue].self, from: JSONEncoder().encode(row))
+        let loaded = Tagged(backingData: ModelBackingData<Tagged>(baseline: saved, modelID: nil, host: nil))
+        check(saved["color"] == .null && saved["nested"] == .null && loaded.color == nil && loaded.nested == nil, label)
+    } catch {
+        check(false, "\(label): \(error)")
+    }
+}
+saveAndReload(Tagged(color: nil, nested: nil), "nil assigned by an initializer saves and reloads as nil")
+let cleared = Tagged(color: Opaque(), nested: Opaque())
+cleared.color = nil
+cleared.nested = .some(nil)
+saveAndReload(cleared, "nil and a nested nil assigned by a setter save and reload as nil")
+do {
+    _ = try backing(Tagged(color: Opaque(), nested: nil)).snapshotValues()
+    check(false, "a non-nil value of a non-Encodable type fails the snapshot")
+} catch {
+    check(error as? StoredValueError == .mismatch(stored: "Opaque", requested: "Encodable"), "a non-nil value of a non-Encodable type fails the snapshot")
+}
 
 // Setting, and reading back what was set.
 owner.name = "Ada"
