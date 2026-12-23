@@ -92,15 +92,26 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		return set as? Value
 	}
 
-	private func attribute<Value: Decodable>(_ keyPath: KeyPath<Model, Value>) -> Value {
+	/// The value set, else the baseline's, else the declared default.
+	private func value<Value>(_ keyPath: KeyPath<Model, Value>) -> Value {
 		let name = name(keyPath)
 		if let value = assigned(name, as: Value.self) { return value }
-		if let stored = baseline[name] {
-			do { return try stored.decoded(Value.self) } catch {
-				preconditionFailure("SwiftData: \(name) of \(Model.self) is stored as \(stored), not \(Value.self): \(error)")
-			}
-		}
+		if let stored = baseline[name] { return decoded(stored, name) }
 		return declaredDefault(name, keyPath)
+	}
+
+	private func decoded<Value>(_ stored: StoredValue, _ name: String) -> Value {
+		// A transformable type that is not Decodable has no stored form yet.
+		guard let type = Value.self as? any Decodable.Type else {
+			preconditionFailure("SwiftData: \(name) of \(Model.self) has a stored value, but \(Value.self) is not Decodable")
+		}
+		do {
+			let decoded: Any = try stored.decoded(type)
+			if let value = decoded as? Value { return value }
+		} catch {
+			preconditionFailure("SwiftData: \(name) of \(Model.self) is stored as \(stored), not \(Value.self): \(error)")
+		}
+		preconditionFailure("SwiftData: \(name) of \(Model.self) does not decode to \(Value.self)")
 	}
 
 	/// The models for stored identifiers. With a live host every one must resolve: dropping one would lose the link on the next
@@ -143,7 +154,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		return declaredDefault(name, keyPath)
 	}
 
-	func getValue<Value>(forKey: KeyPath<Model, Value>) -> Value where Value: Decodable { return attribute(forKey) }
+	func getValue<Value>(forKey: KeyPath<Model, Value>) -> Value where Value: Decodable { return value(forKey) }
 	func getValue<Value>(forKey: KeyPath<Model, Value>) -> Value where Value: PersistentModel {
 		return toOne(forKey) ?? declaredDefault(name(forKey), forKey)
 	}
@@ -152,10 +163,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	where Value: RelationshipCollection, OtherModel == Value.PersistentElement { return toMany(forKey, OtherModel.self) }
 	func getValue<Value, OtherModel>(forKey: KeyPath<Model, Value>) -> Value
 	where Value: Decodable, Value: RelationshipCollection, OtherModel == Value.PersistentElement { return toMany(forKey, OtherModel.self) }
-	func getTransformableValue<Value>(forKey: KeyPath<Model, Value>) -> Value {
-		let name = name(forKey)
-		return assigned(name, as: Value.self) ?? declaredDefault(name, forKey)
-	}
+	func getTransformableValue<Value>(forKey: KeyPath<Model, Value>) -> Value { return value(forKey) }
 
 	// MARK: Writing
 

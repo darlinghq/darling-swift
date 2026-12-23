@@ -74,6 +74,10 @@ let tagged = Tagged(backingData: Tagged.createBackingData())
 check(tagged.tag == "new" && tagged.getTransformableValue(forKey: \.tag) == "new", "an unset Optional property reads as its declared default")
 tagged.tag = nil
 check(tagged.tag == nil && tagged.getTransformableValue(forKey: \.tag) == nil, "set to nil it reads as nil, not the default")
+let stored = Tagged(backingData: ModelBackingData<Tagged>(baseline: ["tag": .string("kept")], modelID: nil, host: nil))
+check(stored.getTransformableValue(forKey: \.tag) == "kept", "a transformable read takes the baseline over the default")
+stored.tag = "set"
+check(stored.getTransformableValue(forKey: \.tag) == "set", "a transformable read takes a set value over the baseline")
 
 // Setting, and reading back what was set.
 owner.name = "Ada"
