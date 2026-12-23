@@ -12,5 +12,5 @@ add_darling_swift_library(Spatial
 		-Xcc -fmodule-map-file=${CMAKE_CURRENT_LIST_DIR}/shims/module.modulemap
 	LINK_FLAGS -Wl,-unexported_symbols_list,${CMAKE_CURRENT_LIST_DIR}/unexported.txt
 		-Wl,-lswiftsimd
-	LIBRARIES Foundation simd)
+	LIBRARIES Foundation)
 set_property(TARGET swiftSpatial APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/unexported.txt")
