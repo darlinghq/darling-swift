@@ -15,8 +15,10 @@ func check(_ condition: Bool, _ label: String) {
 }
 
 var image = Dl_info()
-if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$s10AppIntents27TypeDisplayRepresentationVMa"), dladdr(symbol, &image) != 0 {
+if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "$s10AppIntents25TypeDisplayRepresentationVMa"), dladdr(symbol, &image) != 0 {
     print("LOADED: \(marker): \(String(cString: image.dli_fname))")
+} else {
+    check(false, "the library that defines TypeDisplayRepresentation is found")
 }
 
 // Small enums.
