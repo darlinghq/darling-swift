@@ -186,7 +186,8 @@ Task {
         // Relies on Darling calling task-level delegates; unverified until the guest run.
         if downloadTakesDelegate {
             check(error is URLError, "download with a delegate throws URLError (\(error))")
-            check(delegate.completed.wait(timeout: .now() + 5) == .success, "download delegate got didCompleteWithError")
+            // macOS 26.7.3 does not send didCompleteWithError for the async calls.
+            check(delegate.completed.wait(timeout: .now() + 1) == .timedOut, "download delegate gets no didCompleteWithError")
         }
         else { check((error as? CocoaError)?.code == .featureUnsupported, "download with an unattachable delegate throws featureUnsupported (\(error))") }
     }
@@ -196,7 +197,7 @@ Task {
     } catch {
         if uploadTakesDelegate {
             check(error is URLError, "upload with a delegate throws URLError (\(error))")
-            check(delegate.completed.wait(timeout: .now() + 5) == .success, "upload delegate got didCompleteWithError")
+            check(delegate.completed.wait(timeout: .now() + 1) == .timedOut, "upload delegate gets no didCompleteWithError")
         }
         else { check((error as? CocoaError)?.code == .featureUnsupported, "upload with an unattachable delegate throws featureUnsupported (\(error))") }
     }
