@@ -141,7 +141,6 @@ do {
     func listing(_ bytes: Data, removing: Header.FieldKeySet? = nil) throws -> [(String, Int, Data)] {
         let memory = MemoryStream(bytes)
         guard let source = ArchiveByteStream.customStream(instance: memory) else { check(false, "custom stream"); return [] }
-        defer { try? source.close() }
         var entries: [(String, Int, Data)] = []
         try ArchiveStream.withDecodeStream(readingFrom: source) { decoder in
             while let entry = try decoder.readHeader() {
@@ -154,6 +153,9 @@ do {
                 entries.append((entry.entryPath?.string ?? "", entry.count, content))
             }
         }
+        // AADecodeArchiveInputStreamOpen: the decoder is closed before its input, which stays open.
+        check(!memory.closed, "closing a decode stream leaves its source open")
+        try source.close()
         check(memory.closed, "closing a custom stream closes its instance")
         return entries
     }
@@ -214,6 +216,79 @@ do {
         }
     }
     check(Header.FieldKeySet("ty1") == nil && Header.FieldKeySet("T-1") == nil, "field keys are A-Z and 0-9")
+
+    // custom streams close their instance exactly once and release it
+    final class Lifecycle {
+        var closes = 0
+        var releases = 0
+    }
+    final class Counted: ArchiveByteStreamProtocol, ArchiveStreamProtocol {
+        let log: Lifecycle
+        let failsToClose: Bool
+        init(_ log: Lifecycle, failsToClose: Bool) { self.log = log; self.failsToClose = failsToClose }
+        deinit { log.releases += 1 }
+        func read(into buffer: UnsafeMutableRawBufferPointer) throws -> Int { 0 }
+        func read(into buffer: UnsafeMutableRawBufferPointer, atOffset offset: Int64) throws -> Int { 0 }
+        func write(from buffer: UnsafeRawBufferPointer) throws -> Int { buffer.count }
+        func write(from buffer: UnsafeRawBufferPointer, atOffset offset: Int64) throws -> Int { buffer.count }
+        func seek(toOffset offset: Int64, relativeTo origin: FileDescriptor.SeekOrigin) throws -> Int64 { 0 }
+        func writeHeader(_ header: ArchiveHeader) throws {}
+        func writeBlob(key: ArchiveHeader.FieldKey, from buffer: UnsafeRawBufferPointer) throws {}
+        func readHeader() throws -> ArchiveHeader? { nil }
+        func readBlob(key: ArchiveHeader.FieldKey, into buffer: UnsafeMutableRawBufferPointer) throws {}
+        func cancel() {}
+        func close() throws {
+            log.closes += 1
+            if failsToClose { throw ArchiveError.invalidValue }
+        }
+    }
+
+    func throwsError(_ expected: ArchiveError, _ body: () throws -> Void) -> Bool {
+        do { try body() } catch { return (error as? ArchiveError) == expected }
+        return false
+    }
+
+    func closeCases<Stream: AnyObject>(
+        _ kind: String, make: (Counted) -> Stream?, close: (Stream) throws -> Void, use: (Stream) throws -> Void,
+        scoped: (Counted) throws -> Void
+    ) throws {
+        for fails in [false, true] {
+            let name = fails ? "\(kind), throwing close" : kind
+
+            let explicit = Lifecycle()
+            do {
+                let stream = make(Counted(explicit, failsToClose: fails))!
+                check(explicit.closes == 0 && explicit.releases == 0, "\(name): the open stream keeps its instance")
+                if fails {
+                    check(throwsError(.ioError) { try close(stream) }, "\(name): close throws ioError")
+                } else {
+                    try close(stream)
+                }
+                check(explicit.closes == 1 && explicit.releases == 1, "\(name): close closes and releases the instance")
+                try close(stream)
+                check(throwsError(.invalidValue) { try use(stream) }, "\(name): a closed stream rejects operations")
+            }
+            check(explicit.closes == 1 && explicit.releases == 1, "\(name): closing twice then releasing closes once")
+
+            let dropped = Lifecycle()
+            do {
+                let stream = make(Counted(dropped, failsToClose: fails))!
+                withExtendedLifetime(stream) { check(dropped.closes == 0, "\(name): not closed while referenced") }
+            }
+            check(dropped.closes == 1 && dropped.releases == 1, "\(name): releasing without close closes once")
+
+            let wrapped = Lifecycle()
+            let threw = throwsError(.ioError) { try scoped(Counted(wrapped, failsToClose: fails)) }
+            check(threw == fails && wrapped.closes == 1 && wrapped.releases == 1, "\(name): withStream closes once")
+        }
+    }
+
+    try closeCases("byte stream", make: { ArchiveByteStream.customStream(instance: $0) }, close: { try $0.close() },
+                   use: { _ = try $0.read(into: UnsafeMutableRawBufferPointer(start: nil, count: 0)) },
+                   scoped: { try ArchiveByteStream.withStream(wrapping: $0) { _ in } })
+    try closeCases("archive stream", make: { ArchiveStream.customStream(instance: $0) }, close: { try $0.close() },
+                   use: { _ = try $0.readHeader() },
+                   scoped: { try ArchiveStream.withStream(wrapping: $0) { _ in } })
 
     // shared buffer pipe: a writer thread feeds a reader through a buffer smaller than the data
     let (output, input) = ArchiveByteStream.sharedBufferPipe(capacity: 64)!
