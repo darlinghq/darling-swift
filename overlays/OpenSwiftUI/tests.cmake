@@ -2,7 +2,7 @@
 # that gives a program which imports the module SwiftUI the flags it needs. Included by openswiftui.cmake, which sets
 # osui_swiftui_test_flags.
 #
-# openswiftui_stage stages the OpenSwiftUI submodule (it needs it checked out). openswiftui_smoke runs a program in a Darling guest: it needs
+# openswiftui_stage stages the OpenSwiftUI and OpenAttributeGraph submodules (it needs them checked out). openswiftui_smoke runs a program in a Darling guest: it needs
 # an installed tree (libexec/darling) with the result of this build in it, and the darling executable, which are not
 # products of this build, so it is registered when they are given:
 #   -DDARLING_OPENSWIFTUI_TEST_ROOT=<libexec/darling> -DDARLING_OPENSWIFTUI_TEST_DARLING=<darling executable>
