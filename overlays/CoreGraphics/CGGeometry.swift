@@ -424,3 +424,33 @@ extension CGVector : Codable {
         try container.encode(dy)
     }
 }
+
+extension CGPoint {
+    /// Reads the value from a dictionary made by the matching C `CreateDictionaryRepresentation` function;
+    /// `nil` when a key is missing or is not a number.
+    public init?(dictionaryRepresentation dict: CFDictionary) {
+        var value = CGPoint.zero
+        guard CGPointMakeWithDictionaryRepresentation(dict, &value) else { return nil }
+        self = value
+    }
+}
+
+extension CGSize {
+    /// Reads the value from a dictionary made by the matching C `CreateDictionaryRepresentation` function;
+    /// `nil` when a key is missing or is not a number.
+    public init?(dictionaryRepresentation dict: CFDictionary) {
+        var value = CGSize.zero
+        guard CGSizeMakeWithDictionaryRepresentation(dict, &value) else { return nil }
+        self = value
+    }
+}
+
+extension CGRect {
+    /// Reads the value from a dictionary made by the matching C `CreateDictionaryRepresentation` function;
+    /// `nil` when a key is missing or is not a number.
+    public init?(dictionaryRepresentation dict: CFDictionary) {
+        var value = CGRect.zero
+        guard CGRectMakeWithDictionaryRepresentation(dict, &value) else { return nil }
+        self = value
+    }
+}
