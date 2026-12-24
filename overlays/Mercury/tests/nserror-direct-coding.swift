@@ -17,7 +17,7 @@ struct DirectError: Codable {
 
 func info(_ error: NSError) -> [String: Any] {
     #if DARLING_MERCURY
-    return error.userInfo() as? [String: Any] ?? [:]
+    return error._userInfo as? [String: Any] ?? [:]
     #else
     return error.userInfo
     #endif

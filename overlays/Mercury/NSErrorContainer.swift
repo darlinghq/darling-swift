@@ -45,9 +45,9 @@ public struct NSErrorContainer: RawRepresentable, Codable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         #if DARLING_MERCURY
-        let code = rawValue.code()
-        let domain = rawValue.domain() ?? ""
-        let pairs = (rawValue.userInfo() ?? [:]).compactMap { key, value in
+        let code = rawValue._code
+        let domain = rawValue._domain
+        let pairs = (rawValue._userInfo as? [AnyHashable: Any] ?? [:]).compactMap { key, value in
             (key as? String).map { ($0, value) }
         }
         let info = Dictionary(uniqueKeysWithValues: pairs)

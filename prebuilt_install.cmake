@@ -58,6 +58,38 @@ set(unchanged)
 foreach(dylib IN LISTS DYLIBS)
 	get_filename_component(file "${dylib}" NAME)
 	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${dylib}")
+	string(REGEX REPLACE "^libswift(.*)\\.dylib$" "\\1" modname "${file}")
+	if (TARGET swiftMarker${modname})
+		# The marker (swift_markers.cmake) installs this path. With x86_64 too, its file becomes a fat file of the marker
+		# and the rewritten prebuilt after each link; with arm64 alone the prebuilt is not used.
+		if (NOT "x86_64" IN_LIST DARLING_ARCHS_64BIT)
+			continue()
+		endif()
+		set(x86 "${CMAKE_CURRENT_BINARY_DIR}/prebuilt/${file}.x86_64")
+		string(REGEX REPLACE "\\.dylib$" "" ident "${file}")
+		add_custom_command(
+			OUTPUT "${x86}"
+			COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/prebuilt"
+			COMMAND "${CMAKE_COMMAND}" -E copy "${dylib}" "${x86}"
+			COMMAND $<TARGET_FILE:install_name_tool_host> -id "/usr/lib/swift/${file}" ${change_args} "${x86}"
+			COMMAND $<TARGET_FILE:adhoc-sign> "--identifier=${ident}" "${x86}"
+			DEPENDS "${dylib}" install_name_tool_host adhoc-sign
+			COMMENT "Giving ${file} absolute dependency paths"
+			VERBATIM
+		)
+		add_custom_target(swift_prebuilt_${modname} DEPENDS "${x86}")
+		add_dependencies(swiftMarker${modname} swift_prebuilt_${modname} lipo)
+		# A changed prebuilt relinks the marker, so the merge runs again.
+		set_property(TARGET swiftMarker${modname} APPEND PROPERTY LINK_DEPENDS "${x86}")
+		add_custom_command(TARGET swiftMarker${modname} POST_BUILD
+			COMMAND "${CMAKE_COMMAND}"
+				"-DLIPO=${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/misc/lipo"
+				"-DSTUB=$<TARGET_FILE:swiftMarker${modname}>" "-DPREBUILT=${x86}"
+				-P "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt_fatten.cmake"
+			COMMENT "Merging the prebuilt ${file} into the marker library"
+			VERBATIM)
+		continue()
+	endif()
 	if (IS_SYMLINK "${dylib}")
 		list(APPEND unchanged "${dylib}")
 		continue()
