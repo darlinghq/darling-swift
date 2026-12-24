@@ -39,5 +39,5 @@
 (extension in Metal):__C.MTLRenderPassDescriptor.getSamplePositions() -> [__C.MTLSamplePosition]
 (extension in Metal):__C.MTLRenderPassDescriptor.setSamplePositions([__C.MTLSamplePosition]) -> ()
 (extension in Metal):__C.MTLTexture.makeTextureView(pixelFormat: __C.MTLPixelFormat, textureType: __C.MTLTextureType, levels: Swift.Range<Swift.Int>, slices: Swift.Range<Swift.Int>) -> __C.MTLTexture?
-Metal.MTLCopyAllDevicesWithObserver(handler: (__C.MTLDevice?, Swift.String?) -> ()) -> (devices: [__C.MTLDevice], observer: __C.NSObject)
+Metal.MTLCopyAllDevicesWithObserver(handler: (__C.MTLDevice, __C.MTLDeviceNotificationName) -> ()) -> (devices: [__C.MTLDevice], observer: __C.NSObject)
 __swift_FORCE_LOAD_$_swiftMetal
