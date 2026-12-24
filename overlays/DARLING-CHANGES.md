@@ -460,7 +460,7 @@ name clashes with the NSNumber property).
 
 The default build compiles `overlays/Accelerate/BNNSShape.swift`, which holds `BNNS.Shape`, `BNNSScalar` and the typed
 `BNNSNDArrayDescriptor` initializer over the BNNS types of Darling's Accelerate headers, together with the Swift 5.2.2
-vImage wrappers below (`vImage_Buffer.swift`, `vImage_CGImageFormat.swift`,
+vImage and Quadrature wrappers below (`Quadrature.swift`, `vImage_Buffer.swift`, `vImage_CGImageFormat.swift`,
 `vImage_CVImageFormat.swift`, `vImage_Converter.swift`, `vImage_Error.swift`, `vImage_Options.swift` and the namespace enums of `Accelerate.swift` in
 `overlays/Accelerate/Swift522`). `DARLING_SWIFT_ACCELERATE_BNNS` replaces it with the opt-in source overlay for
 isolated validation: the same BNNS API in `overlays/Accelerate/BNNS.swift`, built over Darling's BNNS types, plus all
@@ -484,7 +484,8 @@ The source overlay also builds the vImage wrappers (`vImage.Options`, `vImage_Bu
 under Apache-2.0 with the Swift Runtime Library Exception. The six files in `overlays/Accelerate/Swift522` keep their
 license notices, with trailing whitespace normalized. Darling changes `vImage_CVImageFormat.swift` in three places: the
 results of the two Get functions are taken unretained, an unknown pixel buffer format gives nil instead of a crash, and
-the const view of a format no longer allocates memory. The wrappers link the C vImage library.
+the const view of a format no longer allocates memory. `Quadrature.swift` comes from the same release, unchanged but
+for trailing whitespace, over the C `quadrature_integrate`. The wrappers link the C vImage library.
 
 ## simd
 
