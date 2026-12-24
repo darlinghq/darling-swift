@@ -39,7 +39,8 @@
 // INFERRED from those two siblings, not observed for NSColor).
 //
 // UnderlineStyleAttribute: Value is NSUnderlineStyle and the name is NSAttributedString.Key.underlineStyle's raw value.
-// The Objective-C value is the style's NSNumber. It encodes as that integer, which is INFERRED, not observed.
+// The Objective-C value is the style's NSNumber. It encodes as that integer (observed on macOS 27.3: JSON
+// ["hi",{"NSUnderline":9}] for a double underline, and it decodes back).
 //
 // The other documented attribute members of the scope (kern, ...) and `accessibility` are not defined: no analysed
 // app has demanded them yet.
