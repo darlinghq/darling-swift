@@ -318,7 +318,7 @@ extension CGSize : Codable {
 // swift release/5.4 stdlib/public/Darwin/CoreGraphics/CoreGraphics.swift (Copyright (c) 2014 - 2017 Apple Inc.
 // and the Swift project authors, Apache License v2.0 with Runtime Library Exception), unchanged in content:
 // CGPoint Codable at line 289 (a point is [x, y]) and CGRect Codable at line 501 (a rect is [origin, size]).
-// Not provided yet: the CGVector conformances.
+// The CGVector members are at the end of this file.
 extension CGPoint : Codable {
     public init(from decoder: Decoder) throws {
         var container = try decoder.unkeyedContainer()
@@ -363,6 +363,66 @@ extension CGSize : CustomDebugStringConvertible {
 
 extension CGRect : CustomDebugStringConvertible {
     public var debugDescription: String { return "(\(origin.x), \(origin.y), \(size.width), \(size.height))" }
+}
+
+// CGPoint is Hashable in the macOS SDK, like CGSize above; applications bind the conformance descriptor.
+// Consistent with ==: CGFloat hashes -0 and +0 alike.
+extension CGPoint: Hashable {
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(x)
+        hasher.combine(y)
+    }
+}
+
+// swift release/5.4 stdlib/public/Darwin/CoreGraphics/CoreGraphics.swift (Copyright (c) 2014 - 2017 Apple Inc.
+// and the Swift project authors, Apache License v2.0 with Runtime Library Exception), unchanged in content:
+// CGVector.zero and its Int and Double initializers at line 374, Equatable at line 391, debugDescription at
+// line 398 and Codable at line 404 (a vector is [dx, dy]). The macOS SDK also makes CGVector Hashable;
+// that conformance is written here like CGSize's, consistent with ==.
+extension CGVector {
+    public static var zero: CGVector {
+        return CGVector(dx: 0, dy: 0)
+    }
+
+    public init(dx: Int, dy: Int) {
+        self.init(dx: CGFloat(dx), dy: CGFloat(dy))
+    }
+
+    public init(dx: Double, dy: Double) {
+        self.init(dx: CGFloat(dx), dy: CGFloat(dy))
+    }
+}
+
+extension CGVector : Equatable {
+    public static func == (lhs: CGVector, rhs: CGVector) -> Bool {
+        return lhs.dx == rhs.dx && lhs.dy == rhs.dy
+    }
+}
+
+extension CGVector : Hashable {
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(dx)
+        hasher.combine(dy)
+    }
+}
+
+extension CGVector : CustomDebugStringConvertible {
+    public var debugDescription: String { return "(\(dx), \(dy))" }
+}
+
+extension CGVector : Codable {
+    public init(from decoder: Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        let dx = try container.decode(CGFloat.self)
+        let dy = try container.decode(CGFloat.self)
+        self.init(dx: dx, dy: dy)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.unkeyedContainer()
+        try container.encode(dx)
+        try container.encode(dy)
+    }
 }
 
 extension CGPoint {

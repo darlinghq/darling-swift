@@ -1,0 +1,9 @@
+# Exports of libswiftCoreLocation.dylib, from the declarations of CoreLocation/NSValue.swift (macOS branches; CLError.swift has none). Check with exact_exports.py.
+# The _ObjectiveCBridgeable methods and the conformance descriptor of the public conformance. swift-demangle prints
+# "_:" for an unlabelled parameter that precedes a labelled one.
+__swift_FORCE_LOAD_$_swiftCoreLocation
+(extension in CoreLocation):__C.CLLocationCoordinate2D._bridgeToObjectiveC() -> __C.NSValue
+static (extension in CoreLocation):__C.CLLocationCoordinate2D._forceBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CLLocationCoordinate2D?) -> ()
+static (extension in CoreLocation):__C.CLLocationCoordinate2D._conditionallyBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CLLocationCoordinate2D?) -> Swift.Bool
+static (extension in CoreLocation):__C.CLLocationCoordinate2D._unconditionallyBridgeFromObjectiveC(__C.NSValue?) -> __C.CLLocationCoordinate2D
+protocol conformance descriptor for __C.CLLocationCoordinate2D : Swift._ObjectiveCBridgeable in CoreLocation

@@ -199,7 +199,7 @@ function(osui_native_slice out dir)
 		elseif (ext STREQUAL ".m")
 			set(lang -x objective-c -fobjc-arc)
 		elseif (ext STREQUAL ".mm")
-			set(lang -x objective-c++ -std=c++20 -nostdinc++ -isystem "${osui_libcxx}" -fobjc-arc)
+			set(lang -x objective-c++ -std=c++20 -nostdinc++ -isystem "${osui_libcxx}" -fobjc-arc -fno-objc-arc-exceptions)
 		else()
 			message(FATAL_ERROR "osui_native_objects: no rule for ${src}")
 		endif()
@@ -248,10 +248,12 @@ set(osui_overlay_modules Foundation CoreGraphics os Dispatch XPC CoreFoundation 
 
 file(GLOB_RECURSE osui_logging_sources "${LOG_SRC}/Sources/Logging/*.swift")
 list(SORT osui_logging_sources)
+# Applications bundle swift-log too. The ABI name keeps this copy's symbols and Objective-C class names apart from theirs;
+# it is still imported as Logging.
 add_darling_swift_object(Logging
 	SOURCES ${osui_logging_sources}
 	MODULES ${osui_overlay_modules}
-	FLAGS ${overlay_shims} -swift-version 6 -Onone -package-name swift_log -DSWIFT_PACKAGE
+	FLAGS ${overlay_shims} -module-abi-name DarlingSwiftLog -swift-version 6 -Onone -package-name swift_log -DSWIFT_PACKAGE
 		-enable-upcoming-feature ExistentialAny -enable-upcoming-feature MemberImportVisibility)
 osui_dylib(OpenSwiftUILogging "/usr/lib/libLogging.dylib" ${Logging_OBJECT})
 set_target_properties(OpenSwiftUILogging PROPERTIES OUTPUT_NAME Logging)
@@ -264,7 +266,7 @@ add_darling_swift_object(OpenObservation
 	SOURCES ${osui_oo_swift}
 	MODULES ${osui_overlay_modules}
 	FLAGS ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE)
-set(osui_common_native_flags ${osui_bridged} -fblocks -fno-objc-arc-exceptions -DOPENATTRIBUTEGRAPH -DOPENATTRIBUTEGRAPH_DARLING
+set(osui_common_native_flags ${osui_bridged} -fblocks -DOPENATTRIBUTEGRAPH -DOPENATTRIBUTEGRAPH_DARLING
 	-DOPENRENDERBOX_CF_CGTYPES=1 -include "${DARLING_SWIFT_SDK}/System/Library/Frameworks/CoreGraphics.framework/Headers/CoreGraphicsExport.h"
 	${osui_subframeworks})
 foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include osui_swift_runtime_includes)
@@ -351,7 +353,7 @@ endforeach()
 set(osui_shim_flags ${osui_subframeworks}
 	-DOPENSWIFTUI_SWIFTUI_ABI=1 -DOPENSWIFTUI_CF_CGTYPES=1 -DOPENRENDERBOX_CF_CGTYPES=1 -DOPENSWIFTUI_LINK_COREUI=0
 	-DOPENSWIFTUI_LINK_CORESVG=0 -DOPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH -DOPENSWIFTUI_DARLING=1 -Wno-undef-prefix
-	${osui_bridged} -fblocks -fmodules-cache-path=${osui_clang_modules})
+	${osui_bridged} -fblocks)
 foreach(map IN LISTS osui_shim_modulemaps)
 	list(APPEND osui_shim_flags -fmodule-map-file=${map})
 endforeach()
@@ -366,7 +368,8 @@ list(FILTER osui_modular_shims INCLUDE REGEX "/Overlay/CoreGraphics/[^/]*\\.m$|/
 set(osui_plain_shims ${osui_shim_sources})
 list(REMOVE_ITEM osui_plain_shims ${osui_modular_shims})
 osui_native_objects(osui_plain_objects SwiftUI SWIFT_MODULES FLAGS ${osui_shim_flags} SOURCES ${osui_plain_shims})
-osui_native_objects(osui_modular_objects SwiftUIModular SWIFT_MODULES FLAGS ${osui_shim_flags} -fmodules SOURCES ${osui_modular_shims})
+osui_native_objects(osui_modular_objects SwiftUIModular SWIFT_MODULES FLAGS ${osui_shim_flags} -fmodules
+	-fmodules-cache-path=${osui_clang_modules} SOURCES ${osui_modular_shims})
 set(osui_shim_objects ${osui_plain_objects} ${osui_modular_objects})
 list(LENGTH osui_shim_sources osui_shim_count)
 message(STATUS "OpenSwiftUI: ${osui_shim_count} C and Objective-C shim sources")
@@ -540,6 +543,9 @@ add_darling_swift_library(TipKit
         "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Options.swift"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipContent.swift"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/PopoverTip.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Parameters.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipViewStyle.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipNSView.swift"
     MODULES SwiftUI AppKit Foundation Combine
     FLAGS ${osui_swiftui_test_flags}
     LIBRARIES AppKit Foundation)

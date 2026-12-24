@@ -1,0 +1,20 @@
+# Exports of libswiftSpriteKit.dylib, from the public declarations of SpriteKit/SpriteKit.swift and
+# SpriteKitQuickLooks.swift (macOS branches). __SpriteKitMethodProvider is internal and SKColor is a typealias, so
+# neither exports anything; default argument generators are not exported. PlaygroundQuickLook is the stdlib's alias of
+# _PlaygroundQuickLook, which is what the symbols name. Check with exact_exports.py.
+__swift_FORCE_LOAD_$_swiftSpriteKit
+(extension in SpriteKit):__C.SKWarpGeometryGrid.init(columns: Swift.Int, rows: Swift.Int, sourcePositions: [Swift.SIMD2<Swift.Float>], destinationPositions: [Swift.SIMD2<Swift.Float>]) -> __C.SKWarpGeometryGrid
+(extension in SpriteKit):__C.SKWarpGeometryGrid.replacingBySourcePositions(positions: [Swift.SIMD2<Swift.Float>]) -> __C.SKWarpGeometryGrid
+(extension in SpriteKit):__C.SKWarpGeometryGrid.replacingByDestinationPositions(positions: [Swift.SIMD2<Swift.Float>]) -> __C.SKWarpGeometryGrid
+(extension in SpriteKit):__C.SKShapeNode.customPlaygroundQuickLook.getter : Swift._PlaygroundQuickLook
+property descriptor for (extension in SpriteKit):__C.SKShapeNode.customPlaygroundQuickLook : Swift._PlaygroundQuickLook
+protocol conformance descriptor for __C.SKShapeNode : Swift._CustomPlaygroundQuickLookable in SpriteKit
+(extension in SpriteKit):__C.SKSpriteNode.customPlaygroundQuickLook.getter : Swift._PlaygroundQuickLook
+property descriptor for (extension in SpriteKit):__C.SKSpriteNode.customPlaygroundQuickLook : Swift._PlaygroundQuickLook
+protocol conformance descriptor for __C.SKSpriteNode : Swift._CustomPlaygroundQuickLookable in SpriteKit
+(extension in SpriteKit):__C.SKTextureAtlas.customPlaygroundQuickLook.getter : Swift._PlaygroundQuickLook
+property descriptor for (extension in SpriteKit):__C.SKTextureAtlas.customPlaygroundQuickLook : Swift._PlaygroundQuickLook
+protocol conformance descriptor for __C.SKTextureAtlas : Swift._CustomPlaygroundQuickLookable in SpriteKit
+(extension in SpriteKit):__C.SKTexture.customPlaygroundQuickLook.getter : Swift._PlaygroundQuickLook
+property descriptor for (extension in SpriteKit):__C.SKTexture.customPlaygroundQuickLook : Swift._PlaygroundQuickLook
+protocol conformance descriptor for __C.SKTexture : Swift._CustomPlaygroundQuickLookable in SpriteKit

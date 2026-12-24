@@ -1,10 +1,10 @@
 // Accelerate overlay: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:). The Swift declarations
 // follow the SDK's Accelerate.swiftinterface; the layout values and descriptor fields follow the public BNNS headers
-// (bnns_constants.h, bnns_structures.h), with no text taken from them. Darling's BNNS.h lacks the descriptor and its
-// enums, so overlays/Accelerate/shims declares them. A Shape's arguments become the descriptor's size[] values in order.
-// Not included: Shape.init(_:dataLayout:stride:), ExpressibleByArrayLiteral, the rest of the BNNS and vDSP/vImage API.
+// (bnns_constants.h, bnns_structures.h), with no text taken from them. A Shape's arguments become the descriptor's
+// size[] values in order.
+// Not included: Shape.init(_:dataLayout:stride:), ExpressibleByArrayLiteral, the rest of the BNNS and the vDSP API.
 
-@_exported import _DarlingBNNSShims
+@_exported import Accelerate
 import Swift
 
 @available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
