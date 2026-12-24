@@ -33,6 +33,18 @@ add_darling_swift_library(UniformTypeIdentifiers
 	FLAGS ${overlay_shims}
 	LIBRARIES UniformTypeIdentifiers Foundation)
 
+# SafariServices: SFSafariServicesAvailable. Darling has no Safari and defines neither of the two symbols the function
+# reads, so they are left to flat lookup (-U; the header declares them weak imports) and it answers false.
+if (SafariServices IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(SafariServices
+		SOURCES "${OVERLAYS}/SafariServices/SafariServices.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LINK_FLAGS -Wl,-U,__SFSafariServicesAvailable -Wl,-U,__SFSafariServicesVersion
+		LIBRARIES SafariServices Foundation)
+endif()
+
 # CoreText: AttributedString.AdaptiveImageGlyph and the CTAdaptiveImageGlyph conversions, written for Darling from the
 # documented API. The CoreText Clang module comes from the SDK; the private CTAdaptiveImageGlyph class is declared by
 # overlays/CoreText/shims. The conversion has package access (exported under its macOS mangled name), hence
