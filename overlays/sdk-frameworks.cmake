@@ -298,6 +298,7 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 			"${OVERLAYS}/Accelerate/VImageClang.swift"
 			"${OVERLAYS}/Accelerate/vImage_Geometry.swift"
 			"${OVERLAYS}/Accelerate/vImage_PixelBuffer.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Images.swift"
 			"${OVERLAYS}/Accelerate/vImage_PixelFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
@@ -312,7 +313,7 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
 		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
-		LIBRARIES vDSP vMisc vImage Quadrature)
+		LIBRARIES vDSP vMisc vImage Quadrature CoreVideo)
 else ()
 	# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
 	# Accelerate.swiftinterface, and the Swift 5.2.2 vImage wrappers (vImage.Error, vImage.Options, the vImage_Buffer,
@@ -324,6 +325,7 @@ else ()
 			"${OVERLAYS}/Accelerate/VImageClang.swift"
 			"${OVERLAYS}/Accelerate/vImage_Geometry.swift"
 			"${OVERLAYS}/Accelerate/vImage_PixelBuffer.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Images.swift"
 			"${OVERLAYS}/Accelerate/vImage_PixelFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
@@ -336,7 +338,7 @@ else ()
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
 		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
-		LIBRARIES Accelerate)
+		LIBRARIES Accelerate CoreVideo)
 endif ()
 
 # SceneKit: the SCNVector3/SCNVector4/CATransform3D conversions and SCNBoundingVolume's bounds, adapted for Darling from
