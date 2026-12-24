@@ -235,3 +235,276 @@ extension vImage {
         }
     }
 }
+
+@available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+extension vImageCVImageFormat {
+    /// Core Video pixel format type enum.
+    public enum Format {
+        case format1Monochrome
+        case format2Indexed
+        case format4Indexed
+        case format8Indexed
+        case format1IndexedGray_WhiteIsZero
+        case format2IndexedGray_WhiteIsZero
+        case format4IndexedGray_WhiteIsZero
+        case format8IndexedGray_WhiteIsZero
+        case format16BE555
+        case format16LE555
+        case format16LE5551
+        case format16BE565
+        case format16LE565
+        case format24RGB
+        case format24BGR
+        case format32ARGB
+        case format32BGRA
+        case format32ABGR
+        case format32RGBA
+        case format64ARGB
+        case format48RGB
+        case format32AlphaGray
+        case format16Gray
+        case format30RGB
+        case format422YpCbCr8
+        case format4444YpCbCrA8
+        case format4444YpCbCrA8R
+        case format4444AYpCbCr8
+        case format4444AYpCbCr16
+        case format444YpCbCr8
+        case format422YpCbCr16
+        case format422YpCbCr10
+        case format444YpCbCr10
+        case format420YpCbCr8Planar
+        case format420YpCbCr8PlanarFullRange
+        case format422YpCbCr_4A_8BiPlanar
+        case format420YpCbCr8BiPlanarVideoRange
+        case format420YpCbCr8BiPlanarFullRange
+        case format422YpCbCr8_yuvs
+        case format422YpCbCr8FullRange
+        case formatOneComponent8
+        case formatTwoComponent8
+        case format30RGBLEPackedWideGamut
+        case formatARGB2101010LEPacked
+        case formatOneComponent16Half
+        case formatOneComponent32Float
+        case formatTwoComponent16Half
+        case formatTwoComponent32Float
+        case format64RGBAHalf
+        case format128RGBAFloat
+        case format14Bayer_GRBG
+        case format14Bayer_RGGB
+        case format14Bayer_BGGR
+        case format14Bayer_GBRG
+        case formatDisparityFloat16
+        case formatDisparityFloat32
+        case formatDepthFloat16
+        case formatDepthFloat32
+        case format420YpCbCr10BiPlanarVideoRange
+        case format422YpCbCr10BiPlanarVideoRange
+        case format444YpCbCr10BiPlanarVideoRange
+        case format420YpCbCr10BiPlanarFullRange
+        case format422YpCbCr10BiPlanarFullRange
+        case format444YpCbCr10BiPlanarFullRange
+
+        var ostype: OSType {
+            switch self {
+            case .format1Monochrome:
+                return kCVPixelFormatType_1Monochrome
+            case .format2Indexed:
+                return kCVPixelFormatType_2Indexed
+            case .format4Indexed:
+                return kCVPixelFormatType_4Indexed
+            case .format8Indexed:
+                return kCVPixelFormatType_8Indexed
+            case .format1IndexedGray_WhiteIsZero:
+                return kCVPixelFormatType_1IndexedGray_WhiteIsZero
+            case .format2IndexedGray_WhiteIsZero:
+                return kCVPixelFormatType_2IndexedGray_WhiteIsZero
+            case .format4IndexedGray_WhiteIsZero:
+                return kCVPixelFormatType_4IndexedGray_WhiteIsZero
+            case .format8IndexedGray_WhiteIsZero:
+                return kCVPixelFormatType_8IndexedGray_WhiteIsZero
+            case .format16BE555:
+                return kCVPixelFormatType_16BE555
+            case .format16LE555:
+                return kCVPixelFormatType_16LE555
+            case .format16LE5551:
+                return kCVPixelFormatType_16LE5551
+            case .format16BE565:
+                return kCVPixelFormatType_16BE565
+            case .format16LE565:
+                return kCVPixelFormatType_16LE565
+            case .format24RGB:
+                return kCVPixelFormatType_24RGB
+            case .format24BGR:
+                return kCVPixelFormatType_24BGR
+            case .format32ARGB:
+                return kCVPixelFormatType_32ARGB
+            case .format32BGRA:
+                return kCVPixelFormatType_32BGRA
+            case .format32ABGR:
+                return kCVPixelFormatType_32ABGR
+            case .format32RGBA:
+                return kCVPixelFormatType_32RGBA
+            case .format64ARGB:
+                return kCVPixelFormatType_64ARGB
+            case .format48RGB:
+                return kCVPixelFormatType_48RGB
+            case .format32AlphaGray:
+                return kCVPixelFormatType_32AlphaGray
+            case .format16Gray:
+                return kCVPixelFormatType_16Gray
+            case .format30RGB:
+                return kCVPixelFormatType_30RGB
+            case .format422YpCbCr8:
+                return kCVPixelFormatType_422YpCbCr8
+            case .format4444YpCbCrA8:
+                return kCVPixelFormatType_4444YpCbCrA8
+            case .format4444YpCbCrA8R:
+                return kCVPixelFormatType_4444YpCbCrA8R
+            case .format4444AYpCbCr8:
+                return kCVPixelFormatType_4444AYpCbCr8
+            case .format4444AYpCbCr16:
+                return kCVPixelFormatType_4444AYpCbCr16
+            case .format444YpCbCr8:
+                return kCVPixelFormatType_444YpCbCr8
+            case .format422YpCbCr16:
+                return kCVPixelFormatType_422YpCbCr16
+            case .format422YpCbCr10:
+                return kCVPixelFormatType_422YpCbCr10
+            case .format444YpCbCr10:
+                return kCVPixelFormatType_444YpCbCr10
+            case .format420YpCbCr8Planar:
+                return kCVPixelFormatType_420YpCbCr8Planar
+            case .format420YpCbCr8PlanarFullRange:
+                return kCVPixelFormatType_420YpCbCr8PlanarFullRange
+            case .format422YpCbCr_4A_8BiPlanar:
+                return kCVPixelFormatType_422YpCbCr_4A_8BiPlanar
+            case .format420YpCbCr8BiPlanarVideoRange:
+                return kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+            case .format420YpCbCr8BiPlanarFullRange:
+                return kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+            case .format422YpCbCr8_yuvs:
+                return kCVPixelFormatType_422YpCbCr8_yuvs
+            case .format422YpCbCr8FullRange:
+                return kCVPixelFormatType_422YpCbCr8FullRange
+            case .formatOneComponent8:
+                return kCVPixelFormatType_OneComponent8
+            case .formatTwoComponent8:
+                return kCVPixelFormatType_TwoComponent8
+            case .format30RGBLEPackedWideGamut:
+                return kCVPixelFormatType_30RGBLEPackedWideGamut
+            case .formatARGB2101010LEPacked:
+                return kCVPixelFormatType_ARGB2101010LEPacked
+            case .formatOneComponent16Half:
+                return kCVPixelFormatType_OneComponent16Half
+            case .formatOneComponent32Float:
+                return kCVPixelFormatType_OneComponent32Float
+            case .formatTwoComponent16Half:
+                return kCVPixelFormatType_TwoComponent16Half
+            case .formatTwoComponent32Float:
+                return kCVPixelFormatType_TwoComponent32Float
+            case .format64RGBAHalf:
+                return kCVPixelFormatType_64RGBAHalf
+            case .format128RGBAFloat:
+                return kCVPixelFormatType_128RGBAFloat
+            case .format14Bayer_GRBG:
+                return kCVPixelFormatType_14Bayer_GRBG
+            case .format14Bayer_RGGB:
+                return kCVPixelFormatType_14Bayer_RGGB
+            case .format14Bayer_BGGR:
+                return kCVPixelFormatType_14Bayer_BGGR
+            case .format14Bayer_GBRG:
+                return kCVPixelFormatType_14Bayer_GBRG
+            case .formatDisparityFloat16:
+                return kCVPixelFormatType_DisparityFloat16
+            case .formatDisparityFloat32:
+                return kCVPixelFormatType_DisparityFloat32
+            case .formatDepthFloat16:
+                return kCVPixelFormatType_DepthFloat16
+            case .formatDepthFloat32:
+                return kCVPixelFormatType_DepthFloat32
+            case .format420YpCbCr10BiPlanarVideoRange:
+                return kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+            case .format422YpCbCr10BiPlanarVideoRange:
+                return kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange
+            case .format444YpCbCr10BiPlanarVideoRange:
+                return kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange
+            case .format420YpCbCr10BiPlanarFullRange:
+                return kCVPixelFormatType_420YpCbCr10BiPlanarFullRange
+            case .format422YpCbCr10BiPlanarFullRange:
+                return kCVPixelFormatType_422YpCbCr10BiPlanarFullRange
+            case .format444YpCbCr10BiPlanarFullRange:
+                return kCVPixelFormatType_444YpCbCr10BiPlanarFullRange
+            }
+        }
+    }
+
+    public enum ChromaSiting {
+        /// Chroma sample is horizontally co-sited with the left column of luma
+        /// samples, but centered vertically.
+        case left
+
+        /// Chroma sample is fully centered
+        case center
+
+        /// Chroma sample is co-sited with the top-left luma sample.
+        case topLeft
+
+        /// Chroma sample is horizontally centered, but co-sited with the top
+        /// row of luma samples.
+        case top
+
+        /// Chroma sample is co-sited with the bottom-left luma sample.
+        case bottomLeft
+
+        /// Chroma sample is horizontally centered, but co-sited with the
+        /// bottom row of luma samples.
+        case bottom
+
+        /// Cr and Cb samples are alternately co-sited with the left luma
+        /// samples of the same field.
+        case dv420
+
+        /// Returns a new `ChromaSiting` enum from the supplied location.
+        init?(location: CFString?) {
+            switch location {
+            case kCVImageBufferChromaLocation_Left:
+                self = .left
+            case kCVImageBufferChromaLocation_Center:
+                self = .center
+            case kCVImageBufferChromaLocation_TopLeft:
+                self = .topLeft
+            case kCVImageBufferChromaLocation_Top:
+                self = .top
+            case kCVImageBufferChromaLocation_BottomLeft:
+                self = .bottomLeft
+            case kCVImageBufferChromaLocation_Bottom:
+                self = .bottom
+            case kCVImageBufferChromaLocation_DV420:
+                self = .dv420
+            default:
+                return nil
+            }
+        }
+
+        /// Returns a `CFString` describing this `ChromaSiting`.
+        var cfString: CFString {
+            switch self {
+            case .left:
+                return kCVImageBufferChromaLocation_Left
+            case .center:
+                return kCVImageBufferChromaLocation_Center
+            case .topLeft:
+                return kCVImageBufferChromaLocation_TopLeft
+            case .top:
+                return kCVImageBufferChromaLocation_Top
+            case .bottomLeft:
+                return kCVImageBufferChromaLocation_BottomLeft
+            case .bottom:
+                return kCVImageBufferChromaLocation_Bottom
+            case .dv420:
+                return kCVImageBufferChromaLocation_DV420
+            }
+        }
+    }
+}
