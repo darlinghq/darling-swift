@@ -1,0 +1,237 @@
+# Exports of libswiftCloudKit.dylib, from the public declarations of the CloudKit/*.swift sources (macOS branches).
+# Check with exact_exports.py. An imported type appears under its C name. Darling's edits are in bodies only.
+# Compiler-made entries follow these swiftc 6.3.3 rules, each reproduced with a module that is not this one:
+# - A convenience initializer in an extension of an imported class exports one entry, the allocating one (mangling
+#   suffix fC); swift-demangle prints it as "init".
+# - A conformance to a protocol of the module's own (CKRecordValueProtocol) exports its witness table (WP) as well as
+#   its descriptor (Mc), because it is not resilient. Conformances to another module's protocols (Sequence,
+#   IteratorProtocol) and the conditional Array conformance export the descriptor only.
+# - Property descriptors of static properties: swift-5.2.2-RELEASE never exported any (lib/SIL/SIL.cpp:209,
+#   exportsPropertyDescriptor() returns false for them), so the two missing here (CKRecordZone.ID.default and
+#   defaultZoneName) match it. The seven "property descriptor for static" entries, of the overlay's enums, are
+#   additions of the 6.3.3 compiler.
+# Spelling only: a subscript's property descriptor demangles without " : ", and the generic parameter of a subscript
+# in a protocol extension demangles as A1 (Self is the outer parameter).
+__swift_FORCE_LOAD_$_swiftCloudKit
+# NestedNames.swift (the typealiases define no symbols)
+type metadata accessor for (extension in CloudKit):__C.CKContainer.Application
+nominal type descriptor for (extension in CloudKit):__C.CKContainer.Application
+type metadata for (extension in CloudKit):__C.CKContainer.Application
+# TypealiasStrings.swift
+(extension in CloudKit):__C.CKContainer.fetchAllLongLivedOperationIDs(completionHandler: ([Swift.String]?, Swift.Error?) -> ()) -> ()
+(extension in CloudKit):__C.CKContainer.fetchLongLivedOperation(withID: Swift.String, completionHandler: (__C.CKOperation?, Swift.Error?) -> ()) -> ()
+(extension in CloudKit):__C.CKOperation.operationID.getter : Swift.String
+property descriptor for (extension in CloudKit):__C.CKOperation.operationID : Swift.String
+(extension in CloudKit):__C.CKModifySubscriptionsOperation.subscriptionIDsToDelete.getter : [Swift.String]?
+(extension in CloudKit):__C.CKModifySubscriptionsOperation.subscriptionIDsToDelete.setter : [Swift.String]?
+(extension in CloudKit):__C.CKModifySubscriptionsOperation.subscriptionIDsToDelete.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKModifySubscriptionsOperation.subscriptionIDsToDelete : [Swift.String]?
+(extension in CloudKit):__C.CKModifySubscriptionsOperation.modifySubscriptionsCompletionBlock.getter : (([__C.CKSubscription]?, [Swift.String]?, Swift.Error?) -> ())?
+(extension in CloudKit):__C.CKModifySubscriptionsOperation.modifySubscriptionsCompletionBlock.setter : (([__C.CKSubscription]?, [Swift.String]?, Swift.Error?) -> ())?
+(extension in CloudKit):__C.CKModifySubscriptionsOperation.modifySubscriptionsCompletionBlock.modify : (([__C.CKSubscription]?, [Swift.String]?, Swift.Error?) -> ())?
+property descriptor for (extension in CloudKit):__C.CKModifySubscriptionsOperation.modifySubscriptionsCompletionBlock : (([__C.CKSubscription]?, [Swift.String]?, Swift.Error?) -> ())?
+(extension in CloudKit):__C.CKFetchSubscriptionsOperation.init(subscriptionIDs: [Swift.String]) -> __C.CKFetchSubscriptionsOperation
+(extension in CloudKit):__C.CKFetchSubscriptionsOperation.subscriptionIDs.getter : [Swift.String]?
+(extension in CloudKit):__C.CKFetchSubscriptionsOperation.subscriptionIDs.setter : [Swift.String]?
+(extension in CloudKit):__C.CKFetchSubscriptionsOperation.subscriptionIDs.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKFetchSubscriptionsOperation.subscriptionIDs : [Swift.String]?
+(extension in CloudKit):__C.CKFetchSubscriptionsOperation.fetchSubscriptionCompletionBlock.getter : (([Swift.String : __C.CKSubscription]?, Swift.Error?) -> ())?
+(extension in CloudKit):__C.CKFetchSubscriptionsOperation.fetchSubscriptionCompletionBlock.setter : (([Swift.String : __C.CKSubscription]?, Swift.Error?) -> ())?
+(extension in CloudKit):__C.CKFetchSubscriptionsOperation.fetchSubscriptionCompletionBlock.modify : (([Swift.String : __C.CKSubscription]?, Swift.Error?) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchSubscriptionsOperation.fetchSubscriptionCompletionBlock : (([Swift.String : __C.CKSubscription]?, Swift.Error?) -> ())?
+(extension in CloudKit):__C.CKDatabase.fetch(withSubscriptionID: Swift.String, completionHandler: (__C.CKSubscription?, Swift.Error?) -> ()) -> ()
+(extension in CloudKit):__C.CKDatabase.delete(withSubscriptionID: Swift.String, completionHandler: (Swift.String?, Swift.Error?) -> ()) -> ()
+(extension in CloudKit):__C.CKSubscription.subscriptionID.getter : Swift.String
+property descriptor for (extension in CloudKit):__C.CKSubscription.subscriptionID : Swift.String
+(extension in CloudKit):__C.CKQuerySubscription.recordType.getter : Swift.String?
+property descriptor for (extension in CloudKit):__C.CKQuerySubscription.recordType : Swift.String?
+(extension in CloudKit):__C.CKRecordZoneSubscription.init(zoneID: __C.CKRecordZoneID, subscriptionID: Swift.String) -> __C.CKRecordZoneSubscription
+(extension in CloudKit):__C.CKRecordZoneSubscription.recordType.getter : Swift.String?
+(extension in CloudKit):__C.CKRecordZoneSubscription.recordType.setter : Swift.String?
+(extension in CloudKit):__C.CKRecordZoneSubscription.recordType.modify : Swift.String?
+property descriptor for (extension in CloudKit):__C.CKRecordZoneSubscription.recordType : Swift.String?
+(extension in CloudKit):__C.CKDatabaseSubscription.init(subscriptionID: Swift.String) -> __C.CKDatabaseSubscription
+(extension in CloudKit):__C.CKDatabaseSubscription.recordType.getter : Swift.String?
+(extension in CloudKit):__C.CKDatabaseSubscription.recordType.setter : Swift.String?
+(extension in CloudKit):__C.CKDatabaseSubscription.recordType.modify : Swift.String?
+property descriptor for (extension in CloudKit):__C.CKDatabaseSubscription.recordType : Swift.String?
+(extension in CloudKit):__C.CKNotification.subscriptionID.getter : Swift.String?
+property descriptor for (extension in CloudKit):__C.CKNotification.subscriptionID : Swift.String?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordWithIDWasDeletedBlock.getter : ((__C.CKRecordID, Swift.String) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordWithIDWasDeletedBlock.setter : ((__C.CKRecordID, Swift.String) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordWithIDWasDeletedBlock.modify : ((__C.CKRecordID, Swift.String) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordWithIDWasDeletedBlock : ((__C.CKRecordID, Swift.String) -> ())?
+(extension in CloudKit):__C.CKQuery.init(recordType: Swift.String, predicate: __C.NSPredicate) -> __C.CKQuery
+(extension in CloudKit):__C.CKQuery.recordType.getter : Swift.String
+property descriptor for (extension in CloudKit):__C.CKQuery.recordType : Swift.String
+(extension in CloudKit):__C.CKRecord.recordType.getter : Swift.String
+property descriptor for (extension in CloudKit):__C.CKRecord.recordType : Swift.String
+(extension in CloudKit):__C.CKRecord.object(forKey: Swift.String) -> __C.CKRecordValue?
+(extension in CloudKit):__C.CKRecord.setObject(_: __C.CKRecordValue?, forKey: Swift.String) -> ()
+(extension in CloudKit):__C.CKRecord.subscript.getter : (Swift.String) -> __C.CKRecordValue?
+(extension in CloudKit):__C.CKRecord.subscript.setter : (Swift.String) -> __C.CKRecordValue?
+(extension in CloudKit):__C.CKRecord.subscript.modify : (Swift.String) -> __C.CKRecordValue?
+property descriptor for (extension in CloudKit):__C.CKRecord.subscript(Swift.String) -> __C.CKRecordValue?
+(extension in CloudKit):__C.CKRecord.allKeys() -> [Swift.String]
+(extension in CloudKit):__C.CKRecord.changedKeys() -> [Swift.String]
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.rootRecordDesiredKeys.getter : [Swift.String]?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.rootRecordDesiredKeys.setter : [Swift.String]?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.rootRecordDesiredKeys.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKFetchShareMetadataOperation.rootRecordDesiredKeys : [Swift.String]?
+(extension in CloudKit):__C.CKFetchRecordsOperation.desiredKeys.getter : [Swift.String]?
+(extension in CloudKit):__C.CKFetchRecordsOperation.desiredKeys.setter : [Swift.String]?
+(extension in CloudKit):__C.CKFetchRecordsOperation.desiredKeys.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKFetchRecordsOperation.desiredKeys : [Swift.String]?
+(extension in CloudKit):__C.CKQueryOperation.desiredKeys.getter : [Swift.String]?
+(extension in CloudKit):__C.CKQueryOperation.desiredKeys.setter : [Swift.String]?
+(extension in CloudKit):__C.CKQueryOperation.desiredKeys.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKQueryOperation.desiredKeys : [Swift.String]?
+# The globals that are obsoleted in Swift 4.2 are still part of the binary interface.
+CloudKit.CKRecordTypeUserRecord.getter : Swift.String
+CloudKit.CKRecordParentKey.getter : Swift.String
+CloudKit.CKRecordShareKey.getter : Swift.String
+CloudKit.CKRecordTypeShare.getter : Swift.String
+CloudKit.CKShareTitleKey.getter : Swift.String
+CloudKit.CKShareThumbnailImageDataKey.getter : Swift.String
+CloudKit.CKShareTypeKey.getter : Swift.String
+CloudKit.CKRecordZoneDefaultName.getter : Swift.String
+# CKError.swift (CKError is the struct the Clang importer makes from the error enum, module __C_Synthesized)
+(extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.partialErrorsByItemID.getter : [Swift.AnyHashable : Swift.Error]?
+property descriptor for (extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.partialErrorsByItemID : [Swift.AnyHashable : Swift.Error]?
+(extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.ancestorRecord.getter : __C.CKRecord?
+property descriptor for (extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.ancestorRecord : __C.CKRecord?
+(extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.serverRecord.getter : __C.CKRecord?
+property descriptor for (extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.serverRecord : __C.CKRecord?
+(extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.clientRecord.getter : __C.CKRecord?
+property descriptor for (extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.clientRecord : __C.CKRecord?
+(extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.retryAfterSeconds.getter : Swift.Double?
+property descriptor for (extension in CloudKit):__C_Synthesized.related decl 'e' for CKErrorCode.retryAfterSeconds : Swift.Double?
+# CKFetchRecordZoneChangesOperation.swift
+(extension in CloudKit):__C.CKFetchRecordZoneChangesConfiguration.desiredKeys.getter : [Swift.String]?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesConfiguration.desiredKeys.setter : [Swift.String]?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesConfiguration.desiredKeys.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKFetchRecordZoneChangesConfiguration.desiredKeys : [Swift.String]?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesConfiguration.init(previousServerChangeToken: __C.CKServerChangeToken?, resultsLimit: Swift.Int?, desiredKeys: [Swift.String]?) -> __C.CKFetchRecordZoneChangesConfiguration
+# CKRecord.swift
+type metadata accessor for CloudKit.CKRecordKeyValueIterator
+nominal type descriptor for CloudKit.CKRecordKeyValueIterator
+type metadata for CloudKit.CKRecordKeyValueIterator
+CloudKit.CKRecordKeyValueIterator.next() -> (Swift.String, CloudKit.CKRecordValueProtocol)?
+protocol conformance descriptor for CloudKit.CKRecordKeyValueIterator : Swift.IteratorProtocol in CloudKit
+protocol conformance descriptor for __C.CKRecord : Swift.Sequence in CloudKit
+(extension in CloudKit):__C.CKRecord.makeIterator() -> CloudKit.CKRecordKeyValueIterator
+type metadata accessor for (extension in CloudKit):__C.CKRecord.SystemType
+nominal type descriptor for (extension in CloudKit):__C.CKRecord.SystemType
+type metadata for (extension in CloudKit):__C.CKRecord.SystemType
+static (extension in CloudKit):__C.CKRecord.SystemType.userRecord.getter : Swift.String
+property descriptor for static (extension in CloudKit):__C.CKRecord.SystemType.userRecord : Swift.String
+static (extension in CloudKit):__C.CKRecord.SystemType.share.getter : Swift.String
+property descriptor for static (extension in CloudKit):__C.CKRecord.SystemType.share : Swift.String
+type metadata accessor for (extension in CloudKit):__C.CKRecord.SystemFieldKey
+nominal type descriptor for (extension in CloudKit):__C.CKRecord.SystemFieldKey
+type metadata for (extension in CloudKit):__C.CKRecord.SystemFieldKey
+static (extension in CloudKit):__C.CKRecord.SystemFieldKey.parent.getter : Swift.String
+property descriptor for static (extension in CloudKit):__C.CKRecord.SystemFieldKey.parent : Swift.String
+static (extension in CloudKit):__C.CKRecord.SystemFieldKey.share.getter : Swift.String
+property descriptor for static (extension in CloudKit):__C.CKRecord.SystemFieldKey.share : Swift.String
+# CKRecordZone_ID.swift and CKRecord_ID.swift
+(extension in CloudKit):__C.CKRecordZoneID.init(zoneName: Swift.String, ownerName: Swift.String) -> __C.CKRecordZoneID
+static (extension in CloudKit):__C.CKRecordZoneID.default.getter : __C.CKRecordZoneID
+static (extension in CloudKit):__C.CKRecordZoneID.defaultZoneName.getter : Swift.String
+(extension in CloudKit):__C.CKRecordID.init(recordName: Swift.String, zoneID: __C.CKRecordZoneID) -> __C.CKRecordID
+# CKShare.swift
+type metadata accessor for (extension in CloudKit):__C.CKShare.SystemFieldKey
+nominal type descriptor for (extension in CloudKit):__C.CKShare.SystemFieldKey
+type metadata for (extension in CloudKit):__C.CKShare.SystemFieldKey
+static (extension in CloudKit):__C.CKShare.SystemFieldKey.title.getter : Swift.String
+property descriptor for static (extension in CloudKit):__C.CKShare.SystemFieldKey.title : Swift.String
+static (extension in CloudKit):__C.CKShare.SystemFieldKey.thumbnailImageData.getter : Swift.String
+property descriptor for static (extension in CloudKit):__C.CKShare.SystemFieldKey.thumbnailImageData : Swift.String
+static (extension in CloudKit):__C.CKShare.SystemFieldKey.shareType.getter : Swift.String
+property descriptor for static (extension in CloudKit):__C.CKShare.SystemFieldKey.shareType : Swift.String
+# CKShare_Participant.swift and CKRecord_Reference.swift declare typealiases only.
+# CKSubscription_NotificationInfo.swift
+(extension in CloudKit):__C.CKNotificationInfo.alertLocalizationArgs.getter : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.alertLocalizationArgs.setter : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.alertLocalizationArgs.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKNotificationInfo.alertLocalizationArgs : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.titleLocalizationArgs.getter : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.titleLocalizationArgs.setter : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.titleLocalizationArgs.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKNotificationInfo.titleLocalizationArgs : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.subtitleLocalizationArgs.getter : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.subtitleLocalizationArgs.setter : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.subtitleLocalizationArgs.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKNotificationInfo.subtitleLocalizationArgs : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.desiredKeys.getter : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.desiredKeys.setter : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.desiredKeys.modify : [Swift.String]?
+property descriptor for (extension in CloudKit):__C.CKNotificationInfo.desiredKeys : [Swift.String]?
+(extension in CloudKit):__C.CKNotificationInfo.init(alertBody: Swift.String?, alertLocalizationKey: Swift.String?, alertLocalizationArgs: [Swift.String], title: Swift.String?, titleLocalizationKey: Swift.String?, titleLocalizationArgs: [Swift.String], subtitle: Swift.String?, subtitleLocalizationKey: Swift.String?, subtitleLocalizationArgs: [Swift.String], alertActionLocalizationKey: Swift.String?, alertLaunchImage: Swift.String?, soundName: Swift.String?, desiredKeys: [Swift.String], shouldBadge: Swift.Bool, shouldSendContentAvailable: Swift.Bool, shouldSendMutableContent: Swift.Bool, category: Swift.String?, collapseIDKey: Swift.String?) -> __C.CKNotificationInfo
+# CKRecordValue.swift (the two private protocols and their conformances are not exported)
+protocol descriptor for CloudKit.CKRecordValueProtocol
+(extension in CloudKit):__C.CKRecordKeyValueSetting.subscript.getter : <A where A1: CloudKit.CKRecordValueProtocol>(Swift.String) -> A1?
+(extension in CloudKit):__C.CKRecordKeyValueSetting.subscript.setter : <A where A1: CloudKit.CKRecordValueProtocol>(Swift.String) -> A1?
+(extension in CloudKit):__C.CKRecordKeyValueSetting.subscript.modify : <A where A1: CloudKit.CKRecordValueProtocol>(Swift.String) -> A1?
+property descriptor for (extension in CloudKit):__C.CKRecordKeyValueSetting.subscript<A where A1: CloudKit.CKRecordValueProtocol>(Swift.String) -> A1?
+(extension in CloudKit):__C.CKRecordKeyValueSetting.subscript.getter : (Swift.String) -> CloudKit.CKRecordValueProtocol?
+(extension in CloudKit):__C.CKRecordKeyValueSetting.subscript.setter : (Swift.String) -> CloudKit.CKRecordValueProtocol?
+(extension in CloudKit):__C.CKRecordKeyValueSetting.subscript.modify : (Swift.String) -> CloudKit.CKRecordValueProtocol?
+property descriptor for (extension in CloudKit):__C.CKRecordKeyValueSetting.subscript(Swift.String) -> CloudKit.CKRecordValueProtocol?
+protocol conformance descriptor for Swift.String : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.String : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Foundation.Date : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Foundation.Date : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Foundation.Data : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Foundation.Data : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.Bool : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.Bool : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.Double : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.Double : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.Int : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.Int : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.UInt : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.UInt : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.Int8 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.Int8 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.UInt8 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.UInt8 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.Int16 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.Int16 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.UInt16 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.UInt16 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.Int32 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.Int32 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.UInt32 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.UInt32 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.Int64 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.Int64 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.UInt64 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.UInt64 : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for Swift.Float : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for Swift.Float : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for __C.NSString : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for __C.NSString : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for __C.NSDate : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for __C.NSDate : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for __C.NSData : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for __C.NSData : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for __C.NSNumber : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for __C.NSNumber : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for __C.NSArray : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for __C.NSArray : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for __C.CKReference : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for __C.CKReference : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for __C.CKAsset : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for __C.CKAsset : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for __C.CLLocation : CloudKit.CKRecordValueProtocol in CloudKit
+protocol witness table for __C.CLLocation : CloudKit.CKRecordValueProtocol in CloudKit
+protocol conformance descriptor for <A where A: CloudKit.CKRecordValueProtocol> [A] : CloudKit.CKRecordValueProtocol in CloudKit
+# CKFetchRecordZoneChangesOperation, CKModify*Operation, CKRecord and CKQuerySubscription (DefaultParameters.swift)
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.init(recordZoneIDs: [__C.CKRecordZoneID]?, configurationsByRecordZoneID: [__C.CKRecordZoneID : __C.CKFetchRecordZoneChangesConfiguration]?) -> __C.CKFetchRecordZoneChangesOperation
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.init(recordZonesToSave: [__C.CKRecordZone]?, recordZoneIDsToDelete: [__C.CKRecordZoneID]?) -> __C.CKModifyRecordZonesOperation
+(extension in CloudKit):__C.CKModifyRecordsOperation.init(recordsToSave: [__C.CKRecord]?, recordIDsToDelete: [__C.CKRecordID]?) -> __C.CKModifyRecordsOperation
+(extension in CloudKit):__C.CKModifySubscriptionsOperation.init(subscriptionsToSave: [__C.CKSubscription]?, subscriptionIDsToDelete: [Swift.String]?) -> __C.CKModifySubscriptionsOperation
+(extension in CloudKit):__C.CKRecord.init(recordType: Swift.String, zoneID: __C.CKRecordZoneID) -> __C.CKRecord
+(extension in CloudKit):__C.CKRecord.init(recordType: Swift.String, recordID: __C.CKRecordID) -> __C.CKRecord
+(extension in CloudKit):__C.CKQuerySubscription.init(recordType: Swift.String, predicate: __C.NSPredicate, subscriptionID: Swift.String, options: __C.CKQuerySubscriptionOptions) -> __C.CKQuerySubscription
