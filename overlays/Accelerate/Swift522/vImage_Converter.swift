@@ -133,8 +133,81 @@ extension vImageConverter {
         return unmanagedConverter!.takeRetainedValue()
     }
 
-    // Darling: the conversions to and from Core Video formats (vImageCVImageFormat) of the 5.2.2 overlay are not
-    // built; Darling declares no Core Video image formats in vImage.
+    //===----------------------------------------------------------------------===//
+    //
+    //  MARK: CG -> CV
+    //
+    //===----------------------------------------------------------------------===//
+
+    /// Creates a vImage converter that converts a Core Graphics-formatted image to a Core Video-formatted image.
+    ///
+    /// - Parameter sourceFormat: A `vImage_CGImageFormat` structure describing the image format of the source image
+    /// - Parameter destinationFormat: A `vImageCVImageFormat` structure describing the image format of the destination image
+    /// - Parameter options: The options to use when performing this operation.
+    ///
+    /// - Returns: a vImage converter to convert a Core Graphics-formatted image to a Core Video-formatted image.
+    public static func make(sourceFormat: vImage_CGImageFormat,
+                            destinationFormat: vImageCVImageFormat,
+                            flags options: vImage.Options = .noFlags) throws -> vImageConverter {
+
+        var error = kvImageNoError
+        var unmanagedConverter: Unmanaged<vImageConverter>?
+
+        withUnsafePointer(to: sourceFormat) { src in
+            unmanagedConverter = vImageConverter_CreateForCGToCVImageFormat(
+                src,
+                destinationFormat,
+                nil,
+                vImage_Flags(options.rawValue),
+                &error)
+        }
+
+        if error != kvImageNoError {
+            throw vImage.Error(vImageError: error)
+        } else if unmanagedConverter == nil {
+            throw vImage.Error.internalError
+        }
+
+        return unmanagedConverter!.takeRetainedValue()
+    }
+
+    //===----------------------------------------------------------------------===//
+    //
+    //  MARK: CV -> CG
+    //
+    //===----------------------------------------------------------------------===//
+
+    /// Creates a vImage converter that converts a Core Video-formatted image to a Core Graphics-formatted image.
+    ///
+    /// - Parameter sourceFormat: A `vImageCVImageFormat` structure describing the image format of the source image
+    /// - Parameter destinationFormat: A `vImage_CGImageFormat` structure describing the image format of the destination image
+    /// - Parameter options: The options to use when performing this operation.
+    ///
+    /// - Returns: a vImage converter to convert a Core Video-formatted image to a Core Graphics-formatted image.
+    public static func make(sourceFormat: vImageCVImageFormat,
+                            destinationFormat: vImage_CGImageFormat,
+                            flags options: vImage.Options = .noFlags) throws -> vImageConverter {
+
+        var error = kvImageInternalError
+        var unmanagedConverter: Unmanaged<vImageConverter>?
+
+        withUnsafePointer(to: destinationFormat) { dest in
+            unmanagedConverter = vImageConverter_CreateForCVToCGImageFormat(
+                sourceFormat,
+                dest,
+                nil,
+                vImage_Flags(options.rawValue),
+                &error)
+        }
+
+        if error != kvImageNoError {
+            throw vImage.Error(vImageError: error)
+        } else if unmanagedConverter == nil {
+            throw vImage.Error.internalError
+        }
+
+        return unmanagedConverter!.takeRetainedValue()
+    }
 
     //===----------------------------------------------------------------------===//
 

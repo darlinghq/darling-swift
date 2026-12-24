@@ -17,6 +17,129 @@
 //===----------------------------------------------------------------------===//
 
 @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+extension vImageCVImageFormat {
+
+    /// Creates the description of how an image is encoded in a Core Video pixel buffer.
+    ///
+    /// - Parameter format: The format type of the image.
+    /// - Parameter matrix: A `vImage_ARGBToYpCbCrMatrix` that describes the conversion from RGB to the YpCbCr format.
+    /// - Parameter chromaSiting: The chroma location.
+    /// - Parameter colorSpace: The color space of the RGB and monochrome images.
+    /// - Parameter alphaIsOpaqueHint: A hint indicating that an image with an alpha channel should be treated as opaque.
+    ///
+    /// - Returns: A `vImageCVImageFormatRef` instance encoded with the function's parameters.
+    public static func make(format: Format,
+                            matrix: vImage_ARGBToYpCbCrMatrix,
+                            chromaSiting: ChromaSiting,
+                            colorSpace: CGColorSpace,
+                            alphaIsOpaqueHint: Bool) -> vImageCVImageFormat? {
+
+        var mutableMatrix = matrix
+
+        return vImageCVImageFormat_Create(format.ostype,
+                                          &mutableMatrix,
+                                          chromaSiting.cfString,
+                                          colorSpace,
+                                          alphaIsOpaqueHint ? 1 : 0)?.takeRetainedValue()
+    }
+
+    /// Creates the description of how an image is encoded in an existing Core Video pixel buffer.
+    ///
+    /// - Parameter buffer: The CVPixelBufferRef on which to base the returned vImageCVImageFormatRef.
+    ///
+    /// - Returns: A `vImageCVImageFormatRef` instance encoded with the supplied pixel buffer's pixel format.
+    public static func make(buffer: CVPixelBuffer) -> vImageCVImageFormat? {
+
+        return vImageCVImageFormat_CreateWithCVPixelBuffer(buffer)?.takeRetainedValue()
+    }
+
+    ///  The alpha hint of a Core Video image format.
+    public var alphaIsOpaqueHint: Bool {
+        get {
+            return vImageCVImageFormat_GetAlphaHint(cvConstImageFormat) != 0
+        }
+        set {
+            let error = vImageCVImageFormat_SetAlphaHint(self,
+                                                         newValue ? 2 : 0)
+
+            if error != kvImageNoError {
+                fatalError("Unable to set `alphaIsOpaqueHint`")
+            }
+        }
+    }
+
+    /// The number of channels, including alpha, for the Core Video image format.
+    public var channelCount: UInt32  {
+        return vImageCVImageFormat_GetChannelCount(cvConstImageFormat)
+    }
+
+    /// The names of the channels of a Core Video image format.
+    public var channels: [vImage.BufferType] {
+        let channels = Array(UnsafeBufferPointer(start: vImageCVImageFormat_GetChannelNames(cvConstImageFormat),
+                                                 count: Int(channelCount)))
+
+        return channels.compactMap {
+            return vImage.BufferType(bufferTypeCode: Int($0),
+                                     model: colorSpace?.model)
+        }
+    }
+
+    /// Returns the channel description for a particular channel type.
+    public func channelDescription(bufferType: vImage.BufferType) -> vImageChannelDescription? {
+        guard let description = vImageCVImageFormat_GetChannelDescription(cvConstImageFormat,
+                                                                          bufferType.bufferTypeCode) else {
+                                                                            return nil
+        }
+
+        return vImageChannelDescription(min: description.pointee.min,
+                                        zero: description.pointee.zero,
+                                        full: description.pointee.full,
+                                        max:  description.pointee.max)
+    }
+
+    /// The chroma siting of a Core Video image format.
+    public var chromaSiting: ChromaSiting?  {
+        get {
+            return ChromaSiting(location: vImageCVImageFormat_GetChromaSiting(cvConstImageFormat)?.takeUnretainedValue())
+        }
+        set {
+            let error = vImageCVImageFormat_SetChromaSiting(self,
+                                                            newValue?.cfString)
+
+            if error != kvImageNoError {
+                fatalError("Unable to set `chromaSiting`")
+            }
+        }
+    }
+
+    ///  The color space of a Core Video image format.
+    public var colorSpace: CGColorSpace?  {
+        get {
+            return vImageCVImageFormat_GetColorSpace(cvConstImageFormat)?.takeUnretainedValue()
+        }
+        set {
+            let error = vImageCVImageFormat_SetColorSpace(self,
+                                                          newValue)
+
+            if error != kvImageNoError {
+                fatalError("Unable to set `colorSpace`")
+            }
+        }
+    }
+
+    /// The format code of a Core Video image format.
+    public var formatCode: UInt32 {
+        return vImageCVImageFormat_GetFormatCode(cvConstImageFormat)
+    }
+
+    /// Utility to return immuatable copy of self for use in getters.
+    private var cvConstImageFormat: vImageConstCVImageFormat {
+        return unsafeBitCast(self, to: vImageConstCVImageFormat.self)
+    }
+
+}
+
+@available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
 extension vImage {
     /// Type codes for what is in a `vImage_Buffer`, such as red or luminance.
     public enum BufferType: Int {

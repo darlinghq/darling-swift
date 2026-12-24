@@ -460,8 +460,8 @@ name clashes with the NSNumber property).
 
 The default build compiles `overlays/Accelerate/BNNSShape.swift`, which holds `BNNS.Shape`, `BNNSScalar` and the typed
 `BNNSNDArrayDescriptor` initializer over the BNNS types of Darling's Accelerate headers, together with the Swift 5.2.2
-vImage wrappers below (`vImage_Buffer.swift`, `vImage_CGImageFormat.swift`, `vImage_Converter.swift`,
-`vImage_Error.swift`, `vImage_Options.swift` and the namespace enums of `Accelerate.swift` in
+vImage wrappers below (`vImage_Buffer.swift`, `vImage_CGImageFormat.swift`,
+`vImage_CVImageFormat.swift`, `vImage_Converter.swift`, `vImage_Error.swift`, `vImage_Options.swift` and the namespace enums of `Accelerate.swift` in
 `overlays/Accelerate/Swift522`). `DARLING_SWIFT_ACCELERATE_BNNS` replaces it with the opt-in source overlay for
 isolated validation: the same BNNS API in `overlays/Accelerate/BNNS.swift`, built over Darling's BNNS types, plus all
 the wrappers below. The opt-in overlay does not yet cover the rest of the legacy export surface. Its regression fixture checks
@@ -479,12 +479,12 @@ the vForce Clang submodule. Its provenance and license follow the other files
 in `overlays/Accelerate/Swift522`.
 
 The source overlay also builds the vImage wrappers (`vImage.Options`, `vImage_Buffer`, `vImage_CGImageFormat`,
-`vImageConverter`, `vImage.Error`) from
+`vImageConverter`, `vImageCVImageFormat`, `vImage.Error`) from
 [Swift 5.2.2](https://github.com/swiftlang/swift/tree/d66af16429153d81a8f5791a6da9d9b3d4b61bc7/stdlib/public/Darwin/Accelerate)
-under Apache-2.0 with the Swift Runtime Library Exception. The five files in `overlays/Accelerate/Swift522` keep their
-license notices, with trailing whitespace normalized. `vImage_CVImageFormat.swift`, the Core Video converters and the
-converter buffer-order queries are not built, because Darling's vImage declares no Core Video image formats or
-`vImage.BufferType`. The wrappers link the C vImage library.
+under Apache-2.0 with the Swift Runtime Library Exception. The six files in `overlays/Accelerate/Swift522` keep their
+license notices, with trailing whitespace normalized. Darling changes `vImage_CVImageFormat.swift` in three places: the
+results of the two Get functions are taken unretained, an unknown pixel buffer format gives nil instead of a crash, and
+the const view of a format no longer allocates memory. The wrappers link the C vImage library.
 
 ## simd
 
