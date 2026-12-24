@@ -65,6 +65,13 @@ extension CGImage {
 
 extension CGImage {
   public var colorSpace: CGColorSpace? { return CGImageGetColorSpace(self) }
+  public var bitsPerComponent: Int { return CGImageGetBitsPerComponent(self) }
+  public var bitsPerPixel: Int { return CGImageGetBitsPerPixel(self) }
+  public var bytesPerRow: Int { return CGImageGetBytesPerRow(self) }
+  public var bitmapInfo: CGBitmapInfo { return CGImageGetBitmapInfo(self) }
+  public var alphaInfo: CGImageAlphaInfo { return CGImageGetAlphaInfo(self) }
+  public var renderingIntent: CGColorRenderingIntent { return CGImageGetRenderingIntent(self) }
+  public var shouldInterpolate: Bool { return CGImageGetShouldInterpolate(self) }
 }
 
 extension CGContext {
@@ -149,6 +156,22 @@ extension CGPath {
   public func copy() -> CGPath? { return CGPathCreateCopy(self) }
 
   public func mutableCopy() -> CGMutablePath? { return CGPathCreateMutableCopy(self) }
+
+  // swift release/5.4 CoreGraphics.swift, lines 599 and 607: the C functions return NULL only for input
+  // that these signatures cannot express, so the result is not optional.
+  public func copy(dashingWithPhase phase: CGFloat, lengths: [CGFloat],
+                   transform: CGAffineTransform = .identity) -> CGPath {
+    return withUnsafePointer(to: transform) {
+      CGPathCreateCopyByDashingPath(self, $0, phase, lengths, lengths.count)!
+    }
+  }
+
+  public func copy(strokingWithWidth lineWidth: CGFloat, lineCap: CGLineCap, lineJoin: CGLineJoin,
+                   miterLimit: CGFloat, transform: CGAffineTransform = .identity) -> CGPath {
+    return withUnsafePointer(to: transform) {
+      CGPathCreateCopyByStrokingPath(self, $0, lineWidth, lineCap, lineJoin, miterLimit)!
+    }
+  }
 }
 
 // Apple spells these with a defaulted `transform:` argument, which a C swift_name cannot express.
@@ -211,6 +234,11 @@ extension CGMutablePath {
 // fill-rule overloads, and the path and context members whose C functions take a transform pointer, a count or a
 // pair of coordinates. Each is a thin wrapper over the C function it documents. CGPathFillRule is in CGPathBoolean.swift.
 extension CGContext {
+  // swift release/5.4 CoreGraphics.swift, line 186: strokes each consecutive pair of points as one segment.
+  public func strokeLineSegments(between points: [CGPoint]) {
+    CGContextStrokeLineSegments(self, points, UInt32(points.count))
+  }
+
   public func setLineDash(phase: CGFloat, lengths: [CGFloat]) {
     CGContextSetLineDash(self, phase, lengths, UInt32(lengths.count))
   }

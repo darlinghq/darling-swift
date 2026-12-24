@@ -50,7 +50,7 @@ XPCFileDescriptor.splice(from: transferred, to: output, on: nil, reportingProgre
 }, completion: { amount, error in
     precondition(amount == 0)
     #if DARLING_MERCURY
-    precondition((error as NSError?)?.code() == Int(ECANCELED))
+    precondition((error as NSError?)?._code == Int(ECANCELED))
     #else
     precondition((error as NSError?)?.code == Int(ECANCELED))
     #endif
