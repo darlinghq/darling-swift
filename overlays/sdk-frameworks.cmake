@@ -84,6 +84,45 @@ if (DARLING_BUILD_SWIFT_NATURALLANGUAGE)
 		LIBRARIES NaturalLanguage Foundation)
 endif()
 
+# Contacts: the CNError userInfo accessors.
+if (Contacts IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(Contacts
+		SOURCES "${OVERLAYS}/Contacts/CNError.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES Contacts Foundation)
+endif()
+
+# CoreLocation: CLLocationCoordinate2D bridging to NSValue. NSValue.swift is expanded from the gyb source.
+if (CoreLocation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(CoreLocation
+		SOURCES "${OVERLAYS}/CoreLocation/CLError.swift" "${OVERLAYS}/CoreLocation/NSValue.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES CoreLocation Foundation)
+endif()
+
+# CryptoTokenKit: the TKSmartCard send and withSession wrappers.
+if (CryptoTokenKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(CryptoTokenKit
+		SOURCES "${OVERLAYS}/CryptoTokenKit/TKSmartCard.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES CryptoTokenKit Foundation)
+endif()
+
+# OpenCL: clSetKernelArgsListAPPLE, the variadic form over the va_list function.
+if (OpenCL IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(OpenCL
+		SOURCES "${OVERLAYS}/OpenCL/OpenCL.swift"
+		MODULES Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES OpenCL)
+endif()
+
 # AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
 # NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
 # Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
