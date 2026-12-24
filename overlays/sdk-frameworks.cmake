@@ -218,6 +218,8 @@ add_darling_swift_library(CoreData
 	NATIVE_SOURCES "${OVERLAYS}/CoreData/CoreData.mm"
 	LIBRARIES CoreData Foundation)
 
+# simd: the Swift overlay of the Swift 5.2.2 release (overlays/DARLING-CHANGES.md), and the Hashable conformances
+# of the quaternions, written from the public simd.swiftinterface.
 # CloudKit: the 5.2.2 sources (stdlib/public/Darwin/CloudKit), with body edits in two files (see
 # CloudKit/README.md). It imports the CoreLocation overlay (CLLocation is a record value) and its objects
 # autolink it, so this block must follow the CoreLocation overlay: add_darling_swift_library orders a parallel clean
@@ -251,7 +253,7 @@ endif()
 # simd: the Equatable and Hashable conformances of simd_quatf and simd_quatd (the rest of the simd Swift API is inlined
 # from the SDK's headers and needs no library). Written from the public simd.swiftinterface.
 add_darling_swift_library(simd
-	SOURCES "${OVERLAYS}/simd/Quaternion.swift"
+	SOURCES "${OVERLAYS}/simd/simd.swift" "${OVERLAYS}/simd/Quaternion.swift" "${OVERLAYS}/simd/QuaternionHashable.swift"
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims})
 
