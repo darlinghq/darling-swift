@@ -321,8 +321,9 @@ internal enum _PlaceholderKind : Equatable, Sendable {
         case .unsigned: return (value as? any BinaryInteger).flatMap { UInt64(exactly: $0) } ?? UInt64(0)
         case .floating: return (value as? any BinaryFloatingPoint).map { Double($0) } ?? Double(0)
         case .object:
-            // A scalar passed for "%@" would be read as a pointer.
-            guard let replacement, !(value is any BinaryInteger || value is any BinaryFloatingPoint || value is Bool)
+            // Anything that is not an object or bridged to one would be read as a pointer by "%@".
+            guard let replacement, type(of: replacement) is AnyClass || value is String || value is [Any]
+                || value is [AnyHashable : Any] || value is Set<AnyHashable>
             else { return "(null)" }
             return replacement
         }
