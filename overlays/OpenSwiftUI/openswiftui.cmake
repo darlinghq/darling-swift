@@ -210,7 +210,7 @@ function(osui_native_slice out dir)
 		add_custom_command(
 			OUTPUT "${object}"
 			COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-objects/${dir}"
-			COMMAND "${osui_clang}" ${osui_sysroot} ${N_FLAGS} ${lang} -MMD -MF "${object}.d" -c "${src}" -o "${object}"
+			COMMAND "${osui_clang}" ${osui_sysroot} ${N_FLAGS} ${lang} -MD -MF "${object}.d" -c "${src}" -o "${object}"
 			DEPENDS "${src}"
 			DEPFILE "${object}.d"
 			COMMENT "Compiling ${base} for ${dir}"
