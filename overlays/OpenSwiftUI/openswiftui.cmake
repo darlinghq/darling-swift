@@ -248,10 +248,12 @@ set(osui_overlay_modules Foundation CoreGraphics os Dispatch XPC CoreFoundation 
 
 file(GLOB_RECURSE osui_logging_sources "${LOG_SRC}/Sources/Logging/*.swift")
 list(SORT osui_logging_sources)
+# Applications bundle swift-log too. The ABI name keeps this copy's symbols and Objective-C class names apart from theirs;
+# it is still imported as Logging.
 add_darling_swift_object(Logging
 	SOURCES ${osui_logging_sources}
 	MODULES ${osui_overlay_modules}
-	FLAGS ${overlay_shims} -swift-version 6 -Onone -package-name swift_log -DSWIFT_PACKAGE
+	FLAGS ${overlay_shims} -module-abi-name DarlingSwiftLog -swift-version 6 -Onone -package-name swift_log -DSWIFT_PACKAGE
 		-enable-upcoming-feature ExistentialAny -enable-upcoming-feature MemberImportVisibility)
 osui_dylib(OpenSwiftUILogging "/usr/lib/libLogging.dylib" ${Logging_OBJECT})
 set_target_properties(OpenSwiftUILogging PROPERTIES OUTPUT_NAME Logging)
@@ -541,6 +543,9 @@ add_darling_swift_library(TipKit
         "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Options.swift"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipContent.swift"
         "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/PopoverTip.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Parameters.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipViewStyle.swift"
+        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipNSView.swift"
     MODULES SwiftUI AppKit Foundation Combine
     FLAGS ${osui_swiftui_test_flags}
     LIBRARIES AppKit Foundation)

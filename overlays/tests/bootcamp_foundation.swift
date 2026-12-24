@@ -57,8 +57,8 @@ check((exists as? CocoaError)?.code == .fileWriteFileExists, "NSError as? CocoaE
 let noPermission = NSError(domain: NSCocoaErrorDomain, code: 513, userInfo: nil)! as Error
 check((noPermission as? CocoaError)?.code != .fileWriteFileExists, "another Cocoa code doesn't match")
 check((NSError(domain: "other", code: 516, userInfo: nil)! as Error as? CocoaError) == nil, "another domain doesn't bridge")
-check(CocoaError(.fileWriteFileExists)._nsError.domain() == NSCocoaErrorDomain
-      && CocoaError(.fileWriteFileExists)._nsError.code() == 516, "CocoaError(code) builds an NSError")
+check(CocoaError(.fileWriteFileExists)._nsError._domain == NSCocoaErrorDomain
+      && CocoaError(.fileWriteFileExists)._nsError._code == 516, "CocoaError(code) builds an NSError")
 
 // FileManager.enumerator(at:includingPropertiesForKeys:options:errorHandler:).
 var template = Array((NSTemporaryDirectory() + "/bootcamp-enum.XXXXXX").utf8CString)

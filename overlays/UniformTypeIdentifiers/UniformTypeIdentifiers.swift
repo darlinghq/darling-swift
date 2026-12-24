@@ -3,10 +3,10 @@
 // Darling's Objective-C UTType, which holds the type table, conformances and tag lookups; every member here
 // forwards to it. Built with library evolution, so apps reach UTType only through these symbols.
 //
-// Not included: the String and NSItemProvider extensions and the other URL extensions (only
+// Not included: the String extensions, the other NSItemProvider extensions (only loadDataRepresentation(for:) is
+// here) and the other URL extensions (only
 // appendingPathComponent(_:conformingTo:) is here), macOS 26's referenceAccessoryURL
-// and setDefaultHandler(to:completionHandler:), and the static types whose Objective-C constants Darling does not
-// export yet (css, heics, exr, dng, jpegxl, tarArchive, ahap, geoJSON, linkPresentationMetadata).
+// and setDefaultHandler(to:completionHandler:).
 
 // The framework's Clang module: UTTypeReference (Darling's Objective-C UTType under its Swift name) and the UTType*
 // constants. Re-exported so that clients need no module map of their own.
@@ -124,17 +124,28 @@ extension UTType: ReferenceConvertible {
 	}
 }
 
+// macOS encodes a built-in type as a dictionary of its identifier and an index, any other type as its identifier
+// alone, and decodes both. The index is private to it, so here every type is encoded as its identifier.
 extension UTType: Codable {
+	private enum CodingKeys: CodingKey {
+		case identifier
+	}
+
 	public func encode(to encoder: any Encoder) throws {
 		var container = encoder.singleValueContainer()
 		try container.encode(identifier)
 	}
 
 	public init(from decoder: any Decoder) throws {
-		let container = try decoder.singleValueContainer()
-		let identifier = try container.decode(String.self)
+		let identifier: String
+		if let fields = try? decoder.container(keyedBy: CodingKeys.self) {
+			identifier = try fields.decode(String.self, forKey: .identifier)
+		} else {
+			identifier = try decoder.singleValueContainer().decode(String.self)
+		}
 		guard let type = UTType(identifier) else {
-			throw DecodingError.dataCorruptedError(in: container, debugDescription: "\(identifier) is not a valid type identifier")
+			throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+				debugDescription: "\(identifier) is not a valid type identifier"))
 		}
 		self = type
 	}
@@ -295,6 +306,27 @@ extension UTType {
 	public static var x509Certificate: UTType { UTType(_reference: UTTypeX509Certificate) }
 	public static var epub: UTType { UTType(_reference: UTTypeEPUB) }
 	public static var log: UTType { UTType(_reference: UTTypeLog) }
+}
+
+extension UTType {
+	@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, visionOS 1.0, *)
+	public static var ahap: UTType { UTType(_reference: UTTypeAHAP) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var css: UTType { UTType(_reference: UTTypeCSS) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var tarArchive: UTType { UTType(_reference: UTTypeTarArchive) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var heics: UTType { UTType(_reference: UTTypeHEICS) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var exr: UTType { UTType(_reference: UTTypeEXR) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var dng: UTType { UTType(_reference: UTTypeDNG) }
+	@available(macOS 15.2, iOS 18.2, tvOS 18.2, watchOS 11.2, visionOS 2.2, *)
+	public static var jpegxl: UTType { UTType(_reference: UTTypeJPEGXL) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var geoJSON: UTType { UTType(_reference: UTTypeGeoJSON) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var linkPresentationMetadata: UTType { UTType(_reference: UTTypeLinkPresentationMetadata) }
 }
 
 extension UTType {
@@ -468,5 +500,13 @@ extension UTTagClass: Codable {
 
 	public init(from decoder: any Decoder) throws {
 		self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+	}
+}
+
+extension NSItemProvider {
+	/// Loads the data of the representation with the given content type.
+	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+	public func loadDataRepresentation(for contentType: UTType, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) -> Progress {
+		return loadDataRepresentation(forTypeIdentifier: contentType.identifier, completionHandler: completionHandler)
 	}
 }
