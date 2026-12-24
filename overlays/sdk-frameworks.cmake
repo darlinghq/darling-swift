@@ -135,6 +135,24 @@ add_darling_swift_library(AppKit
 	FLAGS ${overlay_shims}
 	LIBRARIES AppKit Foundation)
 
+# AVFoundation: the Swift 5.2.2 sources (stdlib/public/Darwin/AVFoundation), with one edit in
+# AVCaptureVideoDataOutput.swift and NSValue.swift.gyb expanded. Its objects autolink the overlays in MODULES, so it
+# follows CoreText and QuartzCore. AVFoundation re-exports AVFAudio, which the linker finds only if it is linked too.
+if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(AVFoundation
+		SOURCES "${OVERLAYS}/AVFoundation/AVCaptureDevice.swift"
+			"${OVERLAYS}/AVFoundation/AVCapturePhotoOutput.swift"
+			"${OVERLAYS}/AVFoundation/AVCaptureSynchronizedDataCollection.swift"
+			"${OVERLAYS}/AVFoundation/AVCaptureVideoDataOutput.swift"
+			"${OVERLAYS}/AVFoundation/AVError.swift"
+			"${OVERLAYS}/AVFoundation/AVMetadataObject.swift"
+			"${OVERLAYS}/AVFoundation/NSValue.swift"
+		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText QuartzCore UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES AVFoundation AVFAudio CoreMedia Foundation)
+endif()
+
 # Network: NWConnection, NWListener, NWPath and the other Swift types over the nw_* C API of libnetwork. It imports the
 # shim module _SwiftNetworkOverlayShims (overlays/shims/NetworkOverlayShims.h, part of ${overlay_shims}) and needs the
 # SDK's Network Clang module.
