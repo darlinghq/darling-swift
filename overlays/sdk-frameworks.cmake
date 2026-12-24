@@ -212,6 +212,35 @@ add_darling_swift_library(simd
 	MODULES Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims})
 
+# SpriteKit: the SKWarpGeometryGrid calls and the playground quick looks. It imports the AppKit and simd overlays, so
+# this block follows them.
+if (SpriteKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(SpriteKit
+		SOURCES "${OVERLAYS}/SpriteKit/SpriteKit.swift" "${OVERLAYS}/SpriteKit/SpriteKitQuickLooks.swift"
+		MODULES AppKit simd QuartzCore DeveloperToolsSupport Foundation CoreGraphics CoreText UniformTypeIdentifiers XPC
+			Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES SpriteKit AppKit Foundation)
+endif()
+
+# MapKit: MKCoordinateSpan bridging to NSValue. The MapKit module imports CoreLocation, whose overlay the objects
+# autolink, so this block must follow the CoreLocation overlay.
+if (MapKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	if (TARGET swiftCoreLocation)
+		add_darling_swift_library(MapKit
+			SOURCES "${OVERLAYS}/MapKit/NSValue.swift"
+			MODULES CoreLocation AppKit QuartzCore DeveloperToolsSupport Foundation CoreGraphics CoreText
+				UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
+			WEAK_MODULES Combine
+			FLAGS ${overlay_shims}
+			LIBRARIES MapKit CoreLocation Foundation)
+	else()
+		message(WARNING "MapKit is in DARLING_SWIFT_SDK_OVERLAYS but there is no swiftCoreLocation target: "
+			"libswiftMapKit is not built from source and the prebuilt is kept")
+	endif()
+endif()
+
 # The opt-in Accelerate overlay adds the Swift 5.2.2 vDSP geometry, interpolation, vForce and vImage wrappers to BNNS and replaces
 # the default BNNS-only overlay below; it does not yet cover the rest of the legacy export surface.
 option(DARLING_SWIFT_ACCELERATE_BNNS "Build the opt-in source Swift Accelerate overlay with the vDSP, vForce and vImage wrappers" OFF)
