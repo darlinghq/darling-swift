@@ -201,10 +201,10 @@ if NSClassFromString("VTTemporalNoiseFilterConfiguration") == nil {
 }
 
 func makeBuffer() -> CVPixelBuffer? {
-    var created: Unmanaged<CVPixelBuffer>?
+    var created: CVPixelBuffer?
     guard CVPixelBufferCreate(nil, 64, 64, OSType(kCVPixelFormatType_32BGRA), nil, &created) == kCVReturnSuccess
     else { return nil }
-    return created?.takeRetainedValue()
+    return created
 }
 
 if NSClassFromString("VTFrameProcessorFrame") == nil || NSClassFromString("VTFrameProcessor") == nil {
