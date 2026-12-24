@@ -36,6 +36,12 @@ check(idName != nil && !idName!.isEmpty, "localizedString(forIdentifier:) (\(Str
 
 let ns = us as NSLocale
 check(ns.localeIdentifier == "en_US", "Locale bridges to NSLocale")
+
+if #available(macOS 13, *) {
+    let posix = Locale(identifier: "en_US_POSIX")
+    check(posix.variant?.identifier.lowercased() == "posix", "variant (\(String(describing: posix.variant)))")
+    check(us.variant == nil, "no variant")
+}
 check((ns as Locale) == us, "NSLocale bridges back")
 check(us.description.hasPrefix("en_US"), "description (\(us.description))")
 

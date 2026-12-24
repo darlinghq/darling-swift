@@ -89,6 +89,7 @@ if (DARLING_BUILD_SWIFT_NATURALLANGUAGE)
 				"${OVERLAYS}/NaturalLanguage/NLTagger.swift"
 				"${OVERLAYS}/NaturalLanguage/NLTokenizer.swift"
 				"${OVERLAYS}/NaturalLanguage/NLContextualEmbedding.swift"
+				"${OVERLAYS}/NaturalLanguage/NLEmbedding.swift"
 				"${OVERLAYS}/NaturalLanguage/StringRanges.swift"
 		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
