@@ -209,6 +209,10 @@ set(osui_runtime_libraries system objc cxx cxxabi
 	"${DARLING_SWIFT_RUNTIME_DIR}/libswiftSynchronization.dylib"
 	swiftDarwin swiftDispatch swiftObjectiveC swiftCoreFoundation swiftCoreGraphics swiftFoundation swiftXPC swiftCoreText
 	swiftCombine swiftQuartzCore CoreFoundation CoreGraphics Foundation QuartzCore z)
+# The Metal overlay, when built from source, is autolinked by what imports Metal.
+if (Metal IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	list(APPEND osui_runtime_libraries swiftMetal)
+endif()
 
 # osui_dylib(<target> <install name> <objects...>): a library over the Swift runtime and the overlays, installed under
 # usr/lib. Undefined symbols are an error: every symbol the library needs resolves in the overlays or the frameworks.
