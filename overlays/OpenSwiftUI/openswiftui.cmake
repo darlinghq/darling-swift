@@ -5,11 +5,12 @@
 # What is built (target openswiftui builds all of it):
 #   swift-log                                 -> usr/lib/libLogging.dylib
 #   OpenObservation                           -> usr/lib/libOpenObservation.dylib
-#   OpenAttributeGraph (+ Shims)              -> usr/lib/libOpenAttributeGraph.dylib
+#   OpenAttributeGraph, staged                -> System/Library/PrivateFrameworks/AttributeGraph.framework
+#   OpenAttributeGraphShims                   -> in SwiftUI.framework
 #   OpenRenderBox (+ Shims)                   -> usr/lib/libOpenRenderBox.dylib
 #   OpenCoreGraphicsShims, OpenQuartzCoreShims -> modules only
 #   SwiftUI (OpenSwiftUICore + OpenSwiftUI)   -> System/Library/Frameworks/SwiftUI.framework
-# SwiftUI links these four support libraries directly so dyld loads them automatically without DYLD_INSERT_LIBRARIES.
+# SwiftUI links these libraries directly so dyld loads them automatically without DYLD_INSERT_LIBRARIES.
 
 set(OPENSWIFTUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/OpenSwiftUI")
 # The 64-bit slices of this build. The Swift modules are compiled for each of them by darling_swift.cmake, the C-family sources
@@ -83,39 +84,19 @@ if (osui_missing_sources)
 		"Run git submodule update --init --jobs 8")
 endif()
 
-# OpenSwiftUICore and OpenSwiftUI become one tree (module SwiftUI; stage/). The tree is made again only when what it is made
-# from changes (the sources and the script): its files' times are what ninja compares, so a tree made at every configure
-# would recompile all of SwiftUI at every configure.
+# OpenSwiftUICore and OpenSwiftUI become one tree (module SwiftUI), and OpenAttributeGraph takes the names of Apple's
+# AttributeGraph (stage/).
+include("${OPENSWIFTUI_DIR}/stage/stage.cmake")
 set(OSUI_STAGE "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-stage")
-set(OSUI_STAGE_DIR "${OPENSWIFTUI_DIR}/stage")
-set(osui_stage_inputs "${OSUI_STAGE_DIR}/stage-as-swiftui.py")
-# The key is the content of the script and of every file the tree is made from: a changed submodule commit or a local edit
-# stages again, and nothing else does.
-file(GLOB_RECURSE osui_stage_sources CONFIGURE_DEPENDS "${OSUI_SRC}/Sources/*")
-list(SORT osui_stage_sources)
-set(osui_stage_key_text "${OSUI_SRC}")
-foreach(osui_stage_file IN LISTS osui_stage_inputs osui_stage_sources)
-	file(SHA256 "${osui_stage_file}" osui_stage_file_hash)
-	string(APPEND osui_stage_key_text "\n${osui_stage_file} ${osui_stage_file_hash}")
-endforeach()
-string(SHA256 osui_stage_key "${osui_stage_key_text}")
-set(osui_stage_stamp "${OSUI_STAGE}/.key")
-set(osui_staged_key "")
-if (EXISTS "${osui_stage_stamp}")
-	file(READ "${osui_stage_stamp}" osui_staged_key)
+set(OAG_STAGE "${CMAKE_CURRENT_BINARY_DIR}/attributegraph-stage")
+osui_stage(osui_stage_error "${OPENSWIFTUI_DIR}/stage/stage-as-swiftui.py" "${OSUI_SRC}/Sources" "${OSUI_STAGE}")
+if (osui_stage_error)
+	osui_unavailable("${osui_stage_error}")
 endif()
-if (NOT osui_staged_key STREQUAL osui_stage_key)
-	message(STATUS "OpenSwiftUI: staging the sources as the module SwiftUI")
-	file(REMOVE "${osui_stage_stamp}")
-	execute_process(COMMAND "${OPENSWIFTUI_PYTHON}" "${OSUI_STAGE_DIR}/stage-as-swiftui.py" "${OSUI_SRC}/Sources" "${OSUI_STAGE}/Sources"
-		RESULT_VARIABLE osui_stage_rc OUTPUT_QUIET ERROR_VARIABLE osui_stage_err)
-	if (NOT osui_stage_rc EQUAL 0)
-		osui_unavailable("staging the OpenSwiftUI sources failed:\n${osui_stage_err}")
-	endif()
-	file(WRITE "${osui_stage_stamp}" "${osui_stage_key}")
+osui_stage(osui_stage_error "${OPENSWIFTUI_DIR}/stage/stage-as-attributegraph.py" "${OAG_SRC}/Sources" "${OAG_STAGE}")
+if (osui_stage_error)
+	osui_unavailable("${osui_stage_error}")
 endif()
-# A change to the script or to a source file has to run CMake again (a new file too: CONFIGURE_DEPENDS above).
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${osui_stage_inputs} ${osui_stage_sources})
 file(GLOB_RECURSE openswiftui_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUICore/*.swift" "${OSUI_STAGE}/Sources/OpenSwiftUI/*.swift")
 # Darling builds the runtime framework without OpenSwiftUIMacros, its compiler plugin.
 # Finding DeveloperToolsSupport is insufficient to provide the Preview macro.
@@ -145,8 +126,8 @@ set(osui_clang "${SWIFT_TOOLCHAIN_USR}/bin/clang")
 set(osui_sysroot -isysroot "${DARLING_SWIFT_SDK}")
 set(osui_bridged "-DCF_BRIDGED_TYPE(...)=" "-DCG_BRIDGED_TYPE(...)=")
 set(osui_subframeworks -F "${DARLING_SWIFT_SDK}/System/Library/Frameworks/CoreServices.framework/Frameworks")
-set(osui_oag_includes "${OAG_SRC}/Sources/OpenAttributeGraphCxx/include" "${OAG_SRC}/Sources/Utilities/include"
-	"${OAG_SRC}/Sources/Platform/include")
+set(osui_oag_includes "${OAG_STAGE}/Sources/OpenAttributeGraphCxx/include" "${OAG_STAGE}/Sources/Utilities/include"
+	"${OAG_STAGE}/Sources/Platform/include")
 set(osui_orb_cxx_include "${ORB_SRC}/Sources/OpenRenderBoxCxx/include")
 # swift/Runtime/Config.h includes CMakeConfig.h, which the Swift build generates from a template with the version.
 set(SWIFT_VERSION_MAJOR 6)
@@ -221,6 +202,14 @@ function(osui_native_slice out dir)
 	set(${out} ${objects} PARENT_SCOPE)
 endfunction()
 
+set(osui_link_flags
+	"-mmacosx-version-min=${DARLING_SWIFT_DEPLOYMENT_TARGET} -Wl,-ignore_auto_link -Wl,-L,${DARLING_SWIFT_RUNTIME_DIR} -Wl,-L,${CMAKE_CURRENT_BINARY_DIR}")
+set(osui_runtime_libraries system objc cxx cxxabi
+	"${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib" "${DARLING_SWIFT_RUNTIME_DIR}/libswift_Concurrency.dylib"
+	"${DARLING_SWIFT_RUNTIME_DIR}/libswiftSynchronization.dylib"
+	swiftDarwin swiftDispatch swiftObjectiveC swiftCoreFoundation swiftCoreGraphics swiftFoundation swiftXPC swiftCoreText
+	swiftCombine swiftQuartzCore CoreFoundation CoreGraphics Foundation QuartzCore z)
+
 # osui_dylib(<target> <install name> <objects...>): a library over the Swift runtime and the overlays, installed under
 # usr/lib. Undefined symbols are an error: every symbol the library needs resolves in the overlays or the frameworks.
 # The objects of the Swift modules autolink the overlay of each module they import, directly or through a Clang module
@@ -231,13 +220,8 @@ function(osui_dylib name install_name)
 	set(DARLING_LIB_ARCHS ${osui_archs})
 	add_darling_library(${name} SHARED ${ARGN})
 	set_target_properties(${name} PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}")
-	set_property(TARGET ${name} APPEND_STRING PROPERTY LINK_FLAGS
-		" -mmacosx-version-min=${DARLING_SWIFT_DEPLOYMENT_TARGET} -Wl,-ignore_auto_link -Wl,-L,${DARLING_SWIFT_RUNTIME_DIR} -Wl,-L,${CMAKE_CURRENT_BINARY_DIR}")
-	target_link_libraries(${name} PRIVATE system objc cxx cxxabi
-		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib" "${DARLING_SWIFT_RUNTIME_DIR}/libswift_Concurrency.dylib"
-		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftSynchronization.dylib"
-		swiftDarwin swiftDispatch swiftObjectiveC swiftCoreFoundation swiftCoreGraphics swiftFoundation swiftXPC swiftCoreText
-		swiftCombine swiftQuartzCore CoreFoundation CoreGraphics Foundation QuartzCore z)
+	set_property(TARGET ${name} APPEND_STRING PROPERTY LINK_FLAGS " ${osui_link_flags}")
+	target_link_libraries(${name} PRIVATE ${osui_runtime_libraries})
 	install(TARGETS ${name} DESTINATION libexec/darling/usr/lib)
 endfunction()
 
@@ -279,7 +263,7 @@ osui_native_objects(osui_oo_objects OpenObservation FLAGS ${osui_common_native_f
 osui_dylib(OpenSwiftUIObservation "/usr/lib/libOpenObservation.dylib" ${OpenObservation_OBJECT} ${osui_oo_objects})
 set_target_properties(OpenSwiftUIObservation PROPERTIES OUTPUT_NAME OpenObservation)
 
-# --- OpenAttributeGraph: libOpenAttributeGraph.dylib --------------------------------------------------------------------
+# --- AttributeGraph.framework, from OpenAttributeGraph -----------------------------------------------------------------------
 
 set(osui_oag_swift_flags ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE -package-name openattributegraph
 	-DOPENATTRIBUTEGRAPH -DOPENATTRIBUTEGRAPH_DARLING -DOPENATTRIBUTEGRAPH_RELEASE_2024 -DOPENATTRIBUTEGRAPH_SUPPORT_2021_API
@@ -291,20 +275,31 @@ endforeach()
 foreach(include IN LISTS osui_swift_runtime_includes)
 	list(APPEND osui_oag_swift_flags -Xcc -isystem${include})
 endforeach()
-file(GLOB_RECURSE osui_oag_swift "${OAG_SRC}/Sources/OpenAttributeGraph/*.swift")
+file(GLOB_RECURSE osui_oag_swift "${OAG_STAGE}/Sources/AttributeGraph/*.swift")
+# The shims SwiftUI imports the graph through are not staged: upstream's adapter for a module named AttributeGraph.
 file(GLOB_RECURSE osui_oag_shims_swift "${OAG_SRC}/Sources/OpenAttributeGraphShims/*.swift")
 list(SORT osui_oag_swift)
 list(SORT osui_oag_shims_swift)
-add_darling_swift_object(OpenAttributeGraph SOURCES ${osui_oag_swift} MODULES ${osui_overlay_modules} FLAGS ${osui_oag_swift_flags})
-add_darling_swift_object(OpenAttributeGraphShims SOURCES ${osui_oag_shims_swift} MODULES OpenAttributeGraph ${osui_overlay_modules}
-	FLAGS ${osui_oag_swift_flags})
-file(GLOB_RECURSE osui_oag_native "${OAG_SRC}/Sources/OpenAttributeGraphCxx/*.c" "${OAG_SRC}/Sources/OpenAttributeGraphCxx/*.cpp"
-	"${OAG_SRC}/Sources/OpenAttributeGraphCxx/*.mm")
+add_darling_swift_object(AttributeGraph SOURCES ${osui_oag_swift} MODULES ${osui_overlay_modules} FLAGS ${osui_oag_swift_flags})
+add_darling_swift_object(OpenAttributeGraphShims SOURCES ${osui_oag_shims_swift} MODULES AttributeGraph ${osui_overlay_modules}
+	FLAGS ${osui_oag_swift_flags} -DOPENATTRIBUTEGRAPH_ATTRIBUTEGRAPH)
+file(GLOB_RECURSE osui_oag_native "${OAG_STAGE}/Sources/OpenAttributeGraphCxx/*.c" "${OAG_STAGE}/Sources/OpenAttributeGraphCxx/*.cpp"
+	"${OAG_STAGE}/Sources/OpenAttributeGraphCxx/*.mm")
 list(SORT osui_oag_native)
-osui_native_objects(osui_oag_objects OpenAttributeGraph FLAGS ${osui_common_native_flags} SOURCES ${osui_oag_native})
-osui_dylib(OpenSwiftUIAttributeGraph "/usr/lib/libOpenAttributeGraph.dylib"
-	${OpenAttributeGraph_OBJECT} ${OpenAttributeGraphShims_OBJECT} ${osui_oag_objects})
-set_target_properties(OpenSwiftUIAttributeGraph PROPERTIES OUTPUT_NAME OpenAttributeGraph)
+osui_native_objects(osui_oag_objects AttributeGraph FLAGS ${osui_common_native_flags} SOURCES ${osui_oag_native})
+include(darling_framework)
+# The private framework under Apple's install name and current version (compatibility stays at the default, 1.0.0, as
+# Apple's). Not add_darling_swift_library: it adds autolink symbols that Apple's library does not export.
+function(osui_attributegraph_framework)
+	set(DARLING_LIB_ARCHS ${osui_archs})
+	set(DYLIB_CURRENT_VERSION 7.0.80)
+	add_framework(AttributeGraph PRIVATE CURRENT_VERSION VERSION A
+		LINK_FLAGS "${osui_link_flags}"
+		DEPENDENCIES ${osui_runtime_libraries}
+		OBJECTS ${ARGN})
+	set_target_properties(AttributeGraph PROPERTIES LINKER_LANGUAGE C)
+endfunction()
+osui_attributegraph_framework(${AttributeGraph_OBJECT} ${osui_oag_objects})
 
 # --- OpenRenderBox: libOpenRenderBox.dylib ------------------------------------------------------------------------------
 
@@ -415,7 +410,7 @@ foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include osui_combine_hel
 	list(APPEND osui_swiftui_flags -I "${include}" -Xcc -I${include})
 endforeach()
 
-# The framework is linked flat with the four Open* / Logging dylibs linked directly so dyld loads them automatically
+# The framework is linked flat with the Open* / Logging libraries linked directly so dyld loads them automatically
 # without DYLD_INSERT_LIBRARIES. -ignore_auto_link because the modules' autolink entries name libraries by their macOS install names.
 #
 # ld64 reads every library that a flat link names, and every library those re-export, by install name, and the build tree is
@@ -455,7 +450,7 @@ list(APPEND osui_link_libraries "${CMAKE_CURRENT_BINARY_DIR}/Symbols.framework/V
 list(APPEND osui_link_libraries
 	"$<TARGET_FILE:OpenSwiftUILogging>"
 	"$<TARGET_FILE:OpenSwiftUIObservation>"
-	"$<TARGET_FILE:OpenSwiftUIAttributeGraph>"
+	"$<TARGET_FILE:AttributeGraph>"
 	"$<TARGET_FILE:OpenSwiftUIRenderBox>")
 # Combine is loaded when it is there (an application that binds Combine loads it anyway), as the overlays that import it do.
 set(osui_combine "${CMAKE_CURRENT_BINARY_DIR}/Combine.framework/Versions/A/Combine")
@@ -468,7 +463,7 @@ foreach(arch IN LISTS osui_archs)
 		"${DARLING_SWIFT_MODULE_DIR}/${arch}/OpenQuartzCoreShims.swiftmodule")
 endforeach()
 add_custom_target(OpenSwiftUIModules DEPENDS ${osui_reexport_modules})
-# MODULES names the modules of this build that SwiftUI imports and that have no library target of their own: the compile
+# MODULES names the modules of this build that SwiftUI imports and that have no target named swift<module>: the compile
 # of SwiftUI depends on their .swiftmodule files, so a change to OpenAttributeGraph (a patch, a pin) compiles SwiftUI again
 # against it. (add_dependencies below only orders the targets: SwiftUI used to be left compiled against a module that the
 # library built in the same run no longer matched.) The overlay modules are not named: they are linked by path below and a
@@ -480,17 +475,17 @@ if (TARGET swiftObservation)
 endif()
 add_darling_swift_library(SwiftUI
 	FRAMEWORK
-	MODULES Logging OpenObservation OpenAttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims
+	MODULES Logging OpenObservation AttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims
 		OpenCoreGraphicsShims OpenQuartzCoreShims ${osui_native_observation_module}
 	SOURCES ${openswiftui_swift_sources}
 	FLAGS ${osui_swiftui_flags}
-	OBJECTS ${osui_shim_objects}
+	OBJECTS ${osui_shim_objects} ${OpenAttributeGraphShims_OBJECT}
 	LINK_FLAGS -Wl,-flat_namespace -Wl,-undefined,suppress -Wl,-ignore_auto_link -Wl,-weak_library,${osui_combine}
 	LIBRARIES ${osui_link_libraries})
 # swiftCoreTransferable: OpenSwiftUI asks canImport(CoreTransferable), so without the order the exports of SwiftUI depend on
 # which of the two is built first.
 add_dependencies(swiftSwiftUI ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
-	OpenSwiftUIAttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
+	AttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
 reexport(swiftSwiftUI OpenSwiftUIStubCoreTransferable
 	"${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
 # ld64 looks for a re-exported library by install name when something links SwiftUI (TipKit, _QuickLook_SwiftUI).
@@ -513,8 +508,8 @@ add_custom_command(TARGET swiftSwiftUI POST_BUILD
 	VERBATIM)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OPENSWIFTUI_DIR}/check-undefined.py" "${OPENSWIFTUI_DIR}/undefined-allowlist.txt")
 
-# One target for everything a program that binds SwiftUI needs: the framework and its four support libraries.
-add_custom_target(openswiftui DEPENDS swiftSwiftUI OpenSwiftUILogging OpenSwiftUIObservation OpenSwiftUIAttributeGraph OpenSwiftUIRenderBox)
+# One target for everything a program that binds SwiftUI needs: the framework and the libraries it loads.
+add_custom_target(openswiftui DEPENDS swiftSwiftUI OpenSwiftUILogging OpenSwiftUIObservation AttributeGraph OpenSwiftUIRenderBox)
 
 # The tests (tests.cmake): the flags a program that imports the module needs are written to openswiftui-test-flags.rsp.
 include("${OPENSWIFTUI_DIR}/tests.cmake")
