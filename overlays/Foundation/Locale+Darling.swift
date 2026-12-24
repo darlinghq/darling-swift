@@ -10,7 +10,7 @@
 //
 //===----------------------------------------------------------------------===//
 
-// Darling reimplementation of the three accessors that reach the Locale.Language, Locale.Region and
+// Darling reimplementation of the accessors that reach the Locale.Language, Locale.Region, Locale.Variant and
 // Locale.Currency types vendored from swift-foundation's Locale+Components.swift and Locale+Language.swift.
 //
 // Upstream implements them in FoundationInternationalization (Locale+Components_ICU.swift and the _Locale
@@ -39,6 +39,11 @@ extension Locale {
     /// CFLocale honours it. Upstream distinguishes `Locale.region` from `Locale.language.region` on that key.
     public var region: Region? {
         return regionCode.map { Region($0) }
+    }
+
+    /// Returns the variant of the locale, or nil if it has none.
+    public var variant: Variant? {
+        return variantCode.map { Variant($0) }
     }
 
     /// Returns the currency of the locale, or nil if it has none.

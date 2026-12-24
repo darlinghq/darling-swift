@@ -139,6 +139,8 @@ extension CGColor {
 }
 
 extension CGColorSpace {
+  public var model: CGColorSpaceModel { return CGColorSpaceGetModel(self) }
+
   public static var sRGB: CFString { return kCGColorSpaceSRGB }
   public static var displayP3: CFString { return kCGColorSpaceDisplayP3 }
   public static var linearSRGB: CFString { return kCGColorSpaceLinearSRGB }
