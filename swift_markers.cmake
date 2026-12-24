@@ -2,7 +2,7 @@
 # symbol every client of the overlay binds. It is named swiftMarker<name>, not swift<name>, so that nothing takes it for
 # a source build that replaces the prebuilt: with x86_64 too, prebuilt_install.cmake merges the prebuilt into its file.
 function(add_swift_marker name)
-	if (NOT "arm64" IN_LIST DARLING_ARCHS_64BIT)
+	if (NOT "arm64" IN_LIST DARLING_ARCHS_64BIT OR TARGET swift${name})
 		return()
 	endif()
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/libswift${name}.dylib")
