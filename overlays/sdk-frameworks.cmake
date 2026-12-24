@@ -303,6 +303,7 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 			"${OVERLAYS}/Accelerate/Swift522/vForce_Operations.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_CVImageFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Converter.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
@@ -310,8 +311,8 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 		LIBRARIES vDSP vMisc vImage)
 else ()
 	# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
-	# Accelerate.swiftinterface, and the Swift 5.2.2 vImage wrappers (vImage.Error, vImage.Options, the vImage_Buffer
-	# and vImage_CGImageFormat members and vImageConverter) over the vImage C API.
+	# Accelerate.swiftinterface, and the Swift 5.2.2 vImage wrappers (vImage.Error, vImage.Options, the vImage_Buffer,
+	# vImage_CGImageFormat and vImageCVImageFormat members and vImageConverter) over the vImage C API.
 	add_darling_swift_library(Accelerate
 		SOURCES
 			"${OVERLAYS}/Accelerate/BNNSShape.swift"
@@ -319,6 +320,7 @@ else ()
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_CVImageFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Converter.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"

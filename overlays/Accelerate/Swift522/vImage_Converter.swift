@@ -21,8 +21,33 @@ extension vImageConverter {
 
     //===----------------------------------------------------------------------===//
 
-    // Darling: sourceBuffers(colorSpace:) and destinationBuffers(colorSpace:) of the 5.2.2 overlay are not built;
-    // they need vImage.BufferType and CGColorSpace.model.
+    /// Returns an array of vImage source buffer types specifying the order of planes.
+    ///
+    /// - Parameter colorSpace: The color space of the source format.
+    public func sourceBuffers(colorSpace: CGColorSpace) -> [vImage.BufferType?]  {
+        let sourceBuffers = vImageConverter_GetSourceBufferOrder(self)
+        let codes = Array(UnsafeBufferPointer(start: sourceBuffers,
+                                              count: sourceBufferCount))
+
+        return codes.map {
+            vImage.BufferType(bufferTypeCode: Int($0),
+                              model: colorSpace.model)
+        }
+    }
+
+    /// Returns an array of vImage source buffer types specifying the order of planes.
+    ///
+    /// - Parameter colorSpace: The color space of the destination format.
+    public func destinationBuffers(colorSpace: CGColorSpace) -> [vImage.BufferType?]  {
+        let destinationBuffers = vImageConverter_GetDestinationBufferOrder(self)
+        let codes = Array(UnsafeBufferPointer(start: destinationBuffers,
+                                              count: destinationBufferCount))
+
+        return codes.map {
+            vImage.BufferType(bufferTypeCode: Int($0),
+                              model: colorSpace.model)
+        }
+    }
 
     /// The number of source buffers consumed by the converter.
     public var sourceBufferCount: Int {
