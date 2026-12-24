@@ -7,7 +7,7 @@ if (COMPONENT_cli OR COMPONENT_dev_gui_common)
 	# The compiler emits `$ld$hide$os<N>$` directives for a type that moved out of AppIntents (@_originallyDefinedIn);
 	# they are for clients that link against the framework and are not among the names the SDK's .tbd lists.
 	set(relevancekit_unexported "${CMAKE_CURRENT_BINARY_DIR}/relevancekit-unexported.txt")
-	file(WRITE "${relevancekit_unexported}" "$ld$hide$*\n")
+	_darling_swift_write_if_different("${relevancekit_unexported}" "$ld$hide$*\n")
 	# RelevantContext.swift imports CoreLocation, so its objects autolink that overlay when it is built from source.
 	set(relevancekit_corelocation "")
 	if (TARGET swiftCoreLocation)

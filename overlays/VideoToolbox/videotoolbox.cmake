@@ -41,7 +41,7 @@ foreach(sym IN LISTS vt_corevideo_symbols)
 	string(APPEND vt_link_options "-Wl,-U,${sym}\n")
 endforeach()
 set(vt_link_file "${CMAKE_CURRENT_BINARY_DIR}/swiftVideoToolbox-corevideo-undefined.rsp")
-file(WRITE "${vt_link_file}" "${vt_link_options}")
+_darling_swift_write_if_different("${vt_link_file}" "${vt_link_options}")
 
 add_darling_swift_library(VideoToolbox
 	SOURCES "${vt_overlay}/VideoToolbox.swift" "${vt_overlay}/FrameProcessor.swift" "${vt_overlay}/Sessions.swift"
