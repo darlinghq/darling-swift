@@ -308,6 +308,23 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 			"${OVERLAYS}/Accelerate/VDSPClang.swift"
 			"${OVERLAYS}/Accelerate/VForceClang.swift"
 			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/vImage_Members.swift"
+			"${OVERLAYS}/Accelerate/vImage_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Arithmetic.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Channels.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Conversions.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Convolution.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Curves.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Images.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_LookupTable.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Compositing.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Histogram.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Morphology.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Perspective.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Planes.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Quadrature.swift"
@@ -321,7 +338,7 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
 		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
-		LIBRARIES vDSP vMisc vImage Quadrature)
+		LIBRARIES vDSP vMisc vImage Quadrature CoreVideo)
 else ()
 	# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
 	# Accelerate.swiftinterface, and the Swift 5.2.2 vImage wrappers (vImage.Error, vImage.Options, the vImage_Buffer,
@@ -331,7 +348,25 @@ else ()
 		SOURCES
 			"${OVERLAYS}/Accelerate/BNNSShape.swift"
 			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/vImage_Members.swift"
+			"${OVERLAYS}/Accelerate/vImage_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Arithmetic.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Channels.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Conversions.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Convolution.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Curves.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Images.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_LookupTable.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Compositing.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Histogram.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Morphology.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Perspective.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Planes.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
+			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Quadrature.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
@@ -341,7 +376,7 @@ else ()
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
 		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
-		LIBRARIES Accelerate)
+		LIBRARIES Accelerate CoreVideo)
 endif ()
 
 # SceneKit: the SCNVector3/SCNVector4/CATransform3D conversions and SCNBoundingVolume's bounds, adapted for Darling from
