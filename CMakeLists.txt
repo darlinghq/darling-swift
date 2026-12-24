@@ -147,7 +147,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	file(GLOB_RECURSE COLLECTIONS_UTILITIES_SOURCES "${OVERLAYS}/Collections/InternalCollectionsUtilities/*.swift")
 	add_darling_swift_object(InternalCollectionsUtilities SOURCES ${COLLECTIONS_UTILITIES_SOURCES})
 	add_darling_swift_object(_RopeModule SOURCES ${ROPE_SOURCES} MODULES InternalCollectionsUtilities)
-	file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt"
+	_darling_swift_write_if_different("${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt"
 		"_$s*11_RopeModule*\n_$s*28InternalCollectionsUtilities*\n")
 	# The rest of Foundation's Swift API (AttributedString, the format styles and parse strategies) is
 	# apple/swift-foundation at the tag in swift-foundation-sources.cmake. Its files are compiled from a checkout of
@@ -181,7 +181,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			# The Apple-internal modules these import carry no API the overlay uses (NSNotificationCenter is Darling's).
 			string(REGEX REPLACE "internal import (_ForSwiftFoundation|Foundation_Private[A-Za-z.]*)\n" "" text "${text}")
 		endif()
-		file(WRITE "${copy}" "${text}")
+		_darling_swift_write_if_different("${copy}" "${text}")
 		list(APPEND FOUNDATION_UPSTREAM_SOURCES "${copy}")
 	endforeach()
 	file(GLOB CMARK_SOURCES "${SWIFT_CMARK_SOURCE_DIR}/src/*.c" "${SWIFT_CMARK_SOURCE_DIR}/extensions/*.c")
@@ -267,7 +267,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		"${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Sources/ArgumentParser/*.swift")
 	add_darling_swift_object(ArgumentParserToolInfo SOURCES ${ARGUMENT_PARSER_TOOLINFO_SOURCES}
 		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin)
-	file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt" "_$s*22ArgumentParserToolInfo*\n")
+	_darling_swift_write_if_different("${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt" "_$s*22ArgumentParserToolInfo*\n")
 	add_darling_swift_library(ArgumentParserInternal
 		PRIVATE_FRAMEWORK
 		SOURCES ${ARGUMENT_PARSER_SOURCES}
