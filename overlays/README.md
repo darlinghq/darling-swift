@@ -18,6 +18,7 @@ Swift.org toolchains stopped shipping the Darwin SDK overlays, so the copies in 
 | `libswiftCoreLocation` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/CoreLocation`, one edit | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `CoreLocation/README.md` |
 | `libswiftCryptoTokenKit` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/CryptoTokenKit`, unmodified | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `CryptoTokenKit/README.md` |
 | `libswiftOpenCL` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/OpenCL`, unmodified | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `OpenCL/README.md` |
+| `libswiftMetal` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/Metal`, unmodified | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS` (needs `darlinghq/darling-metal#220`); see `Metal/README.md` |
 | `libswiftFoundation` | `release/5.4` Foundation overlay adapted for Darling, plus AttributedString (with Markdown parsing through `swiftlang/swift-cmark`, tag `swift-6.3.3-RELEASE`), the FormatStyle and ParseStrategy families (Date, number, byte count, Duration, ISO 8601, relative dates) and Locale types from `apple/swift-foundation` (tag `swift-6.3.3-RELEASE`), and `Data`'s Span accessors (`bytes`, `span`, `mutableBytes`, `mutableSpan`) from the same repository, in `overlays/Foundation/Data.swift`. The unmodified swift-foundation files are compiled from a checkout of that repository (`SWIFT_FOUNDATION_SOURCE_DIR`, list in `swift-foundation-sources.cmake`); the files that differ are in `overlays/Foundation` with `LICENSE-swift-foundation.md` and `NOTICE-swift-foundation.txt`, see `DARLING-CHANGES.md` | Backed by Darling's Foundation, CoreFoundation and ICU. AttributedString's text storage is `swift-collections` 1.1.6 `RopeModule` and `InternalCollectionsUtilities` (`overlays/Collections`), linked in without exporting their symbols. Partial by design, see below |
 | `libswiftPhotos` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/Photos`, unmodified | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `Photos/README.md` |
 | `libswiftVision` | `swift-5.2.2-RELEASE`, `stdlib/public/Darwin/Vision`, unmodified | Built when the main repository lists it in `DARLING_SWIFT_SDK_OVERLAYS`; see `Vision/README.md` |
@@ -146,11 +147,11 @@ an overlay binds. Except for CoreImage (below), it is not an implementation: a p
 not found", at load for data and for chained fixups, or at the first call for a lazily bound function, so an app may
 start and stop later. With x86_64 also enabled, the installed file is fat and its x86_64 slice is the prebuilt as
 installed before; with x86_64 alone nothing changes. An arm64-only build no longer installs the x86_64 prebuilt. A
-source build of one of these overlays has to remove its marker.
+source build of one of these overlays suppresses its marker automatically when `swift<name>` is defined.
 
 | Marker | Why there is no source build | What a source build needs |
 |---|---|---|
-| `libswiftMetal` | Darling's Metal headers lack `NS_REFINED_FOR_SWIFT` on the methods the overlay wraps and the `MTLIndirectCommandBuffer` protocol | In darling-metal, the refinements, the protocol, the execute, reset, optimize and copy indirect commands, debug markers and default sample positions, and their methods |
+| `libswiftMetal` | Fallback only when `Metal` is not listed in `DARLING_SWIFT_SDK_OVERLAYS` (source build requires `darlinghq/darling-metal#220`) | Once `darlinghq/darling-metal#220` lands and `Metal` is added to `DARLING_SWIFT_SDK_OVERLAYS`, `swiftMetal` suppresses `swiftMarkerMetal` |
 | `libswiftModelIO` | Darling's ModelIO headers declare the animated value classes and `MDLMatrix4x4Array` as bare interfaces, without the accessors the overlay wraps, and the framework has no module map | Those declarations and methods, a module map, and `simd_float4x4` in the overlay sources |
 | `libswiftGameplayKit` | Darling's GameplayKit has no `GKPath`, `GKState` or `GKStateMachine`, and no module map | Those classes, two refined methods and one refined initializer, and a module map |
 | `libswiftIntents` | Darling has no Intents framework (only the private `IntentsFoundation`) | An Intents framework; on macOS only `NSStringIntents` has content in the overlay |
