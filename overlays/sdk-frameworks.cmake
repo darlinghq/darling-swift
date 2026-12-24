@@ -175,6 +175,37 @@ add_darling_swift_library(Network
 	FLAGS ${overlay_shims}
 	LIBRARIES Network Security)
 
+# Photos: the typed PHProjectChangeRequest.removeAssets overloads.
+if (Photos IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(Photos
+		SOURCES "${OVERLAYS}/Photos/PHChange.swift" "${OVERLAYS}/Photos/PHProjectChangeRequest.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES Photos Foundation)
+endif()
+
+# Vision: the VNFaceLandmarkRegion2D point arrays. Vision.h imports CoreMedia (via VNImageRequestHandler.h), which
+# reaches CoreAudio, CoreText and UniformTypeIdentifiers, so declare all four for parallel builds.
+if (Vision IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(Vision
+		SOURCES "${OVERLAYS}/Vision/Vision.swift"
+		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES Vision Foundation)
+endif()
+
+# GLKit: subscripts of the vector, matrix and quaternion unions. GLKMath.swift is expanded from the gyb source.
+if (GLKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(GLKit
+		SOURCES "${OVERLAYS}/GLKit/GLKMath.swift"
+		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES GLKit Foundation)
+endif()
+
 # CoreData: NSManagedObjectContext.fetch(_:) and count(for:) for NSFetchRequest<T> (typed results), the CocoaError
 # codes of CoreData and the NSFetchRequestResult conformances of NSNumber, NSDictionary, NSManagedObject and
 # NSManagedObjectID. CocoaError.swift and CoreData.mm are the 5.2.2 sources (stdlib/public/Darwin/CoreData),
