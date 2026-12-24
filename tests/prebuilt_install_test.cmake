@@ -1,0 +1,36 @@
+# Run with: cmake -P tests/prebuilt_install_test.cmake (exits non-zero on failure; needs Ninja)
+# Configures a throwaway project that includes prebuilt_install.cmake and has a target for one of two prebuilt libraries.
+set(dir "${CMAKE_CURRENT_BINARY_DIR}/prebuilt_install_test")
+file(REMOVE_RECURSE "${dir}")
+
+# The start of a 64-bit Mach-O file (MH_MAGIC_64), followed by the dependency that makes a library need rewriting.
+string(ASCII 207 250 237 254 macho)
+foreach(name Built Shipped)
+	file(WRITE "${dir}/src/libswift${name}.dylib" "${macho}@rpath/libswiftBuilt.dylib")
+endforeach()
+file(WRITE "${dir}/src/CMakeLists.txt" "
+cmake_minimum_required(VERSION 3.15)
+project(prebuilt_install_test NONE)
+foreach(tool install_name_tool_host adhoc-sign)
+	add_executable(\${tool} IMPORTED)
+	set_target_properties(\${tool} PROPERTIES IMPORTED_LOCATION \"\${CMAKE_COMMAND}\")
+endforeach()
+add_library(swiftBuilt INTERFACE IMPORTED)
+include(\"${CMAKE_CURRENT_LIST_DIR}/../prebuilt_install.cmake\")
+")
+execute_process(COMMAND "${CMAKE_COMMAND}" -G Ninja -S "${dir}/src" -B "${dir}/build" RESULT_VARIABLE result)
+if (NOT result EQUAL 0)
+	message(FATAL_ERROR "configure failed")
+endif()
+
+file(READ "${dir}/build/cmake_install.cmake" installed)
+if (installed MATCHES "libswiftBuilt\\.dylib" OR NOT installed MATCHES "libswiftShipped\\.dylib")
+	message(FATAL_ERROR "expected only libswiftShipped.dylib to be installed:\n${installed}")
+endif()
+file(READ "${dir}/build/build.ninja" commands)
+if (NOT commands MATCHES "-change @rpath/libswiftBuilt\\.dylib /usr/lib/swift/libswiftBuilt\\.dylib")
+	message(FATAL_ERROR "libswiftBuilt is no longer rewritten in the libraries that depend on it")
+endif()
+
+file(REMOVE_RECURSE "${dir}")
+message(STATUS "PASS")

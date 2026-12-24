@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// The VideoToolbox Clang module the overlay re-exports: Darling's C headers plus the Objective-C frame processor
+// declarations and session types of the macOS 26 SDK that Darling's headers lack (VideoToolboxOverlay.h).
+module VideoToolbox [system] {
+  header "VideoToolboxOverlay.h"
+  link framework "VideoToolbox"
+  export *
+}
