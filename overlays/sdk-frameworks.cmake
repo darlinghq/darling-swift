@@ -296,6 +296,8 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 			"${OVERLAYS}/Accelerate/VDSPClang.swift"
 			"${OVERLAYS}/Accelerate/VForceClang.swift"
 			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/vImage_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Quadrature.swift"
@@ -319,6 +321,8 @@ else ()
 		SOURCES
 			"${OVERLAYS}/Accelerate/BNNSShape.swift"
 			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/vImage_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Quadrature.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
