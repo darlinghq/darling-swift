@@ -237,7 +237,9 @@ function(osui_dylib name install_name)
 		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib" "${DARLING_SWIFT_RUNTIME_DIR}/libswift_Concurrency.dylib"
 		"${DARLING_SWIFT_RUNTIME_DIR}/libswiftSynchronization.dylib"
 		swiftDarwin swiftDispatch swiftObjectiveC swiftCoreFoundation swiftCoreGraphics swiftFoundation swiftXPC swiftCoreText
-		swiftCombine swiftQuartzCore CoreFoundation CoreGraphics Foundation QuartzCore z)
+		swiftCombine swiftQuartzCore CoreFoundation CoreGraphics Foundation QuartzCore z
+		# the Metal overlay, when Darling has it built, is autolinked by what imports Metal
+		$<TARGET_NAME_IF_EXISTS:swiftMetal>)
 	install(TARGETS ${name} DESTINATION libexec/darling/usr/lib)
 endfunction()
 
