@@ -135,6 +135,17 @@ if (OpenCL IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES OpenCL)
 endif()
 
+# Metal: the Swift 5.2.2 overlay (stdlib/public/Darwin/Metal), unmodified. Needs the refinements and protocol
+# methods in darlinghq/darling-metal#220.
+if (Metal IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(Metal
+		SOURCES "${OVERLAYS}/Metal/Metal.swift"
+		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES Metal Foundation)
+endif()
+
 # AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
 # NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
 # Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
