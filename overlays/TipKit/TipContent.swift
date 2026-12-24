@@ -21,31 +21,13 @@ final class Presentation {
 struct TipContent: View {
     let tip: AnyTip
     let action: @MainActor @Sendable (Tips.Action) -> Void
-    let close: @MainActor () -> Void
+    let close: @MainActor @Sendable () -> Void
+    var imageSize: CGSize = .zero
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                if let image = tip.image { image }
-                tip.title
-                Spacer()
-                Button {
-                    tip.invalidate(reason: .tipClosed)
-                    close()
-                } label: {
-                    Text("\u{00d7}")
-                }
-            }
-            if let message = tip.message { message }
-            ForEach(tip.actions) { item in
-                Button {
-                    item.handler()
-                    action(item)
-                } label: {
-                    item.label()
-                }
-            }
-        }
-        .padding()
+        let action = action
+        let close = close
+        return MiniTipViewStyle().makeBody(configuration: TipViewStyleConfiguration(
+            tip: tip, imageSize: imageSize, action: { action($0) }, close: { close() }))
     }
 }

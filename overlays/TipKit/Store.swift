@@ -13,11 +13,16 @@ final class Store: @unchecked Sendable {
     private var showsAll = false
     private var pendingReset = false
     private var onScreen: [String: Int] = [:]
+    private var frequency = Tips.ConfigurationOption.DisplayFrequency.immediate
+    private var transientValues: [String: Data] = [:]
     private static let donationLimit = 1000
 
     private struct History: Codable {
         var donations: [String: [Data]] = [:]
         var displays: [String: Int] = [:]
+        // Absent from datastores written before these were stored.
+        var parameters: [String: Data]?
+        var lastFirstDisplay: Date?
     }
 
     private struct Listener {
@@ -27,11 +32,14 @@ final class Store: @unchecked Sendable {
         let stream: AsyncStream<Tips.Status>.Continuation
     }
 
-    func configure(directory: URL) throws {
-        if try load(directory) { refresh() }
+    func configure(directory: URL, frequency: Tips.ConfigurationOption.DisplayFrequency) throws {
+        if try load(directory, frequency) {
+            refresh()
+            refreshWhenFrequencyAllows()
+        }
     }
 
-    private func load(_ directory: URL) throws -> Bool {
+    private func load(_ directory: URL, _ frequency: Tips.ConfigurationOption.DisplayFrequency) throws -> Bool {
         lock.lock()
         defer { lock.unlock() }
         guard location == nil else { return false }
@@ -58,6 +66,8 @@ final class Store: @unchecked Sendable {
         // Donations made before configure() are only in memory until now.
         loaded.donations.merge(history.donations) { Array(($0 + $1).suffix(Self.donationLimit)) }
         loaded.displays.merge(history.displays, uniquingKeysWith: +)
+        loaded.lastFirstDisplay = [loaded.lastFirstDisplay, history.lastFirstDisplay].compactMap { $0 }.max()
+        self.frequency = frequency
         history = loaded
         invalidations = stored
         location = file
@@ -73,6 +83,7 @@ final class Store: @unchecked Sendable {
         guard location == nil else { throw TipKitError.tipsDatastoreAlreadyConfigured }
         invalidations = [:]
         history = History()
+        transientValues = [:]
         pendingReset = true
     }
 
@@ -99,6 +110,43 @@ final class Store: @unchecked Sendable {
         refresh()
     }
 
+    func parameterValue(_ id: String, transient: Bool) -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        return transient ? transientValues[id] : history.parameters?[id]
+    }
+
+    /// A parameter is not updated before the datastore is configured.
+    func setParameterValue(_ id: String, _ value: Data, transient: Bool) {
+        lock.lock()
+        guard location != nil else { return lock.unlock() }
+        if transient {
+            transientValues[id] = value
+        } else {
+            var parameters = history.parameters ?? [:]
+            parameters[id] = value
+            history.parameters = parameters
+            saveHistory()
+        }
+        generation += 1
+        lock.unlock()
+        refresh()
+    }
+
+    /// Wakes the status streams once the display frequency permits another tip.
+    private func refreshWhenFrequencyAllows() {
+        lock.lock()
+        let end = history.lastFirstDisplay.flatMap { frequency.end(after: $0) }
+        lock.unlock()
+        guard let end, end.timeIntervalSinceNow > 0 else { return }
+        DispatchQueue.global().asyncAfter(wallDeadline: .now() + end.timeIntervalSinceNow) { [self] in
+            lock.lock()
+            generation += 1
+            lock.unlock()
+            refresh()
+        }
+    }
+
     private func saveHistory() {
         guard let location else { return }
         do {
@@ -112,11 +160,14 @@ final class Store: @unchecked Sendable {
     func appeared(_ id: String) {
         lock.lock()
         onScreen[id, default: 0] += 1
+        let isFirst = history.displays[id, default: 0] == 0
+        if isFirst { history.lastFirstDisplay = Date() }
         history.displays[id, default: 0] += 1
         saveHistory()
         generation += 1
         lock.unlock()
         refresh()
+        if isFirst { refreshWhenFrequencyAllows() }
     }
 
     func disappeared(_ id: String) {
@@ -175,11 +226,13 @@ final class Store: @unchecked Sendable {
             let seen = generation
             lock.unlock()
             let eligible = tip.rules.allSatisfy { $0.isSatisfied }
-            let limit = tip.options.compactMap { ($0 as? Tips.MaxDisplayCount)?.limit }.first
+            let options = tip.options
+            let limit = options.compactMap { ($0 as? Tips.MaxDisplayCount)?.limit }.first
+            let ignoresFrequency = options.compactMap { ($0 as? Tips.IgnoresDisplayFrequency)?.ignores }.last ?? false
             lock.lock()
             if seen == generation {
                 defer { lock.unlock() }
-                return body(currentStatus(id, eligible: eligible, limit: limit))
+                return body(currentStatus(id, eligible: eligible, limit: limit, ignoresFrequency: ignoresFrequency))
             }
             lock.unlock()
         }
@@ -198,7 +251,8 @@ final class Store: @unchecked Sendable {
         }
     }
 
-    private func currentStatus(_ id: String, eligible: Bool, limit: Int?) -> Tips.Status {
+    private func currentStatus(_ id: String, eligible: Bool, limit: Int?,
+                               ignoresFrequency: Bool) -> Tips.Status {
         if showsAll, location != nil {
             return .available
         }
@@ -208,6 +262,11 @@ final class Store: @unchecked Sendable {
         // The last permitted display stays up; the limit applies once it is gone.
         if let limit, location != nil, history.displays[id, default: 0] >= limit, onScreen[id, default: 0] == 0 {
             return .invalidated(.displayCountExceeded)
+        }
+        // The display frequency only holds back tips that have not been displayed yet.
+        if !ignoresFrequency, history.displays[id, default: 0] == 0,
+           let last = history.lastFirstDisplay, let end = frequency.end(after: last), Date() < end {
+            return .pending
         }
         return location != nil && eligible ? .available : .pending
     }

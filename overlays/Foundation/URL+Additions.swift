@@ -161,7 +161,7 @@ extension URLError {
     /// Resume data of a failed upload task.
     @available(macOS 11.3, iOS 14.5, watchOS 7.4, tvOS 14.5, *)
     public var uploadTaskResumeData: Data? {
-        ((self as NSError).userInfo() ?? [:])["NSURLSessionUploadTaskResumeData" as NSString] as? Data
+        ((self as NSError)._userInfo as? [AnyHashable: Any] ?? [:])["NSURLSessionUploadTaskResumeData" as NSString] as? Data
     }
 }
 

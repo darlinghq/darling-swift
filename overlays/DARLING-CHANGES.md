@@ -458,10 +458,13 @@ name clashes with the NSNumber property).
 
 ## Accelerate BNNS descriptor overlay
 
-The default build compiles `overlays/Accelerate/Accelerate.swift`, which holds `BNNS.Shape`, `BNNSScalar` and the typed
-`BNNSNDArrayDescriptor` initializer. `DARLING_SWIFT_ACCELERATE_BNNS` replaces it with the opt-in source overlay for
-isolated validation: the same BNNS API in `overlays/Accelerate/BNNS.swift`, built over Darling's BNNS types, plus the
-wrappers below. The opt-in overlay does not yet cover the rest of the legacy export surface. Its regression fixture checks
+The default build compiles `overlays/Accelerate/BNNSShape.swift`, which holds `BNNS.Shape`, `BNNSScalar` and the typed
+`BNNSNDArrayDescriptor` initializer over the BNNS types of Darling's Accelerate headers, together with the Swift 5.2.2
+vImage wrappers below (`vImage_Buffer.swift`, `vImage_CGImageFormat.swift`, `vImage_Converter.swift`,
+`vImage_Error.swift`, `vImage_Options.swift` and the namespace enums of `Accelerate.swift` in
+`overlays/Accelerate/Swift522`). `DARLING_SWIFT_ACCELERATE_BNNS` replaces it with the opt-in source overlay for
+isolated validation: the same BNNS API in `overlays/Accelerate/BNNS.swift`, built over Darling's BNNS types, plus all
+the wrappers below. The opt-in overlay does not yet cover the rest of the legacy export surface. Its regression fixture checks
 exact buffer length, strided writes through the existing C random generator, and pointer identity. The API follows the
 public SDK and black-box descriptor checks on Intel macOS 26.7.3.
 
@@ -482,3 +485,16 @@ under Apache-2.0 with the Swift Runtime Library Exception. The five files in `ov
 license notices, with trailing whitespace normalized. `vImage_CVImageFormat.swift`, the Core Video converters and the
 converter buffer-order queries are not built, because Darling's vImage declares no Core Video image formats or
 `vImage.BufferType`. The wrappers link the C vImage library.
+
+## simd
+
+`simd/simd.swift` and `simd/Quaternion.swift` come from the simd overlay of
+[swiftlang/swift](https://github.com/swiftlang/swift) at tag `swift-5.2.2-RELEASE` (commit
+`d66af16429153d81a8f5791a6da9d9b3d4b61bc7`), `stdlib/public/Darwin/simd`, Apache License v2.0 with the Runtime
+Library Exception. Upstream keeps them as `.gyb` templates; the files here are the output of `utils/gyb.py` of the same
+tag (`--line-directive ''`), with the licence header kept, and these changes:
+
+- `SIMD2`, `SIMD3` and `SIMD4` `_descriptionAsArray` are `@inlinable internal`, as the macOS SDK's
+  `simd.swiftinterface` declares them.
+- `Quaternion.swift` is unchanged. Darling's `QuaternionHashable.swift` adds the `Hashable` conformances of
+  `simd_quatf` and `simd_quatd`, which the 5.2.2 overlay does not have.
