@@ -376,6 +376,22 @@ func run() async throws {
     let unnamed = try await Bytes(named: false, text: "u").export(to: out, contentType: nil).lastPathComponent
     check(unnamed.hasSuffix(".txt") && UUID(uuidString: String(unnamed.dropLast(4))) != nil, "unnamed bytes get a UUID (\(unnamed))")
     check(Bytes(named: false, text: "").suggestedFilename == nil, "guard: a name closure may return none")
+    func failsAsExport(_ what: String, _ body: () async throws -> Void) async {
+        do { try await body(); check(false, what) } catch { check((error as? TransferableError) == .exportFailed, "\(what) is exportFailed (\(error))") }
+    }
+    let absent = directory.appendingPathComponent("absent")
+    await failsAsExport("bytes into a missing folder") { _ = try await Bytes(named: true, text: "m").export(to: absent, contentType: nil) }
+    await failsAsExport("an overlong name") { _ = try await Named(name: String(repeating: "n", count: 300)).export(to: out, contentType: nil) }
+    await failsAsExport("a sent file into a missing folder") { _ = try await Fixed(source: source).export(to: absent, contentType: nil) }
+    await failsAsExport("export(to:) of a missing sent file") { _ = try await Fixed(source: absent).export(to: out, contentType: nil) }
+    await failsAsExport("withExportedFile of a missing sent file") { _ = try await Fixed(source: absent).withExportedFile(contentType: nil) { $0 } }
+    await failsAsExport("exported(as:) of a missing sent file") { _ = try await Fixed(source: absent).exported(as: nil) }
+    let handler = try? await Bytes(named: true, text: "h").withExportedFile(contentType: nil) { _ -> String in
+        do { _ = try await Bytes(named: true, text: "h").withExportedFile(contentType: nil) { _ in throw CocoaError(.featureUnsupported) } }
+        catch { return (error as? CocoaError)?.code == .featureUnsupported ? "own" : "\(error)" }
+        return "none"
+    }
+    check(handler == "own", "guard: an error of the handler stays as it is (\(handler ?? "threw"))")
     check(try await Secret().exported(as: .pdf) == Data(), "guard: export ignores visibility")
     let barred = try? await Outer(outer: false, inner: false).withExportedFile(contentType: nil) { $0.lastPathComponent }
     check(barred == "OuterName.txt", "with no type asked for, a file is exported despite false conditions (\(barred ?? "threw"))")

@@ -111,19 +111,24 @@ func _fileName(suggested: String?, for type: UTType?) -> String {
 /// Runs `body` with a scratch file that holds `payload`'s content, then removes it. A file keeps its own name and is
 /// copied even when the receiver may access the original; the suggested name is for bytes only.
 func _withFile<Result>(_ payload: _SentPayload, type: UTType, suggestedName: String?, _ body: (URL) async throws -> Result) async throws -> Result {
-	let directory = try _makeScratchDirectory()
+	let directory = try _exportingFile(_makeScratchDirectory)
 	defer { try? FileManager.default.removeItem(at: directory) }
 	let file: URL
 	switch payload {
 	case .file(let sent):
 		defer { if sent.isTemporarySentFile { try? FileManager.default.removeItem(at: sent.file) } }
 		file = directory.appendingPathComponent(_safeName(sent.file.lastPathComponent) ?? UUID().uuidString)
-		try FileManager.default.copyItem(at: sent.file, to: file)
+		try _exportingFile { try FileManager.default.copyItem(at: sent.file, to: file) }
 	case .data(let data):
 		file = directory.appendingPathComponent(_fileName(suggested: suggestedName, for: type))
-		try data.write(to: file)
+		try _exportingFile { try data.write(to: file) }
 	}
 	return try await body(file)
+}
+
+// macOS reports a file it cannot read or write during an export as exportFailed.
+func _exportingFile<Result>(_ operation: () throws -> Result) throws -> Result {
+	do { return try operation() } catch { throw TransferableError.exportFailed }
 }
 
 func _bytes(of payload: _SentPayload) async throws -> Data {
@@ -132,7 +137,7 @@ func _bytes(of payload: _SentPayload) async throws -> Data {
 		return data
 	case .file(let sent):
 		defer { if sent.isTemporarySentFile { try? FileManager.default.removeItem(at: sent.file) } }
-		return try Data(contentsOf: sent.file)
+		return try _exportingFile { try Data(contentsOf: sent.file) }
 	}
 }
 

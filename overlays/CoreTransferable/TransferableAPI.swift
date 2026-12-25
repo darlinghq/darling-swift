@@ -36,11 +36,11 @@ extension Transferable {
 		case .data(let data):
 			// Bytes replace a file of the same name; only a sent file is renamed out of the way.
 			let destination = destinationDirectory.appendingPathComponent(_fileName(suggested: entry.fileName(for: self), for: entry.contentType))
-			try data.write(to: destination, options: .atomic)
+			try _exportingFile { try data.write(to: destination, options: .atomic) }
 			return destination
 		case .file:
 			return try await _withFile(payload, type: entry.contentType, suggestedName: nil) { source in
-				try Self._copy(source, into: destinationDirectory)
+				try _exportingFile { try Self._copy(source, into: destinationDirectory) }
 			}
 		}
 	}
