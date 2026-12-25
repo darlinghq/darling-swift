@@ -99,7 +99,7 @@ public class NSKeyValueObservation : NSObject {
         
         @objc private func _swizzle_me_observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSString : Any]?, context: UnsafeMutableRawPointer?) {
             guard let object = object as? NSObject, object === self.object, let change = change else { return }
-            let rawKind = UInt(bitPattern: (change[NSKeyValueChangeKey.kindKey.rawValue as NSString] as? NSNumber)?.integerValue ?? 1)
+            let rawKind = UInt(bitPattern: (change[NSKeyValueChangeKey.kindKey.rawValue as NSString] as? NSNumber)?.intValue ?? 1)
             let kind = NSKeyValueChange(rawValue: rawKind)
             // NSNull values are passed through: observe()'s converter turns them into .some(nil) for optional values.
             let notification = NSKeyValueObservedChange(kind: kind,
