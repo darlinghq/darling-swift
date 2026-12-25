@@ -66,7 +66,7 @@ for text in ["{bad json", "123"] {
 		_ = try DataFrame(jsonData: Data(text.utf8))
 		check(false, "\(text) throws")
 	} catch {
-		check(!(error is JSONReadingError) && (error as NSError).domain == NSCocoaErrorDomain && (error as NSError).code == 3840, "\(text): \(error)")
+		check(!(error is JSONReadingError) && "\(error)".contains("Domain=NSCocoaErrorDomain Code=3840"), "\(text): \(error)")
 	}
 }
 let stamp = Date(timeIntervalSince1970: 1_577_934_245)
