@@ -48,6 +48,13 @@ struct Report: Equatable, Transferable {
     }
 }
 
+struct Suggested: Transferable {
+    var name: String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { _ in Data("x".utf8) }.suggestedFileName { $0.name }
+    }
+}
+
 func decompose<R: TransferRepresentation>(_ representation: R) -> [ResolvedTransferRepresentation] {
     R._decomposedTransferRepresentation(_TransferRepresentationValue(representation), inputs: _TransferRepresentationInputs()).storage
 }
@@ -108,6 +115,10 @@ func run() async throws {
     check(try await Report(importing: exported, contentType: .pdf) == report, "a file imports through a file representation")
     check(try await Report(importing: Data("viaData".utf8), contentType: .pdf) == Report(text: "viaData"), "bytes import through a file representation")
 
+    for (suggestion, expected) in [("plain", "plain.txt"), ("dot.name", "dot.name.txt"), ("x.txt", "x.txt"), ("x.md", "x.md.txt"), ("x.jpg", "x.jpg.txt")] {
+        let got = try await Suggested(name: suggestion).withExportedFile(contentType: nil) { $0.lastPathComponent }
+        check(got == expected, (suggestion == "x.txt" ? "guard: " : "") + "'\(suggestion)' as UTF-8 text is named \(expected) (\(got))")
+    }
     // names-derived API and the decomposition requirement
     check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")

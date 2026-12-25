@@ -85,11 +85,11 @@ func _makeScratchDirectory() throws -> URL {
 	return directory
 }
 
-/// A file name for bytes of `type`: the suggestion, with the type's extension when the suggestion has none.
+/// A file name for bytes of `type`: the suggestion, with the extension UniformTypeIdentifiers gives a name of that type.
 func _fileName(suggested: String?, for type: UTType?) -> String {
 	let base = suggested.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled"
-	if (base as NSString).pathExtension.isEmpty, let ext = type?.preferredFilenameExtension { return base + "." + ext }
-	return base
+	guard let type else { return base }
+	return URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true).appendingPathComponent(base, conformingTo: type).lastPathComponent
 }
 
 /// Runs `body` with a file that holds `payload`'s content, then removes whatever copy was made for it.
