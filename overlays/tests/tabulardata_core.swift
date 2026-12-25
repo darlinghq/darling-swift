@@ -107,6 +107,34 @@ let erased = odd["name"]
 check(erased.index(after: 1) == 3 && erased.index(1, offsetBy: 1) == 2 && erased.distance(from: 1, to: 4) == 3, "erased column slice counts in integers")
 check(erased[2] as? String == "c", "erased column slice reads through a gap")
 check(odd.rows[2]["name"] as? String == "c", "row view reads through a gap")
+// Gaps and the start of a slice, measured on macOS 26
+check(!odd["name"].isNil(at: 2) && !ages.isNil(at: 2), "isNil in a gap")
+check(odd["name"][0] as? String == "a", "erased column slice reads before its start")
+var dropped = odd
+dropped.rows[2]["age"] = 9
+check(dropped.base["age"].map { $0 as? Int } == [10, 20, 30, 40], "a row written into a gap")
+var repeated = DataFrame()
+repeated.append(column: Column(name: "a", contents: [1, nil, nil, 1, 2, nil]))
+check(repeated["a"].distinct().count == 3, "untyped distinct keeps one nil")
+let lists = Data(#"[{"a":[1,2],"o":{"b":1}}]"#.utf8)
+let parsed = try DataFrame(jsonData: lists), reparsed = try DataFrame(jsonData: lists)
+let otherList = try DataFrame(jsonData: Data(#"[{"a":[1,3],"o":{"b":1}}]"#.utf8))
+let otherObject = try DataFrame(jsonData: Data(#"[{"a":[1,2],"o":{"b":2}}]"#.utf8))
+check(parsed == reparsed, "equal array and object columns")
+check(parsed != otherList && parsed != otherObject, "different arrays and objects")
+var through = table["age"]
+through[0 ..< 4][1] = 21
+var part = through[1 ..< 3]
+part[2] = 31
+check(part.map { $0 as? Int } == [21, 31], "write through an erased slice")
+var whole = table["age"]
+whole[1 ..< 3] = through[2 ..< 4]
+check(whole.map { $0 as? Int } == [10, 30, 40, 40], "range setter of a column")
+part[1 ..< 3] = through[0 ..< 2]
+check(part.map { $0 as? Int } == [10, 21], "range setter of a column slice")
+var ranged = table
+ranged.rows[0 ..< 2] = table.rows[2 ..< 4]
+check(ranged["age"].map { $0 as? Int } == [30, 40, 30, 40], "range setter of rows")
 check(odd["name"].distinct().count == 2 && odd == table.filter(on: ColumnID("age", Int.self)) { $0 == 20 || $0 == 40 }, "distinct and equality")
 check(Array(DataFrame(odd).rows.indices) == [0, 1], "materialized rows count from zero")
 check(Array(odd.filter(on: "age", Int.self) { $0 == 40 }.rows.indices) == [3], "filter of a slice")

@@ -175,7 +175,11 @@ extension DiscontiguousColumnSlice: BidirectionalCollection, MutableCollection {
 		set { column[rangeMap.require(position)] = newValue }
 	}
 
-	public func isNil(at index: Int) -> Bool { column.isNil(at: rangeMap.require(index)) }
+	public func isNil(at index: Int) -> Bool {
+		// Measured: a position in a gap answers for the table's row.
+		precondition(index >= startIndex && index < endIndex, "Index out of range")
+		return column.isNil(at: index)
+	}
 
 	public subscript(range: Range<Int>) -> DiscontiguousColumnSlice<WrappedElement> {
 		get { DiscontiguousColumnSlice(column: column, rangeMap: rangeMap.within(range)) }

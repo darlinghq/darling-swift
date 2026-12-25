@@ -159,6 +159,28 @@ only.append(column: Column(name: "id", contents: [2]))
 only.append(column: Column(name: "only", contents: ["b"]))
 check(only.joined(sides, on: "id").columns.map(\.name) == ["id", "left.only", "right.w"], "prefixes without a collision")
 
+// A missing key never matches
+var holes = DataFrame()
+holes.append(column: Column(name: "k", contents: ["a", nil]))
+check(holes.joined(holes, on: "k").shape.rows == 1 && holes.joined(holes, on: "k", kind: .left).shape.rows == 2, "nil keys, inner and left")
+check(holes.joined(holes, on: "k", kind: .right).shape.rows == 2 && holes.joined(holes, on: "k", kind: .full).shape.rows == 3, "nil keys, right and full")
+
+// NaN, measured on macOS 26
+var nans = DataFrame()
+nans.append(column: Column(name: "x", contents: [Double.nan, 1.5, nil, .nan, 1.5]))
+check(nans.grouped(by: ColumnID("x", Double.self)).map { Array($0.group.rows.indices) } == [[0], [1, 4], [2], [3]], "NaN keys")
+check(nans.grouped(by: "x").counts(order: .descending)["count", Int.self].map { $0! } == [2, 1, 1, 1], "untyped NaN keys")
+let nanSummary = nans.summary(of: "x")
+check(nanSummary["min", Double.self][0] == 1.5 && nanSummary["max", Double.self][0] == 1.5 && nanSummary["uniqueCount", Int.self][0] == 4, "NaN summary")
+check(nans["x", Double.self].numericSummary().min == 1.5, "NaN numeric summary")
+// Not measured: min() of a column follows the summary
+check(nans["x", Double.self].min() == 1.5, "min after a leading NaN")
+var many = DataFrame()
+many.append(column: Column(name: "x", contents: Array(repeating: Double.nan, count: 20_000)))
+let started = Date()
+let manySummary = many.summary()
+check(manySummary["uniqueCount", Int.self][0] == 20_000 && Date().timeIntervalSince(started) < 5, "summary of 20000 NaN")
+
 // A column by itself prints without row numbers
 let lonely = "┏━━━━━━━┓\n┃ only  ┃\n┃ <Int> ┃\n┡━━━━━━━┩\n│    10 │\n└───────┘\n"
 var single = DataFrame()

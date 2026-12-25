@@ -27,21 +27,23 @@ Behaviour the documentation leaves open was measured on macOS 26 with public API
 X153 to X159, and the tests run against Apple's framework); the values are in `Defaults.swift` and the tests. A slice
 keeps the row numbers of its table. Still unmeasured, where the previous or the simplest choice is made:
 
-- Slices: writing or `isNil(at:)` at a position in a gap traps (reading through `AnyColumnSlice` or the row view
-  gives the table's element, a typed slice traps, as measured); overlapping or unordered ranges given to
-  `DiscontiguousColumnSlice` are merged and ordered.
+- Slices: writing into a gap through a column slice traps, as do reads past the end of a slice and row reads before its
+  start; `isNil(at:)` in a gap answers for the table's row (measured where that row holds a value); overlapping or
+  unordered ranges given to `DiscontiguousColumnSlice` are merged and ordered.
 - CSV: which `nan`/`inf` spellings other than `nan`, `NaN`, `inf`, `-inf` and `Infinity` are numbers (every one Swift's
   `Double` accepts is); date texts without a zone, with a fraction or an offset; a `newline` set after the initializer
   (used); cells that are not UTF-8 in a column given another type than data (an error); other error texts and their row
   numbers; a taken name in `insert`, `renameColumn` or among unnamed columns.
-- JSON: without a type only `yyyy-MM-ddTHH:mm:ssZ` text is read as a date (a fraction or an offset stays text);
-  which forms each of the two default date parsers reads (ours: with a time, and date only); NaN and infinity;
-  whether `/` is escaped; the order of names for mixed case or digits; booleans mixed with numbers (an error) or nested
-  in arrays and objects (written as `true`/`false`); 0 read as boolean (an error); a `Float` that is whole; a fraction of
-  a second in a written date. Syntax errors are whatever Foundation's `JSONSerialization` throws.
+- JSON: dates in forms other than the measured ones (ours without types: a time and a zone, else text; with the date
+  type, also a fraction, no zone or a space); UTF-16 without a byte order mark; a comma after the last member of an
+  object (accepted); NaN and infinity; whether `/` is escaped; the order of names for mixed case or digits; booleans
+  mixed with numbers (an error) or nested in arrays and objects (written as `true`/`false`); 0 read as boolean (an
+  error); a `Float` that is whole; a fraction of a second in a written date. Syntax errors are whatever Foundation's
+  `JSONSerialization` throws; a byte order mark, UTF-16 and a trailing comma are read, as on macOS.
 - Tables: the text of a column's overflow footer past "5 mo"; empty frames and lines wider than `maximumLineWidth`;
   right alignment of numbers other than `Int` and `Double`; the largest number of fraction digits.
-- Summaries: the deviation of one value; grouped summaries; the names of the minimum and maximum aggregates.
+- Summaries: the deviation of one value; grouped summaries; the names of the minimum and maximum aggregates;
+  `min()`/`max()` of a column with NaN (they pass over it, as the summary does) and the extremes of only NaN.
 - Joins: the position of a key column that is not first.
 
 ## Known differences
@@ -52,8 +54,11 @@ keeps the row numbers of its table. Still unmeasured, where the previous or the 
 - A range subscript of a `DataFrame.Slice` with rows 1, 3 and 4 traps on macOS for `1..<4`, `1..<3` and `0..<2`;
   ours accepts the first two, which lie between its start and end index, and traps for the third.
 - The wording of trap messages differs.
+- As on macOS, CSV writing does not quote a field whose delimiter or quote is followed by a combining accent.
 
 ## Tests
 
-`tests/tabulardata_core.swift` covers the column, `AnyColumn` and frame behaviour. Build the overlay module, compile the
-test against it and run it; the test exits non-zero on a failed check.
+`tests/tabulardata_core.swift` covers the column, `AnyColumn`, slice and frame behaviour, `tabulardata_csv.swift` and
+`tabulardata_json.swift` reading and writing, and `tabulardata_ops.swift` sorting, summaries, grouping, joins and splits.
+Build the overlay module, compile a test against it and run it (the CSV test takes a scratch directory); it exits
+non-zero on a failed check.

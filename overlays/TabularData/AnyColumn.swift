@@ -55,8 +55,14 @@ func equalAny(_ lhs: Any?, _ rhs: Any?) -> Bool {
 	switch (lhs, rhs) {
 	case (nil, nil): return true
 	case let (l?, r?):
-		guard let lh = l as? AnyHashable, let rh = r as? AnyHashable else { return false }
-		return lh == rh
+		if let lh = l as? AnyHashable, let rh = r as? AnyHashable { return lh == rh }
+		if let list = l as? [Any?], let other = r as? [Any?] {
+			return list.count == other.count && zip(list, other).allSatisfy { equalAny($0, $1) }
+		}
+		if let map = l as? [String: Any?], let other = r as? [String: Any?] {
+			return map.count == other.count && map.allSatisfy { key, value in other[key].map { equalAny(value, $0) } ?? false }
+		}
+		return false
 	default: return false
 	}
 }
@@ -137,7 +143,9 @@ struct SliceStorage<T>: AnyColumnSliceStorage {
 		var kept = [Int]()
 		for index in rows.allBaseIndices {
 			let value = element(at: index)
-			guard let hashable = value as? AnyHashable else {
+			let hashable = value.flatMap { $0 as? AnyHashable }
+			// Values that cannot be compared (not hashable, NaN) are all kept.
+			if value != nil, hashable.map({ $0 != $0 }) ?? true {
 				kept.append(index)
 				continue
 			}
@@ -304,7 +312,8 @@ extension AnyColumnSlice: RandomAccessCollection, MutableCollection {
 
 	public subscript(position: Int) -> Any? {
 		get {
-			precondition(position >= startIndex && position < endIndex, "Index out of range")
+			// Measured: any row of the table up to the end reads, before the start and in gaps too.
+			precondition(position >= 0 && position < endIndex, "Index out of range")
 			return storage.element(at: position)
 		}
 		set { storage.set(newValue, at: storage.rows.require(position)) }

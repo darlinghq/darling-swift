@@ -105,6 +105,21 @@ check(none.shape.rows == 0, "an empty range at the end")
 let beyond = error("a\n1\n", rows: 3 ..< 5)
 check(beyond?.description == "The requested row 4 is beyond the number of rows in the file 2.", "start past the end: \(beyond?.description ?? "no error")")
 check(error("a\n\u{0}\n") == nil, "a control character is data")
+// Line breaks, delimiters and quotes before a combining accent, measured on macOS 26
+var accents = DataFrame()
+accents.append(column: Column(name: "s", contents: ["a,\u{301}b", "q\"\u{301}z", "n\n\u{301}", "r\r\u{301}"]))
+let accented = String(decoding: try accents.csvRepresentation(), as: UTF8.self)
+check(accented.unicodeScalars.elementsEqual("s\na,\u{301}b\nq\"\u{301}z\n\"n\n\u{301}\"\n\"r\r\u{301}\"\n".unicodeScalars), "accents: \(accented.debugDescription)")
+
+// Not measured: bytes that are not UTF-8 in a column of another type than data are an error
+do {
+	_ = try DataFrame(csvData: Data("a\n".utf8) + Data([0xFF, 0x0A]), types: ["a": .string])
+	check(false, "non-UTF-8 text throws")
+} catch CSVReadingError.badEncoding {
+} catch {
+	check(false, "non-UTF-8 text: \(error)")
+}
+
 // Bytes that are not UTF-8 make a data column; only the header throws (measured).
 let binary = try DataFrame(csvData: Data([0x61, 0x0A, 0x78, 0x0A, 0x79, 0xFF, 0x0A]))
 check(binary["a"].wrappedElementType == Data.self && binary["a", Data.self][0] == Data([0x78]) && binary["a", Data.self][1] == Data([0x79, 0xFF]), "data column: \(binary)")

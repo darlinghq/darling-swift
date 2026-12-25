@@ -151,14 +151,17 @@ func categoricalSummary<T: Hashable>(_ values: [T?]) -> CategoricalSummary<T> {
 	var counts = [T: Int]()
 	var order = [T]()
 	var none = 0
+	var unequal = 0
 	for value in values {
 		guard let value else { none += 1; continue }
+		// Every NaN is its own value and no mode; in the dictionary they would all collide.
+		guard value == value else { unequal += 1; continue }
 		if counts[value] == nil { order.append(value) }
 		counts[value, default: 0] += 1
 	}
 	let top = counts.values.max() ?? 0
 	// uniqueCount counts a missing value as one more value, mode does not (X143, X153).
-	return CategoricalSummary(someCount: values.count - none, noneCount: none, uniqueCount: order.count + (none > 0 ? 1 : 0), mode: order.filter { counts[$0] == top })
+	return CategoricalSummary(someCount: values.count - none, noneCount: none, uniqueCount: order.count + unequal + (none > 0 ? 1 : 0), mode: order.filter { counts[$0] == top })
 }
 
 func numericSummary<T: BinaryFloatingPoint>(_ values: [T?]) -> NumericSummary<T> {
@@ -166,9 +169,11 @@ func numericSummary<T: BinaryFloatingPoint>(_ values: [T?]) -> NumericSummary<T>
 	guard !present.isEmpty else { return Defaults.emptyNumericSummary(noneCount: values.count) }
 	let mean = present.reduce(0, +) / T(present.count)
 	let deviation: T = present.count > 1 ? (present.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / T(present.count - 1)).squareRoot() : Defaults.standardDeviationOfOneValue()
+	// Measured: min and max pass over NaN.
+	let numbers = present.filter { !$0.isNaN }
 	return NumericSummary(
 		someCount: present.count, noneCount: values.count - present.count, mean: mean, standardDeviation: deviation,
-		min: present[0], max: present[present.count - 1], median: Defaults.quantile(present, 0.5),
+		min: numbers.min() ?? present[0], max: numbers.max() ?? present[0], median: Defaults.quantile(present, 0.5),
 		firstQuartile: Defaults.quantile(present, 0.25), thirdQuartile: Defaults.quantile(present, 0.75))
 }
 

@@ -20,13 +20,18 @@ struct SeededGenerator: RandomNumberGenerator {
 
 func groupRows<K: Hashable, D: DataFrameProtocol>(of source: D, keys: [K?]) -> [(K?, DataFrame.Slice)] {
 	// keys are in the order of the source's rows, whose numbers the groups keep
-	var order = [K?]()
-	var members = [K?: [Int]]()
+	var groups = [(key: K?, rows: [Int])]()
+	var positions = [K?: Int]()
 	for (row, key) in zip(source.rows.indices, keys) {
-		if members[key] == nil { order.append(key) }
-		members[key, default: []].append(row)
+		if let position = positions[key] {
+			groups[position].rows.append(row)
+			continue
+		}
+		// A NaN key is its own group (measured); kept out of the dictionary, where all of them would collide.
+		if key == key { positions[key] = groups.count }
+		groups.append((key, [row]))
 	}
-	return order.map { ($0, DataFrame.Slice(base: source.base, rangeMap: RangeMap(indices: members[$0]!))) }
+	return groups.map { ($0.key, DataFrame.Slice(base: source.base, rangeMap: RangeMap(indices: $0.rows))) }
 }
 
 extension RowGroupingProtocol {

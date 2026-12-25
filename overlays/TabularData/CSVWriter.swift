@@ -12,7 +12,9 @@ extension DataFrameProtocol {
 		var output = [UInt8]()
 
 		func quoted(_ text: String) -> String {
-			let needsQuotes = text.contains(options.delimiter) || text.contains("\"") || text.contains("\n") || text.contains("\r")
+			let needsQuotes = text.contains(options.delimiter) || text.contains("\"") 
+				// Line breaks by scalar, delimiter and quote by character, as measured with a combining accent after each.
+				|| text.unicodeScalars.contains("\n") || text.unicodeScalars.contains("\r")
 			guard needsQuotes else { return text }
 			return "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
 		}

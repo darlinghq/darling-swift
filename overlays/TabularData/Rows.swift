@@ -115,7 +115,12 @@ extension DataFrame {
 				return Row(base: base, index: position)
 			}
 			set {
-				let target = rangeMap.require(position)
+				guard rangeMap.contains(position) else {
+					// Measured: a row written into a gap is dropped.
+					precondition(position >= startIndex && position < endIndex, "Index out of range")
+					return
+				}
+				let target = position
 				for column in 0 ..< base.storage.count { base.storage[column][target] = newValue[column] }
 			}
 		}

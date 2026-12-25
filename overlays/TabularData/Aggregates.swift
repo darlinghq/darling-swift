@@ -11,7 +11,8 @@ extension OptionalColumnProtocol where Index == Int, WrappedElement: Comparable 
 		var best: (index: Int, value: WrappedElement)?
 		for index in indices {
 			guard let value = self[index] else { continue }
-			if best == nil || isBetter(value, best!.value) { best = (index, value) }
+			// A NaN is replaced by any later value, so a leading one does not win.
+			if best == nil || best!.value != best!.value || isBetter(value, best!.value) { best = (index, value) }
 		}
 		return best?.index
 	}
