@@ -44,10 +44,12 @@ extension DataFrame {
 		}
 
 		let dataRecords = Array(records.dropFirst(headerOffset))
-		let rowRange = rows ?? 0 ..< dataRecords.count
-		guard rowRange.lowerBound >= 0, rowRange.upperBound <= dataRecords.count else {
-			throw CSVReadingError.outOfBounds(requested: rowRange.upperBound, actual: dataRecords.count)
+		// A range that ends past the data is cut short; the numbers in the error count the header as a row (measured).
+		let wanted = rows ?? 0 ..< dataRecords.count
+		guard wanted.lowerBound >= 0, wanted.lowerBound <= dataRecords.count else {
+			throw CSVReadingError.outOfBounds(requested: wanted.lowerBound + headerOffset, actual: records.count)
 		}
+		let rowRange = wanted.clamped(to: 0 ..< dataRecords.count)
 
 		var selected = [Int]()
 		if let columns {
@@ -64,14 +66,26 @@ extension DataFrame {
 		for columnIndex in selected {
 			var cells = [String?]()
 			cells.reserveCapacity(rowRange.count)
+			var undecodable: Int?
 			for rowIndex in rowRange {
-				let raw = dataRecords[rowIndex][columnIndex]
-				guard let text = String(data: raw, encoding: .utf8) else {
-					throw CSVReadingError.badEncoding(row: Defaults.csvErrorRow(record: rowIndex + headerOffset), column: columnIndex, cellContents: raw)
-				}
-				cells.append(options.nilEncodings.contains(text) ? nil : text)
+				let text = String(data: dataRecords[rowIndex][columnIndex], encoding: .utf8)
+				if text == nil, undecodable == nil { undecodable = rowIndex }
+				cells.append(text.flatMap { options.nilEncodings.contains($0) ? nil : $0 })
 			}
 			let name = names[columnIndex]
+			// A column with a cell that is not UTF-8 holds the bytes of its cells (measured).
+			if let rowIndex = undecodable {
+				guard types[name] == nil || types[name] == .data else {
+					throw CSVReadingError.badEncoding(row: Defaults.csvErrorRow(record: rowIndex + headerOffset), column: columnIndex, cellContents: dataRecords[rowIndex][columnIndex])
+				}
+				let bytes: [Data?] = rowRange.map { row in
+					let raw = dataRecords[row][columnIndex]
+					let isMissing = String(data: raw, encoding: .utf8).map { options.nilEncodings.contains($0) } ?? false
+					return isMissing ? nil : raw
+				}
+				append(column: Column<Data>(name: name, contents: bytes))
+				continue
+			}
 			let type = types[name] ?? CSVReader.inferType(cells, options: options)
 			append(column: try CSVReader.makeColumn(
 				name: name, type: type, cells: cells, options: options,

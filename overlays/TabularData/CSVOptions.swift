@@ -104,7 +104,8 @@ public struct CSVWritingOptions {
 		self.nilEncoding = nilEncoding
 		self.trueEncoding = trueEncoding
 		self.falseEncoding = falseEncoding
-		self.newline = newline
+		// macOS writes "\n" whatever the initializer is given (measured)
+		self.newline = "\n"
 		self.delimiter = delimiter
 	}
 }
@@ -139,7 +140,7 @@ extension CSVReadingError: CustomStringConvertible {
 	public var description: String {
 		switch self {
 		case let .badEncoding(row, column, contents):
-			return "Bad encoding in row \(row), column \(column): \(contents.count) bytes are not valid UTF-8."
+			return "Bad UTF8 encoding at row \(row) column \(column): \([UInt8](contents))."
 		case let .unsupportedEncoding(name):
 			return "Unsupported encoding: \(name)."
 		case let .misplacedQuote(row, column):
@@ -151,7 +152,7 @@ extension CSVReadingError: CustomStringConvertible {
 		case let .missingColumn(name):
 			return "The CSV has no column named '\(name)'."
 		case let .outOfBounds(requested, actual):
-			return "Requested row \(requested) is out of bounds: the CSV has \(actual) rows."
+			return "The requested row \(requested) is beyond the number of rows in the file \(actual)."
 		case let .unsupportedColumnType(index, name, type):
 			return "The column '\(name)' at index \(index) has an unsupported type: \(type)."
 		}

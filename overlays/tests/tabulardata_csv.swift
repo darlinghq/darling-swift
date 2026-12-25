@@ -96,14 +96,24 @@ if case .misplacedQuote? = error("a\n\"x\n") {} else { check(false, "unterminate
 if case .failedToParse(let row, let column, let type, _)? = error("a,b\n1,x\n", types: ["b": .integer]) { check(row == 1 && column == 1 && type == .integer, "failedToParse row \(row)") } else { check(false, "failedToParse") }
 if case .failedToParse(let row, _, _, _)? = error("a,b\n1,2\n3,x\n", types: ["b": .integer], rows: 1 ..< 2) { check(row == 2, "failedToParse row with a row range: \(row)") } else { check(false, "failedToParse in a row range") }
 if case .missingColumn(let missing)? = error("a\n1\n", columns: ["zz"]) { check(missing == "zz", "missingColumn") } else { check(false, "missingColumn") }
-if case .outOfBounds(let requested, let actual)? = error("a\n1\n", rows: 0 ..< 5) { check(requested == 5 && actual == 1, "outOfBounds") } else { check(false, "outOfBounds") }
+let clamped = try csv("a\n1\n", rows: 0 ..< 5)
+check(clamped.shape.rows == 1, "a range past the end is cut short")
+let inside = try csv("a\n1\n2\n", rows: 1 ..< 9)
+check(inside["a"][0] as? Int == 2, "a range that starts inside")
+let none = try csv("a\n1\n", rows: 1 ..< 1)
+check(none.shape.rows == 0, "an empty range at the end")
+let beyond = error("a\n1\n", rows: 3 ..< 5)
+check(beyond?.description == "The requested row 4 is beyond the number of rows in the file 2.", "start past the end: \(beyond?.description ?? "no error")")
 check(error("a\n\u{0}\n") == nil, "a control character is data")
+// Bytes that are not UTF-8 make a data column; only the header throws (measured).
+let binary = try DataFrame(csvData: Data([0x61, 0x0A, 0x78, 0x0A, 0x79, 0xFF, 0x0A]))
+check(binary["a"].wrappedElementType == Data.self && binary["a", Data.self][0] == Data([0x78]) && binary["a", Data.self][1] == Data([0x79, 0xFF]), "data column: \(binary)")
 do {
-	_ = try DataFrame(csvData: Data([0x61, 0x0A, 0xFF, 0x0A]))
-	check(false, "bad encoding")
-} catch let CSVReadingError.badEncoding(row, column, _) {
-	check(row == 1 && column == 0, "bad encoding position")
-} catch { check(false, "bad encoding type") }
+	_ = try DataFrame(csvData: Data([0xFF, 0x0A, 0x31, 0x0A]))
+	check(false, "bad header")
+} catch {
+	check("\(error)" == "Bad UTF8 encoding at row 0 column 0: [255].", "bad header text: \(error)")
+}
 check(error("a,b\n1,2\n")?.description == nil, "no error")
 
 // Writing and round trip
@@ -120,7 +130,7 @@ check(back["d"].wrappedElementType == Date.self, "round trip date type")
 var noHeader = CSVWritingOptions(includesHeader: false, nilEncoding: "-", trueEncoding: "yes", falseEncoding: "no", newline: "\r\n", delimiter: ";")
 noHeader.dateFormatter = { _ in "D" }
 let noHeaderText = String(decoding: try out.csvRepresentation(options: noHeader), as: UTF8.self)
-check(noHeaderText.hasPrefix("1;a,b;yes;D\r\n"), "writing options")
+check(noHeaderText.hasPrefix("1;a,b;yes;D\n"), "writing options, the initializer's newline is not used: \(noHeaderText.debugDescription)")
 let prefixText = String(decoding: try out.prefix(1).csvRepresentation(), as: UTF8.self)
 check(prefixText == "n,s,b,d\n1,\"a,b\",true,1970-01-01T00:00:00Z\n", "slice writes its rows")
 // Measured on macOS 26.1: X141
