@@ -11,7 +11,7 @@
 //===----------------------------------------------------------------------===//
 @_exported import XCTest // Clang module
 import Foundation
-import _SwiftXCTestOverlayShims
+@_implementationOnly import _SwiftXCTestOverlayShims
 
 // --- XCTest API Swiftification ---
 

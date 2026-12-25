@@ -11,10 +11,11 @@
 //===----------------------------------------------------------------------===//
 
 #import "shims/XCTestOverlay.h"
+#import "shims/XCTestOverlayShims.h"
 #import <objc/runtime.h>
-#include <cassert>
 #include <cstdlib>
 #include <cstring>
+#include <stdint.h>
 
 // NOTE: This is a temporary workaround.
 // XCTestCase needs the unmangled version of a test case name, so let -className
@@ -34,17 +35,16 @@ static char *scanIdentifier(const char *&mangled)
 
     size_t length = 0;
     while (isAsciiDigit(*mangled)) {
-      size_t oldlength = length;
-      length *= 10;
-      length += *mangled++ - '0';
-      if (length <= oldlength) goto fail;  // integer overflow
+      size_t digit = (size_t)(*mangled++ - '0');
+      if (digit > 9 || length > (SIZE_MAX - digit) / 10) goto fail;  // integer overflow
+      length = length * 10 + digit;
     }
 
     if (length == 0) goto fail;
     if (length > strlen(mangled)) goto fail;
 
     char *result = strndup(mangled, length);
-    assert(result);
+    if (!result) goto fail;
     mangled += length;
     return result;
   }
@@ -74,7 +74,7 @@ static bool demangleSimpleClass(const char *mangledName,
     // Module name
     if (strncmp(m, "Ss", 2) == 0) {
       moduleName = strndup("Swift", 5);
-      assert(moduleName);
+      if (!moduleName) goto fail;
       m += 2;
     } else {
       moduleName = scanIdentifier(m);
@@ -118,7 +118,9 @@ fail:
   char *classPart;
   bool ok = demangleSimpleClass(utf8Name, &modulePart, &classPart);
   if (ok) {
-    className = [NSString stringWithUTF8String:classPart];
+    if (NSString *decoded = [NSString stringWithUTF8String:classPart]) {
+      className = decoded;
+    }
 
     free(modulePart);
     free(classPart);
@@ -138,10 +140,8 @@ fail:
 // If no exception is thrown by the block, returns nil.
 
 extern "C" __attribute__((visibility("default")))
-NSDictionary<NSString *, NSString *> *_XCTRunThrowableBlockBridge(void (^block)(void));
-
-extern "C" __attribute__((visibility("default")))
-NSDictionary<NSString *, NSString *> *_XCTRunThrowableBlockBridge(void (^block)(void))
+NSDictionary<NSString *, NSString *> * _Nullable
+_XCTRunThrowableBlockBridge(void (^ _Nonnull NS_NOESCAPE block)(void))
 {
     NSDictionary<NSString *, NSString *> *result = nil;
 
@@ -151,7 +151,7 @@ NSDictionary<NSString *, NSString *> *_XCTRunThrowableBlockBridge(void (^block)(
     @catch (NSException *exception) {
         Class interruptionClass = objc_lookUpClass("_XCTestCaseInterruptionException");
         if (interruptionClass && [exception isKindOfClass:interruptionClass]) {
-            [exception raise];
+            @throw;
         }
         result = @{
                    @"type": @"objc",

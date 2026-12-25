@@ -16,22 +16,30 @@
 #import <Foundation/Foundation.h>
 
 @class XCTestCase;
+@protocol XCTActivity;
+@class XCTContext;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 
-XCTestCase *_XCTCurrentTestCase(void) __attribute__((weak_import));
+XCTestCase * _Nullable _XCTCurrentTestCase(void) __attribute__((weak_import));
 
 NSDictionary<NSString *, NSString *> * _Nullable
 _XCTRunThrowableBlockBridge(void (^ _Nonnull NS_NOESCAPE block)(void));
 
-extern NSString * XCTActivityTypeUserCreated __attribute__((weak_import));
-@protocol XCTActivity;
-@class XCTContext;
+extern NSString * const XCTActivityTypeUserCreated __attribute__((weak_import));
 XCTContext *_XCTContextCurrent(void) __attribute__((weak_import));
 BOOL _XCTContextShouldStartActivity(XCTContext *context, NSString *activityType) __attribute__((weak_import));
 id<XCTActivity> _XCTContextWillStartActivity(XCTContext *context, NSString *name, NSString *activityType) __attribute__((weak_import));
 void _XCTContextDidFinishActivity(XCTContext *context, id<XCTActivity> activity) __attribute__((weak_import));
 
 NS_ASSUME_NONNULL_END
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif // SWIFT_STDLIB_SHIMS_XCTEST_OVERLAY_H

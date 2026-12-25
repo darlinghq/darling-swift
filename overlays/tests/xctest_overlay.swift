@@ -15,7 +15,7 @@ private func throwSmokeError() throws -> Int {
 
 private func raiseTestException() -> Int {
   NSException(
-    name: NSExceptionName("DarlingTestException"),
+    name: "DarlingTestException",
     reason: "boom-objc-reason",
     userInfo: nil
   ).raise()

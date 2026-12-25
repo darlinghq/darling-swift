@@ -1,7 +1,7 @@
 # Exports of libswiftXCTest.dylib, from overlays/XCTest (swift-5.2.2-RELEASE).
 # Check with exact_exports.py.
 static (extension in XCTest):__C.XCTContext.runActivity<A>(named: Swift.String, block: (__C.XCTActivity) throws -> A) throws -> A
-(extension in XCTest):__C.XCUIElement.typeKey(_: __C.XCUIKeyboardKey, modifierFlags: __C.XCUIElement.KeyModifierFlags) -> ()
+(extension in XCTest):__C.XCUIElement.typeKey(_: __C.XCUIKeyboardKey, modifierFlags: __C.XCUIKeyModifierFlags) -> ()
 XCTest.XCTFail(_: Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
 XCTest.XCTAssertNil(_: @autoclosure () throws -> Any?, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
 XCTest.XCTAssertNotNil(_: @autoclosure () throws -> Any?, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
