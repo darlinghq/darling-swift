@@ -250,7 +250,7 @@ endif()
 # unmodified; NSManagedObjectContext.swift is described in overlays/README.md. The generic methods call
 # -executeFetchRequest:error: and -countForFetchRequest:error: through overlays/shims/CoreDataOverlayShims.h.
 add_darling_swift_library(CoreData
-	SOURCES "${OVERLAYS}/CoreData/CocoaError.swift" "${OVERLAYS}/CoreData/NSManagedObjectContext.swift"
+	SOURCES "${OVERLAYS}/CoreData/CocoaError.swift" "${OVERLAYS}/CoreData/NSManagedObjectContext.swift" "${OVERLAYS}/CoreData/CoreDataAdditions.swift"
 	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	NATIVE_SOURCES "${OVERLAYS}/CoreData/CoreData.mm"
