@@ -209,6 +209,13 @@ func run() async throws {
             check(matches, "an exporter's \(cancel ? "cancellation" : "error") arrives as exportFailed, code 4")
         }
     }
+    let bySupertype = try? await String(importing: Data("g".utf8), contentType: .plainText)
+    check(bySupertype == "g", "an import by a supertype takes the representation")
+    let untyped2 = try? await String(importing: Data("g".utf8), contentType: nil)
+    check(untyped2 == "g", "guard: an import without a type takes the first importer")
+    do { _ = try await String(importing: Data("g".utf8), contentType: .utf8TabSeparatedText); check(false, "an import by a subtype fails") } catch {
+        check((error as? TransferableError) == .importFailed, "an import by a subtype throws importFailed")
+    }
     // names-derived API and the decomposition requirement
     check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")

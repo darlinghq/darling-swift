@@ -150,9 +150,10 @@ extension Transferable {
 		}
 	}
 
+	/// A requested type may be a supertype of a representation's type, not a subtype of it.
 	static func _importCandidates(of type: UTType?) -> [ResolvedTransferRepresentation] {
 		_allEntries().filter { entry in
-			entry.importing != nil && (type.map { $0.conforms(to: entry.contentType) } ?? true)
+			entry.importing != nil && (type.map { entry.contentType.conforms(to: $0) } ?? true)
 		}
 	}
 
