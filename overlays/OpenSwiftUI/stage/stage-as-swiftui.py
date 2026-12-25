@@ -51,11 +51,16 @@ for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
             text = open(s).read().split('\n')
             if text and text[-1] == '':
                 text.pop()
+            rel = os.path.relpath(s, SRC).replace(os.sep, '/')
+            is_offscreen = rel == 'OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift'
             for line in text:
                 alias_match = SELF_ALIAS.match(line)
                 if alias_match and alias_match.group(2) == target:
                     dropped += 1
                     continue
+                # Bridge pinned OpenSwiftUI commits whose package drawOffscreen() relied on SwiftUI's @_exported CoreGraphics.
+                if is_offscreen and line == 'import CoreGraphics':
+                    line = 'package import CoreGraphics'
                 line, count = IMPORT.subn(r'\1SwiftUICore', line)
                 rewritten_imports += count
                 line, count = ACCESSIBILITY.subn(r'\1false', line)

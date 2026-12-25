@@ -76,6 +76,10 @@ check "and @preconcurrency import is rewritten" grep -q '^@preconcurrency import
 check "and a kind-scoped import is rewritten" grep -q '^import struct SwiftUICore\.Foo$' "$scratch/aliasstage/OpenSwiftUI/B.swift"
 check "and a qualified OpenSwiftUI reference is requalified" grep -q 'SwiftUI.Bar()' "$scratch/aliasstage/OpenSwiftUICore/A.swift"
 check "and a qualified OpenSwiftUICore reference is requalified" grep -q 'SwiftUICore.CoreType()' "$scratch/aliasstage/OpenSwiftUI/B.swift"
+mkdir -p "$scratch/offscreen/OpenSwiftUICore/Render/DisplayList" "$scratch/offscreen/OpenSwiftUI"
+printf 'import CoreGraphics\npackage func drawOffscreen() {}\n' > "$scratch/offscreen/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/offscreen" "$scratch/offscreenstage" > /dev/null
+check "DisplayList.Offscreen CoreGraphics import is promoted to package" grep -qx 'package import CoreGraphics' "$scratch/offscreenstage/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
 
 # A condition on Accessibility is turned off, its #endif comment is left alone, and a form the script does not know is refused.
 mkdir -p "$scratch/ax/OpenSwiftUICore" "$scratch/ax/OpenSwiftUI"
