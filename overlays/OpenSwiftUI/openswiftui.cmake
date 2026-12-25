@@ -589,6 +589,23 @@ add_darling_swift_library(_QuickLook_SwiftUI
     LIBRARIES QuickLookUI AppKit Foundation)
 add_dependencies(openswiftui swift_QuickLook_SwiftUI)
 
+# The translationTask modifier of _Translation_SwiftUI. The Translation module is built by darling
+# (src/frameworks/Translation), after this directory, so it is a dependency of the target and not of MODULES.
+if (COMPONENT_gui)
+    add_darling_swift_library(_Translation_SwiftUI
+        FRAMEWORK
+        SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TranslationSwiftUI/TranslationTask.swift"
+        MODULES SwiftUI Foundation
+        FLAGS ${osui_swiftui_test_flags}
+        LINK_FLAGS "\"-Wl,-L,${CMAKE_BINARY_DIR}/src/external/swift\""
+        LIBRARIES swiftTranslation)
+    add_dependencies(swift_Translation_SwiftUI swiftTranslation)
+    add_dependencies(openswiftui swift_Translation_SwiftUI)
+    set(translation_ui "System/Library/Frameworks/_Translation_SwiftUI.framework")
+    InstallSymlink("../../../../../${translation_ui}"
+        "${CMAKE_INSTALL_PREFIX}/libexec/darling/System/iOSSupport/System/Library/Frameworks/_Translation_SwiftUI.framework")
+endif()
+
 add_darling_swift_library(TipKit
     FRAMEWORK
     SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Tips.swift"
