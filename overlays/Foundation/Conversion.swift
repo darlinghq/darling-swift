@@ -316,7 +316,6 @@ extension AttributedString.Index {
     }
 }
 
-#if FOUNDATION_FRAMEWORK
 
 @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
 extension NSRange {
@@ -338,7 +337,6 @@ extension NSRange {
     }
 }
 
-#endif // FOUNDATION_FRAMEWORK
 
 extension AttributedString {
     /// A dummy collection type whose only purpose is to facilitate a `RangeExpression.relative(to:)`
@@ -403,7 +401,6 @@ extension BigString {
 
 @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
 extension Range where Bound == AttributedString.Index {
-#if FOUNDATION_FRAMEWORK
     public init?<S: AttributedStringProtocol>(_ range: NSRange, in string: S) {
         // FIXME: This can return indices addressing trailing surrogates, which isn't a thing
         // FIXME: AttributedString is normally prepared to handle.
@@ -421,7 +418,6 @@ extension Range where Bound == AttributedString.Index {
         guard start >= string.startIndex._value, end <= string.endIndex._value else { return nil }
         self.init(uncheckedBounds: (.init(start, version: string.__guts.version), .init(end, version: string.__guts.version)))
     }
-#endif // FOUNDATION_FRAMEWORK
 
     // FIXME: Converting indices between different collection types does not make sense.
     // FIXME: (Indices are meaningless without the collection value to which they belong,

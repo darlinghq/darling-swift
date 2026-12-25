@@ -244,7 +244,7 @@ extension Date : _ObjectiveCBridgeable {
     }
 
     public static func _conditionallyBridgeFromObjectiveC(_ x: NSDate, result: inout Date?) -> Bool {
-        result = Date(timeIntervalSinceReferenceDate: x.timeIntervalSinceReferenceDate())
+        result = Date(timeIntervalSinceReferenceDate: x.timeIntervalSinceReferenceDate)
         return true
     }
 

@@ -16,8 +16,7 @@ func check(_ condition: Bool, _ label: String) {
 
 func status(of error: Error) -> Int? {
     let ns = error as NSError
-    // Darling's NSError header declares domain and code as methods.
-    return ns.domain() == NSOSStatusErrorDomain ? ns.code() : nil
+    return ns._domain == NSOSStatusErrorDomain ? ns._code : nil
 }
 
 func exported(_ name: String) -> Bool {
@@ -202,10 +201,10 @@ if NSClassFromString("VTTemporalNoiseFilterConfiguration") == nil {
 }
 
 func makeBuffer() -> CVPixelBuffer? {
-    var created: Unmanaged<CVPixelBuffer>?
+    var created: CVPixelBuffer?
     guard CVPixelBufferCreate(nil, 64, 64, OSType(kCVPixelFormatType_32BGRA), nil, &created) == kCVReturnSuccess
     else { return nil }
-    return created?.takeRetainedValue()
+    return created
 }
 
 if NSClassFromString("VTFrameProcessorFrame") == nil || NSClassFromString("VTFrameProcessor") == nil {
@@ -237,7 +236,7 @@ if NSClassFromString("VTFrameProcessorFrame") == nil || NSClassFromString("VTFra
         }
         done.wait()
         let ns = thrown as NSError?
-        check(yielded == 0 && ns?.domain() == VTFrameProcessorErrorDomain && ns?.code() == -19740,
+        check(yielded == 0 && ns?._domain == VTFrameProcessorErrorDomain && ns?._code == -19740,
               "process(parameters:) fails without frameOutputHandler: \(String(describing: thrown))")
     }
 } else {

@@ -7,13 +7,18 @@ if (COMPONENT_cli OR COMPONENT_dev_gui_common)
 	# The compiler emits `$ld$hide$os<N>$` directives for a type that moved out of AppIntents (@_originallyDefinedIn);
 	# they are for clients that link against the framework and are not among the names the SDK's .tbd lists.
 	set(relevancekit_unexported "${CMAKE_CURRENT_BINARY_DIR}/relevancekit-unexported.txt")
-	file(WRITE "${relevancekit_unexported}" "$ld$hide$*\n")
+	_darling_swift_write_if_different("${relevancekit_unexported}" "$ld$hide$*\n")
+	# RelevantContext.swift imports CoreLocation, so its objects autolink that overlay when it is built from source.
+	set(relevancekit_corelocation "")
+	if (TARGET swiftCoreLocation)
+		set(relevancekit_corelocation CoreLocation)
+	endif()
 	add_darling_swift_library(RelevanceKit
 		FRAMEWORK
 		SOURCES "${CMAKE_CURRENT_LIST_DIR}/RelevantContext.swift"
 		NATIVE_SOURCES "${CMAKE_CURRENT_LIST_DIR}/RelevantContextClasses.m"
 		NATIVE_FLAGS -fobjc-arc -I${CMAKE_CURRENT_LIST_DIR} -I${CMAKE_CURRENT_LIST_DIR}/shims
-		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		MODULES ${relevancekit_corelocation} Foundation Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 			-Xcc -fmodule-map-file=${CMAKE_CURRENT_LIST_DIR}/shims/module.modulemap
 			-Xcc -I${CMAKE_CURRENT_LIST_DIR}/shims

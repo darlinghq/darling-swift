@@ -116,6 +116,9 @@ public struct URLResourceValues {
         set { _set(.isPackageKey, newValue: newValue) }
     }
     
+    /// The date the resource was created, or renamed into or within its parent directory. Note that inconsistent behavior may be observed when this attribute is requested on hard-linked items. This property is not supported by all volumes.
+    @available(macOS 10.10, iOS 8.0, *)
+    public var addedToDirectoryDate: Date? { return _get(.addedToDirectoryDateKey) }
     
     /// The quarantine properties of the file, or nil when it is not quarantined.
     @available(macOS 10.10, *)

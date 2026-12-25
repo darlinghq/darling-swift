@@ -1,5 +1,6 @@
 // CoreGraphics Swift geometry members under Darling.
 import CoreGraphics
+import Foundation
 
 func check(_ condition: @autoclosure () -> Bool, _ message: String) {
     if !condition() { fatalError(message) }
@@ -51,3 +52,12 @@ check(lines.boundingBoxOfPath == CGRect(x: 0, y: 0, width: 4, height: 3), "addLi
 let ellipse = CGMutablePath()
 ellipse.addEllipse(in: CGRect(x: 0, y: 0, width: 10, height: 6), transform: CGAffineTransform(translationX: 2, y: 0))
 check(ellipse.boundingBoxOfPath == CGRect(x: 2, y: 0, width: 10, height: 6), "addEllipse honours the transform argument")
+
+// Dictionary representations.
+let storedPoint = CGPoint(x: 1.5, y: -2)
+check(CGPoint(dictionaryRepresentation: CGPointCreateDictionaryRepresentation(storedPoint)!.takeRetainedValue()) == storedPoint, "point from its dictionary")
+let storedSize = CGSize(width: 3, height: 4)
+check(CGSize(dictionaryRepresentation: CGSizeCreateDictionaryRepresentation(storedSize)!.takeRetainedValue()) == storedSize, "size from its dictionary")
+check(CGRect(dictionaryRepresentation: CGRectCreateDictionaryRepresentation(rect)!.takeRetainedValue()) == rect, "rectangle from its dictionary")
+let empty = [String: Int]() as NSDictionary as CFDictionary
+check(CGPoint(dictionaryRepresentation: empty) == nil && CGSize(dictionaryRepresentation: empty) == nil, "a dictionary without the keys")

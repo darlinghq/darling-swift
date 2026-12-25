@@ -19,6 +19,15 @@ static inline NSUInteger DarlingCoreDataCount(NSManagedObjectContext *context, i
 	return [context countForFetchRequest:(NSFetchRequest *)request error:error];
 }
 
+// -performBlock: and -performBlockAndWait:, which Swift imports under names the overlay's generic methods take.
+static inline void DarlingCoreDataPerform(NSManagedObjectContext *context, void (^block)(void)) {
+	[context performBlock:block];
+}
+
+static inline void DarlingCoreDataPerformAndWait(NSManagedObjectContext *context, void (NS_NOESCAPE ^block)(void)) {
+	[context performBlockAndWait:block];
+}
+
 NS_ASSUME_NONNULL_END
 
 #endif

@@ -105,6 +105,61 @@ public class ArchiveByteStream {
         return try body(stream)
     }
 
+    public static func withFileStream<Result>(
+        path: FilePath,
+        mode: FileDescriptor.AccessMode,
+        options: FileDescriptor.OpenOptions,
+        permissions: FilePermissions,
+        _ body: (ArchiveByteStream) throws -> Result
+    ) throws -> Result {
+        guard let stream = fileStream(path: path, mode: mode, options: options, permissions: permissions) else {
+            throw ArchiveError.ioError
+        }
+        return try closing(stream, body)
+    }
+
+    public static func withDecompressionStream<Result>(
+        readingFrom compressedStream: ArchiveByteStream,
+        flags: ArchiveFlags = [],
+        threadCount: Int = 0,
+        _ body: (ArchiveByteStream) throws -> Result
+    ) throws -> Result {
+        guard let stream = decompressionStream(readingFrom: compressedStream, flags: flags, threadCount: threadCount) else {
+            throw ArchiveError.ioError
+        }
+        return try closing(stream, body)
+    }
+
+    public static func withCompressionStream<Result>(
+        using algorithm: ArchiveCompression,
+        writingTo compressedStream: ArchiveByteStream,
+        blockSize: Int = 1 << 20,
+        flags: ArchiveFlags = [],
+        threadCount: Int = 0,
+        _ body: (ArchiveByteStream) throws -> Result
+    ) throws -> Result {
+        guard let stream = compressionStream(using: algorithm, writingTo: compressedStream, blockSize: blockSize,
+                                             flags: flags, threadCount: threadCount) else {
+            throw ArchiveError.ioError
+        }
+        return try closing(stream, body)
+    }
+
+    // Closes the stream after the body; the error of the close, which writes the last block of an output stream,
+    // is reported when the body succeeded.
+    private static func closing<Result>(_ stream: ArchiveByteStream,
+                                        _ body: (ArchiveByteStream) throws -> Result) throws -> Result {
+        let result: Result
+        do {
+            result = try body(stream)
+        } catch {
+            try? stream.close()
+            throw error
+        }
+        try stream.close()
+        return result
+    }
+
     /// Writes a compressed stream: blocks of `blockSize` bytes, each compressed with `algorithm` and stored as
     /// they are when that does not make them smaller. The destination stays open and is closed by the caller
     /// after this stream, which writes the last block when it is closed.

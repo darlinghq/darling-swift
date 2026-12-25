@@ -28,7 +28,7 @@ extension URLSession {
 
     /// Runs a task to completion, cancelling it when the calling task is cancelled.
     private func _transfer<Value: Sendable>(delegate: (any NSURLSessionTaskDelegate)?,
-                                            make: (@escaping @Sendable ((Value, URLResponse?), Error?) -> Void) -> NSURLSessionTask) async throws -> (Value, URLResponse) {
+                                            make: (@escaping @Sendable ((Value, URLResponse?), Error?) -> Void) -> URLSessionTask) async throws -> (Value, URLResponse) {
         let box = _TaskBox()
         return try await withTaskCancellationHandler(operation: {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(Value, URLResponse), Error>) in
@@ -50,10 +50,10 @@ extension URLSession {
 
 private final class _TaskBox: @unchecked Sendable {
     private let lock = NSLock()
-    private var task: NSURLSessionTask?
+    private var task: URLSessionTask?
     private var cancelled = false
 
-    func set(_ task: NSURLSessionTask) {
+    func set(_ task: URLSessionTask) {
         lock.lock()
         self.task = task
         let wasCancelled = cancelled
