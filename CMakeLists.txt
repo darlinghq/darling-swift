@@ -464,6 +464,8 @@ endif()
 install(TARGETS swift_errno DESTINATION libexec/darling/usr/lib/swift)
 
 # Code-free re-exporters; they need no Swift toolchain, so they are built without one.
+# add_darling_swift_library drops a MODULES entry whose target does not exist yet: move this include above any overlay
+# that imports ExtensionFoundation.
 include(overlays/ExtensionFoundation/extensionfoundation.cmake)
 
 set(DYLIB_INSTALL_NAME "/usr/lib/swift/libswiftWebKit.dylib")

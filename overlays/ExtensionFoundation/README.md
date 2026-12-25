@@ -18,7 +18,8 @@ the re-export.
 `ExtensionFoundation.swiftinterface`, so a type can conform and AppIntents can name them. `../check-exports.py` compares the
 built binary with the framework's `.tbd`, and `../tests/extensionfoundation.swift` conforms to both protocols.
 
-Not declared, because nothing needs them yet: the macOS 26.2 requirement `extensionPoint` with its default, its type
-aliases, and `static func main() throws`. A protocol without that requirement has a different witness table layout from
-Apple's, so a conformance compiled against Apple's module (an `.appex` built by Xcode) is not binary compatible until it is
-added (darlinghq/darling#4472).
+Not declared yet: the macOS 26.2 requirement `extensionPoint` with its default, its type aliases and the `Bind` it needs,
+and `static func main() throws`. The protocol is resilient, so the runtime skips a missing requirement descriptor; what
+fails is binding the symbols. An `@main` extension imports `main()` strongly whether it is built for macOS 14.0 or 26.2, so
+an extension built by Xcode does not load until `main()` exists. `extensionPoint` is bound weakly by one built for 14.0 and
+strongly by one built for 26.2, which therefore needs it too (darlinghq/darling#4472).
