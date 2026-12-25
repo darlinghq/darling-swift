@@ -38,13 +38,13 @@ let model = NSManagedObjectModel()
 model.setEntities([entity])
 let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)!
 do {
-	_ = try coordinator.addPersistentStore(withType: NSInMemoryStoreType, configuration: nil, url: nil, options: nil)
+	_ = try coordinator.addPersistentStore(ofType: NSInMemoryStoreType, configurationName: nil, at: nil, options: nil)
 } catch {
 	check(false, "in-memory store added: \(error)")
 }
 let context = NSManagedObjectContext()
 context.setPersistentStoreCoordinator(coordinator)
-let object = NSEntityDescription.insertNewObjectForEntity(forName: "Thing", in: context)!
+let object = NSEntityDescription.insertNewObject(forEntityName: "Thing", into: context)!
 print("insertNewObject gave \(type(of: object))")
 check(object is Item, "insertNewObject returns an instance of the Swift subclass")
 
