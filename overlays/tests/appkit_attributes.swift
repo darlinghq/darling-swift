@@ -289,5 +289,28 @@ do {
     check(false, "encoding non-NSColor archive fixture threw \(error)")
 }
 
+typealias UnderlineStyle = AttributeScopes.AppKitAttributes.UnderlineStyleAttribute
+check(UnderlineStyle.name == NSAttributedString.Key.underlineStyle.rawValue, "UnderlineStyleAttribute.name")
+do {
+    check(try UnderlineStyle.objectiveCValue(for: .single) == NSNumber(value: 1), "UnderlineStyleAttribute to Objective-C")
+    check(try UnderlineStyle.value(for: NSNumber(value: 9)) == .double, "UnderlineStyleAttribute from Objective-C")
+} catch {
+    check(false, "UnderlineStyleAttribute conversion threw \(error)")
+}
+// Observed on a real Mac: the encoded value is the style's integer.
+struct UnderlineBox: Codable {
+    let style: NSUnderlineStyle
+    init(_ style: NSUnderlineStyle) { self.style = style }
+    init(from decoder: Decoder) throws { style = try UnderlineStyle.decode(from: decoder) }
+    func encode(to encoder: Encoder) throws { try UnderlineStyle.encode(style, to: encoder) }
+}
+do {
+    let data = try JSONEncoder().encode([UnderlineBox(.double)])
+    check(String(decoding: data, as: UTF8.self) == "[9]", "UnderlineStyleAttribute encodes as its integer")
+    check(try JSONDecoder().decode([UnderlineBox].self, from: data).first?.style == .double, "UnderlineStyleAttribute decodes")
+} catch {
+    check(false, "coding an underline style threw \(error)")
+}
+
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

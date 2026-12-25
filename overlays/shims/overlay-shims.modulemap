@@ -17,3 +17,9 @@ module _SwiftNetworkOverlayShims {
 module _SwiftCoreDataOverlayShims {
   header "CoreDataOverlayShims.h"
 }
+module _SwiftCryptoKitOverlayShims {
+  header "CryptoKitOverlayShims.h"
+}
+module _SwiftSafariServicesOverlayShims {
+  header "SafariServicesOverlayShims.h"
+}

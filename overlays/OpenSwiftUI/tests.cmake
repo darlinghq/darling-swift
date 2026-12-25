@@ -2,7 +2,7 @@
 # that gives a program which imports the module SwiftUI the flags it needs. Included by openswiftui.cmake, which sets
 # osui_swiftui_test_flags.
 #
-# openswiftui_stage stages the OpenSwiftUI submodule (it needs it checked out). openswiftui_smoke runs a program in a Darling guest: it needs
+# openswiftui_stage stages the OpenSwiftUI and OpenAttributeGraph submodules (it needs them checked out). openswiftui_smoke runs a program in a Darling guest: it needs
 # an installed tree (libexec/darling) with the result of this build in it, and the darling executable, which are not
 # products of this build, so it is registered when they are given:
 #   -DDARLING_OPENSWIFTUI_TEST_ROOT=<libexec/darling> -DDARLING_OPENSWIFTUI_TEST_DARLING=<darling executable>
@@ -16,6 +16,8 @@ if (ENABLE_TESTS)
 	add_test(NAME openswiftui_stage COMMAND sh "${osui_tests}/openswiftui_stage.sh")
 	add_test(NAME openswiftui_check_undefined COMMAND sh "${osui_tests}/openswiftui_check_undefined.sh")
 	add_test(NAME openswiftui_prerequisites COMMAND sh "${osui_tests}/openswiftui_prerequisites.sh")
+	# The types SwiftUI declares @frozen are frozen in this build too (it reads the ABI descriptor of the module).
+	add_test(NAME openswiftui_frozen_types COMMAND sh "${osui_tests}/openswiftui_frozen_types.sh" "${DARLING_SWIFT_MODULE_DIR}")
 	set(DARLING_OPENSWIFTUI_TEST_ROOT "" CACHE PATH "Installed libexec/darling that holds this build's SwiftUI, for the openswiftui_smoke test")
 	set(DARLING_OPENSWIFTUI_TEST_DARLING "" CACHE FILEPATH "The darling executable that runs the openswiftui_smoke test")
 	if (DARLING_OPENSWIFTUI_TEST_ROOT AND DARLING_OPENSWIFTUI_TEST_DARLING)

@@ -66,23 +66,6 @@ extension NSExpressionDescription {
 // MARK: context notifications
 
 extension NSManagedObjectContext {
-    // The raw values are the keys of the userInfo of the notifications. INFERRED for queryGeneration and the
-    // refreshed/invalidated cases (the NS...Key constants' documented values); the others are the documented ones.
-    public enum NotificationKey: String {
-        case queryGeneration = "NSManagedObjectContextQueryGenerationKey"  // INFERRED raw value
-        case invalidatedAllObjects = "invalidatedAll"
-        case insertedObjects = "inserted"
-        case updatedObjects = "updated"
-        case deletedObjects = "deleted"
-        case refreshedObjects = "refreshed"
-        case invalidatedObjects = "invalidated"
-        case insertedObjectIDs = "inserted_objectIDs"
-        case updatedObjectIDs = "updated_objectIDs"
-        case deletedObjectIDs = "deleted_objectIDs"
-        case refreshedObjectIDs = "refreshed_objectIDs"
-        case invalidatedObjectIDs = "invalidated_objectIDs"
-    }
-
     public static let willSaveObjectsNotification: Notification.Name = .NSManagedObjectContextWillSave
     public static let didChangeObjectsNotification: Notification.Name = .NSManagedObjectContextObjectsDidChange
     public static let didSaveObjectsNotification: Notification.Name = .NSManagedObjectContextDidSave

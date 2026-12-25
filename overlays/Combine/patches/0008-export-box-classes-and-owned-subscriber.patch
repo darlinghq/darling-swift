@@ -1,0 +1,77 @@
+Export the symbols Apple's Combine exports that cache clients bind
+
+A guest run with verbose dyld listed exports of Combine that Apple's images import and Darling lacked:
+the metadata and allocating initializer of AnySubscriberBox and PublisherBox (@usableFromInline in the
+SDK interface; @inlinable code in clients refers to them), the _ObservableObjectProperty protocol, and
+PassthroughSubject.receive(subscriber:) with its __owned parameter, which the SDK interface declares and
+which changes the mangled name.
+
+--- a/AnyPublisher.swift
++++ b/AnyPublisher.swift
+@@ -129,6 +129,7 @@
+ }
+ 
+ 
++@usableFromInline
+ internal final class PublisherBox<PublisherType: Publisher>
+     : PublisherBoxBase<PublisherType.Output, PublisherType.Failure>
+ {
+--- a/AnySubscriber.swift
++++ b/AnySubscriber.swift
+@@ -160,6 +160,7 @@
+ }
+ 
+ 
++@usableFromInline
+ internal final class AnySubscriberBox<Base: Subscriber>
+     : AnySubscriberBase<Base.Input, Base.Failure>
+ {
+@@ -167,6 +168,7 @@
+     internal let base: Base
+ 
+     
++    @usableFromInline
+     internal init(_ base: Base) {
+         self.base = base
+     }
+@@ -191,6 +193,7 @@
+ }
+ 
+ 
++@usableFromInline
+ internal final class ClosureBasedAnySubscriber<Input, Failure: Error>
+     : AnySubscriberBase<Input, Failure>
+ {
+--- a/ObservableObject.swift
++++ b/ObservableObject.swift
+@@ -42,7 +42,8 @@
+     var objectWillChange: ObjectWillChangePublisher { get }
+ }
+ 
+-private protocol _ObservableObjectProperty {
++@usableFromInline
++internal protocol _ObservableObjectProperty {
+     var objectWillChange: ObservableObjectPublisher? { get nonmutating set }
+ }
+ 
+--- a/PassthroughSubject.swift
++++ b/PassthroughSubject.swift
+@@ -47,7 +47,7 @@
+         }
+     }
+ 
+-    public func receive<Downstream: Subscriber>(subscriber: Downstream)
++    public func receive<Downstream: Subscriber>(subscriber: __owned Downstream)
+         where Output == Downstream.Input, Failure == Downstream.Failure
+     {
+         lock.lock()
+--- a/Published.swift
++++ b/Published.swift
+@@ -118,6 +118,7 @@
+ 
+     @Box private var storage: Storage
+ 
++    @usableFromInline
+     internal var objectWillChange: ObservableObjectPublisher? {
+         get {
+             switch storage {

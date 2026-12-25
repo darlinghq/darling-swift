@@ -16,7 +16,7 @@
 @_exported import Foundation // Clang module
 
 public struct URLResourceValues {
-    fileprivate var _values: [URLResourceKey: Any]
+    internal var _values: [URLResourceKey: Any]
     fileprivate var _keys: Set<URLResourceKey>
     
     public init() {
@@ -116,18 +116,15 @@ public struct URLResourceValues {
         set { _set(.isPackageKey, newValue: newValue) }
     }
     
+    /// The date the resource was created, or renamed into or within its parent directory. Note that inconsistent behavior may be observed when this attribute is requested on hard-linked items. This property is not supported by all volumes.
+    @available(macOS 10.10, iOS 8.0, *)
+    public var addedToDirectoryDate: Date? { return _get(.addedToDirectoryDateKey) }
     
     /// The quarantine properties of the file, or nil when it is not quarantined.
     @available(macOS 10.10, *)
     public var quarantineProperties: [String : Any]? {
         get { return _get(.quarantinePropertiesKey) }
         set { _set(.quarantinePropertiesKey, newValue: newValue) }
-    }
-
-    /// Available capacity in bytes for storing important resources.
-    @available(macOS 10.13, iOS 11.0, *)
-    public var volumeAvailableCapacityForImportantUsage: Int64? {
-        return (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
     }
 
 #if os(macOS)
@@ -244,6 +241,10 @@ public struct URLResourceValues {
 #endif
     /// The URL's path as a file system path.
     public var path: String? { return _get(.pathKey) }
+
+    /// The absolute canonical path of the file system item.
+    @available(macOS 10.12, iOS 10.0, tvOS 10.0, watchOS 3.0, *)
+    public var canonicalPath: String? { return _get(.canonicalPathKey) }
     
     
     /// True if this URL is a file system trigger directory. Traversing or opening a file system trigger will cause an attempt to mount a file system on the trigger directory.
@@ -264,6 +265,14 @@ public struct URLResourceValues {
     
     /// Total free space in bytes.
     public var volumeAvailableCapacity : Int? { return _get(.volumeAvailableCapacityKey) }
+
+    /// Space available for important resources, in bytes.
+    @available(macOS 10.13, iOS 11.0, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    public var volumeAvailableCapacityForImportantUsage: Int64? {
+        (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
+    }
     
 #if os(macOS) || os(iOS)
     
@@ -334,6 +343,9 @@ public struct URLResourceValues {
 
     /// true if the volume is stored on a local device. 
     public var volumeIsLocal : Bool? { return _get(.volumeIsLocalKey) }
+
+    /// Whether this volume is the root file system.
+    public var volumeIsRootFileSystem: Bool? { return _get(.volumeIsRootFileSystemKey) }
 
     /// true if the volume is read-only. 
     public var volumeIsReadOnly : Bool? { return _get(.volumeIsReadOnlyKey) }

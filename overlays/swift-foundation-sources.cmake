@@ -4,6 +4,9 @@
 # relative to the checkout's Sources directory. The files the overlay has to change are in overlays/Foundation
 # instead, and DARLING-CHANGES.md says why; every other file of the checkout is not used.
 set(SWIFT_FOUNDATION_ESSENTIALS_FILES
+	"FoundationEssentials/Calendar/RecurrenceRule.swift"
+	"FoundationEssentials/Calendar/Calendar_Enumerate.swift"
+	"FoundationEssentials/Calendar/Calendar_Recurrence.swift"
 	"FoundationEssentials/AttributedString/AttributeContainer.swift"
 	"FoundationEssentials/AttributedString/AttributedString+AttributeTransformation.swift"
 	"FoundationEssentials/AttributedString/AttributedString+CharacterView.swift"
@@ -61,11 +64,9 @@ set(SWIFT_FOUNDATION_ESSENTIALS_FILES
 	"FoundationEssentials/Predicate/Expressions/Inequality.swift"
 	"FoundationEssentials/Predicate/Expressions/Negation.swift"
 	"FoundationEssentials/Predicate/Expressions/Optional.swift"
-	"FoundationEssentials/Predicate/Expressions/PredicateEvaluation.swift"
 	"FoundationEssentials/Predicate/Expressions/Range.swift"
 	"FoundationEssentials/Predicate/Expressions/Regex.swift"
 	"FoundationEssentials/Predicate/Expressions/Sequence.swift"
-	"FoundationEssentials/Predicate/Expressions/StringComparison.swift"
 	"FoundationEssentials/Predicate/Expressions/Types.swift"
 	"FoundationEssentials/Predicate/Expressions/UnaryMinus.swift"
 	"FoundationEssentials/Predicate/KeyPath+Inspection.swift"
@@ -74,6 +75,7 @@ set(SWIFT_FOUNDATION_ESSENTIALS_FILES
 	"FoundationEssentials/Predicate/Predicate.swift"
 	"FoundationEssentials/Predicate/PredicateBindings.swift"
 	"FoundationEssentials/Predicate/PredicateExpression.swift"
+	"FoundationEssentials/SortComparator.swift"
 	"FoundationEssentials/String/BidirectionalCollection.swift"
 	"FoundationEssentials/String/StringBlocks.swift"
 )
@@ -84,6 +86,7 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/Duration+Utils.swift"
 	"FoundationInternationalization/Formatting/ByteCountFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/Date+AnchoredRelativeFormatStyle.swift"
+	"FoundationInternationalization/Formatting/Date/Date+IntervalFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/Date+RelativeFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/Date+VerbatimFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/DateFieldSymbol.swift"
@@ -91,9 +94,12 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/Formatting/Date/DateFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/DateParseStrategy.swift"
 	"FoundationInternationalization/Formatting/Date/ICUDateFormatter.swift"
+	"FoundationInternationalization/Formatting/Date/ICUDateIntervalFormatter.swift"
 	"FoundationInternationalization/Formatting/Date/ICURelativeDateFormatter.swift"
 	"FoundationInternationalization/Formatting/Duration+Formatting.swift"
 	"FoundationInternationalization/Formatting/Duration+TimeFormatStyle.swift"
+	"FoundationInternationalization/Formatting/ICUListFormatter.swift"
+	"FoundationInternationalization/Formatting/ListFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Number/BinaryFloatingPoint+FormatStyle.swift"
 	"FoundationInternationalization/Formatting/Number/BinaryInteger+FormatStyle.swift"
 	"FoundationInternationalization/Formatting/Number/FloatingPointFormatStyle.swift"
@@ -104,8 +110,26 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/Formatting/Number/IntegerParseStrategy.swift"
 	"FoundationInternationalization/Formatting/Number/NumberAttributedFormat.swift"
 	"FoundationInternationalization/Formatting/Number/NumberFormatStyleConfiguration.swift"
+	"FoundationInternationalization/ICU/ICU+Enumeration.swift"
 	"FoundationInternationalization/ICU/ICU+FieldPositer.swift"
 	"FoundationInternationalization/ICU/ICU+Foundation.swift"
+	"FoundationInternationalization/Locale/Locale+Components_ICU.swift"
 	"FoundationInternationalization/RangeExpression.swift"
 	"FoundationInternationalization/TimeInterval+Utils.swift"
+)
+
+# Files compiled with `#if FOUNDATION_FRAMEWORK` taken as true: the variant Apple ships in Foundation.framework, which
+# defines the NSObject-based and localized API (CMakeLists.txt writes the copies to the build directory; the only
+# change is that condition).
+set(SWIFT_FOUNDATION_FRAMEWORK_FILES
+	"FoundationEssentials/Predicate/Expressions/PredicateEvaluation.swift"
+	"FoundationEssentials/Predicate/Expressions/StringComparison.swift"
+	"FoundationInternationalization/Predicate/LocalizedString.swift"
+	"FoundationInternationalization/String/KeyPathComparator.swift"
+	"FoundationInternationalization/String/SortDescriptor.swift"
+	"FoundationInternationalization/String/String+SortComparator.swift"
+	"FoundationEssentials/NotificationCenter/ActorQueueManager.swift"
+	"FoundationEssentials/NotificationCenter/AsyncMessage.swift"
+	"FoundationEssentials/NotificationCenter/MainActorMessage.swift"
+	"FoundationEssentials/NotificationCenter/NotificationCenterMessage.swift"
 )

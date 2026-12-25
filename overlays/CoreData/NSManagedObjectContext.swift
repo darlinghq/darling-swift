@@ -31,54 +31,63 @@ extension NSManagedObjectContext {
     }
 }
 
-// performAndWait(_:) and perform(schedule:_:) are written from Apple's public documentation of
-// NSManagedObjectContext (not from Apple code); the mangled names of the symbols come from the importers of the
-// macOS CoreData framework. The sync helper follows the pattern of Dispatch/Queue.swift.
+// The block-based and notification-key API of NSManagedObjectContext, written for Darling from Apple's public
+// CoreData documentation.
 extension NSManagedObjectContext {
+    public enum NotificationKey: String {
+        case sourceContext = "NSManagedObjectContext"
+        case queryGeneration = "newQueryGeneration"
+        case invalidatedAllObjects = "invalidatedAll"
+        case insertedObjects = "inserted"
+        case updatedObjects = "updated"
+        case deletedObjects = "deleted"
+        case refreshedObjects = "refreshed"
+        case invalidatedObjects = "invalidated"
+        case insertedObjectIDs = "inserted_objectIDs"
+        case updatedObjectIDs = "updated_objectIDs"
+        case deletedObjectIDs = "deleted_objectIDs"
+        case refreshedObjectIDs = "refreshed_objectIDs"
+        case invalidatedObjectIDs = "invalidated_objectIDs"
+    }
+
     public enum ScheduledTaskType {
-        // runs at once when called on the context's queue, otherwise as enqueued; the async perform has no
-        // caller on the queue, so both cases enqueue (INFERRED)
         case immediate
         case enqueued
     }
 
     public func performAndWait<T>(_ block: () throws -> T) rethrows -> T {
-        return try _performAndWaitHelper(execute: block, rescue: { throw $0 })
+        return try performAndWaitRescuing(block, { try _rethrow($0) })
     }
 
-    private func _performAndWaitHelper<T>(
-        execute work: () throws -> T, rescue: (Error) throws -> T
-    ) rethrows -> T {
-        var result: T?
-        var error: Error?
-        withoutActuallyEscaping(work) { escapable in
-            DarlingCoreDataPerformAndWait(self) {
-                do { result = try escapable() } catch let e { error = e }
-            }
-        }
-        if let e = error {
-            return try rescue(e)
-        }
-        return result!
-    }
-
-    public func perform<T>(
-        schedule: ScheduledTaskType = .immediate, _ block: @escaping () throws -> T
-    ) async rethrows -> T {
-        return try await _performHelper(execute: block, rescue: { throw $0 })
-    }
-
-    private func _performHelper<T>(
-        execute work: @escaping () throws -> T, rescue: (Error) throws -> T
-    ) async rethrows -> T {
-        let outcome: Result<T, Error> = await withCheckedContinuation { continuation in
-            DarlingCoreDataPerform(self) {
-                continuation.resume(returning: Result { try work() })
-            }
-        }
-        switch outcome {
+    // Result cannot be unwrapped in a rethrows function; the rethrows of this one lets it pass the error on.
+    private func performAndWaitRescuing<T>(_ block: () throws -> T,
+                                           _ rescue: (Error) throws -> T) rethrows -> T {
+        var result: Result<T, Error>?
+        DarlingCoreDataPerformAndWait(self, { result = Result(catching: block) })
+        switch result! {
         case .success(let value): return value
-        case .failure(let e): return try rescue(e)
+        case .failure(let error): return try rescue(error)
         }
     }
+
+    public func perform<T>(schedule: ScheduledTaskType = .immediate, _ block: @escaping () throws -> T) async rethrows -> T {
+        return try await performRescuing(block, { try _rethrow($0) })
+    }
+
+    private func performRescuing<T>(_ block: @escaping () throws -> T,
+                                    _ rescue: (Error) throws -> T) async rethrows -> T {
+        // .immediate would run at once when the caller is already on the context's queue; both schedules go
+        // through -performBlock: here, which is correct for either.
+        let result: Result<T, Error> = await withCheckedContinuation { continuation in
+            DarlingCoreDataPerform(self, { continuation.resume(returning: Result(catching: block)) })
+        }
+        switch result {
+        case .success(let value): return value
+        case .failure(let error): return try rescue(error)
+        }
+    }
+}
+
+private func _rethrow(_ error: Error) throws -> Never {
+    throw error
 }

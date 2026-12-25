@@ -51,11 +51,21 @@ The changed `Sources/` are what the framework was first built and run from.
 
 ## Staging
 
-OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/stage-as-swiftui.py` turns the patched checkout into the tree that is compiled as that one module: it copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, and renames the five files whose names occur in both targets. swiftc rejects two files with one base name in a module, so two files that would end up under one are an error, whatever order the file system lists them in.
+OpenSwiftUI is two Swift targets, `OpenSwiftUICore` and `OpenSwiftUI`, but a name an application binds mentions one module, `SwiftUI`. `stage/stage-as-swiftui.py` turns the patched checkout into the tree that is compiled as that one module: it copies both targets into one tree, drops `import OpenSwiftUICore`, requalifies `OpenSwiftUI.X` and `OpenSwiftUICore.X` as `SwiftUI.X`, drops the aliases that would name themselves, turns `#if canImport(Accessibility)` into `#if false` (SwiftUI is not built after Darling's Accessibility module or linked to it), and renames the five files whose names occur in both targets. swiftc rejects two files with one base name in a module, so two files that would end up under one are an error, whatever order the file system lists them in.
+
+`stage/stage-as-attributegraph.py` does the same for OpenAttributeGraph, which becomes Apple's private `AttributeGraph.framework`: applications, and the SwiftUI they were built against, bind `AG*` names and the module `AttributeGraph`. The sources keep their `OAG` names, so that upstream merges stay easy, and the staged copy has `OAG` as `AG` (identifiers, file names, the C++ namespace) and `OpenAttributeGraph` as `AttributeGraph` (the module, include paths). The macros (`OPENATTRIBUTEGRAPH...`) and the Clang module `OpenAttributeGraphCxx`, which is in no symbol, keep their names. `OpenAttributeGraphShims`, which OpenSwiftUI imports, is not staged: it is compiled with `OPENATTRIBUTEGRAPH_ATTRIBUTEGRAPH`, upstream's adapter for a module named `AttributeGraph`, and linked into SwiftUI. A name that the sources already have, two files under one path, or an `OAG` that no rule renames is an error.
 
 Every other change, the SPI headers and the source edits Darling's SDK needs (and the function that exports `Log.runtimeIssues` under the `OSLog` getter name applications bind), is a Darling commit of the OpenSwiftUI checkout (`OpenSwiftUI/0010` to `0012`).
 
-`tests/openswiftui_stage.sh` runs the step on the OpenSwiftUI submodule and checks the result, that a self alias is dropped, and that two files staged under one base name are refused.
+`tests/openswiftui_stage.sh` runs both steps on the submodules and checks the results, that a self alias is dropped, that a condition on Accessibility is turned off or refused, that two files staged under one base name are refused, and that the AttributeGraph step refuses a name collision.
+
+## What AttributeGraph.framework does not have
+
+It has the names of the sources under Apple's spelling, at the 2024 API level of OpenAttributeGraph. Of the 778 names that Apple's library (7.0.80) exports, 128 are missing: a program that binds one of them does not load, or fails when it first uses it.
+
+A name that is present is not always a finished function. `AGCompareValues` always answers that the values differ, `Graph.withoutSubgraphInvalidation`, `Graph.withDeadline` and `AnyAttribute.breadthFirstSearch` stop the program, and the tracing, profiling and tree-recording functions do nothing. Search the sources of OpenAttributeGraph for `TODO` for the full list.
+
+A build directory from before this framework still holds `libOpenAttributeGraph.dylib`. Delete that file: `check-undefined.py` reads every library in the build directory and would accept a name that only the old library has.
 
 ## Building
 
@@ -69,12 +79,13 @@ ninja openswiftui                                   # only SwiftUI and what it b
 
 What configuring needs when it is on: the submodules (no network access, no `git`), `python3`, and CMake 3.20 or newer (Darling itself needs 3.13). With `AUTO`, a host that lacks any of them gets a message that says which, and no SwiftUI; with `ON` it is an error.
 
-Configuring again changes nothing: the staged tree is made again only when the content of the OpenSwiftUI sources or the staging script changes, so ninja does not recompile SwiftUI because CMake ran.
+Configuring again changes nothing: a staged tree is made again only when the content of its sources or its staging script changes (`stage/stage.cmake`), so ninja does not recompile SwiftUI because CMake ran.
 
 | Target | Output | Installed in |
 |---|---|---|
 | `swiftSwiftUI` | `SwiftUI.framework`, module `SwiftUI`, install name `/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI` | `libexec/darling/System/Library/Frameworks` |
-| `OpenSwiftUILogging`, `OpenSwiftUIObservation`, `OpenSwiftUIAttributeGraph`, `OpenSwiftUIRenderBox` | `libLogging.dylib`, `libOpenObservation.dylib`, `libOpenAttributeGraph.dylib`, `libOpenRenderBox.dylib` | `libexec/darling/usr/lib` |
+| `AttributeGraph` | `AttributeGraph.framework`, module `AttributeGraph`, install name `/System/Library/PrivateFrameworks/AttributeGraph.framework/Versions/A/AttributeGraph`, current version 7.0.80 | `libexec/darling/System/Library/PrivateFrameworks` |
+| `OpenSwiftUILogging`, `OpenSwiftUIObservation`, `OpenSwiftUIRenderBox` | `libLogging.dylib`, `libOpenObservation.dylib`, `libOpenRenderBox.dylib` | `libexec/darling/usr/lib` |
 | `openswiftui` | all of the above | |
 
 It uses the Swift toolchain and the overlay modules that the other overlays use (`swift-overlay-modules/<arch>`), and the AppKit, CoreText, UniformTypeIdentifiers, Symbols and Combine overlays are built first.
@@ -83,13 +94,13 @@ It uses the Swift toolchain and the overlay modules that the other overlays use 
 
 Read this before turning it on in a build that is installed.
 
-- **Direct dylib dependencies.** `SwiftUI.framework` links `libLogging.dylib`, `libOpenObservation.dylib`, `libOpenRenderBox.dylib` and `libOpenAttributeGraph.dylib` directly, so dyld loads them automatically without `DYLD_INSERT_LIBRARIES`.
+- **Direct dylib dependencies.** `SwiftUI.framework` links `libLogging.dylib`, `libOpenObservation.dylib`, `libOpenRenderBox.dylib` and `AttributeGraph.framework` directly, so dyld loads them automatically without `DYLD_INSERT_LIBRARIES`.
 - **Zero undefined imports.** `undefined-allowlist.txt` is empty. `prerequisites.cmake` checks at configure time that `src/external/foundation` has darling-foundation#213 and `src/external/corefoundation` has darling-corefoundation#97 and #128. Under `AUTO` a Darling whose pointers are older gets the warning "THIS BUILD HAS NO SwiftUI.framework", which names the submodule and the pull request, and is built without SwiftUI; `ON` makes it an error.
 - **Before, there was no SwiftUI; now there is one that does not load.** Measured in a guest while a name is missing and `DARLING_DYLD_COLLECT_MISSING` is not set: a program that links SwiftUI **strongly is stopped by dyld at launch** (`dyld: Symbol not found: _OBJC_CLASS_$_CATransactionCompletionItem`, exit 134), and so is one that links it **weakly**, which started without SwiftUI before; `dlopen` of the framework returns NULL with the same message in `dlerror`, and the program goes on. `tests/run_swiftui_smoke.sh` checks all three while a name is missing (when the root has every name it checks that the program that links SwiftUI runs). With every name present (or collected) the framework loads.
-- **A SwiftUI inside a prefix shadows the installed one.** A guest prefix (`DPREFIX`) that was made from a deploy that already has its own `System/Library/Frameworks/SwiftUI.framework` uses that one, not the one in `libexec/darling`; a program then runs the old framework against the new libraries (an old SwiftUI's imports of `OpenAttributeGraph` names that the new library does not have made the first `NSHostingView` abort with `dyld: a collected missing symbol was called`). Install the framework into the prefix as well, or remove the prefix's copy, and check with the md5 of the file the process maps. `tests/run_swiftui_smoke.sh` uses a fresh prefix.
+- **A SwiftUI inside a prefix shadows the installed one.** A guest prefix (`DPREFIX`) that was made from a deploy that already has its own `System/Library/Frameworks/SwiftUI.framework` uses that one, not the one in `libexec/darling`; a program then runs the old framework against the new libraries (an old SwiftUI's imports of `OpenAttributeGraph` names that a newer library did not have made the first `NSHostingView` abort with `dyld: a collected missing symbol was called`). Install the framework into the prefix as well, or remove the prefix's copy, and check with the md5 of the file the process maps. `tests/run_swiftui_smoke.sh` uses a fresh prefix.
 - The build checks the names itself: `check-undefined.py` runs after the link and fails the build on any imported name that no library of the build defines (`undefined-allowlist.txt` is empty).
 
-Frameworks that ld64 cannot read in a build tree (it reads every library a flat link names, and what those re-export, by install name) are linked as empty stubs with the right install name: CoreGraphics, CoreText, QuartzCore, AppKit, UniformTypeIdentifiers, Security. dyld loads the real ones through them.
+Frameworks that ld64 cannot read in a build tree (it reads every library a flat link names, and what those re-export, by install name) are linked as empty stubs with the right install name: CoreGraphics, CoreText, QuartzCore, AppKit, UniformTypeIdentifiers, Security. dyld loads the real ones through them. CoreTransferable is a stub too, and re-exported: `Never.body` is defined there and applications bind it to SwiftUI.
 
 ## Tests
 

@@ -13,6 +13,36 @@
 @_implementationOnly import _DarlingXPCShims
 import Dispatch
 
+// MARK: - C API constants
+
+public var XPC_ARRAY_APPEND: Int { _darling_xpc_array_append_index() }
+
+public var XPC_TYPE_CONNECTION: xpc_type_t { _swift_xpc_type_CONNECTION()! }
+public var XPC_TYPE_ENDPOINT: xpc_type_t { _swift_xpc_type_ENDPOINT()! }
+public var XPC_TYPE_NULL: xpc_type_t { _swift_xpc_type_NULL()! }
+public var XPC_TYPE_BOOL: xpc_type_t { _swift_xpc_type_BOOL()! }
+public var XPC_TYPE_INT64: xpc_type_t { _swift_xpc_type_INT64()! }
+public var XPC_TYPE_UINT64: xpc_type_t { _swift_xpc_type_UINT64()! }
+public var XPC_TYPE_DOUBLE: xpc_type_t { _swift_xpc_type_DOUBLE()! }
+public var XPC_TYPE_DATE: xpc_type_t { _swift_xpc_type_DATE()! }
+public var XPC_TYPE_DATA: xpc_type_t { _swift_xpc_type_DATA()! }
+public var XPC_TYPE_STRING: xpc_type_t { _swift_xpc_type_STRING()! }
+public var XPC_TYPE_UUID: xpc_type_t { _swift_xpc_type_UUID()! }
+public var XPC_TYPE_FD: xpc_type_t { _swift_xpc_type_FD()! }
+public var XPC_TYPE_SHMEM: xpc_type_t { _swift_xpc_type_SHMEM()! }
+public var XPC_TYPE_ARRAY: xpc_type_t { _swift_xpc_type_ARRAY()! }
+public var XPC_TYPE_DICTIONARY: xpc_type_t { _swift_xpc_type_DICTIONARY()! }
+public var XPC_TYPE_ERROR: xpc_type_t { _swift_xpc_type_ERROR()! }
+public var XPC_TYPE_ACTIVITY: xpc_type_t { _swift_xpc_type_ACTIVITY()! }
+
+public var XPC_ERROR_KEY_DESCRIPTION: UnsafePointer<CChar> { _darling_xpc_error_key_description() }
+
+public var XPC_ERROR_CONNECTION_INVALID: xpc_object_t { _swift_xpc_connection_invalid()! }
+
+public var XPC_ERROR_CONNECTION_INTERRUPTED: xpc_object_t { _swift_xpc_connection_interrupted()! }
+
+public var XPC_ERROR_TERMINATION_IMMINENT: xpc_object_t { _swift_xpc_connection_termination_imminent()! }
+
 /// Reference box so XPCDictionary/XPCArray can copy their XPC object on write.
 internal final class _XPCObjectBox {
 	var object: xpc_object_t
@@ -59,6 +89,31 @@ public struct XPCDictionary {
 	public init(fromXPCObject object: xpc_object_t) {
 		precondition(_isType(object, _swift_xpc_type_DICTIONARY()), "not an XPC dictionary")
 		_box = _XPCObjectBox(object)
+	}
+
+	public init(_ object: xpc_object_t) {
+		self.init(fromXPCObject: object)
+	}
+
+	public var keys: [String] {
+		var result: [String] = []
+		forEach { key, _ in result.append(key) }
+		return result
+	}
+
+	public func forEach(_ body: (String, xpc_object_t) throws -> Void) rethrows {
+		final class Entries { var list: [(String, xpc_object_t)] = [] }
+		let entries = Entries()
+		_ = xpc_dictionary_apply(_box.object) { (key: UnsafePointer<CChar>?, value: xpc_object_t?) -> Bool in
+			guard let key, let value else { return true }
+			entries.list.append((String(cString: key), value))
+			return true
+		}
+		for (key, value) in entries.list { try body(key, value) }
+	}
+
+	public subscript(_ key: String, as type: String.Type = String.self) -> String? {
+		return self[key]
 	}
 
 	internal mutating func _mutableObject() -> xpc_object_t {
@@ -195,6 +250,22 @@ public struct XPCArray {
 	public init(fromXPCObject object: xpc_object_t) {
 		precondition(_isType(object, _swift_xpc_type_ARRAY()), "not an XPC array")
 		_box = _XPCObjectBox(object)
+	}
+
+	public init(_ object: xpc_object_t) {
+		self.init(fromXPCObject: object)
+	}
+
+	public func forEach(_ body: (Int, xpc_object_t) throws -> Void) rethrows {
+		for index in 0..<count { try body(index, xpc_array_get_value(_box.object, index)!) }
+	}
+
+	/// Returns nil when the index is out of range or the element is not an XPC string.
+	public subscript(_ index: Int, as type: String.Type = String.self) -> String? {
+		guard index >= 0, index < count else { return nil }
+		let value = xpc_array_get_value(_box.object, index)!
+		guard _isType(value, _swift_xpc_type_STRING()), let cString = xpc_string_get_string_ptr(value) else { return nil }
+		return String(cString: cString)
 	}
 
 	internal mutating func _mutableObject() -> xpc_object_t {

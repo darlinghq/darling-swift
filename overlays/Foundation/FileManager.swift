@@ -32,7 +32,7 @@ extension FileManager {
     @nonobjc
     public func enumerator(at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?,
                            options mask: NSDirectoryEnumerationOptions = NSDirectoryEnumerationOptions(rawValue: 0),
-                           errorHandler handler: ((URL, Error) -> Bool)? = nil) -> NSDirectoryEnumerator? {
+                           errorHandler handler: ((URL, Error) -> Bool)? = nil) -> FileManager.DirectoryEnumerator? {
         return enumerator(at: url, includingPropertiesForKeys: keys.map { $0.map { $0.rawValue } },
                           options: mask, errorHandler: { (url: URL?, error: Error?) -> Bool in
             guard let h = handler else { return true }

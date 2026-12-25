@@ -19,14 +19,13 @@ static inline NSUInteger DarlingCoreDataCount(NSManagedObjectContext *context, i
 	return [context countForFetchRequest:(NSFetchRequest *)request error:error];
 }
 
-// -performBlockAndWait: and -performBlock: of the context, under names the overlay's generic performAndWait and perform
-// do not share (Swift imports them as performAndWait(_:) and perform(_:), which the generic methods overload).
-static inline void DarlingCoreDataPerformAndWait(NSManagedObjectContext *context, void (^block)(void)) {
-	[context performBlockAndWait:block];
-}
-
+// -performBlock: and -performBlockAndWait:, which Swift imports under names the overlay's generic methods take.
 static inline void DarlingCoreDataPerform(NSManagedObjectContext *context, void (^block)(void)) {
 	[context performBlock:block];
+}
+
+static inline void DarlingCoreDataPerformAndWait(NSManagedObjectContext *context, void (NS_NOESCAPE ^block)(void)) {
+	[context performBlockAndWait:block];
 }
 
 // The coordinator methods under names Swift cannot clash with the overlay's: +metadataForPersistentStoreOfType:URL:error:,

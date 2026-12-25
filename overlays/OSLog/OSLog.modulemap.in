@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Lubos Dolezel
+
+module OSLog {
+    header "@oslog_header@"
+    link framework "OSLog"
+    export *
+}
