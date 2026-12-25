@@ -184,6 +184,56 @@ func isUniqued(_ name: String, _ base: String, _ ext: String) -> Bool {
     return UUID(uuidString: String(name.dropFirst(base.count + 1).dropLast(ext.count + 1))) != nil
 }
 
+final class Box<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Value?
+    func set(_ new: Value) { lock.lock(); value = new; lock.unlock() }
+    func get() -> Value? { lock.lock(); defer { lock.unlock() }; return value }
+}
+
+struct NoCompletion: Error {}
+
+/// What `start` hands to its completion. One that does not arrive in five seconds is a failure, not a hang.
+func arrival<Value>(_ start: (@escaping @Sendable (Value) -> Void) -> Void) async throws -> Value {
+    let box = Box<Value>()
+    start { box.set($0) }
+    for _ in 0..<500 {
+        if let value = box.get() { return value }
+        try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    throw NoCompletion()
+}
+
+struct Tally: Transferable {
+    let runs: Counter
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { $0.runs.count += 1; return Data("t".utf8) }
+    }
+}
+
+/// Sends `source`, and records what a load gives its importer.
+struct Wrapped: Transferable {
+    var source: URL
+    var allow = false
+    var isOriginal = false
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .utf8PlainText) { SentTransferredFile($0.source, allowAccessingOriginalFile: $0.allow) }
+            importing: { Wrapped(source: $0.file, isOriginal: $0.isOriginalFile) }
+    }
+}
+
+struct WrappedInPlace: Transferable {
+    var source: URL
+    var allow = false
+    var isOriginal = false
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .utf8PlainText, shouldAttemptToOpenInPlace: true) { SentTransferredFile($0.source, allowAccessingOriginalFile: $0.allow) }
+            importing: { WrappedInPlace(source: $0.file, isOriginal: $0.isOriginalFile) }
+    }
+}
+
+final class Counter: @unchecked Sendable { var count = 0 }
+
 func decompose<R: TransferRepresentation>(_ representation: R) -> [ResolvedTransferRepresentation] {
     R._decomposedTransferRepresentation(_TransferRepresentationValue(representation), inputs: _TransferRepresentationInputs()).storage
 }
@@ -405,22 +455,66 @@ func run() async throws {
     provider.register(Note(title: "P", body: "Q"))
     check(provider.hasItemConforming(toTypeIdentifier: UTType.json.identifier), "register adds the json representation")
     check(provider.hasItemConforming(toTypeIdentifier: UTType.utf8PlainText.identifier), "register adds the plain text representation")
-    let loaded: Result<Note, Error> = await withCheckedContinuation { continuation in
-        _ = provider.loadTransferable(type: Note.self) { continuation.resume(returning: $0) }
-    }
+    let loaded: Result<Note, Error> = try await arrival { done in _ = provider.loadTransferable(type: Note.self) { done($0) } }
     check((try? loaded.get()) == Note(title: "P", body: "Q"), "loadTransferable returns the registered item")
+    let taken = Counter()
+    let lazy = NSItemProvider()
+    lazy.register({ () -> Note in taken.count += 1; return Note(title: "L", body: "") }())
+    check(taken.count == 1, "register takes the item at once")
+    check(lazy.registeredTypeIdentifiers == [UTType.json.identifier, UTType.utf8PlainText.identifier], "an entry whose condition fails is not registered")
+
+    let runs = Counter()
+    let tallied = NSItemProvider()
+    tallied.register(Tally(runs: runs))
+    check(runs.count == 0, "guard: register does not run the exporter")
+    let talliedData: Data? = try await arrival { done in _ = tallied.loadDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier) { data, _ in done(data) } }
+    check(talliedData == Data("t".utf8) && runs.count == 1, "guard: loading runs the exporter")
+
+    let text = NSItemProvider()
+    text.register("x")
+    let refused: Result<Failing, Error> = try await arrival { done in _ = text.loadTransferable(type: Failing.self) { done($0) } }
+    if case .failure(let error) = refused {
+        check((error as? TransferableError) == .importFailed, "a provider load reports an importer's error as importFailed")
+    } else {
+        check(false, "guard: a provider load with a failing importer fails")
+    }
+
+    // Visibility itself has no public getter; every registration is offered in this process and loads.
+    let mixed = NSItemProvider()
+    mixed.register(Mixed())
+    let offered = [UTType.json.identifier, UTType.utf8PlainText.identifier, UTType.png.identifier]
+    check(mixed.registeredTypeIdentifiers == offered, "guard: entries of every visibility are offered")
+    for type in offered {
+        let data: Data? = try await arrival { done in _ = mixed.loadDataRepresentation(forTypeIdentifier: type) { data, _ in done(data) } }
+        check(data != nil, "guard: \(type) loads")
+    }
+
+    let sent = FileManager.default.temporaryDirectory.appendingPathComponent("ct-wrapped-\(UUID().uuidString).txt")
+    try Data("w".utf8).write(to: sent)
+    defer { try? FileManager.default.removeItem(at: sent) }
+    for allow in [false, true] {
+        let copying = NSItemProvider()
+        copying.register(Wrapped(source: sent, allow: allow))
+        let copied: Result<Wrapped, Error> = try await arrival { done in _ = copying.loadTransferable(type: Wrapped.self) { done($0) } }
+        let copy = try? copied.get()
+        check(copy?.isOriginal == false && copy?.source.path != sent.path, "guard: a normal file entry loads as a copy (allow original \(allow))")
+        check(copy.map { FileManager.default.fileExists(atPath: $0.source.path) } == true, "a received file is there after the completion")
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        check(copy.map { !FileManager.default.fileExists(atPath: $0.source.path) } == true, "guard: a received file is gone two seconds later")
+        let opening = NSItemProvider()
+        opening.register(WrappedInPlace(source: sent, allow: allow))
+        let opened: Result<WrappedInPlace, Error> = try await arrival { done in _ = opening.loadTransferable(type: WrappedInPlace.self) { done($0) } }
+        let original = try? opened.get()
+        check(original?.isOriginal == true && original?.source.path == sent.path, "guard: an open-in-place entry loads the original (allow original \(allow))")
+    }
     let reportProvider = NSItemProvider()
     reportProvider.register(Report(text: "viaProvider"))
-    let loadedReport: Result<Report, Error> = await withCheckedContinuation { continuation in
-        _ = reportProvider.loadTransferable(type: Report.self) { continuation.resume(returning: $0) }
-    }
+    let loadedReport: Result<Report, Error> = try await arrival { done in _ = reportProvider.loadTransferable(type: Report.self) { done($0) } }
     check((try? loadedReport.get()) == Report(text: "viaProvider"), "a file representation loads through the provider")
     let eager = NSItemProvider()
     await eager.registerTransferable(Note(title: "E", body: "F"))
     check(eager.hasItemConforming(toTypeIdentifier: UTType.json.identifier), "registerTransferable adds the json representation")
-    let loadedEager: Result<Note, Error> = await withCheckedContinuation { continuation in
-        _ = eager.loadTransferable(type: Note.self) { continuation.resume(returning: $0) }
-    }
+    let loadedEager: Result<Note, Error> = try await arrival { done in _ = eager.loadTransferable(type: Note.self) { done($0) } }
     check((try? loadedEager.get()) == Note(title: "E", body: "F"), "registerTransferable's items load back")
 #endif
 }

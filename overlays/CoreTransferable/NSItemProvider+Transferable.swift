@@ -8,12 +8,11 @@ import UniformTypeIdentifiers
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
 extension NSItemProvider {
-	/// Registers a representation per exporting entry of `T`; each loads the item and exports it when asked.
+	/// Takes the item now and registers a representation per exporting entry that accepts it; each exports when loaded.
 	public func register<T>(_ transferable: @autoclosure @escaping @Sendable () -> T) where T: Transferable {
-		for entry in T._allEntries() where entry.exporting != nil {
+		let item = transferable()
+		for entry in T._allEntries() where entry.exporting != nil && entry.accepts(item) {
 			_registerEntry(entry, removesTemporaryFiles: true) {
-				let item = transferable()
-				guard entry.accepts(item) else { return .failure(TransferableError._noExport(entry.contentType)) }
 				do { return .success(try await entry._export(item)) } catch { return .failure(error) }
 			}
 		}
@@ -79,7 +78,10 @@ extension NSItemProvider {
 		// `scratch` is a directory made for this load; it goes once the importer is done with the file in it.
 		let finish: @Sendable (_ReceivedPayload, _ scratch: URL?) -> Void = { payload, scratch in
 			Task {
-				defer { if let scratch { try? FileManager.default.removeItem(at: scratch) } }
+				// macOS keeps a received file past the completion and removes it shortly after.
+				defer {
+					if let scratch { DispatchQueue.global().asyncAfter(deadline: .now() + 1) { try? FileManager.default.removeItem(at: scratch) } }
+				}
 				do {
 					guard let item = try await entry._import(payload) as? T else { throw _TransferError.invalidData("not a \(T.self)") }
 					completionHandler(.success(item))
