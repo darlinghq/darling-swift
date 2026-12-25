@@ -4,26 +4,26 @@ import Foundation
 
 extension DataFrameProtocol {
 	public func joined<R>(_ other: R, on columnName: String, kind: JoinKind = .inner) -> DataFrame where R: DataFrameProtocol {
-		join(other, left: columnName, right: columnName, kind: kind, sharesKey: true)
+		join(other, left: columnName, right: columnName, kind: kind)
 	}
 
 	public func joined<R, T>(_ other: R, on columnID: ColumnID<T>, kind: JoinKind = .inner) -> DataFrame where R: DataFrameProtocol, T: Hashable {
-		join(other, left: columnID.name, right: columnID.name, kind: kind, sharesKey: true)
+		join(other, left: columnID.name, right: columnID.name, kind: kind)
 	}
 
 	public func joined<R>(_ other: R, on columnNames: (left: String, right: String), kind: JoinKind = .inner) -> DataFrame where R: DataFrameProtocol {
-		join(other, left: columnNames.left, right: columnNames.right, kind: kind, sharesKey: false)
+		join(other, left: columnNames.left, right: columnNames.right, kind: kind)
 	}
 
 	public func joined<R, T>(_ other: R, on columnIDs: (left: ColumnID<T>, right: ColumnID<T>), kind: JoinKind = .inner) -> DataFrame where R: DataFrameProtocol, T: Hashable {
-		join(other, left: columnIDs.left.name, right: columnIDs.right.name, kind: kind, sharesKey: false)
+		join(other, left: columnIDs.left.name, right: columnIDs.right.name, kind: kind)
 	}
 
 	// Rows pair up where the key columns hold equal values; a missing key never matches. Inner and left joins keep the left
-	// row order, right joins the right row order, and a full join appends the unmatched right rows. A right column whose
-	// name is already taken is renamed by ProbeDefaults.joinedRightColumnName. When both sides use one key name the result has a
-	// single key column whose value for right-only rows comes from ProbeDefaults.joinedKeyValue.
-	func join<R: DataFrameProtocol>(_ other: R, left leftName: String, right rightName: String, kind: JoinKind, sharesKey: Bool) -> DataFrame {
+	// row order, right joins the right row order, and a full join appends the unmatched right rows. The result has one key
+	// column with the left name, filled from the right for right-only rows. The other right columns are prefixed "right.",
+	// a left column is prefixed "left." when the right has one of its name (X144, X159).
+	func join<R: DataFrameProtocol>(_ other: R, left leftName: String, right rightName: String, kind: JoinKind) -> DataFrame {
 		let leftFrame = frameValue
 		let rightFrame = other.frameValue
 		guard let leftIndex = leftFrame.indexOfColumn(leftName) else { fatalError("There is no column named '\(leftName)' in the left DataFrame.") }
@@ -58,22 +58,22 @@ extension DataFrameProtocol {
 		}
 
 		var result = DataFrame()
+		let rightNames = Set(rightFrame.columns.indices.filter { $0 != rightIndex }.map { rightFrame.columns[$0].name })
 		let leftGather = pairs.map(\.left)
 		let rightGather = pairs.map(\.right)
 		for (index, column) in leftFrame.columns.enumerated() {
 			var gathered = column.gather(leftGather)
-			if sharesKey, index == leftIndex, pairs.contains(where: { $0.left == nil }) {
+			if index == leftIndex, pairs.contains(where: { $0.left == nil }) {
 				let fromRight = rightFrame.columns[rightIndex].gather(rightGather)
-				gathered = makeAnyColumn(name: column.name, values: (0 ..< pairs.count).map { ProbeDefaults.joinedKeyValue(left: gathered[$0], right: fromRight[$0]) })
+				gathered = makeAnyColumn(name: column.name, values: (0 ..< pairs.count).map { gathered[$0] ?? fromRight[$0] })
 				if gathered.wrappedElementType != column.wrappedElementType { gathered = column.gather(leftGather) }
 			}
+			if index != leftIndex, rightNames.contains(column.name) { gathered.name = "left.\(column.name)" }
 			result.append(column: gathered)
 		}
-		for (index, column) in rightFrame.columns.enumerated() where !(sharesKey && index == rightIndex) {
+		for (index, column) in rightFrame.columns.enumerated() where index != rightIndex {
 			var gathered = column.gather(rightGather)
-			var name = column.name
-			if result.indexOfColumn(name) != nil { name = ProbeDefaults.joinedRightColumnName(name, isTaken: { result.indexOfColumn($0) != nil }) }
-			gathered.name = name
+			gathered.name = "right.\(column.name)"
 			result.append(column: gathered)
 		}
 		return result

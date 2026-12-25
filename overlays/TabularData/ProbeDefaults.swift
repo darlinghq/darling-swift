@@ -78,16 +78,4 @@ enum ProbeDefaults {
 	// X157: the stored value of a cell in a column read as the data type.
 	static func csvDataValue(_ text: String) -> Data { Data(text.utf8) }
 
-	// X158: whether missing values sort before present ones in the given order.
-	static func missingValuesSortFirst(_ order: Order) -> Bool { order == .ascending }
-
-	// X159: the key of a joined row that only the right side has, and the name of a right-hand join column whose name is
-	// taken. Open question: does Apple prefix the two sides ("left." and "right.")? Not implemented until probed.
-	static func joinedKeyValue(left: Any?, right: Any?) -> Any? { left ?? right }
-
-	static func joinedRightColumnName(_ name: String, isTaken: (String) -> Bool) -> String {
-		var candidate = name
-		repeat { candidate += ".1" } while isTaken(candidate)
-		return candidate
-	}
 }

@@ -23,6 +23,7 @@ extension DataFrameProtocol {
 		return DataFrame(DataFrame.Slice(base: base, rangeMap: rowMap))
 	}
 
+	// Missing values sort last in both orders (X144, X158). NaN stays where the standard library's sort leaves it.
 	func sortedRows(_ precedes: (Int, Int) throws -> Bool) rethrows -> DataFrame {
 		let frame = frameValue
 		var order = Array(0 ..< frame.shape.rows)
@@ -38,8 +39,8 @@ extension DataFrameProtocol {
 		{ left, right in
 			switch (column[left], column[right]) {
 			case (nil, nil): return false
-			case (nil, _?): return ProbeDefaults.missingValuesSortFirst(order)
-			case (_?, nil): return !ProbeDefaults.missingValuesSortFirst(order)
+			case (nil, _?): return false
+			case (_?, nil): return true
 			case let (l?, r?):
 				switch order {
 				case .ascending: return try areOrdered(l, r)
@@ -55,8 +56,8 @@ extension DataFrameProtocol {
 		return sortedRows { left, right in
 			switch (column[left], column[right]) {
 			case (nil, nil): return false
-			case (nil, _?): return ProbeDefaults.missingValuesSortFirst(order)
-			case (_?, nil): return !ProbeDefaults.missingValuesSortFirst(order)
+			case (nil, _?): return false
+			case (_?, nil): return true
 			case let (l?, r?):
 				guard let less = lessThanAny(l, r) else { fatalError("The values of column '\(columnName)' (\(column.wrappedElementType)) are not comparable.") }
 				return order == .ascending ? less : (lessThanAny(r, l) ?? false)

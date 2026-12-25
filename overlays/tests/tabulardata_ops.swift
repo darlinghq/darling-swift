@@ -22,7 +22,7 @@ frame.append(column: Column(name: "y", contents: [1.0, nil, 3.0, 5.0, 7.0]))
 let byX = frame.sorted(on: "x", Int.self)
 check(byX["x", Int.self].map { $0! } == [1, 2, 3, 4, 5], "sort ascending")
 check(frame.sorted(on: "x", Int.self, order: .descending)["x", Int.self].map { $0! } == [5, 4, 3, 2, 1], "sort descending")
-check(frame.sorted(on: "y", Double.self)["y", Double.self][0] == nil, "nil sorts first ascending")
+check(frame.sorted(on: "y", Double.self)["y", Double.self][4] == nil, "nil sorts last ascending")
 check(frame.sorted(on: "y", Double.self, order: .descending)["y", Double.self][4] == nil, "nil sorts last descending")
 let byK = frame.sorted(on: ColumnID("k", String.self), ColumnID("x", Int.self))
 check(byK["x", Int.self].map { $0! } == [1, 4, 2, 3, 5], "two-key sort")
@@ -105,7 +105,26 @@ check(inner.columns.count == 4 && Set(inner.columns.map(\.name)).count == 4, "ov
 var renamed = other
 renamed.renameColumn("k", to: "key")
 let differentKeys = frame.joined(renamed, on: (left: "k", right: "key"))
-check(differentKeys.shape.rows == 4 && differentKeys.columns.count == 5, "join on different key names \(differentKeys.columns.map(\.name))")
+check(differentKeys.shape.rows == 4 && differentKeys.columns.map(\.name) == ["k", "left.x", "y", "right.x"], "join on different key names \(differentKeys.columns.map(\.name))")
+
+// Measured on macOS 26.1: X144, X158 and X159
+func texts(_ f: DataFrame, _ i: Int) -> [String] { (0 ..< f.shape.rows).map { f.columns[i][$0].map { "\($0)" } ?? "nil" } }
+var doubles = DataFrame()
+doubles.append(column: Column<Double>(name: "x", contents: [3.0, nil, .nan, 1.0, nil, 2.0, .nan]))
+check(texts(doubles.sorted(on: "x"), 0) == ["3.0", "nan", "1.0", "2.0", "nan", "nil", "nil"], "nil and NaN ascending: \(texts(doubles.sorted(on: "x"), 0))")
+check(texts(doubles.sorted(on: ColumnID("x", Double.self), order: .descending), 0) == ["3.0", "nan", "2.0", "1.0", "nan", "nil", "nil"], "nil and NaN descending")
+var left = DataFrame()
+left.append(column: Column<Int>(name: "a", contents: [1, 2]))
+left.append(column: Column<String>(name: "v", contents: ["L1", "L2"]))
+var right = DataFrame()
+right.append(column: Column<Int>(name: "b", contents: [2, 3]))
+right.append(column: Column<String>(name: "v", contents: ["R2", "R3"]))
+right.append(column: Column<Int>(name: "w", contents: [20, 30]))
+let byBoth = left.joined(right, on: (left: "a", right: "b"), kind: .full)
+check(byBoth.columns.map(\.name) == ["a", "left.v", "right.v", "right.w"], "join names: \(byBoth.columns.map(\.name))")
+check(texts(byBoth, 0) == ["1", "2", "3"], "one key column, filled from the right: \(texts(byBoth, 0))")
+right.renameColumn("b", to: "a")
+check(left.joined(right, on: "a").columns.map(\.name) == ["a", "left.v", "right.v", "right.w"], "same-key join names")
 
 // Splits
 var big = DataFrame()
