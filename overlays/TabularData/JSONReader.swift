@@ -30,14 +30,14 @@ extension DataFrame {
 		self.init()
 		for name in selected {
 			let values = rows.map { $0[name] ?? .null }
-			let type = try types[name] ?? JSONReader.inferType(name: name, values: values)
+			let type = try types[name] ?? JSONReader.inferType(name: name, values: values, options: options)
 			append(column: try JSONReader.makeColumn(name: name, type: type, values: values, options: options))
 		}
 	}
 }
 
 enum JSONReader {
-	static func inferType(name: String, values: [JSONValue]) throws -> JSONType {
+	static func inferType(name: String, values: [JSONValue], options: JSONReadingOptions) throws -> JSONType {
 		var kinds = Set<String>()
 		for value in values {
 			switch value {
@@ -50,13 +50,23 @@ enum JSONReader {
 			case .object: kinds.insert("object")
 			}
 		}
-		// Measured: booleans without a type read as the integers 1 and 0, and dates stay text.
+		// Measured: booleans without a type read as the integers 1 and 0; text is a date only in the form the writer uses.
+		if kinds == ["string"], values.allSatisfy({ isWrittenDate($0, options: options) }) { return .date }
 		if kinds.isEmpty || kinds == ["string"] { return .string }
 		if kinds == ["integer"] || kinds == ["bool"] { return .integer }
 		if kinds == ["double"] || kinds == ["integer", "double"] { return .double }
 		if kinds == ["array"] { return .array }
 		if kinds == ["object"] { return .object }
 		throw JSONReadingError.incompatibleValues(column: name)
+	}
+
+	// True for null and for a yyyy-MM-ddTHH:mm:ssZ text that a date parser reads.
+	private static func isWrittenDate(_ value: JSONValue, options: JSONReadingOptions) -> Bool {
+		if case .null = value { return true }
+		guard case let .string(text) = value else { return false }
+		let bytes = Array(text.utf8)
+		guard bytes.count == 20, bytes[10] == UInt8(ascii: "T"), bytes[16] == UInt8(ascii: ":"), bytes[19] == UInt8(ascii: "Z") else { return false }
+		return options.dateParsers.contains { $0(text) != nil }
 	}
 
 	static func makeColumn(name: String, type: JSONType, values: [JSONValue], options: JSONReadingOptions) throws -> AnyColumn {

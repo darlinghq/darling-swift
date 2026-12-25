@@ -103,6 +103,10 @@ let ages = odd["age", Int.self]
 check(Array(ages.indices) == [1, 3] && ages.count == 2 && ages[3] == 40 && ages.map { $0 } == [20, 40], "column slice indices")
 check(ages.sum() == 60 && ages.missingCount == 0, "column slice aggregates")
 check(odd["name"].count == 2 && odd["name"].first as? String == "b" && odd["name"].map { $0 as? String } == ["b", "d"], "erased column slice")
+let erased = odd["name"]
+check(erased.index(after: 1) == 3 && erased.index(1, offsetBy: 1) == 2 && erased.distance(from: 1, to: 4) == 3, "erased column slice counts in integers")
+check(erased[2] as? String == "c", "erased column slice reads through a gap")
+check(odd.rows[2]["name"] as? String == "c", "row view reads through a gap")
 check(odd["name"].distinct().count == 2 && odd == table.filter(on: ColumnID("age", Int.self)) { $0 == 20 || $0 == 40 }, "distinct and equality")
 check(Array(DataFrame(odd).rows.indices) == [0, 1], "materialized rows count from zero")
 check(Array(odd.filter(on: "age", Int.self) { $0 == 40 }.rows.indices) == [3], "filter of a slice")

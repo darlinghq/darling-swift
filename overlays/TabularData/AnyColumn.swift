@@ -121,7 +121,7 @@ struct SliceStorage<T>: AnyColumnSliceStorage {
 	var wrappedElementType: any Any.Type { T.self }
 
 	func isNil(at index: Int) -> Bool { slice.isNil(at: index) }
-	func element(at index: Int) -> Any? { slice[index] as Any? }
+	func element(at index: Int) -> Any? { slice.column[index] as Any? }  // any base row: a gap reads through
 	mutating func set(_ value: Any?, at index: Int) { slice[index] = castElement(value, to: T.self) }
 
 	func slice(_ range: Range<Int>) -> any AnyColumnSliceStorage {
@@ -298,11 +298,15 @@ extension AnyColumnSlice: RandomAccessCollection, MutableCollection {
 
 	public func index(after i: Int) -> Int { storage.rows.index(after: i) }
 	public func index(before i: Int) -> Int { storage.rows.index(before: i) }
-	public func index(_ i: Int, offsetBy distance: Int) -> Int { storage.rows.index(i, offsetBy: distance) }
-	public func distance(from start: Int, to end: Int) -> Int { storage.rows.distance(from: start, to: end) }
+	// Measured: unlike index(after:), these count in plain integers, gaps included.
+	public func index(_ i: Int, offsetBy distance: Int) -> Int { i + distance }
+	public func distance(from start: Int, to end: Int) -> Int { end - start }
 
 	public subscript(position: Int) -> Any? {
-		get { storage.element(at: storage.rows.require(position)) }
+		get {
+			precondition(position >= startIndex && position < endIndex, "Index out of range")
+			return storage.element(at: position)
+		}
 		set { storage.set(newValue, at: storage.rows.require(position)) }
 	}
 

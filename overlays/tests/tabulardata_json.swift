@@ -72,7 +72,7 @@ pretty.prettyPrint = true
 let prettyText = String(decoding: try out.jsonRepresentation(options: pretty), as: UTF8.self)
 check(prettyText.contains("\n"), "pretty print")
 let again = try DataFrame(jsonData: try out.jsonRepresentation())
-check(again["n"][0] as? Int == 1 && again["d"].wrappedElementType == String.self, "round trip")
+check(again["n"][0] as? Int == 1 && again["d"].wrappedElementType == Date.self, "round trip")
 
 // Measured on macOS 26.1: X142
 check(JSONReadingOptions().dateParsers.count == 2, "two default date parsers")

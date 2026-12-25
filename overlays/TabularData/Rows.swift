@@ -109,7 +109,11 @@ extension DataFrame {
 		public func distance(from start: Int, to end: Int) -> Int { rangeMap.distance(from: start, to: end) }
 
 		public subscript(position: Int) -> DataFrame.Row {
-			get { Row(base: base, index: rangeMap.require(position)) }
+			get {
+				// Measured: a position in a gap reads the row of the table.
+				precondition(position >= startIndex && position < endIndex, "Index out of range")
+				return Row(base: base, index: position)
+			}
 			set {
 				let target = rangeMap.require(position)
 				for column in 0 ..< base.storage.count { base.storage[column][target] = newValue[column] }

@@ -27,13 +27,15 @@ Behaviour the documentation leaves open was measured on macOS 26 with public API
 X153 to X159, and the tests run against Apple's framework); the values are in `Defaults.swift` and the tests. A slice
 keeps the row numbers of its table. Still unmeasured, where the previous or the simplest choice is made:
 
-- Slices: a position in a gap traps (`AnyColumnSlice.Indices` is `Range<Int>` in the interface, so `indices` includes
-  the gap); overlapping or unordered ranges given to `DiscontiguousColumnSlice` are merged and ordered.
+- Slices: writing or `isNil(at:)` at a position in a gap traps (reading through `AnyColumnSlice` or the row view
+  gives the table's element, a typed slice traps, as measured); overlapping or unordered ranges given to
+  `DiscontiguousColumnSlice` are merged and ordered.
 - CSV: which `nan`/`inf` spellings other than `nan`, `NaN`, `inf`, `-inf` and `Infinity` are numbers (every one Swift's
   `Double` accepts is); date texts without a zone, with a fraction or an offset; a `newline` set after the initializer
   (used); cells that are not UTF-8 in a column given another type than data (an error); other error texts and their row
   numbers; a taken name in `insert`, `renameColumn` or among unnamed columns.
-- JSON: which forms each of the two default date parsers reads (ours: with a time, and date only); NaN and infinity;
+- JSON: without a type only `yyyy-MM-ddTHH:mm:ssZ` text is read as a date (a fraction or an offset stays text);
+  which forms each of the two default date parsers reads (ours: with a time, and date only); NaN and infinity;
   whether `/` is escaped; the order of names for mixed case or digits; booleans mixed with numbers (an error) or nested
   in arrays and objects (written as `true`/`false`); 0 read as boolean (an error); a `Float` that is whole; a fraction of
   a second in a written date. Syntax errors are whatever Foundation's `JSONSerialization` throws.
@@ -47,6 +49,9 @@ keeps the row numbers of its table. Still unmeasured, where the previous or the 
 - macOS writes the keys of a JSON object in no stable order (two rows of one frame differ, X142), so
   `jsonRepresentation` writes column order; use `sortKeys` for the same bytes.
 - `randomSplit` uses its own generator, so a seed picks other rows than on macOS.
+- A range subscript of a `DataFrame.Slice` with rows 1, 3 and 4 traps on macOS for `1..<4`, `1..<3` and `0..<2`;
+  ours accepts the first two, which lie between its start and end index, and traps for the third.
+- The wording of trap messages differs.
 
 ## Tests
 
