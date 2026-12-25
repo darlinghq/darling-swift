@@ -13,8 +13,8 @@
 #import "shims/XCTestOverlay.h"
 #import "shims/XCTestOverlayShims.h"
 #import <objc/runtime.h>
-#include <cstdlib>
-#include <cstring>
+#include <stdlib.h>
+#include <string.h>
 #include <stdint.h>
 
 // NOTE: This is a temporary workaround.
@@ -141,7 +141,7 @@ fail:
 
 extern "C" __attribute__((visibility("default")))
 NSDictionary<NSString *, NSString *> * _Nullable
-_XCTRunThrowableBlockBridge(void (^ _Nonnull NS_NOESCAPE block)(void))
+_XCTRunThrowableBlockBridge(NS_NOESCAPE void (^ _Nonnull block)(void))
 {
     NSDictionary<NSString *, NSString *> *result = nil;
 

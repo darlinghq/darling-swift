@@ -28,7 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 XCTestCase * _Nullable _XCTCurrentTestCase(void) __attribute__((weak_import));
 
 NSDictionary<NSString *, NSString *> * _Nullable
-_XCTRunThrowableBlockBridge(void (^ _Nonnull NS_NOESCAPE block)(void));
+_XCTRunThrowableBlockBridge(NS_NOESCAPE void (^ _Nonnull block)(void));
 
 extern NSString * const XCTActivityTypeUserCreated __attribute__((weak_import));
 XCTContext *_XCTContextCurrent(void) __attribute__((weak_import));
