@@ -140,6 +140,50 @@ struct Bare: Transferable {
     }
 }
 
+/// The first representation is barred, the second is not.
+struct Two: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .json) { _ in Data() }.exportingCondition { _ in false }.suggestedFileName("one")
+        DataRepresentation(exportedContentType: .utf8PlainText) { _ in Data() }.suggestedFileName("two")
+    }
+}
+
+final class Seen: @unchecked Sendable { var path = "" }
+let seen = Seen()
+
+struct Kept: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .pdf) { seen.path = $0.file.path; return Kept() }
+    }
+}
+
+/// Sends a file of a fixed name, and records what it was given on import.
+struct Fixed: Transferable {
+    var source: URL
+    var original = false
+    var receivedOriginal = false
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .pdf, exporting: { SentTransferredFile($0.source, allowAccessingOriginalFile: $0.original) },
+            importing: { Fixed(source: $0.file, receivedOriginal: $0.isOriginalFile) })
+            .suggestedFileName("Foo")
+    }
+}
+
+struct Bytes: Transferable {
+    var named: Bool
+    var text: String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { Data($0.text.utf8) }
+            .suggestedFileName { $0.named ? "DataFoo" : nil }
+    }
+}
+
+/// "<base>-<UUID>.<extension>"
+func isUniqued(_ name: String, _ base: String, _ ext: String) -> Bool {
+    guard name.hasPrefix(base + "-"), name.hasSuffix("." + ext) else { return false }
+    return UUID(uuidString: String(name.dropFirst(base.count + 1).dropLast(ext.count + 1))) != nil
+}
+
 func decompose<R: TransferRepresentation>(_ representation: R) -> [ResolvedTransferRepresentation] {
     R._decomposedTransferRepresentation(_TransferRepresentationValue(representation), inputs: _TransferRepresentationInputs()).storage
 }
@@ -187,16 +231,16 @@ func run() async throws {
         check(file.pathExtension == "pdf", "the exported file keeps the type's extension")
         return file.lastPathComponent
     }
-    check(name == "report-qua.pdf", "the exported file is named by the suggestion (\(name))")
+    check(name.hasPrefix("report-") && name != "report-qua.pdf", "a sent file keeps its own name, not the suggestion (\(name))")
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ct-test-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let exported = try await report.export(to: directory, contentType: .pdf)
     check(exported.deletingLastPathComponent().path == directory.path || exported.deletingLastPathComponent().path + "/" == directory.path + "/", "export(to:) writes into the directory")
-    check(exported.lastPathComponent == "report-qua.pdf", "export(to:) names the file by the suggestion (\(exported.lastPathComponent))")
+    check(exported.lastPathComponent != "report-qua.pdf", "export(to:) keeps a sent file's name (\(exported.lastPathComponent))")
     check(try Data(contentsOf: exported) == Data("quarterly".utf8), "export(to:) writes the content")
     let again = try await report.export(to: directory, contentType: .pdf)
-    check(again != exported && FileManager.default.fileExists(atPath: exported.path), "export(to:) does not overwrite a file already there")
+    check(again != exported && FileManager.default.fileExists(atPath: exported.path), "guard: export(to:) does not overwrite a sent file already there")
     check(try await Report(importing: exported, contentType: .pdf) == report, "a file imports through a file representation")
     check(try await Report(importing: Data("viaData".utf8), contentType: .pdf) == Report(text: "viaData"), "bytes import through a file representation")
 
@@ -261,6 +305,62 @@ func run() async throws {
     check(Outer(outer: true, inner: false).exportedContentTypes() == [] && Outer(outer: false, inner: true).exportedContentTypes() == [], "guard: a proxy applies its own and the outer condition")
     check(Outer(outer: true, inner: true).suggestedFilename == "OuterName", "guard: the outer name of a proxy wins")
     check(Bare(inner: true).suggestedFilename == "InnerName", "a proxy keeps the static name of its representation")
+    let source = directory.appendingPathComponent("original.bin")
+    try Data("o".utf8).write(to: source)
+    let out = directory.appendingPathComponent("out")
+    try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+    let first = try await Fixed(source: source).export(to: out, contentType: nil)
+    let second = try await Fixed(source: source).export(to: out, contentType: nil)
+    check(first.lastPathComponent == "original.bin", "a sent file keeps its name (\(first.lastPathComponent))")
+    check(isUniqued(second.lastPathComponent, "original", "bin"), "a collision adds a UUID (\(second.lastPathComponent))")
+    let handedOver = try await Fixed(source: source, original: true).withExportedFile(contentType: nil) { $0.path }
+    check(handedOver != source.path && handedOver.hasSuffix("/original.bin"), "withExportedFile copies even a file whose original may be accessed")
+    check(FileManager.default.fileExists(atPath: source.path), "guard: the original file stays")
+    let received = try await Fixed(importing: source, contentType: .pdf)
+    check(received.source.path == source.path && received.receivedOriginal, "guard: init(importing:) hands the importer the original file")
+    let once = try await Bytes(named: true, text: "1").export(to: out, contentType: nil)
+    let twice = try await Bytes(named: true, text: "2").export(to: out, contentType: nil)
+    check(once.lastPathComponent == "DataFoo.txt", "guard: bytes take the suggested name")
+    let kept = try Data(contentsOf: twice)
+    check(twice.lastPathComponent == "DataFoo.txt" && kept == Data("2".utf8), "bytes overwrite a file of the same name (\(twice.lastPathComponent))")
+    let unnamed = try await Bytes(named: false, text: "u").export(to: out, contentType: nil).lastPathComponent
+    check(unnamed.hasSuffix(".txt") && UUID(uuidString: String(unnamed.dropLast(4))) != nil, "unnamed bytes get a UUID (\(unnamed))")
+    check(Bytes(named: false, text: "").suggestedFilename == nil, "guard: a name closure may return none")
+    check(try await Secret().exported(as: .pdf) == Data(), "guard: export ignores visibility")
+    let barred = try? await Outer(outer: false, inner: false).withExportedFile(contentType: nil) { $0.lastPathComponent }
+    check(barred == "OuterName.txt", "with no type asked for, a file is exported despite false conditions (\(barred ?? "threw"))")
+    await fails("guard: a requested type whose conditions are all false") { try await Outer(outer: false, inner: false).withExportedFile(contentType: .utf8PlainText) { $0 } }
+    let passing = try await Two().withExportedFile(contentType: nil) { $0.lastPathComponent }
+    check(passing == "one.json", "with no type asked for, the first representation is used although barred (\(passing))")
+    let barredExport = try await Two().export(to: out, contentType: nil).lastPathComponent
+    check(barredExport == "one.json", "export(to:) without a type uses the first representation too (\(barredExport))")
+    let gone = try await Bytes(named: true, text: "g").withExportedFile(contentType: nil) { $0 }
+    check(!FileManager.default.fileExists(atPath: gone.path), "guard: the exported file is removed after the handler")
+    _ = try await Kept(importing: Data("k".utf8), contentType: .pdf)
+    check(!seen.path.isEmpty && !FileManager.default.fileExists(atPath: seen.path), "guard: the scratch file made for an importer is removed")
+    let target = directory.appendingPathComponent("target.txt")
+    try Data("untouched".utf8).write(to: target)
+    let linked = directory.appendingPathComponent("linked")
+    try FileManager.default.createDirectory(at: linked, withIntermediateDirectories: true)
+    try FileManager.default.createSymbolicLink(at: linked.appendingPathComponent("DataFoo.txt"), withDestinationURL: target)
+    _ = try await Bytes(named: true, text: "atomic").export(to: linked, contentType: nil)
+    let spared = try Data(contentsOf: target)
+    check(spared == Data("untouched".utf8), "guard: bytes replace a link instead of writing through it")
+    try FileManager.default.createSymbolicLink(at: linked.appendingPathComponent("original.bin"), withDestinationURL: directory.appendingPathComponent("nowhere"))
+    let around = try? await Fixed(source: source).export(to: linked, contentType: nil).lastPathComponent
+    check(around.map { isUniqued($0, "original", "bin") } == true, "a dangling link counts as a taken name (\(around ?? "threw"))")
+    var failed = 0
+    for round in 0..<200 {
+        let target = directory.appendingPathComponent("race-\(round)")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        failed += await withTaskGroup(of: Int.self) { group in
+            for _ in 0..<4 {
+                group.addTask { (try? await Fixed(source: source).export(to: target, contentType: nil)) == nil ? 1 : 0 }
+            }
+            return await group.reduce(0, +)
+        }
+    }
+    check(failed == 0, "concurrent exports of one name all succeed (\(failed) failed)")
     // names-derived API and the decomposition requirement
     check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")
@@ -270,7 +370,7 @@ func run() async throws {
     check(try await Note(data: json, contentType: .json) == note, "init(data:contentType:) imports bytes")
     var handled = ""
     try await report.file(contentType: .pdf) { handled = $0.lastPathComponent }
-    check(handled == "report-qua.pdf", "file(contentType:fileHandler:) runs the handler on the exported file")
+    check(handled.hasPrefix("report-") && handled != "report-qua.pdf", "file(contentType:fileHandler:) runs the handler on the exported file")
     do { _ = try await "x".exported(as: .pdf); check(false, "export of .pdf throws") } catch {
         check((error as? TransferableError) == .noConformingContentTypesForExport(type: .pdf), "guard: export with no match throws noConformingContentTypesForExport")
         check("\(error)" == "[CoreTransferable] No content types conforming to com.adobe.pdf found.", "export failure description")

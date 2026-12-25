@@ -101,33 +101,29 @@ func _safeName(_ name: String?) -> String? {
 	return last == "." || last == ".." ? nil : last
 }
 
-/// A file name for bytes of `type`: the suggestion, with the extension UniformTypeIdentifiers gives a name of that type.
+/// A file name for bytes of `type`: the suggestion or a UUID, with the extension UniformTypeIdentifiers gives it.
 func _fileName(suggested: String?, for type: UTType?) -> String {
-	let base = _safeName(suggested) ?? "Untitled"
+	let base = _safeName(suggested) ?? UUID().uuidString
 	guard let type else { return base }
 	return URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true).appendingPathComponent(base, conformingTo: type).lastPathComponent
 }
 
-/// Runs `body` with a file that holds `payload`'s content, then removes whatever copy was made for it.
+/// Runs `body` with a scratch file that holds `payload`'s content, then removes it. A file keeps its own name and is
+/// copied even when the receiver may access the original; the suggested name is for bytes only.
 func _withFile<Result>(_ payload: _SentPayload, type: UTType, suggestedName: String?, _ body: (URL) async throws -> Result) async throws -> Result {
+	let directory = try _makeScratchDirectory()
+	defer { try? FileManager.default.removeItem(at: directory) }
+	let file: URL
 	switch payload {
 	case .file(let sent):
-		if sent.allowAccessingOriginalFile || sent.isTemporarySentFile {
-			defer { if sent.isTemporarySentFile { try? FileManager.default.removeItem(at: sent.file) } }
-			return try await body(sent.file)
-		}
-		let directory = try _makeScratchDirectory()
-		defer { try? FileManager.default.removeItem(at: directory) }
-		let copy = directory.appendingPathComponent(suggestedName.map { _fileName(suggested: $0, for: type) } ?? _safeName(sent.file.lastPathComponent) ?? "Untitled")
-		try FileManager.default.copyItem(at: sent.file, to: copy)
-		return try await body(copy)
+		defer { if sent.isTemporarySentFile { try? FileManager.default.removeItem(at: sent.file) } }
+		file = directory.appendingPathComponent(_safeName(sent.file.lastPathComponent) ?? UUID().uuidString)
+		try FileManager.default.copyItem(at: sent.file, to: file)
 	case .data(let data):
-		let directory = try _makeScratchDirectory()
-		defer { try? FileManager.default.removeItem(at: directory) }
-		let file = directory.appendingPathComponent(_fileName(suggested: suggestedName, for: type))
+		file = directory.appendingPathComponent(_fileName(suggested: suggestedName, for: type))
 		try data.write(to: file)
-		return try await body(file)
 	}
+	return try await body(file)
 }
 
 func _bytes(of payload: _SentPayload) async throws -> Data {
@@ -166,7 +162,9 @@ extension Transferable {
 	}
 
 	func _exporting(as type: UTType?) async throws -> (entry: ResolvedTransferRepresentation, payload: _SentPayload) {
-		guard let entry = _exportCandidates(as: type).first else { throw TransferableError._noExport(type) }
+		// With no type asked for, macOS takes the first representation even when its condition is false.
+		let chosen = type == nil ? Self._allEntries().first(where: { $0.exporting != nil }) : _exportCandidates(as: type).first
+		guard let entry = chosen else { throw TransferableError._noExport(type) }
 		return (entry, try await entry._export(self))
 	}
 }
