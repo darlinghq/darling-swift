@@ -102,6 +102,11 @@ func parseISO8601Date(_ text: String) -> Date? {
 func parseISO8601DateTime(_ text: String) -> Date? { text.utf8.count > 10 ? parseISO8601Date(text) : nil }
 func parseISO8601DateOnly(_ text: String) -> Date? { text.utf8.count == 10 ? parseISO8601Date(text) : nil }
 
+// CSVWritingOptions drops the fraction of a second (X141).
+func formatCSVDate(_ date: Date) -> String {
+	formatISO8601Date(Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)))
+}
+
 // The default text of a date written to CSV or JSON: yyyy-MM-ddTHH:mm:ss in ProbeDefaults.writtenDateTimeZone, with the fraction when the date has one.
 func formatISO8601Date(_ date: Date) -> String {
 	let interval = date.timeIntervalSince1970

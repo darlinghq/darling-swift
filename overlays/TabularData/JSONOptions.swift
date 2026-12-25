@@ -6,7 +6,7 @@ public struct JSONReadingOptions {
 	public var dateParsers: [(String) -> Date?]
 
 	public init() {
-		dateParsers = [parseISO8601Date]
+		dateParsers = [parseISO8601DateTime, parseISO8601DateOnly]
 	}
 
 	public mutating func addDateParseStrategy<T>(_ strategy: T) where T: ParseStrategy, T.ParseInput == String, T.ParseOutput == Date {
@@ -37,11 +37,11 @@ extension JSONReadingError: CustomStringConvertible {
 	public var description: String {
 		switch self {
 		case .unsupportedStructure:
-			return "The JSON must be an array of objects."
+			return "Usupported JSON structure. Top-level object must be a sequence."  // sic, as measured (X142)
 		case let .wrongType(row, column, expectedType, value):
 			return "The value \(value) in row \(row), column '\(column)' is not of type \(expectedType)."
 		case let .incompatibleValues(column):
-			return "The values in column '\(column)' have incompatible types."
+			return "Incompatible values in column '\(column)'. All values in a given column must have the same type."
 		case let .failedToParse(row, column, type, contents):
 			return "Failed to parse '\(contents)' in row \(row), column '\(column)' as \(type)."
 		}

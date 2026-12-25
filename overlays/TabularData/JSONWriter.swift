@@ -13,7 +13,7 @@ extension DataFrameProtocol {
 		for row in 0 ..< shape.rows {
 			var pairs = columns.map { (key: $0.name, value: $0[row]) }
 			if options.sortKeys { pairs.sort { $0.key < $1.key } }
-			let members = pairs.map { JSONText.string($0.key) + (options.prettyPrint ? ": " : ":") + JSONText.value($0.value, options: options) }
+			let members = pairs.map { JSONText.string($0.key) + (options.prettyPrint ? " : " : ":") + JSONText.value($0.value, options: options) }
 			if options.prettyPrint {
 				let inner = String(repeating: "  ", count: 2)
 				objects.append("  {\n" + members.map { inner + $0 }.joined(separator: ",\n") + (members.isEmpty ? "" : "\n") + "  }")
@@ -43,12 +43,16 @@ enum JSONText {
 		return out + "\""
 	}
 
+	private static func wholeWithoutFraction(_ text: String) -> String {
+		text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+	}
+
 	static func value(_ item: Any?, options: JSONWritingOptions) -> String {
 		switch item {
 		case nil: return ProbeDefaults.jsonNil
 		case let flag as Bool: return flag ? "true" : "false"
 		case let number as Int: return String(number)
-		case let number as Double: return number.isFinite ? String(number) : ProbeDefaults.jsonNonFiniteNumber
+		case let number as Double: return number.isFinite ? wholeWithoutFraction(String(number)) : ProbeDefaults.jsonNonFiniteNumber
 		case let number as Float: return number.isFinite ? String(number) : ProbeDefaults.jsonNonFiniteNumber
 		case let text as String: return string(text)
 		case let date as Date: return string(options.dateFormatter(date))

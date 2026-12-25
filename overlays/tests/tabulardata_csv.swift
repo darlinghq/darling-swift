@@ -113,7 +113,7 @@ out.append(column: Column(name: "s", contents: ["a,b", "say \"x\"", "line\nbreak
 out.append(column: Column(name: "b", contents: [true, false, nil]))
 out.append(column: Column(name: "d", contents: [Date(timeIntervalSince1970: 0), nil, Date(timeIntervalSince1970: 86_400.5)]))
 let text = String(decoding: try out.csvRepresentation(), as: UTF8.self)
-check(text == "n,s,b,d\n1,\"a,b\",true,1970-01-01T00:00:00Z\n2,\"say \"\"x\"\"\",false,\n,\"line\nbreak\",,1970-01-02T00:00:00.500Z\n", "csv text: \(text.debugDescription)")
+check(text == "n,s,b,d\n1,\"a,b\",true,1970-01-01T00:00:00Z\n2,\"say \"\"x\"\"\",false,\n,\"line\nbreak\",,1970-01-02T00:00:00Z\n", "csv text: \(text.debugDescription)")
 let back = try csv(text)
 check(back["s"][1] as? String == "say \"x\"" && back["n"].missingCount == 1, "round trip")
 check(back["d"].wrappedElementType == Date.self, "round trip date type")
@@ -123,6 +123,16 @@ let noHeaderText = String(decoding: try out.csvRepresentation(options: noHeader)
 check(noHeaderText.hasPrefix("1;a,b;yes;D\r\n"), "writing options")
 let prefixText = String(decoding: try out.prefix(1).csvRepresentation(), as: UTF8.self)
 check(prefixText == "n,s,b,d\n1,\"a,b\",true,1970-01-01T00:00:00Z\n", "slice writes its rows")
+// Measured on macOS 26.1: X141
+let stamp = Date(timeIntervalSince1970: 1_577_934_245)
+var measured = DataFrame()
+measured.append(column: Column<Date>(name: "date", contents: [stamp, stamp.addingTimeInterval(0.123), nil, nil, nil, nil]))
+measured.append(column: Column<Bool>(name: "bool", contents: [true, false, nil, true, false, nil]))
+measured.append(column: Column<Double>(name: "dbl", contents: [1e21, 0.1, 100.0, -0.0, .nan, .infinity]))
+measured.append(column: Column<String>(name: "str", contents: ["a,b", "q\"q", "line1\nline2", " lead", "", nil]))
+let measuredText = String(decoding: try measured.csvRepresentation(), as: UTF8.self)
+check(measuredText == "date,bool,dbl,str\n2020-01-02T03:04:05Z,true,1e+21,\"a,b\"\n2020-01-02T03:04:05Z,false,0.1,\"q\"\"q\"\n,,100.0,\"line1\nline2\"\n,true,-0.0, lead\n,false,nan,\n,,inf,\n", "measured CSV: \(measuredText.debugDescription)")
+
 guard CommandLine.arguments.count > 1 else { fatalError("usage: tabulardata_csv <scratch dir>") }
 let path = CommandLine.arguments[1] + "/tabulardata-\(ProcessInfo.processInfo.processIdentifier).csv"
 try out.writeCSV(to: URL(fileURLWithPath: path))

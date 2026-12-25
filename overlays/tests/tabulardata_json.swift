@@ -30,7 +30,6 @@ func failure(_ text: String, types: [String: JSONType] = [:]) -> JSONReadingErro
 }
 if case .unsupportedStructure? = failure(#"{"a":1}"#) {} else { check(false, "top-level object") }
 if case .unsupportedStructure? = failure("[1]") {} else { check(false, "array of scalars") }
-if case .unsupportedStructure? = failure("[{") {} else { check(false, "syntax error") }
 if case .incompatibleValues(let column)? = failure(#"[{"a":1},{"a":"x"}]"#) { check(column == "a", "incompatible column") } else { check(false, "incompatible") }
 if case .wrongType(let row, let column, let expected, _)? = failure(#"[{"a":1},{"a":"x"}]"#, types: ["a": .integer]) { check(row == 1 && column == "a" && expected == .integer, "wrongType") } else { check(false, "wrongType") }
 if case .failedToParse(_, _, let type, let contents)? = failure(#"[{"a":"nope"}]"#, types: ["a": .date]) { check(type == .date && contents == "nope", "failedToParse") } else { check(false, "failedToParse") }
@@ -51,6 +50,39 @@ let prettyText = String(decoding: try out.jsonRepresentation(options: pretty), a
 check(prettyText.contains("\n"), "pretty print")
 let again = try DataFrame(jsonData: try out.jsonRepresentation())
 check(again["n"][0] as? Int == 1 && again["d"].wrappedElementType == Date.self, "round trip")
+
+// Measured on macOS 26.1: X142
+check(JSONReadingOptions().dateParsers.count == 2, "two default date parsers")
+func message(_ text: String) -> String {
+	do { _ = try DataFrame(jsonData: Data(text.utf8)) } catch { return "\(error)" }
+	return "no error"
+}
+let mixed = message(#"[{"a":"hello"},{"a":42}]"#)
+check(mixed == "Incompatible values in column 'a'. All values in a given column must have the same type.", "incompatible text: \(mixed)")
+let object = message(#"{"z":[1,2,3]}"#)
+check(object == "Usupported JSON structure. Top-level object must be a sequence.", "object of arrays text: \(object)")
+for text in ["{bad json", "123"] {
+	do {
+		_ = try DataFrame(jsonData: Data(text.utf8))
+		check(false, "\(text) throws")
+	} catch {
+		check(!(error is JSONReadingError) && (error as NSError).domain == NSCocoaErrorDomain && (error as NSError).code == 3840, "\(text): \(error)")
+	}
+}
+let stamp = Date(timeIntervalSince1970: 1_577_934_245)
+var measured = DataFrame()
+measured.append(column: Column<Int>(name: "z", contents: [1, nil]))
+measured.append(column: Column<Double>(name: "a", contents: [1.0, 2.5]))
+measured.append(column: Column<Date>(name: "d", contents: [stamp, nil]))
+measured.append(column: Column<String>(name: "s", contents: ["hi", nil]))
+var options = JSONWritingOptions()
+options.sortKeys = true
+let measuredSorted = String(decoding: try measured.jsonRepresentation(options: options), as: UTF8.self)
+check(measuredSorted == #"[{"a":1,"d":"2020-01-02T03:04:05Z","s":"hi","z":1},{"a":2.5,"d":null,"s":null,"z":null}]"#, "sorted JSON: \(measuredSorted)")
+options.sortKeys = false
+options.prettyPrint = true
+let measuredPretty = String(decoding: try measured.jsonRepresentation(options: options), as: UTF8.self)
+check(measuredPretty == "[\n  {\n    \"z\" : 1,\n    \"a\" : 1,\n    \"d\" : \"2020-01-02T03:04:05Z\",\n    \"s\" : \"hi\"\n  },\n  {\n    \"z\" : null,\n    \"a\" : 2.5,\n    \"d\" : null,\n    \"s\" : null\n  }\n]", "pretty JSON: \(measuredPretty.debugDescription)")
 
 // Description
 let text = out.description
