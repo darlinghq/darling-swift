@@ -12,7 +12,7 @@ func check(_ condition: Bool, _ label: String) {
 }
 
 // Message is a plain enum with the data and string cases.
-switch NSURLSessionWebSocketTask.Message.string("a") {
+switch URLSessionWebSocketTask.Message.string("a") {
 case .string(let s): check(s == "a", "string case")
 case .data: check(false, "string case")
 @unknown default: check(false, "string case")
@@ -98,15 +98,15 @@ func sha1(_ message: [UInt8]) -> [UInt8] {
 // FIPS 180-4 example: SHA-1("abc").
 check(sha1(Array("abc".utf8)).map { String(format: "%02x", $0) }.joined() == "a9993e364706816aba3e25717850c26c9cd0d89d", "test helper SHA-1")
 
-let session = URLSession(configuration: NSURLSessionConfiguration.ephemeral())
-let task: NSURLSessionWebSocketTask = session.webSocketTask(with: URL(string: "ws://127.0.0.1:\(port)/")!)
+let session = URLSession(configuration: URLSessionConfiguration.ephemeral())
+let task: URLSessionWebSocketTask = session.webSocketTask(with: URL(string: "ws://127.0.0.1:\(port)/")!)
 task.resume()
 
 let done = DispatchSemaphore(value: 0)
 var sendErrors: [Error?] = []
-var received: [NSURLSessionWebSocketTask.Message] = []
-task.send(NSURLSessionWebSocketTask.Message.string("hello")) { error in sendErrors.append(error); done.signal() }
-task.send(NSURLSessionWebSocketTask.Message.data(Data([1, 2, 3]))) { error in sendErrors.append(error); done.signal() }
+var received: [URLSessionWebSocketTask.Message] = []
+task.send(URLSessionWebSocketTask.Message.string("hello")) { error in sendErrors.append(error); done.signal() }
+task.send(URLSessionWebSocketTask.Message.data(Data([1, 2, 3]))) { error in sendErrors.append(error); done.signal() }
 func receiveOne() {
     task.receive { result in
         if case .success(let message) = result { received.append(message) }
@@ -128,7 +128,7 @@ if received.count == 2, case .string(let s) = received[0], case .data(let d) = r
 }
 
 // After the server closes, receive reports a failure.
-var later: Result<NSURLSessionWebSocketTask.Message, Error>?
+var later: Result<URLSessionWebSocketTask.Message, Error>?
 task.receive { later = $0; done.signal() }
 _ = done.wait(timeout: .now() + 10)
 if case .failure? = later { check(true, "receive after the close fails") } else { check(false, "receive after the close fails (\(String(describing: later)))") }

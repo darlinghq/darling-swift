@@ -92,8 +92,8 @@ extension ParseStrategy where Self == PersonNameComponents.ParseStrategy {
 }
 
 @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
-private func personNameFormatter(locale: Locale) -> NSPersonNameComponentsFormatter {
-    let instance: NSPersonNameComponentsFormatter? = NSPersonNameComponentsFormatter()
+private func personNameFormatter(locale: Locale) -> PersonNameComponentsFormatter {
+    let instance: PersonNameComponentsFormatter? = PersonNameComponentsFormatter()
     guard let formatter = instance else {
         preconditionFailure("Unable to initialize NSPersonNameComponentsFormatter")
     }

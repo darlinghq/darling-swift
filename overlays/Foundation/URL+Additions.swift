@@ -165,7 +165,7 @@ extension URLError {
     }
 }
 
-extension NSURLCache {
+extension URLCache {
     /// A cache backed by a directory; nil uses the default location.
     @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
     public convenience init(memoryCapacity: Int, diskCapacity: Int, directory: URL? = nil) {

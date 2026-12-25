@@ -102,7 +102,7 @@ extension URLSession {
 
 // Darling's upload and download task classes have no task-level delegate setter. A delegate that
 // cannot be attached fails the call rather than being dropped.
-private func attach<T>(_ delegate: (any URLSessionTaskDelegate)?, to task: NSURLSessionTask,
+private func attach<T>(_ delegate: (any URLSessionTaskDelegate)?, to task: URLSessionTask,
                        transfer: AsyncURLSessionTransfer, continuation: CheckedContinuation<T, Error>) -> Bool {
     guard let delegate else { return true }
     guard task.responds(to: Selector(("setDelegate:"))) else {
@@ -118,7 +118,7 @@ private func attach<T>(_ delegate: (any URLSessionTaskDelegate)?, to task: NSURL
 private final class AsyncURLSessionTransfer: @unchecked Sendable {
     private enum State {
         case waiting
-        case running(NSURLSessionTask)
+        case running(URLSessionTask)
         case cancelled
         case finished
     }
@@ -126,7 +126,7 @@ private final class AsyncURLSessionTransfer: @unchecked Sendable {
     private let lock = NSLock()
     private var state: State = .waiting
 
-    func start(_ task: NSURLSessionTask) {
+    func start(_ task: URLSessionTask) {
         lock.lock()
         let previous = state
         if case .waiting = previous {
