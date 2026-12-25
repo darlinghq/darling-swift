@@ -97,7 +97,7 @@ extension NSItemProvider {
 				do {
 					let directory = try _makeScratchDirectory()
 					do {
-						let copy = directory.appendingPathComponent(url.lastPathComponent)
+						let copy = directory.appendingPathComponent(_safeName(url.lastPathComponent) ?? "Untitled")
 						try FileManager.default.copyItem(at: url, to: copy)
 						finish(.file(ReceivedTransferredFile(file: copy, isOriginalFile: false)), directory)
 					} catch {

@@ -85,9 +85,17 @@ func _makeScratchDirectory() throws -> URL {
 	return directory
 }
 
+/// The last path component of a suggested or received name; nil when that names no file inside a folder.
+func _safeName(_ name: String?) -> String? {
+	// By scalar: a "/" followed by a combining mark is one Character, and still a separator in a path.
+	guard let scalars = name?.unicodeScalars.split(separator: "/").last else { return nil }
+	let last = String(String.UnicodeScalarView(scalars))
+	return last == "." || last == ".." ? nil : last
+}
+
 /// A file name for bytes of `type`: the suggestion, with the extension UniformTypeIdentifiers gives a name of that type.
 func _fileName(suggested: String?, for type: UTType?) -> String {
-	let base = suggested.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled"
+	let base = _safeName(suggested) ?? "Untitled"
 	guard let type else { return base }
 	return URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true).appendingPathComponent(base, conformingTo: type).lastPathComponent
 }
@@ -102,7 +110,7 @@ func _withFile<Result>(_ payload: _SentPayload, type: UTType, suggestedName: Str
 		}
 		let directory = try _makeScratchDirectory()
 		defer { try? FileManager.default.removeItem(at: directory) }
-		let copy = directory.appendingPathComponent(suggestedName.map { _fileName(suggested: $0, for: type) } ?? sent.file.lastPathComponent)
+		let copy = directory.appendingPathComponent(suggestedName.map { _fileName(suggested: $0, for: type) } ?? _safeName(sent.file.lastPathComponent) ?? "Untitled")
 		try FileManager.default.copyItem(at: sent.file, to: copy)
 		return try await body(copy)
 	case .data(let data):

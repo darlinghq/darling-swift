@@ -55,6 +55,21 @@ struct Suggested: Transferable {
     }
 }
 
+/// Its file name comes through a proxy.
+struct Relayed: Transferable {
+    var name: String
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation { (value: Relayed) in Named(name: value.name) }
+    }
+}
+
+struct Named: Transferable {
+    var name: String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { _ in Data("new".utf8) }.suggestedFileName { $0.name }
+    }
+}
+
 func decompose<R: TransferRepresentation>(_ representation: R) -> [ResolvedTransferRepresentation] {
     R._decomposedTransferRepresentation(_TransferRepresentationValue(representation), inputs: _TransferRepresentationInputs()).storage
 }
@@ -119,6 +134,32 @@ func run() async throws {
         let got = try await Suggested(name: suggestion).withExportedFile(contentType: nil) { $0.lastPathComponent }
         check(got == expected, (suggestion == "x.txt" ? "guard: " : "") + "'\(suggestion)' as UTF-8 text is named \(expected) (\(got))")
     }
+    for (suggestion, expected) in [("../x", "x.txt"), ("a/b", "b.txt"), ("/abs", "abs.txt"), ("..", nil), (".", nil), ("", nil), ("///", nil), ("../\u{301}victim.txt", "\u{301}victim.txt")] as [(String, String?)] {
+        let got = try? await Named(name: suggestion).withExportedFile(contentType: nil) { file in
+            (file.lastPathComponent, file.deletingLastPathComponent().lastPathComponent)
+        }
+        let fits = got.map { name, folder in folder.hasPrefix("CoreTransferable-") && (expected.map { $0 == name } ?? (!name.hasPrefix(".") && name.hasSuffix(".txt"))) }
+        let guarded = ["/abs", ""].contains(suggestion)
+        check(fits == true, (guarded ? "guard: " : "") + "the name '\(suggestion)' stays a file inside its folder (\(got?.0 ?? "threw"))")
+    }
+    let outside = FileManager.default.temporaryDirectory.appendingPathComponent("ct-safe-\(UUID().uuidString)")
+    let inside = outside.appendingPathComponent("dest")
+    try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: outside) }
+    let victim = outside.appendingPathComponent("victim.txt")
+    try Data("precious".utf8).write(to: victim)
+    let written = try await Named(name: "../victim.txt").export(to: inside, contentType: nil)
+    let survived = try Data(contentsOf: victim)
+    check(survived == Data("precious".utf8) && written.deletingLastPathComponent().lastPathComponent == "dest", "guard: export(to:) cannot be named out of its folder")
+    // A "/" with a combining mark on it is one Character.
+    let marked = outside.appendingPathComponent("\u{301}victim.txt")
+    try Data("precious".utf8).write(to: marked)
+    _ = try await Named(name: "../\u{301}victim.txt").export(to: inside, contentType: nil)
+    let direct = try Data(contentsOf: marked)
+    check(direct == Data("precious".utf8), "a marked separator does not leave the folder")
+    _ = try await Relayed(name: "../\u{301}victim.txt").export(to: inside, contentType: nil)
+    let relayed = try Data(contentsOf: marked)
+    check(relayed == Data("precious".utf8), "a marked separator does not leave the folder through a proxy")
     // names-derived API and the decomposition requirement
     check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")
