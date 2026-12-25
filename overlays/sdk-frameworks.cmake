@@ -67,8 +67,8 @@ add_darling_swift_library(CoreText
 		-Xcc -fmodule-map-file=${OVERLAYS}/CoreText/shims/module.modulemap
 	LIBRARIES CoreText Foundation)
 
-# The CoreMedia and QuartzCore Clang modules (and the VideoToolbox overlay's imports) reach CoreText and
-# UniformTypeIdentifiers, so their objects autolink those overlays: declared, and defined after them, so that a parallel
+# The CoreMedia Clang module (and the VideoToolbox overlay's imports) reaches CoreText and
+# UniformTypeIdentifiers, so its objects autolink those overlays: declared, and defined after them, so that a parallel
 # clean build links them first.
 # Swift.org 5.0's CoreMedia overlay, adapted to the labels and Boolean
 # type imported from Darling's CoreMedia headers. The CoreMedia Clang module imports Foundation and CoreAudio, so its
@@ -79,12 +79,6 @@ add_darling_swift_library(CoreMedia
 		"${OVERLAYS}/CoreMedia/CMObjects.swift"
 	MODULES Foundation CoreAudio CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
-
-add_darling_swift_library(QuartzCore
-	SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
-	MODULES Foundation CoreGraphics CoreText UniformTypeIdentifiers XPC CoreFoundation Dispatch ObjectiveC Darwin
-	FLAGS ${overlay_shims}
-	LIBRARIES QuartzCore)
 
 add_darling_swift_library(Compression
 	SOURCES "${OVERLAYS}/Compression/Compression.swift"
@@ -157,6 +151,19 @@ if (Metal IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		FLAGS ${overlay_shims}
 		LIBRARIES Metal Foundation)
 endif()
+
+# QuartzCore's Clang module reaches CoreText and UniformTypeIdentifiers, and CAMetalLayer.h imports Metal, so when the
+# Metal overlay is built its objects autolink libswiftMetal: declared, and defined after Metal, so that a parallel
+# clean build links it after Metal.
+set(quartzcore_metal)
+if (TARGET swiftMetal)
+	set(quartzcore_metal Metal)
+endif()
+add_darling_swift_library(QuartzCore
+	SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
+	MODULES Foundation CoreGraphics CoreText UniformTypeIdentifiers XPC ${quartzcore_metal} CoreFoundation Dispatch ObjectiveC Darwin
+	FLAGS ${overlay_shims}
+	LIBRARIES QuartzCore)
 
 # AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
 # NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
