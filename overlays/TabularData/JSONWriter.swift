@@ -57,10 +57,10 @@ enum JSONText {
 		case let text as String: return string(text)
 		case let date as Date: return string(options.dateFormatter(date))
 		case let data as Data: return string(data.base64EncodedString())
-		case let list as [Any]: return "[" + list.map { value($0, options: options) }.joined(separator: ",") + "]"
-		case let map as [String: Any]:
+		case let list as [Any?]: return "[" + list.map { value($0, options: options) }.joined(separator: ",") + "]"
+		case let map as [String: Any?]:
 			let keys = options.sortKeys ? map.keys.sorted() : Array(map.keys)
-			return "{" + keys.map { string($0) + ":" + value(map[$0], options: options) }.joined(separator: ",") + "}"
+			return "{" + keys.map { string($0) + ":" + value(map[$0] ?? nil, options: options) }.joined(separator: ",") + "}"
 		case let other?: return string(String(describing: other))
 		}
 	}

@@ -12,18 +12,32 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String, line: Int = 
 	}
 }
 
+// Apple writes the keys of a JSON object in no stable order (X142), so bytes that depend on the order of the keys hold
+// only for this overlay, built on Linux for Darwin's module or running under Darling.
+func darlingOnly(_ body: () throws -> Void) rethrows {
+	#if os(Linux)
+	try body()
+	#else
+	if FileManager.default.fileExists(atPath: "/Volumes/SystemRoot") { try body() }
+	#endif
+}
+
 let source = #"[{"id":1,"price":1.5,"ok":true,"when":"2021-03-04","tags":["a","b"],"name":"xé\n"},{"id":2,"price":3,"ok":false,"when":null,"tags":[],"name":"y","extra":{"k":1}}]"#
 let frame = try DataFrame(jsonData: Data(source.utf8))
-check(frame.shape.rows == 2 && frame.columns.map(\.name) == ["id", "price", "ok", "when", "tags", "name", "extra"], "columns in first-seen order")
+check(frame.shape.rows == 2 && frame.columns.map(\.name) == ["extra", "id", "name", "ok", "price", "tags", "when"], "columns ordered by name")
 check(frame["id"].wrappedElementType == Int.self && frame["price"].wrappedElementType == Double.self, "number types")
 check(frame["price", Double.self][1] == 3, "integer widens to double")
-check(frame["ok"].wrappedElementType == Bool.self && frame["when"].wrappedElementType == Date.self && frame["when"][1] == nil, "bool, date and null")
-check(frame["tags"].wrappedElementType == [Any].self && frame["extra"].wrappedElementType == [String: Any].self, "array and object columns")
+check(frame["ok"].map { $0 as? Int } == [1, 0] && frame["when"].wrappedElementType == String.self && frame["when"][1] == nil, "booleans, date text and null")
+check(frame["tags"].wrappedElementType == [Any?].self && frame["extra"].wrappedElementType == [String: Any?].self, "array and object columns")
+let tags = "\(frame["tags", [Any?].self][0] ?? [])"
+check(tags == "[Optional(a), Optional(b)]", "array cells: \(tags)")
 check(frame["name"][0] as? String == "x\u{e9}\n", "string escapes")
 
 let typed = try DataFrame(jsonData: Data(source.utf8), columns: ["name", "id"], types: ["id": .double])
 check(typed.columns.map(\.name) == ["name", "id"] && typed["id"].wrappedElementType == Double.self, "column selection and explicit type")
 
+let read = try DataFrame(jsonData: Data(#"[{"a":1}]"#.utf8), types: ["a": .boolean])
+check(read["a"][0] as? Bool == true, "1 read as boolean")
 func failure(_ text: String, types: [String: JSONType] = [:]) -> JSONReadingError? {
 	do { _ = try DataFrame(jsonData: Data(text.utf8), types: types) } catch let error as JSONReadingError { return error } catch {}
 	return nil
@@ -32,6 +46,15 @@ if case .unsupportedStructure? = failure(#"{"a":1}"#) {} else { check(false, "to
 if case .unsupportedStructure? = failure("[1]") {} else { check(false, "array of scalars") }
 if case .incompatibleValues(let column)? = failure(#"[{"a":1},{"a":"x"}]"#) { check(column == "a", "incompatible column") } else { check(false, "incompatible") }
 if case .wrongType(let row, let column, let expected, _)? = failure(#"[{"a":1},{"a":"x"}]"#, types: ["a": .integer]) { check(row == 1 && column == "a" && expected == .integer, "wrongType") } else { check(false, "wrongType") }
+for (text, type, message) in [
+	(#"[{"a":1.5}]"#, JSONType.integer, "Wrong type for value '1.5' at row 0, column 'a'. Expected a value of type boolean."),
+	(#"[{"a":1}]"#, .string, "Wrong type for value '1' at row 0, column 'a'. Expected a value of type string."),
+	(#"[{"a":1}]"#, .date, "Wrong type for value '1' at row 0, column 'a'. Expected a value of type date."),
+	(#"[{"a":"nope"}]"#, .date, "Failed to parse value at row 0 column 'a' as date. Cell contents are 'nope'."),
+] {
+	let found = failure(text, types: ["a": type])?.description
+	check(found == message, "typed error text: \(found ?? "no error")")
+}
 if case .failedToParse(_, _, let type, let contents)? = failure(#"[{"a":"nope"}]"#, types: ["a": .date]) { check(type == .date && contents == "nope", "failedToParse") } else { check(false, "failedToParse") }
 
 var out = DataFrame()
@@ -39,7 +62,7 @@ out.append(column: Column(name: "n", contents: [1, nil]))
 out.append(column: Column(name: "s", contents: ["q\"", "z"]))
 out.append(column: Column(name: "d", contents: [Date(timeIntervalSince1970: 0), nil]))
 let compact = String(decoding: try out.jsonRepresentation(), as: UTF8.self)
-check(compact == #"[{"n":1,"s":"q\"","d":"1970-01-01T00:00:00Z"},{"n":null,"s":"z","d":null}]"#, "compact JSON: \(compact)")
+darlingOnly { check(compact == #"[{"n":1,"s":"q\"","d":"1970-01-01T00:00:00Z"},{"n":null,"s":"z","d":null}]"#, "compact JSON: \(compact)") }
 var sorted = JSONWritingOptions()
 sorted.sortKeys = true
 let sortedText = String(decoding: try out.jsonRepresentation(options: sorted), as: UTF8.self)
@@ -49,7 +72,7 @@ pretty.prettyPrint = true
 let prettyText = String(decoding: try out.jsonRepresentation(options: pretty), as: UTF8.self)
 check(prettyText.contains("\n"), "pretty print")
 let again = try DataFrame(jsonData: try out.jsonRepresentation())
-check(again["n"][0] as? Int == 1 && again["d"].wrappedElementType == Date.self, "round trip")
+check(again["n"][0] as? Int == 1 && again["d"].wrappedElementType == String.self, "round trip")
 
 // Measured on macOS 26.1: X142
 check(JSONReadingOptions().dateParsers.count == 2, "two default date parsers")
@@ -82,7 +105,13 @@ check(measuredSorted == #"[{"a":1,"d":"2020-01-02T03:04:05Z","s":"hi","z":1},{"a
 options.sortKeys = false
 options.prettyPrint = true
 let measuredPretty = String(decoding: try measured.jsonRepresentation(options: options), as: UTF8.self)
-check(measuredPretty == "[\n  {\n    \"z\" : 1,\n    \"a\" : 1,\n    \"d\" : \"2020-01-02T03:04:05Z\",\n    \"s\" : \"hi\"\n  },\n  {\n    \"z\" : null,\n    \"a\" : 2.5,\n    \"d\" : null,\n    \"s\" : null\n  }\n]", "pretty JSON: \(measuredPretty.debugDescription)")
+darlingOnly { check(measuredPretty == "[\n  {\n    \"z\" : 1,\n    \"a\" : 1,\n    \"d\" : \"2020-01-02T03:04:05Z\",\n    \"s\" : \"hi\"\n  },\n  {\n    \"z\" : null,\n    \"a\" : 2.5,\n    \"d\" : null,\n    \"s\" : null\n  }\n]", "pretty JSON: \(measuredPretty.debugDescription)") }
+
+let nested = #"[{"a":["x",null,2],"o":{"k":"v","n":null}}]"#
+var byName = JSONWritingOptions()
+byName.sortKeys = true
+let rewritten = String(decoding: try DataFrame(jsonData: Data(nested.utf8)).jsonRepresentation(options: byName), as: UTF8.self)
+check(rewritten == nested, "nested values written back: \(rewritten)")
 
 // Description, byte for byte as measured on macOS 26.1: X143, X144 and X155
 let wideText = """

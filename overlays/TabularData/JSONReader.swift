@@ -25,42 +25,37 @@ extension DataFrame {
 			}
 			rows.append(row)
 		}
-		let selected = columns ?? names
+		let selected = columns ?? names.sorted()  // macOS orders the columns by name
 
 		self.init()
 		for name in selected {
 			let values = rows.map { $0[name] ?? .null }
-			let type = try types[name] ?? JSONReader.inferType(name: name, values: values, options: options)
+			let type = try types[name] ?? JSONReader.inferType(name: name, values: values)
 			append(column: try JSONReader.makeColumn(name: name, type: type, values: values, options: options))
 		}
 	}
 }
 
 enum JSONReader {
-	static func inferType(name: String, values: [JSONValue], options: JSONReadingOptions) throws -> JSONType {
+	static func inferType(name: String, values: [JSONValue]) throws -> JSONType {
 		var kinds = Set<String>()
-		var strings = [String]()
 		for value in values {
 			switch value {
 			case .null: continue
 			case .bool: kinds.insert("bool")
 			case .integer: kinds.insert("integer")
 			case .double: kinds.insert("double")
-			case let .string(text): kinds.insert("string"); strings.append(text)
+			case .string: kinds.insert("string")
 			case .array: kinds.insert("array")
 			case .object: kinds.insert("object")
 			}
 		}
-		if kinds.isEmpty { return .string }
-		if kinds == ["integer"] { return .integer }
+		// Measured: booleans without a type read as the integers 1 and 0, and dates stay text.
+		if kinds.isEmpty || kinds == ["string"] { return .string }
+		if kinds == ["integer"] || kinds == ["bool"] { return .integer }
 		if kinds == ["double"] || kinds == ["integer", "double"] { return .double }
-		if kinds == ["bool"] { return .boolean }
 		if kinds == ["array"] { return .array }
 		if kinds == ["object"] { return .object }
-		if kinds == ["string"] {
-			let allDates = strings.allSatisfy { text in options.dateParsers.contains { $0(text) != nil } }
-			return allDates ? .date : .string
-		}
 		throw JSONReadingError.incompatibleValues(column: name)
 	}
 
@@ -79,7 +74,14 @@ enum JSONReader {
 		}
 
 		switch type {
-		case .integer: return try convert { if case let .integer(v) = $0 { return v } else { return nil } }
+		case .integer:
+			return try convert {
+				switch $0 {
+				case let .integer(v): return v
+				case let .bool(v): return v ? 1 : 0
+				default: return nil
+				}
+			}
 		case .double:
 			return try convert {
 				switch $0 {
@@ -88,10 +90,17 @@ enum JSONReader {
 				default: return nil
 				}
 			}
-		case .boolean: return try convert { if case let .bool(v) = $0 { return v } else { return nil } }
+		case .boolean:
+			return try convert {
+				switch $0 {
+				case let .bool(v): return v
+				case .integer(1): return true
+				default: return nil
+				}
+			}
 		case .string: return try convert { if case let .string(v) = $0 { return v } else { return nil } }
-		case .array: return try convert { if case .array = $0 { return $0.foundationValue as? [Any] } else { return nil } }
-		case .object: return try convert { if case .object = $0 { return $0.foundationValue as? [String: Any] } else { return nil } }
+		case .array: return try convert { if case .array = $0 { return $0.foundationValue as? [Any?] } else { return nil } }
+		case .object: return try convert { if case .object = $0 { return $0.foundationValue as? [String: Any?] } else { return nil } }
 		case .date:
 			var out = [Date?]()
 			for (row, value) in values.enumerated() {

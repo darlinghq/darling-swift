@@ -12,17 +12,18 @@ enum JSONValue {
 	case array([JSONValue])
 	case object([(key: String, value: JSONValue)])
 
+	// The contents of array and object cells. Text is NSString, as JSONSerialization returns it and macOS prints it.
 	var foundationValue: Any? {
 		switch self {
 		case .null: return nil
 		case let .bool(value): return value
 		case let .integer(value): return value
 		case let .double(value): return value
-		case let .string(value): return value
-		case let .array(values): return values.map { $0.foundationValue as Any }
+		case let .string(value): return NSString(string: value)
+		case let .array(values): return values.map { $0.foundationValue }
 		case let .object(pairs):
-			var result = [String: Any]()
-			for (key, value) in pairs { result[key] = value.foundationValue as Any }
+			var result = [String: Any?]()
+			for (key, value) in pairs { result.updateValue(value.foundationValue, forKey: key) }
 			return result
 		}
 	}
