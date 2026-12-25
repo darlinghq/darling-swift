@@ -435,3 +435,15 @@ if (DARLING_SCENEKIT_OVERLAY)
 else ()
 	message(STATUS "SceneKit overlay is not built: SCNBoundingVolume.h lacks the NS_REFINED_FOR_SWIFT bounds methods (darlinghq/darling#4615); installing the prebuilt libswiftSceneKit.dylib")
 endif ()
+
+# MetalKit: newMeshes(asset:device:) and the throwing vertex descriptor conversions. Its objects autolink the AppKit
+# overlay, so this block follows it.
+if (MetalKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(MetalKit
+		SOURCES "${OVERLAYS}/MetalKit/MetalKit.swift"
+		MODULES AppKit simd QuartzCore DeveloperToolsSupport Foundation CoreGraphics CoreText UniformTypeIdentifiers XPC
+			Dispatch CoreFoundation ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES MetalKit ModelIO Metal Foundation)
+endif()
