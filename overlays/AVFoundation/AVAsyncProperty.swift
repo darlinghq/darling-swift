@@ -10,8 +10,8 @@ public class AVAnyAsyncProperty: CustomStringConvertible {
 }
 
 public class AVPartialAsyncProperty<Root>: AVAnyAsyncProperty {
-    public var keyFromDescription: String { key }
-    public var backDeployedKey: String { key }
+    public final var keyFromDescription: String { key }
+    public final var backDeployedKey: String { key }
     public var usableFromInlineKey: String { key }
     public override var description: String { key }
 

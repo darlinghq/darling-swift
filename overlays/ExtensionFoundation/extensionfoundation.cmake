@@ -4,9 +4,7 @@
 # (usr/lib/swift/libswiftExtensionFoundation.tbd and libswiftExtensionKit.tbd). Apps built for macOS 10.15 to 14.0 ask for
 # the libswift names, which have no exports of their own.
 #
-# The re-exporters are built but not installed: Darling has neither framework to put under them. An installed copy could
-# not be loaded on its own, and a framework stand-in on disk would win over the one in a macOS dyld shared cache. A cache
-# that has the frameworks has the libswift re-exporters too. Install them together with the frameworks.
+# A re-exporter is installed together with its framework.
 # ld64 needs a dylib with the framework's install name to record the re-export, so each re-exporter links against a
 # stand-in that stays in the build tree.
 #
@@ -33,3 +31,6 @@ endfunction()
 
 add_extension_reexporter(swiftExtensionFoundation ExtensionFoundation)
 add_extension_reexporter(swiftExtensionKit ExtensionKit)
+# Darling has ExtensionFoundation (darling, src/frameworks/ExtensionFoundation), so its re-exporter is installed. ExtensionKit
+# exists for Mac Catalyst only, so its macOS re-exporter is not.
+install(TARGETS swiftExtensionFoundation DESTINATION libexec/darling/usr/lib/swift)
