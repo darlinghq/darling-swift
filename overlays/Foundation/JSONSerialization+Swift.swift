@@ -113,7 +113,7 @@ internal enum _JSONSerialization {
                 }
                 appendFloatingPoint(double.description)
             default:
-                append(String(number.longLongValue))
+                append(String(number.int64Value))
             }
         }
 
