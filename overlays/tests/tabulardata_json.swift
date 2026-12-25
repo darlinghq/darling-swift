@@ -74,6 +74,41 @@ check(prettyText.contains("\n"), "pretty print")
 let again = try DataFrame(jsonData: try out.jsonRepresentation())
 check(again["n"][0] as? Int == 1 && again["d"].wrappedElementType == Date.self, "round trip")
 
+// Dates without types, measured on macOS 26
+for (text, seconds) in [
+	("2021-03-04T05:06:07Z", 1_614_834_367), ("2021-03-04T05:06:07+01:00", 1_614_830_767), ("2021-03-04T05:06:07+0100", 1_614_830_767),
+	("2021-02-30T05:06:07Z", 1_614_661_567), ("2021-03-04T24:00:00Z", 1_614_902_400), ("20210304T050607Z", 1_614_834_367),
+	("2021-3-4T5:6:7Z", 1_614_834_367), (" 2021-03-04T05:06:07Z", 1_614_834_367), ("0001-01-01T00:00:00Z", -62_135_596_800),
+] {
+	let cell = try DataFrame(jsonData: Data(#"[{"a":"\#(text)"}]"#.utf8))["a"][0] as? Date
+	check(cell?.timeIntervalSince1970 == Double(seconds), "date \(text): \(String(describing: cell))")
+}
+for text in [
+	"2021-03-04T05:06:07.123Z", "2021-03-04T05:06:07", "2021-03-04 05:06:07Z", "2021-03-04", "2021-13-04T05:06:07Z",
+	"2021-03-04T05:06:60Z", "2021-03-04t05:06:07z",
+] {
+	let type = try DataFrame(jsonData: Data(#"[{"a":"\#(text)"}]"#.utf8))["a"].wrappedElementType
+	check(type == String.self, "text \(text)")
+}
+let dates = #"[{"a":"2021-03-04T05:06:07Z"},{"a":null},{"a":"2022-03-04T05:06:07Z"}]"#
+let datesType = try DataFrame(jsonData: Data(dates.utf8))["a"].wrappedElementType
+check(datesType == Date.self, "dates and null")
+let dateAndText = #"[{"a":"2021-03-04T05:06:07Z"},{"a":"x"}]"#
+let mixedType = try DataFrame(jsonData: Data(dateAndText.utf8))["a"].wrappedElementType
+check(mixedType == String.self, "date and text")
+
+// Byte order mark, UTF-16 and a trailing comma, measured on macOS 26
+let one = #"[{"a":1}]"#
+for data in [Data([0xEF, 0xBB, 0xBF]) + Data(one.utf8), one.data(using: .utf16)!, Data(#"[{"a":1},]"#.utf8)] {
+	let found = try? DataFrame(jsonData: data)
+	check(found?.shape.rows == 1 && found?["a"][0] as? Int == 1, "accepted input: \([UInt8](data.prefix(4)))")
+}
+// Many keys, to catch a quadratic reader
+let manyKeys = "[{" + (0 ..< 8000).map { "\"k\($0)\":1" }.joined(separator: ",") + "}]"
+let keysStart = Date()
+let keyColumns = try DataFrame(jsonData: Data(manyKeys.utf8)).shape.columns
+check(keyColumns == 8000 && Date().timeIntervalSince(keysStart) < 5, "many keys")
+
 // Measured on macOS 26.1: X142
 check(JSONReadingOptions().dateParsers.count == 2, "two default date parsers")
 func message(_ text: String) -> String {

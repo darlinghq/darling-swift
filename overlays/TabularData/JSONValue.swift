@@ -35,7 +35,13 @@ struct JSONValueParser {
 	private let bytes: [UInt8]
 	private var index = 0
 
-	init(_ data: Data) { bytes = [UInt8](data) }
+	// Measured: a byte order mark and UTF-16 are read.
+	init(_ data: Data) {
+		var all = [UInt8](data)
+		if all.starts(with: [0xFF, 0xFE]) || all.starts(with: [0xFE, 0xFF]), let text = String(data: data, encoding: .utf16) { all = Array(text.utf8) }
+		if all.starts(with: [0xEF, 0xBB, 0xBF]) { all.removeFirst(3) }
+		bytes = all
+	}
 
 	static func parse(_ data: Data) throws -> JSONValue {
 		var parser = JSONValueParser(data)
@@ -130,6 +136,8 @@ struct JSONValueParser {
 		if index < bytes.count, bytes[index] == 0x5D { index += 1; return .array(values) }
 		while true {
 			skipSpace()
+			// Measured: a comma may follow the last element.
+			if !values.isEmpty, index < bytes.count, bytes[index] == 0x5D { index += 1; return .array(values) }
 			values.append(try value())
 			skipSpace()
 			guard index < bytes.count else { throw JSONSyntaxError() }
@@ -146,6 +154,7 @@ struct JSONValueParser {
 		if index < bytes.count, bytes[index] == 0x7D { index += 1; return .object(pairs) }
 		while true {
 			skipSpace()
+			if !pairs.isEmpty, index < bytes.count, bytes[index] == 0x7D { index += 1; return .object(pairs) }
 			guard index < bytes.count, bytes[index] == 0x22 else { throw JSONSyntaxError() }
 			let key = try string()
 			skipSpace()

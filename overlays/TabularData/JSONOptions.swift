@@ -6,7 +6,7 @@ public struct JSONReadingOptions {
 	public var dateParsers: [(String) -> Date?]
 
 	public init() {
-		dateParsers = [parseISO8601DateTime, parseISO8601DateOnly]
+		dateParsers = [parseJSONDateTime, parseISO8601DateOnly]
 	}
 
 	public mutating func addDateParseStrategy<T>(_ strategy: T) where T: ParseStrategy, T.ParseInput == String, T.ParseOutput == Date {

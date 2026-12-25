@@ -15,12 +15,13 @@ extension DataFrame {
 		guard case let .array(items) = root else { throw JSONReadingError.unsupportedStructure }
 
 		var names = [String]()
+		var seen = Set<String>()
 		var rows = [[String: JSONValue]]()
 		for item in items {
 			guard case let .object(pairs) = item else { throw JSONReadingError.unsupportedStructure }
 			var row = [String: JSONValue]()
 			for (key, value) in pairs {
-				if row[key] == nil, !names.contains(key) { names.append(key) }
+				if seen.insert(key).inserted { names.append(key) }
 				row[key] = value
 			}
 			rows.append(row)
@@ -31,7 +32,9 @@ extension DataFrame {
 		for name in selected {
 			let values = rows.map { $0[name] ?? .null }
 			let type = try types[name] ?? JSONReader.inferType(name: name, values: values, options: options)
-			append(column: try JSONReader.makeColumn(name: name, type: type, values: values, options: options))
+			let column = try JSONReader.makeColumn(name: name, type: type, values: values, options: options)
+			// append(column:) searches for the name; the keys of the input are already distinct.
+			if columns == nil { storage.append(column) } else { append(column: column) }
 		}
 	}
 }
@@ -50,7 +53,7 @@ enum JSONReader {
 			case .object: kinds.insert("object")
 			}
 		}
-		// Measured: booleans without a type read as the integers 1 and 0; text is a date only in the form the writer uses.
+		// Measured: booleans without a type read as the integers 1 and 0; text is a date only with a time and a zone.
 		if kinds == ["string"], values.allSatisfy({ isWrittenDate($0, options: options) }) { return .date }
 		if kinds.isEmpty || kinds == ["string"] { return .string }
 		if kinds == ["integer"] || kinds == ["bool"] { return .integer }
@@ -60,12 +63,9 @@ enum JSONReader {
 		throw JSONReadingError.incompatibleValues(column: name)
 	}
 
-	// True for null and for a yyyy-MM-ddTHH:mm:ssZ text that a date parser reads.
 	private static func isWrittenDate(_ value: JSONValue, options: JSONReadingOptions) -> Bool {
 		if case .null = value { return true }
-		guard case let .string(text) = value else { return false }
-		let bytes = Array(text.utf8)
-		guard bytes.count == 20, bytes[10] == UInt8(ascii: "T"), bytes[16] == UInt8(ascii: ":"), bytes[19] == UInt8(ascii: "Z") else { return false }
+		guard case let .string(text) = value, parseJSONDate(text) != nil else { return false }
 		return options.dateParsers.contains { $0(text) != nil }
 	}
 

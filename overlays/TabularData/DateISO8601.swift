@@ -98,9 +98,52 @@ func parseISO8601Date(_ text: String) -> Date? {
 	return Date(timeIntervalSince1970: sawZone ? seconds : Defaults.zonelessDate(utcSeconds: seconds))
 }
 
+// The date and time forms macOS reads in JSON (measured): y-M-dTH:m:s or yyyyMMddTHHmmss, then Z, +hhmm or +hh:mm,
+// with leading spaces allowed. A day up to 31 and hour 24 roll over.
+func parseJSONDate(_ text: String) -> Date? {
+	let bytes = Array(text.utf8.drop { $0 == 0x20 })
+	var index = 0
+
+	func number(_ width: ClosedRange<Int>) -> Int? {
+		var value = 0
+		let start = index
+		while index < bytes.count, index - start < width.upperBound, bytes[index] >= 0x30, bytes[index] <= 0x39 {
+			value = value * 10 + Int(bytes[index] - 0x30)
+			index += 1
+		}
+		return index - start >= width.lowerBound ? value : nil
+	}
+
+	func expect(_ byte: UInt8) -> Bool {
+		guard index < bytes.count, bytes[index] == byte else { return false }
+		index += 1
+		return true
+	}
+
+	guard let year = number(4 ... 4) else { return nil }
+	let extended = expect(0x2D)
+	let width = extended ? 1 ... 2 : 2 ... 2
+	guard let month = number(width), !extended || expect(0x2D), let day = number(width), expect(0x54),
+		let hour = number(width), !extended || expect(0x3A), let minute = number(width), !extended || expect(0x3A), let second = number(width),
+		(1 ... 12).contains(month), (1 ... 31).contains(day), hour <= 24, minute < 60, second < 60 else { return nil }
+	var offset = 0
+	if !expect(0x5A) {
+		let sign: Int
+		if expect(0x2B) { sign = 1 } else if expect(0x2D) { sign = -1 } else { return nil }
+		guard let zoneHour = number(2 ... 2) else { return nil }
+		_ = expect(0x3A)
+		guard let zoneMinute = number(2 ... 2), zoneHour < 24, zoneMinute < 60 else { return nil }
+		offset = sign * (zoneHour * 3600 + zoneMinute * 60)
+	}
+	guard index == bytes.count else { return nil }
+	let seconds = daysFromCivil(year: year, month: month, day: day) * 86_400 + hour * 3600 + minute * 60 + second - offset
+	return Date(timeIntervalSince1970: Double(seconds))
+}
+
 // Two parsers because JSONReadingOptions has two and CSVReadingOptions one, which leaves a bare date as text (X140).
 func parseISO8601DateTime(_ text: String) -> Date? { text.utf8.count > 10 ? parseISO8601Date(text) : nil }
 func parseISO8601DateOnly(_ text: String) -> Date? { text.utf8.count == 10 ? parseISO8601Date(text) : nil }
+func parseJSONDateTime(_ text: String) -> Date? { parseJSONDate(text) ?? parseISO8601DateTime(text) }
 
 // CSVWritingOptions drops the fraction of a second (X141).
 func formatCSVDate(_ date: Date) -> String {
