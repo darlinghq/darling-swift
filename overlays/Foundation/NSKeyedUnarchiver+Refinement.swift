@@ -45,4 +45,18 @@ extension NSKeyedUnarchiver {
         // Set<AnyHashable>; go through NSSet directly since AnyClass isn't Hashable in Swift.
         try __unarchivedObject(ofClasses: NSSet(array: classes) as! Set<AnyHashable>, fromData: data)
     }
+
+    // Decodes a Codable value stored by encodeEncodable(_:forKey:), reporting failures as errors instead of
+    // through decodingFailurePolicy.
+    @nonobjc
+    public func decodeTopLevelDecodable<T: Decodable>(_ type: T.Type, forKey key: String) throws -> T? {
+        let previous = decodingFailurePolicy
+        decodingFailurePolicy = .setErrorAndReturn
+        defer { decodingFailurePolicy = previous }
+        let value = decodeDecodable(type, forKey: key)
+        if let error = error {
+            throw error
+        }
+        return value
+    }
 }

@@ -39,4 +39,11 @@ extension VNFaceLandmarkRegion2D {
   }
 }
 
+extension VNContour {
+  @nonobjc
+  public var normalizedPoints: [SIMD2<Float>] {
+    return Array(UnsafeBufferPointer(start: self.__normalizedPoints, count: self.pointCount))
+  }
+}
+
 #endif

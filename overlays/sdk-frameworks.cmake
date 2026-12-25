@@ -66,6 +66,7 @@ add_darling_swift_library(CoreText
 # build links it after them.
 add_darling_swift_library(CoreMedia
 	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
+		"${OVERLAYS}/CoreMedia/CMObjects.swift"
 	MODULES Foundation CoreAudio CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
 
@@ -170,6 +171,7 @@ if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 			"${OVERLAYS}/AVFoundation/AVCaptureVideoDataOutput.swift"
 			"${OVERLAYS}/AVFoundation/AVError.swift"
 			"${OVERLAYS}/AVFoundation/AVMetadataObject.swift"
+			"${OVERLAYS}/AVFoundation/AVAsyncProperty.swift"
 			"${OVERLAYS}/AVFoundation/NSValue.swift"
 		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText QuartzCore UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
 		WEAK_MODULES Combine
@@ -252,6 +254,7 @@ if (CloudKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 				"${OVERLAYS}/CloudKit/CKSubscription_NotificationInfo.swift"
 				"${OVERLAYS}/CloudKit/CKRecordValue.swift"
 				"${OVERLAYS}/CloudKit/DefaultParameters.swift"
+				"${OVERLAYS}/CloudKit/CKResultBlocks.swift"
 			MODULES CoreLocation Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
 			WEAK_MODULES Combine
 			FLAGS ${overlay_shims}
