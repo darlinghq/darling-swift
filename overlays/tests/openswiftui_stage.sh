@@ -1,10 +1,11 @@
 #!/bin/sh
-# Stages the OpenSwiftUI sources of Darling as the one module SwiftUI (overlays/OpenSwiftUI/stage) and checks the result: one
-# tree with both targets, no import of OpenSwiftUICore left, no reference qualified with the old module names, the SPI
-# headers and the sources changed for Darling (commits of the checkout), a self alias dropped, no condition on an importable
-# Accessibility module left, and that two files that would be staged under one base name are refused. Also stages
-# OpenAttributeGraph as AttributeGraph. Needs python3 and the OpenSwiftUI and OpenAttributeGraph submodules (src/external)
-# checked out; OPENSWIFTUI_SOURCE names another checkout.
+# Stages the OpenSwiftUI sources of Darling as the two modules SwiftUICore and SwiftUI (overlays/OpenSwiftUI/stage) and checks
+# the result: both targets kept separate, imports of OpenSwiftUICore rewritten to SwiftUICore, no reference qualified with the
+# old module names, the SPI headers and the sources changed for Darling (commits of the checkout), a same-target self alias
+# dropped while a cross-target alias is preserved, no condition on an importable Accessibility module left, same-target
+# duplicate basenames refused while cross-target duplicates are allowed. Also stages OpenAttributeGraph as AttributeGraph.
+# Needs python3 and the OpenSwiftUI and OpenAttributeGraph submodules (src/external) checked out; OPENSWIFTUI_SOURCE names
+# another checkout.
 #
 #   overlays/tests/openswiftui_stage.sh [<scratch directory>]
 set -eu
@@ -33,32 +34,48 @@ python3 "$dir/stage/stage-as-swiftui.py" "$src/Sources" "$stage/Sources" > "$scr
 count=$(find "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" -name '*.swift' | wc -l)
 # A lower bound: every OpenSwiftUI change that adds a source file raises the count, and the check is for the duplicates being kept.
 check "both targets are in the tree and renamed duplicates are kept ($count Swift files)" test "$count" -ge 913
-check "no import of OpenSwiftUICore is left" test -z "$(grep -rlE '^[[:space:]]*(@_spi\([^)]*\)[[:space:]]*)*(package |public |internal )?import OpenSwiftUICore[[:space:]]*$' "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" || true)"
-check "no reference is qualified with OpenSwiftUI. or OpenSwiftUICore." test -z "$(grep -rE '(^|[^[:alnum:]_.])OpenSwiftUI(Core)?\.[A-Za-z]' --include='*.swift' "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" | grep -v '^[^:]*:[[:space:]]*//' | head -1 || true)"
+check "no import of OpenSwiftUICore is left" test -z "$(grep -rlE '^[[:space:]]*(@[[:alnum:]_]+(\([^)]*\))?[[:space:]]+)*(package |public |internal |fileprivate |private )?import ([[:alpha:]]+ )?OpenSwiftUICore([^[:alnum:]_]|$)' "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" || true)"
+check "OpenSwiftUI imports SwiftUICore" grep -rqE 'import SwiftUICore([^[:alnum:]_]|$)' "$stage/Sources/OpenSwiftUI"
+check "no reference is qualified with OpenSwiftUI. or OpenSwiftUICore." test -z "$(find "$stage/Sources/OpenSwiftUICore" "$stage/Sources/OpenSwiftUI" -name '*.swift' -exec grep -HE '(^|[^[:alnum:]_.])OpenSwiftUI(Core)?\.[A-Za-z_]' {} + | grep -v '^[^:]*:[[:space:]]*//' | head -1 || true)"
 check "the SPI headers of the checkout carry the AppKit guards (a Darling commit of OpenSwiftUI)" grep -q '__has_include(<AppKit/NSTextTab.h>)' "$src/Sources/OpenSwiftUI_SPI/Shims/UIFoundation/NSParagraphStyle.h"
 check "Log.runtimeIssues is exported under the OSLog name" grep -q 'runtimeIssuesC0So9OS_os_logCvgZ' "$stage/Sources/OpenSwiftUICore/Log/DarlingRuntimeIssuesABI.swift"
 check "the morphology adaptation is in place" grep -q 'openSwiftUIHasMorphology' "$stage/Sources/OpenSwiftUICore/View/Text/Localized/Text+Localized.swift"
 check "no condition on canImport(Accessibility) is left" test -z "$(grep -rlE '^[[:space:]]*#(if|elseif).*canImport[[:space:]]*\([[:space:]]*Accessibility' --include='*.swift' "$stage/Sources" || true)"
 
-# Two files that would be staged under one base name are refused, whatever order the file system lists them in (the
-# second of d2 is renamed to the name of the third), and a file that names its own module is not an alias to keep.
+# Two files that would be staged under one base name in the same target are refused, whatever order the file system lists
+# them in (the second of d2 is renamed to the name of the third), while cross-target same base names stay as-is.
 mkdir -p "$scratch/dup/OpenSwiftUICore/d1" "$scratch/dup/OpenSwiftUICore/d2" "$scratch/dup/OpenSwiftUI"
 echo 'let a = 1' > "$scratch/dup/OpenSwiftUICore/d1/X.swift"
 echo 'let b = 2' > "$scratch/dup/OpenSwiftUICore/d2/X.swift"
 echo 'let c = 3' > "$scratch/dup/OpenSwiftUICore/d2/X+OpenSwiftUICore.swift"
+dup_fail=0
 for attempt in 1 2 3; do
 	rm -rf "$scratch/dupstage"
 	if python3 "$dir/stage/stage-as-swiftui.py" "$scratch/dup" "$scratch/dupstage" > "$scratch/dup.log" 2>&1; then
-		echo "FAIL: two files were staged under one name"; fail=1
+		echo "FAIL: two files were staged under one name"; dup_fail=1; fail=1
 	fi
 done
-[ "$fail" -ne 0 ] || echo "ok: two files that would be staged under one base name are refused"
+[ "$dup_fail" -ne 0 ] || echo "ok: two files that would be staged under one base name are refused"
+mkdir -p "$scratch/xdup/OpenSwiftUICore" "$scratch/xdup/OpenSwiftUI"
+echo 'let a = 1' > "$scratch/xdup/OpenSwiftUICore/Same.swift"
+echo 'let b = 2' > "$scratch/xdup/OpenSwiftUI/Same.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/xdup" "$scratch/xdupstage" > /dev/null
+check "same base name across targets is kept without renaming" test -f "$scratch/xdupstage/OpenSwiftUI/Same.swift"
 mkdir -p "$scratch/alias/OpenSwiftUICore" "$scratch/alias/OpenSwiftUI"
-printf 'public typealias Foo = OpenSwiftUICore.Foo\npublic let bar = OpenSwiftUI.Bar()\n' > "$scratch/alias/OpenSwiftUICore/A.swift"
-: > "$scratch/alias/OpenSwiftUI/B.swift"
+printf 'public typealias Foo = OpenSwiftUICore.Foo\ninternal typealias Local = OpenSwiftUICore.Local // comment\npublic let bar = OpenSwiftUI.Bar()\n' > "$scratch/alias/OpenSwiftUICore/A.swift"
+printf '@_exported\n@_spi(Private)\npublic import OpenSwiftUICore\n@preconcurrency import OpenSwiftUICore\nimport struct OpenSwiftUICore.Foo\npackage typealias UniqueID = OpenSwiftUICore.UniqueID\npublic typealias Baz = OpenSwiftUI.Baz\npublic let core = OpenSwiftUICore.CoreType()\n' > "$scratch/alias/OpenSwiftUI/B.swift"
 python3 "$dir/stage/stage-as-swiftui.py" "$scratch/alias" "$scratch/aliasstage" > /dev/null
-check "a self alias is dropped" test -z "$(grep -c 'typealias Foo' "$scratch/aliasstage/OpenSwiftUICore/A.swift" | grep -v '^0$' || true)"
-check "and a qualified reference is requalified" grep -q 'SwiftUI.Bar()' "$scratch/aliasstage/OpenSwiftUICore/A.swift"
+check "a same-target self alias in Core is dropped" test -z "$(grep -c 'typealias Foo' "$scratch/aliasstage/OpenSwiftUICore/A.swift" | grep -v '^0$' || true)"
+check "an internal same-target self alias with trailing comment is dropped" test -z "$(grep -c 'typealias Local' "$scratch/aliasstage/OpenSwiftUICore/A.swift" | grep -v '^0$' || true)"
+check "a same-target self alias in UI is dropped" test -z "$(grep -c 'typealias Baz' "$scratch/aliasstage/OpenSwiftUI/B.swift" | grep -v '^0$' || true)"
+check "a cross-target alias is kept and rewritten to SwiftUICore" grep -q 'package typealias UniqueID = SwiftUICore.UniqueID' "$scratch/aliasstage/OpenSwiftUI/B.swift"
+check "an attributed import of OpenSwiftUICore is rewritten and keeps its attributes" grep -q '^public import SwiftUICore$' "$scratch/aliasstage/OpenSwiftUI/B.swift"
+check "and @_exported attribute is preserved" grep -q '^@_exported$' "$scratch/aliasstage/OpenSwiftUI/B.swift"
+check "and @_spi attribute is preserved" grep -q '^@_spi(Private)$' "$scratch/aliasstage/OpenSwiftUI/B.swift"
+check "and @preconcurrency import is rewritten" grep -q '^@preconcurrency import SwiftUICore$' "$scratch/aliasstage/OpenSwiftUI/B.swift"
+check "and a kind-scoped import is rewritten" grep -q '^import struct SwiftUICore\.Foo$' "$scratch/aliasstage/OpenSwiftUI/B.swift"
+check "and a qualified OpenSwiftUI reference is requalified" grep -q 'SwiftUI.Bar()' "$scratch/aliasstage/OpenSwiftUICore/A.swift"
+check "and a qualified OpenSwiftUICore reference is requalified" grep -q 'SwiftUICore.CoreType()' "$scratch/aliasstage/OpenSwiftUI/B.swift"
 
 # A condition on Accessibility is turned off, its #endif comment is left alone, and a form the script does not know is refused.
 mkdir -p "$scratch/ax/OpenSwiftUICore" "$scratch/ax/OpenSwiftUI"

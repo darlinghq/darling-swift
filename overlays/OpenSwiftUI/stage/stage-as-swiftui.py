@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""Stage OpenSwiftUI's two Swift targets as a single module.
+"""Stage OpenSwiftUI's two Swift targets as SwiftUICore and SwiftUI.
 
-Apple mangles every symbol an app binds as module `SwiftUI`, so OpenSwiftUICore
-and OpenSwiftUI must compile as one module. Inside one module the cross-target
-import is meaningless, so drop it along with any attributes that decorate it.
+Apple ships SwiftUICore.framework and SwiftUI.framework (which re-exports
+SwiftUICore) as two modules sharing the ABI module name `SwiftUI`, so both
+targets stay separate and keep their `SwiftUICore` import boundary.
 """
 import os, re, shutil, sys
 
 if len(sys.argv) != 3:
     sys.exit(f'usage: {sys.argv[0]} <OpenSwiftUI/Sources> <staging dir>')
 SRC, DST = sys.argv[1], sys.argv[2]
-IMPORT = re.compile(r'^\s*(?:@_spi\([^)]*\)\s*)*(?:package|public|internal|fileprivate|private)?\s*import\s+OpenSwiftUICore\s*$')
-ATTR = re.compile(r'^\s*@(?:_spi\([^)]*\)|_exported)\s*$')
-# Once both targets are one module, a re-export alias of a Core type names itself.
-SELF_ALIAS = re.compile(r'^\s*(?:package|public)?\s*typealias\s+(\w+)\s*=\s*OpenSwiftUI(?:Core)?\.\1\s*$')
-# Both targets become one module named SwiftUI, so a reference qualified by either target's
-# module name (OpenSwiftUI.Binding, OpenSwiftUICore.Text) no longer resolves. Requalify them.
-# The lookbehind keeps OpenSwiftUICore.X from also matching the OpenSwiftUI.X pattern, and
-# stops OpenSwiftUIBridge and friends being rewritten.
-QUAL = re.compile(r'(?<![\w.])OpenSwiftUI(?:Core)?\.(?=\w)')
+# Rewrite imports of OpenSwiftUICore (including scoped/kind imports) to SwiftUICore,
+# preserving any attributes (e.g. @_exported, @_spi(...), @preconcurrency, @testable) and access-level modifiers.
+IMPORT = re.compile(r'^(\s*(?:@[\w]+(?:\([^)]*\))?\s+)*(?:(?:package|public|internal|fileprivate|private)\s+)?import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?)OpenSwiftUICore\b')
+# Drop only same-target self-aliases (e.g. `typealias Foo = OpenSwiftUICore.Foo` inside
+# OpenSwiftUICore); cross-target aliases like `UniqueID = OpenSwiftUICore.UniqueID` stay.
+SELF_ALIAS = re.compile(r'^\s*(?:(?:package|public|internal|fileprivate|private)\s+)?typealias\s+(\w+)\s*=\s*(OpenSwiftUICore|OpenSwiftUI)\.\1(?:\s*//.*)?\s*$')
+# Rewrite module-qualified references to the ABI module names (`SwiftUICore.` before `SwiftUI.`).
+# Intentionally also rewrites "OpenSwiftUI.*" string literals (e.g. AttributedStringKey.name) to "SwiftUI.*".
+QUAL_CORE = re.compile(r'(?<![\w.])OpenSwiftUICore\.(?=\w)')
+QUAL_UI = re.compile(r'(?<![\w.])OpenSwiftUI\.(?=\w)')
 # SwiftUI is neither built after Darling's Accessibility module nor linked to it. canImport would turn on the code that
 # needs both as soon as that module, or only a module map for its headers, is found, so it stays off here.
 ACCESSIBILITY = re.compile(r'^(\s*#if\s+)canImport\(Accessibility\)\s*$')
@@ -26,12 +27,11 @@ ANY_ACCESSIBILITY = re.compile(r'^\s*#(?:if|elseif)\b.*\bcanImport\s*\(\s*Access
 
 if os.path.exists(DST):
     shutil.rmtree(DST)
-stripped = requalified = files = renamed = dropped = disabled = 0
-# swiftc rejects two sources with the same file name in one module.
-# The constraint is the base name in the whole module, so what is checked is the base name, and the walk is sorted: the
-# result must not depend on the order the file system lists directories in.
-seen = set()
+rewritten_imports = requalified = files = renamed = dropped = disabled = 0
+# swiftc rejects two sources with the same file name in one module. Check per target so
+# OpenSwiftUICore and OpenSwiftUI each stay collision-free without renaming across targets.
 for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
+    seen = set()
     for root, dirs, names in os.walk(os.path.join(SRC, target)):
         dirs.sort()
         for n in sorted(names):
@@ -52,20 +52,20 @@ for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
             if text and text[-1] == '':
                 text.pop()
             for line in text:
-                if IMPORT.match(line):
-                    while out and ATTR.match(out[-1]):
-                        out.pop()
-                    stripped += 1
-                    continue
-                if SELF_ALIAS.match(line):
+                alias_match = SELF_ALIAS.match(line)
+                if alias_match and alias_match.group(2) == target:
                     dropped += 1
                     continue
+                line, count = IMPORT.subn(r'\1SwiftUICore', line)
+                rewritten_imports += count
                 line, count = ACCESSIBILITY.subn(r'\1false', line)
                 disabled += count
                 if ANY_ACCESSIBILITY.match(line):
                     sys.exit(f'{s}: cannot turn off this condition: {line.strip()}')
-                line, count = QUAL.subn('SwiftUI.', line)
+                line, count = QUAL_CORE.subn('SwiftUICore.', line)
+                requalified += count
+                line, count = QUAL_UI.subn('SwiftUI.', line)
                 requalified += count
                 out.append(line)
             open(d, 'w').write('\n'.join(out) + '\n')
-print(f'staged {files} swift files, stripped {stripped} OpenSwiftUICore imports, requalified {requalified} module-qualified references, renamed {renamed} duplicate file names, dropped {dropped} self-aliases, turned off {disabled} Accessibility conditions -> {DST}')
+print(f'staged {files} swift files, rewrote {rewritten_imports} OpenSwiftUICore imports, requalified {requalified} module-qualified references, renamed {renamed} duplicate file names, dropped {dropped} self-aliases, turned off {disabled} Accessibility conditions -> {DST}')

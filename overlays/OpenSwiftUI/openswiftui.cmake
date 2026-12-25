@@ -6,10 +6,11 @@
 #   swift-log                                 -> usr/lib/libLogging.dylib
 #   OpenObservation                           -> usr/lib/libOpenObservation.dylib
 #   OpenAttributeGraph, staged                -> System/Library/PrivateFrameworks/AttributeGraph.framework
-#   OpenAttributeGraphShims                   -> in SwiftUI.framework
+#   OpenAttributeGraphShims                   -> in SwiftUICore.framework
 #   OpenRenderBox (+ Shims)                   -> usr/lib/libOpenRenderBox.dylib
 #   OpenCoreGraphicsShims, OpenQuartzCoreShims -> modules only
-#   SwiftUI (OpenSwiftUICore + OpenSwiftUI)   -> System/Library/Frameworks/SwiftUI.framework
+#   SwiftUICore (OpenSwiftUICore + SPI)       -> System/Library/Frameworks/SwiftUICore.framework
+#   SwiftUI (OpenSwiftUI + COpenSwiftUI)      -> System/Library/Frameworks/SwiftUI.framework (re-exports SwiftUICore)
 # SwiftUI links these libraries directly so dyld loads them automatically without DYLD_INSERT_LIBRARIES.
 
 set(OPENSWIFTUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/OpenSwiftUI")
@@ -84,7 +85,7 @@ if (osui_missing_sources)
 		"Run git submodule update --init --jobs 8")
 endif()
 
-# OpenSwiftUICore and OpenSwiftUI become one tree (module SwiftUI), and OpenAttributeGraph takes the names of Apple's
+# OpenSwiftUICore and OpenSwiftUI are staged as SwiftUICore and SwiftUI, and OpenAttributeGraph takes the names of Apple's
 # AttributeGraph (stage/).
 include("${OPENSWIFTUI_DIR}/stage/stage.cmake")
 set(OSUI_STAGE "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-stage")
@@ -97,13 +98,16 @@ osui_stage(osui_stage_error "${OPENSWIFTUI_DIR}/stage/stage-as-attributegraph.py
 if (osui_stage_error)
 	osui_unavailable("${osui_stage_error}")
 endif()
-file(GLOB_RECURSE openswiftui_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUICore/*.swift" "${OSUI_STAGE}/Sources/OpenSwiftUI/*.swift")
+file(GLOB_RECURSE openswiftuicore_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUICore/*.swift")
+list(SORT openswiftuicore_swift_sources)
+list(LENGTH openswiftuicore_swift_sources openswiftuicore_swift_count)
+file(GLOB_RECURSE openswiftui_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUI/*.swift")
 # Darling builds the runtime framework without OpenSwiftUIMacros, its compiler plugin.
 # Finding DeveloperToolsSupport is insufficient to provide the Preview macro.
 list(REMOVE_ITEM openswiftui_swift_sources "${OSUI_STAGE}/Sources/OpenSwiftUI/Macro/PreviewMacro.swift")
 list(SORT openswiftui_swift_sources)
 list(LENGTH openswiftui_swift_sources openswiftui_swift_count)
-message(STATUS "OpenSwiftUI: ${openswiftui_swift_count} Swift files staged as the module SwiftUI")
+message(STATUS "OpenSwiftUI: ${openswiftuicore_swift_count} SwiftUICore and ${openswiftui_swift_count} SwiftUI Swift files staged")
 
 # --- Flags shared by the C-family compiles ------------------------------------------------------------------------------
 
@@ -333,45 +337,54 @@ foreach(shim OpenCoreGraphicsShims OpenQuartzCoreShims)
 		FLAGS ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE -DOPENCOREGRAPHICS_COREGRAPHICS)
 endforeach()
 
-# --- SwiftUI.framework ----------------------------------------------------------------------------------------------------
+# --- SwiftUICore.framework and SwiftUI.framework --------------------------------------------------------------------------
 
-# The C and Objective-C shims of OpenSwiftUI: Sources/COpenSwiftUI as it is, Sources/OpenSwiftUI_SPI, both patched.
-file(GLOB_RECURSE osui_shim_sources
-	"${OSUI_SRC}/Sources/COpenSwiftUI/*.c" "${OSUI_SRC}/Sources/COpenSwiftUI/*.m"
+# The C and Objective-C shims of OpenSwiftUI: Sources/OpenSwiftUI_SPI belongs in SwiftUICore.framework and
+# Sources/COpenSwiftUI belongs in SwiftUI.framework, both excluding iOS UIKit shims.
+file(GLOB_RECURSE osui_spi_sources
 	"${OSUI_SRC}/Sources/OpenSwiftUI_SPI/*.c" "${OSUI_SRC}/Sources/OpenSwiftUI_SPI/*.m")
-# UIKit is for the iOS targets of OpenSwiftUI.
-list(FILTER osui_shim_sources EXCLUDE REGEX "/UIKit/")
-list(SORT osui_shim_sources)
+list(FILTER osui_spi_sources EXCLUDE REGEX "/UIKit/")
+list(SORT osui_spi_sources)
+file(GLOB_RECURSE osui_c_shim_sources
+	"${OSUI_SRC}/Sources/COpenSwiftUI/*.c" "${OSUI_SRC}/Sources/COpenSwiftUI/*.m")
+list(FILTER osui_c_shim_sources EXCLUDE REGEX "/UIKit/")
+list(SORT osui_c_shim_sources)
 set(osui_combine_helpers "${OPENCOMBINE_HELPERS_INCLUDE}")
-set(osui_shim_modulemaps
-	"${OSUI_MODMAPS}/COpenSwiftUI.modulemap" "${OSUI_SRC}/Sources/OpenSwiftUI_SPI/module.modulemap"
+set(osui_core_shim_modulemaps
+	"${OSUI_SRC}/Sources/OpenSwiftUI_SPI/module.modulemap"
 	"${osui_combine_helpers}/module.modulemap" "${OSUI_MODMAPS}/OpenObservationCxx.modulemap")
 foreach(include IN LISTS osui_oag_includes)
-	list(APPEND osui_shim_modulemaps "${include}/module.modulemap")
+	list(APPEND osui_core_shim_modulemaps "${include}/module.modulemap")
 endforeach()
-set(osui_shim_flags ${osui_subframeworks}
+set(osui_shim_modulemaps "${OSUI_MODMAPS}/COpenSwiftUI.modulemap" ${osui_core_shim_modulemaps})
+set(osui_common_shim_flags ${osui_subframeworks}
 	-DOPENSWIFTUI_SWIFTUI_ABI=1 -DOPENSWIFTUI_CF_CGTYPES=1 -DOPENRENDERBOX_CF_CGTYPES=1 -DOPENSWIFTUI_LINK_COREUI=0
 	-DOPENSWIFTUI_LINK_CORESVG=0 -DOPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH -DOPENSWIFTUI_DARLING=1 -Wno-undef-prefix
 	${osui_bridged} -fblocks)
-foreach(map IN LISTS osui_shim_modulemaps)
-	list(APPEND osui_shim_flags -fmodule-map-file=${map})
+set(osui_core_shim_flags ${osui_common_shim_flags})
+foreach(map IN LISTS osui_core_shim_modulemaps)
+	list(APPEND osui_core_shim_flags -fmodule-map-file=${map})
 endforeach()
 foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include)
-	list(APPEND osui_shim_flags -I "${include}")
+	list(APPEND osui_core_shim_flags -I "${include}")
 endforeach()
-list(APPEND osui_shim_flags -I "${OO_SRC}/Sources/OpenObservationCxx/include" -I "${osui_combine_helpers}"
-	-I "${OSUI_SRC}/Sources/OpenSwiftUI_SPI" -I "${OSUI_SRC}/Sources/COpenSwiftUI")
+list(APPEND osui_core_shim_flags -I "${OO_SRC}/Sources/OpenObservationCxx/include" -I "${osui_combine_helpers}"
+	-I "${OSUI_SRC}/Sources/OpenSwiftUI_SPI")
+set(osui_shim_flags ${osui_core_shim_flags}
+	-fmodule-map-file=${OSUI_MODMAPS}/COpenSwiftUI.modulemap -I "${OSUI_SRC}/Sources/COpenSwiftUI")
 # The shims that import frameworks with @import need clang modules; the others are built without, as SwiftPM does.
-set(osui_modular_shims ${osui_shim_sources})
-list(FILTER osui_modular_shims INCLUDE REGEX "/Overlay/CoreGraphics/[^/]*\\.m$|/CUIDefaultDisplayGamut\\.m$")
-set(osui_plain_shims ${osui_shim_sources})
-list(REMOVE_ITEM osui_plain_shims ${osui_modular_shims})
-osui_native_objects(osui_plain_objects SwiftUI SWIFT_MODULES FLAGS ${osui_shim_flags} SOURCES ${osui_plain_shims})
-osui_native_objects(osui_modular_objects SwiftUIModular SWIFT_MODULES FLAGS ${osui_shim_flags} -fmodules
-	-fmodules-cache-path=${osui_clang_modules} SOURCES ${osui_modular_shims})
-set(osui_shim_objects ${osui_plain_objects} ${osui_modular_objects})
-list(LENGTH osui_shim_sources osui_shim_count)
-message(STATUS "OpenSwiftUI: ${osui_shim_count} C and Objective-C shim sources")
+set(osui_spi_modular ${osui_spi_sources})
+list(FILTER osui_spi_modular INCLUDE REGEX "/Overlay/CoreGraphics/[^/]*\\.m$|/CUIDefaultDisplayGamut\\.m$")
+set(osui_spi_plain ${osui_spi_sources})
+list(REMOVE_ITEM osui_spi_plain ${osui_spi_modular})
+osui_native_objects(osui_spi_plain_objects SwiftUICore SWIFT_MODULES FLAGS ${osui_core_shim_flags} SOURCES ${osui_spi_plain})
+osui_native_objects(osui_spi_modular_objects SwiftUICoreModular SWIFT_MODULES FLAGS ${osui_core_shim_flags} -fmodules
+	-fmodules-cache-path=${osui_clang_modules} SOURCES ${osui_spi_modular})
+set(osui_spi_objects ${osui_spi_plain_objects} ${osui_spi_modular_objects})
+osui_native_objects(osui_c_shim_objects SwiftUI SWIFT_MODULES FLAGS ${osui_shim_flags} SOURCES ${osui_c_shim_sources})
+list(LENGTH osui_spi_sources osui_spi_count)
+list(LENGTH osui_c_shim_sources osui_c_shim_count)
+message(STATUS "OpenSwiftUI: ${osui_spi_count} OpenSwiftUI_SPI and ${osui_c_shim_count} COpenSwiftUI shim sources")
 
 # What a program that imports the module SwiftUI built here has to pass the compiler (the Clang modules the module refers to).
 set(osui_swiftui_test_flags -Xcc -DOPENSWIFTUI_SWIFTUI_ABI=1 -Xcc -DOPENSWIFTUI_CF_CGTYPES=1 -Xcc -DOPENRENDERBOX_CF_CGTYPES=1
@@ -406,13 +419,17 @@ foreach(name IN LISTS osui_availability_names)
 endforeach()
 list(APPEND osui_swiftui_flags -enable-experimental-feature
 	"AvailabilityMacro=_distantFuture:iOS 99.0, macOS 99.0, tvOS 99.0, watchOS 99.0, visionOS 99.0")
-foreach(map IN LISTS osui_shim_modulemaps)
-	list(APPEND osui_swiftui_flags -Xcc -fmodule-map-file=${map})
+set(osui_core_swift_flags ${osui_swiftui_flags})
+foreach(map IN LISTS osui_core_shim_modulemaps)
+	list(APPEND osui_core_swift_flags -Xcc -fmodule-map-file=${map})
 endforeach()
 foreach(include IN LISTS osui_oag_includes osui_orb_cxx_include osui_combine_helpers ITEMS
-		"${OO_SRC}/Sources/OpenObservationCxx/include" "${OSUI_SRC}/Sources/OpenSwiftUI_SPI" "${OSUI_SRC}/Sources/COpenSwiftUI")
-	list(APPEND osui_swiftui_flags -I "${include}" -Xcc -I${include})
+		"${OO_SRC}/Sources/OpenObservationCxx/include" "${OSUI_SRC}/Sources/OpenSwiftUI_SPI")
+	list(APPEND osui_core_swift_flags -I "${include}" -Xcc -I${include})
 endforeach()
+set(osui_swiftui_flags ${osui_core_swift_flags}
+	-Xcc -fmodule-map-file=${OSUI_MODMAPS}/COpenSwiftUI.modulemap
+	-I "${OSUI_SRC}/Sources/COpenSwiftUI" -Xcc -I${OSUI_SRC}/Sources/COpenSwiftUI)
 
 # The framework is linked flat with the Open* / Logging libraries linked directly so dyld loads them automatically
 # without DYLD_INSERT_LIBRARIES. -ignore_auto_link because the modules' autolink entries name libraries by their macOS install names.
@@ -475,26 +492,57 @@ add_custom_target(OpenSwiftUIModules DEPENDS ${osui_reexport_modules})
 set(osui_native_observation_module)
 if (TARGET swiftObservation)
 	set(osui_native_observation_module Observation)
+	list(APPEND osui_core_swift_flags -DOPENSWIFTUI_DARLING_OBSERVATION)
 	list(APPEND osui_swiftui_flags -DOPENSWIFTUI_DARLING_OBSERVATION)
 endif()
 list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/SharedStyles.swift")
-add_darling_swift_library(SwiftUI
+add_darling_swift_library(SwiftUICore
 	FRAMEWORK
 	MODULES Logging OpenObservation AttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims
 		OpenCoreGraphicsShims OpenQuartzCoreShims ${osui_native_observation_module}
-	SOURCES ${openswiftui_swift_sources}
-	FLAGS ${osui_swiftui_flags}
-	OBJECTS ${osui_shim_objects} ${OpenAttributeGraphShims_OBJECT}
+	SOURCES ${openswiftuicore_swift_sources}
+	FLAGS ${osui_core_swift_flags}
+	OBJECTS ${osui_spi_objects} ${OpenAttributeGraphShims_OBJECT}
 	LINK_FLAGS -Wl,-flat_namespace -Wl,-undefined,suppress -Wl,-ignore_auto_link -Wl,-weak_library,${osui_combine}
 	LIBRARIES ${osui_link_libraries})
-# swiftCoreTransferable: OpenSwiftUI asks canImport(CoreTransferable), so without the order the exports of SwiftUI depend on
+# swiftCoreTransferable: OpenSwiftUICore asks canImport(CoreTransferable), so without the order the exports depend on
 # which of the two is built first.
-add_dependencies(swiftSwiftUI ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
+add_dependencies(swiftSwiftUICore ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
 	AttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
+reexport(swiftSwiftUICore OpenSwiftUIStubCoreTransferable
+	"${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
+target_link_options(swiftSwiftUICore INTERFACE
+	"LINKER:-dylib_file,/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable:${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
+
+set(osui_core_check_commands)
+foreach(arch IN LISTS osui_archs)
+	list(APPEND osui_core_check_commands COMMAND "${OPENSWIFTUI_PYTHON}" "${OPENSWIFTUI_DIR}/check-undefined.py" --arch=${arch}
+		"${SWIFT_TOOLCHAIN_USR}/bin/llvm-nm" "${OPENSWIFTUI_DIR}/undefined-allowlist.txt" "$<TARGET_FILE:swiftSwiftUICore>"
+		"${CMAKE_BINARY_DIR}" "${DARLING_SWIFT_RUNTIME_DIR}")
+endforeach()
+add_custom_command(TARGET swiftSwiftUICore POST_BUILD
+	${osui_core_check_commands}
+	COMMENT "Checking the names SwiftUICore.framework imports"
+	VERBATIM)
+
+add_darling_swift_library(SwiftUI
+	FRAMEWORK
+	MODULES SwiftUICore Logging OpenObservation AttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims
+		OpenCoreGraphicsShims OpenQuartzCoreShims ${osui_native_observation_module}
+	SOURCES ${openswiftui_swift_sources}
+	FLAGS ${osui_swiftui_flags}
+	OBJECTS ${osui_c_shim_objects}
+	LINK_FLAGS -Wl,-flat_namespace -Wl,-undefined,suppress -Wl,-ignore_auto_link -Wl,-weak_library,${osui_combine}
+	LIBRARIES ${osui_link_libraries})
+add_dependencies(swiftSwiftUI swiftSwiftUICore ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
+	AttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
+reexport(swiftSwiftUI swiftSwiftUICore
+	"${CMAKE_CURRENT_BINARY_DIR}/SwiftUICore.framework/Versions/A/SwiftUICore")
 reexport(swiftSwiftUI OpenSwiftUIStubCoreTransferable
 	"${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
-# ld64 looks for a re-exported library by install name when something links SwiftUI (TipKit, _QuickLook_SwiftUI).
+# ld64 looks for re-exported libraries by install name when something links SwiftUI (TipKit, _QuickLook_SwiftUI).
 target_link_options(swiftSwiftUI INTERFACE
+	"LINKER:-dylib_file,/System/Library/Frameworks/SwiftUICore.framework/Versions/A/SwiftUICore:${CMAKE_CURRENT_BINARY_DIR}/SwiftUICore.framework/Versions/A/SwiftUICore"
 	"LINKER:-dylib_file,/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable:${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
 
 # -undefined suppress lets the link succeed whatever is missing, so the build says what is: every name the framework imports
@@ -513,8 +561,8 @@ add_custom_command(TARGET swiftSwiftUI POST_BUILD
 	VERBATIM)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OPENSWIFTUI_DIR}/check-undefined.py" "${OPENSWIFTUI_DIR}/undefined-allowlist.txt")
 
-# One target for everything a program that binds SwiftUI needs: the framework and the libraries it loads.
-add_custom_target(openswiftui DEPENDS swiftSwiftUI OpenSwiftUILogging OpenSwiftUIObservation AttributeGraph OpenSwiftUIRenderBox)
+# One target for everything a program that binds SwiftUI needs: the frameworks and the libraries they load.
+add_custom_target(openswiftui DEPENDS swiftSwiftUICore swiftSwiftUI OpenSwiftUILogging OpenSwiftUIObservation AttributeGraph OpenSwiftUIRenderBox)
 
 # The tests (tests.cmake): the flags a program that imports the module needs are written to openswiftui-test-flags.rsp.
 include("${OPENSWIFTUI_DIR}/tests.cmake")
@@ -527,7 +575,7 @@ if (COMPONENT_gui)
 	set(DARLING_SWIFT_STDLIB_MODULES "${DARLING_SWIFT_SOURCE_DIR}/stdlib-modules")
 	# A type that the OpenSwiftUI being built declares is not declared again: its symbols would be defined twice.
 	set(swiftui_uikit_flags "")
-	foreach(source IN LISTS openswiftui_swift_sources)
+	foreach(source IN LISTS openswiftuicore_swift_sources openswiftui_swift_sources)
 		file(STRINGS "${source}" declaration REGEX "^public struct SearchFieldPlacement[^A-Za-z0-9_]")
 		if (declaration)
 			set(swiftui_uikit_flags -DOPENSWIFTUI_HAS_SEARCH_FIELD_PLACEMENT)
@@ -536,7 +584,7 @@ if (COMPONENT_gui)
 	endforeach()
 	add_darling_swift_object(SwiftUIUIKit
 		SOURCES "${swiftui_uikit_dir}/UIViewRepresentable.swift" "${swiftui_uikit_dir}/Compatibility.swift"
-		MODULES SwiftUI Foundation
+		MODULES SwiftUICore SwiftUI Foundation
 		MODULE_SUBDIR iOSSupport
 		FLAGS -module-abi-name SwiftUI -enable-library-evolution ${osui_swiftui_test_flags} ${swiftui_uikit_flags}
 			-F "${DARLING_SWIFT_SDK}/System/iOSSupport/System/Library/Frameworks"
@@ -552,6 +600,7 @@ if (COMPONENT_gui)
 	set(DARLING_LIB_ARCHS ${osui_archs})
 	add_darling_library(swiftSwiftUI_iOSSupport SHARED ${swiftui_objects} ${SwiftUIUIKit_OBJECT})
 	# The macOS framework's link flags, which name its install name: this binary has its own.
+	# The -Wl,-reexport_library flags for SwiftUICore and CoreTransferable are already carried over.
 	string(REPLACE "-dylib_install_name,/System/Library/" "-dylib_install_name,/System/iOSSupport/System/Library/"
 		swiftui_link_flags "${swiftui_link_flags}")
 	set_target_properties(swiftSwiftUI_iOSSupport PROPERTIES
@@ -559,9 +608,7 @@ if (COMPONENT_gui)
 		LINK_FLAGS "${swiftui_link_flags}"
 		LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iOSSupport")
 	target_link_libraries(swiftSwiftUI_iOSSupport ${swiftui_libraries} OpenSwiftUIStubUIKit)
-	add_dependencies(swiftSwiftUI_iOSSupport swiftSwiftUI ${osui_link_dependencies} OpenSwiftUIStubUIKit)
-	reexport(swiftSwiftUI_iOSSupport OpenSwiftUIStubCoreTransferable
-		"${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
+	add_dependencies(swiftSwiftUI_iOSSupport swiftSwiftUI swiftSwiftUICore OpenSwiftUIStubCoreTransferable ${osui_link_dependencies} OpenSwiftUIStubUIKit)
 	add_dependencies(openswiftui swiftSwiftUI_iOSSupport)
 	# An earlier install may have put a link to the macOS framework here.
 	install(CODE "
