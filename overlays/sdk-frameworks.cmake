@@ -162,11 +162,18 @@ endif()
 # NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
 # Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
 # import CoreText and QuartzCore, so its objects autolink libswiftCoreText and libswiftQuartzCore: declared, and after
-# those overlays, so that they are linked and a parallel clean build links it after them.
+# those overlays, so that they are linked and a parallel clean build links it after them. QuartzCore's CAMetalLayer.h
+# imports Metal, so when the Metal overlay is built the objects autolink it as well; without it in MODULES, whether
+# they did depended on whether Metal.swiftmodule happened to exist when AppKit was compiled.
+set(appkit_metal)
+if (TARGET swiftMetal)
+	set(appkit_metal Metal)
+endif()
 file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
 add_darling_swift_library(AppKit
 	SOURCES ${APPKIT_OVERLAY_SOURCES}
-	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText QuartzCore Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText QuartzCore ${appkit_metal} Dispatch CoreFoundation
+		ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES AppKit Foundation)
 
