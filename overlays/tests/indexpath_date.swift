@@ -34,7 +34,7 @@ check(later > epoch && epoch < later && later - 60 == epoch, "comparison and ari
 check(epoch.compare(later) == .orderedAscending, "compare returns NSComparisonResult")
 check(Date.distantPast < epoch && epoch < Date.distantFuture, "distantPast/distantFuture")
 let nsDate = later as NSDate
-check(nsDate.timeIntervalSince1970() == 60, "Date bridges to NSDate")
+check(nsDate.timeIntervalSince1970 == 60, "Date bridges to NSDate")
 check((nsDate as Date) == later, "NSDate bridges back")
 check(!later.description.isEmpty, "description (\(later.description))")
 check(epoch.distance(to: later) == 60 && epoch.advanced(by: 60) == later, "distance(to:) and advanced(by:)")

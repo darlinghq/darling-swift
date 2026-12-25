@@ -14,7 +14,7 @@ extension Progress {
 }
 
 @available(macOS 10.11, iOS 9.0, watchOS 2.0, tvOS 9.0, *)
-extension NSUndoManager {
+extension UndoManager {
     @preconcurrency @MainActor
     public func registerUndo<TargetType>(withTarget target: TargetType, handler: @escaping @MainActor (TargetType) -> Void) where TargetType : AnyObject {
         __registerUndo(withTarget: target) { object in
