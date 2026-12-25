@@ -24,6 +24,21 @@ QUAL_UI = re.compile(r'(?<![\w.])OpenSwiftUI\.(?=\w)')
 # needs both as soon as that module, or only a module map for its headers, is found, so it stays off here.
 ACCESSIBILITY = re.compile(r'^(\s*#if\s+)canImport\(Accessibility\)\s*$')
 ANY_ACCESSIBILITY = re.compile(r'^\s*#(?:if|elseif)\b.*\bcanImport\s*\(\s*Accessibility\b')
+ATTR_ONLY_LINE = re.compile(r'^(@[\w]+(?:\([^)]*\))?(?:\s+@[\w]+(?:\([^)]*\))?)*)\s*(?://.*)?$')
+SPI_FOR_OSUI = re.compile(r'@_spi\s*\(\s*ForOpenSwiftUIOnly\s*\)')
+
+
+def has_preceding_spi_attr(prev_lines):
+    for prev in reversed(prev_lines):
+        stripped = prev.strip()
+        if not stripped or stripped.startswith('//'):
+            continue
+        m = ATTR_ONLY_LINE.match(stripped)
+        if not m:
+            return False
+        if SPI_FOR_OSUI.search(m.group(1)):
+            return True
+    return False
 
 if os.path.exists(DST):
     shutil.rmtree(DST)
@@ -63,7 +78,7 @@ for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
                 if is_offscreen and line == 'import CoreGraphics':
                     line = 'package import CoreGraphics'
                 # Bridge pinned OpenSwiftUI commits where ImageRenderer calls GraphHost's package methods without importing its SPI.
-                if is_image_renderer and line == 'public import OpenSwiftUICore' and (not out or not out[-1].strip().startswith('@_spi(ForOpenSwiftUIOnly)')):
+                if is_image_renderer and line == 'public import OpenSwiftUICore' and not has_preceding_spi_attr(out):
                     line = '@_spi(ForOpenSwiftUIOnly) public import OpenSwiftUICore'
                 line, count = IMPORT.subn(r'\1SwiftUICore', line)
                 rewritten_imports += count

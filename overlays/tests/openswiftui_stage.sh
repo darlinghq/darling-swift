@@ -80,6 +80,14 @@ mkdir -p "$scratch/offscreen/OpenSwiftUICore/Render/DisplayList" "$scratch/offsc
 printf 'import CoreGraphics\npackage func drawOffscreen() {}\n' > "$scratch/offscreen/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
 python3 "$dir/stage/stage-as-swiftui.py" "$scratch/offscreen" "$scratch/offscreenstage" > /dev/null
 check "DisplayList.Offscreen CoreGraphics import is promoted to package" grep -qx 'package import CoreGraphics' "$scratch/offscreenstage/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
+mkdir -p "$scratch/offscreen_pkg/OpenSwiftUICore/Render/DisplayList" "$scratch/offscreen_pkg/OpenSwiftUI"
+printf 'package import CoreGraphics\n' > "$scratch/offscreen_pkg/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/offscreen_pkg" "$scratch/offscreen_pkgstage" > /dev/null
+check "DisplayList.Offscreen package import CoreGraphics stays unchanged" grep -qx 'package import CoreGraphics' "$scratch/offscreen_pkgstage/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
+mkdir -p "$scratch/offscreen_pub/OpenSwiftUICore/Render/DisplayList" "$scratch/offscreen_pub/OpenSwiftUI"
+printf 'public import CoreGraphics\n' > "$scratch/offscreen_pub/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/offscreen_pub" "$scratch/offscreen_pubstage" > /dev/null
+check "DisplayList.Offscreen public import CoreGraphics is not downgraded" grep -qx 'public import CoreGraphics' "$scratch/offscreen_pubstage/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
 mkdir -p "$scratch/imgr_bare/OpenSwiftUICore" "$scratch/imgr_bare/OpenSwiftUI/Render/DisplayList"
 printf 'public import OpenSwiftUICore\n' > "$scratch/imgr_bare/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
 python3 "$dir/stage/stage-as-swiftui.py" "$scratch/imgr_bare" "$scratch/imgr_barestage" > /dev/null
@@ -93,6 +101,19 @@ printf '@_spi(ForOpenSwiftUIOnly)\npublic import OpenSwiftUICore\n' > "$scratch/
 python3 "$dir/stage/stage-as-swiftui.py" "$scratch/imgr_prev" "$scratch/imgr_prevstage" > /dev/null
 check "ImageRenderer preceding-line SPI import is not duplicated" test "$(grep -c '@_spi(ForOpenSwiftUIOnly)' "$scratch/imgr_prevstage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift")" -eq 1
 check "ImageRenderer preceding-line SPI leaves public import SwiftUICore intact" grep -qx 'public import SwiftUICore' "$scratch/imgr_prevstage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+mkdir -p "$scratch/imgr_stack/OpenSwiftUICore" "$scratch/imgr_stack/OpenSwiftUI/Render/DisplayList"
+printf '@_spi(ForOpenSwiftUIOnly)\n// note\n\n@_spi(Private)\npublic import OpenSwiftUICore\n' > "$scratch/imgr_stack/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/imgr_stack" "$scratch/imgr_stackstage" > /dev/null
+check "ImageRenderer stacked SPI attributes are not duplicated" test "$(grep -c '@_spi(ForOpenSwiftUIOnly)' "$scratch/imgr_stackstage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift")" -eq 1
+check "ImageRenderer stacked SPI leaves public import SwiftUICore intact" grep -qx 'public import SwiftUICore' "$scratch/imgr_stackstage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+mkdir -p "$scratch/imgr_other/OpenSwiftUICore" "$scratch/imgr_other/OpenSwiftUI/Render/DisplayList"
+printf '@_spi(ForOpenSwiftUIOnly) public import OtherModule\npublic import OpenSwiftUICore\n' > "$scratch/imgr_other/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/imgr_other" "$scratch/imgr_otherstage" > /dev/null
+check "ImageRenderer unrelated preceding SPI decl still bridges OpenSwiftUICore" grep -qx '@_spi(ForOpenSwiftUIOnly) public import SwiftUICore' "$scratch/imgr_otherstage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+mkdir -p "$scratch/imgr_cmt/OpenSwiftUICore" "$scratch/imgr_cmt/OpenSwiftUI/Render/DisplayList"
+printf '@_exported // @_spi(ForOpenSwiftUIOnly)\npublic import OpenSwiftUICore\n' > "$scratch/imgr_cmt/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/imgr_cmt" "$scratch/imgr_cmtstage" > /dev/null
+check "ImageRenderer comment mentioning SPI does not suppress bridge" grep -qx '@_spi(ForOpenSwiftUIOnly) public import SwiftUICore' "$scratch/imgr_cmtstage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
 
 # A condition on Accessibility is turned off, its #endif comment is left alone, and a form the script does not know is refused.
 mkdir -p "$scratch/ax/OpenSwiftUICore" "$scratch/ax/OpenSwiftUI"
