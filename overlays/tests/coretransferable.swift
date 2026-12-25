@@ -361,6 +361,13 @@ func run() async throws {
         }
     }
     check(failed == 0, "concurrent exports of one name all succeed (\(failed) failed)")
+    let file = URL(fileURLWithPath: "/tmp/example.txt")
+    check(url.exportedContentTypes() == [.url], "guard: a web URL exports as a URL only")
+    check(file.exportedContentTypes() == [.url, .fileURL], "a file URL exports as a URL and as a file URL")
+    check(URL.importedContentTypes() == [.url, .fileURL], "URL imports URLs and file URLs")
+    let fileBytes = try? await file.exported(as: .fileURL)
+    check(fileBytes == Data(file.absoluteString.utf8), "a file URL's bytes are its text")
+    check(AttributedString("hi").exportedContentTypes().last == .utf8PlainText, "guard: AttributedString exports plain text")
     // names-derived API and the decomposition requirement
     check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")
