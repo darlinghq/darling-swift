@@ -418,6 +418,13 @@ func run() async throws {
     let fileBytes = try? await file.exported(as: .fileURL)
     check(fileBytes == Data(file.absoluteString.utf8), "a file URL's bytes are its text")
     check(AttributedString("hi").exportedContentTypes().last == .utf8PlainText, "guard: AttributedString exports plain text")
+#if canImport(Darwin)
+    let defaults = UnsafeMutableRawPointer(bitPattern: -2)   // RTLD_DEFAULT
+    let number = dlsym(defaults, "CoreTransferableVersionNumber")?.load(as: Double.self)
+    check(number == 1, "CoreTransferableVersionNumber is 1")
+    let string = dlsym(defaults, "CoreTransferableVersionString").map { String(cString: $0.assumingMemoryBound(to: CChar.self)) }
+    check(string == "@(#)PROGRAM:CoreTransferable  PROJECT:CoreTransferable-1\n", "CoreTransferableVersionString")
+#endif
     // names-derived API and the decomposition requirement
     check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")
