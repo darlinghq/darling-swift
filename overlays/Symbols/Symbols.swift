@@ -282,17 +282,47 @@ extension ReplaceSymbolEffect {
 	public func magic(fallback: ReplaceSymbolEffect) -> MagicReplace { MagicReplace(fallback: fallback) }
 }
 
-public struct SymbolEffectOptions {
-	var variant: UInt8
-	init(variant: UInt8) { self.variant = variant }
-	public static var `default`: SymbolEffectOptions { SymbolEffectOptions(variant: 0) }
-	public static var nonRepeating: SymbolEffectOptions { SymbolEffectOptions(variant: 1) }
-	var speed: Double = 1
-	public static func speed(_ speed: Double) -> SymbolEffectOptions {
-		var options = SymbolEffectOptions(variant: 0)
-		options.speed = speed
-		return options
+public struct SymbolEffectOptions: Hashable, Sendable {
+	var speed = 1.0
+	var repetition: Repetition?
+
+	enum Repetition: Hashable {
+		case periodic(count: Int?, delay: Double?)
+		case continuous
 	}
+
+	public struct RepeatBehavior {
+		let repetition: Repetition
+
+		public static var periodic: RepeatBehavior { periodic() }
+		public static func periodic(_ count: Int? = nil, delay: Double? = nil) -> RepeatBehavior {
+			RepeatBehavior(repetition: .periodic(count: count, delay: delay))
+		}
+		public static var continuous: RepeatBehavior { RepeatBehavior(repetition: .continuous) }
+	}
+
+	public static var `default`: SymbolEffectOptions { SymbolEffectOptions() }
+
+	public static func speed(_ speed: Double) -> SymbolEffectOptions { SymbolEffectOptions().speed(speed) }
+	public func speed(_ speed: Double) -> SymbolEffectOptions { SymbolEffectOptions(speed: speed, repetition: repetition) }
+
+	// No count means the default here, not repeating forever.
+	public static func `repeat`(_ count: Int?) -> SymbolEffectOptions { SymbolEffectOptions().repeat(count) }
+	public func `repeat`(_ count: Int?) -> SymbolEffectOptions {
+		SymbolEffectOptions(speed: speed, repetition: count.map { .periodic(count: $0, delay: nil) })
+	}
+
+	public static func `repeat`(_ behavior: RepeatBehavior) -> SymbolEffectOptions {
+		SymbolEffectOptions().repeat(behavior)
+	}
+	public func `repeat`(_ behavior: RepeatBehavior) -> SymbolEffectOptions {
+		SymbolEffectOptions(speed: speed, repetition: behavior.repetition)
+	}
+
+	public static var repeating: SymbolEffectOptions { SymbolEffectOptions().repeating }
+	public var repeating: SymbolEffectOptions { `repeat`(.periodic) }
+	public static var nonRepeating: SymbolEffectOptions { SymbolEffectOptions().nonRepeating }
+	public var nonRepeating: SymbolEffectOptions { `repeat`(1) }
 }
 
 // What an effect can be used for. These are marker protocols: they exist only for the compiler.
