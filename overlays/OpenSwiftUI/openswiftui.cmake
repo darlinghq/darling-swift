@@ -551,6 +551,9 @@ if (COMPONENT_gui)
 	set(DYLIB_INSTALL_NAME "${swiftui_ios_root}/Versions/A/SwiftUI")
 	set(DARLING_LIB_ARCHS ${osui_archs})
 	add_darling_library(swiftSwiftUI_iOSSupport SHARED ${swiftui_objects} ${SwiftUIUIKit_OBJECT})
+	# The macOS framework's link flags, which name its install name: this binary has its own.
+	string(REPLACE "-dylib_install_name,/System/Library/" "-dylib_install_name,/System/iOSSupport/System/Library/"
+		swiftui_link_flags "${swiftui_link_flags}")
 	set_target_properties(swiftSwiftUI_iOSSupport PROPERTIES
 		LINKER_LANGUAGE C OUTPUT_NAME "SwiftUI" PREFIX "" SUFFIX ""
 		LINK_FLAGS "${swiftui_link_flags}"
