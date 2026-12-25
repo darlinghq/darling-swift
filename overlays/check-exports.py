@@ -71,10 +71,9 @@ def main():
     nm = args[2] if len(args) > 2 else "llvm-nm"
     wrong = False
     for arch in slices(args[1]):
-        listed = tbd_names(args[0], arch)
-        if not listed:
+        want = tbd_names(args[0], arch) | known
+        if not want:
             sys.exit("%s lists no names for %s-macos" % (args[0], arch))
-        want = listed | known
         out = subprocess.run([nm, "-gU", "--defined-only", "--arch=" + arch, args[1]], capture_output=True, text=True,
                              check=True).stdout
         have = {line.split()[-1] for line in out.splitlines() if line.strip() and not line.endswith(":")}
