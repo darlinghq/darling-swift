@@ -57,10 +57,8 @@ if let unarchiver = NSKeyedUnarchiver(forReadingWith: data as Data) {
 
 // With secure coding on, Darling's unarchiver pushes the classes as the allowed set.
 if let secure = NSKeyedUnarchiver(forReadingWith: data as Data) {
-    typealias SetBool = @convention(c) (AnyObject, Selector, Bool) -> Void
-    let setter = Selector(("setRequiresSecureCoding:"))
-    unsafeBitCast(secure.method(for: setter), to: SetBool.self)(secure, setter, true)
-    check(secure.requiresSecureCoding(), "requiresSecureCoding is on")
+    secure.requiresSecureCoding = true
+    check(secure.requiresSecureCoding, "requiresSecureCoding is on")
     let secureName: Any? = secure.decodeObject(of: [NSString.self] as [AnyClass]?, forKey: "name")
     check(secureName as? String == "value", "decodeObject(of: [classes]) with secure coding")
 } else {

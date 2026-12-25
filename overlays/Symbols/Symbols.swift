@@ -44,6 +44,16 @@ public struct ReplaceSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect {
 	init(variant: UInt8) { self.variant = variant }
 	public init() { variant = 0 }
 	public var downUp: ReplaceSymbolEffect { ReplaceSymbolEffect(variant: 1) }
+	public static var downUp: ReplaceSymbolEffect { ReplaceSymbolEffect(variant: 1) }
+	public var byLayer: ReplaceSymbolEffect { ReplaceSymbolEffect(variant: variant | 0x10) }
+
+	public struct MagicReplace: SymbolEffect, ContentTransitionSymbolEffect {
+		let fallback: ReplaceSymbolEffect
+	}
+
+	public func magic(fallback: ReplaceSymbolEffect) -> MagicReplace {
+		MagicReplace(fallback: fallback)
+	}
 }
 
 public struct VariableColorSymbolEffect: SymbolEffect {
@@ -60,4 +70,10 @@ public struct SymbolEffectOptions {
 	init(variant: UInt8) { self.variant = variant }
 	public static var `default`: SymbolEffectOptions { SymbolEffectOptions(variant: 0) }
 	public static var nonRepeating: SymbolEffectOptions { SymbolEffectOptions(variant: 1) }
+	var speed: Double = 1
+	public static func speed(_ speed: Double) -> SymbolEffectOptions {
+		var options = SymbolEffectOptions(variant: 0)
+		options.speed = speed
+		return options
+	}
 }

@@ -139,6 +139,8 @@ extension CGColor {
 }
 
 extension CGColorSpace {
+  public var model: CGColorSpaceModel { return CGColorSpaceGetModel(self) }
+
   public static var sRGB: CFString { return kCGColorSpaceSRGB }
   public static var displayP3: CFString { return kCGColorSpaceDisplayP3 }
   public static var linearSRGB: CFString { return kCGColorSpaceLinearSRGB }
@@ -253,6 +255,14 @@ extension CGContext {
     case .winding: CGContextClip(self)
     case .evenOdd: CGContextEOClip(self)
     }
+  }
+
+  public func fill(_ rects: [CGRect]) {
+    CGContextFillRects(self, rects, numericCast(rects.count))
+  }
+
+  public func addArc(tangent1End: CGPoint, tangent2End: CGPoint, radius: CGFloat) {
+    CGContextAddArcToPoint(self, tangent1End.x, tangent1End.y, tangent2End.x, tangent2End.y, radius)
   }
 
   public func fillPath(using rule: CGPathFillRule = .winding) {

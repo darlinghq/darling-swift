@@ -17,7 +17,7 @@
 // mangled names are the same) and the bodies call the methods by their plain imported names. Otherwise unchanged.
 
 @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
-extension NSURLSessionWebSocketTask {
+extension URLSessionWebSocketTask {
     public enum Message {
         case data(Data)
         case string(String)
