@@ -77,7 +77,7 @@ add_darling_swift_library(CoreText
 add_darling_swift_library(CoreMedia
 	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
 		"${OVERLAYS}/CoreMedia/CMObjects.swift"
-	MODULES Foundation CoreAudio CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES Foundation CoreAudio CoreText IOKit UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
 
 add_darling_swift_library(QuartzCore
@@ -148,11 +148,12 @@ if (OpenCL IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 endif()
 
 # Metal: the Swift 5.2.2 overlay (stdlib/public/Darwin/Metal), unmodified. Needs the refinements and protocol
-# methods in darlinghq/darling-metal#220.
+# methods in darlinghq/darling-metal#220. Metal's headers reach IOKit through IOSurface, so its objects autolink
+# libswiftIOKit: declared, so that a parallel clean build links it first.
 if (Metal IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 	add_darling_swift_library(Metal
 		SOURCES "${OVERLAYS}/Metal/Metal.swift"
-		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
+		MODULES Foundation CoreGraphics IOKit XPC CoreFoundation Dispatch ObjectiveC Darwin
 		WEAK_MODULES Combine
 		FLAGS ${overlay_shims}
 		LIBRARIES Metal Foundation)
