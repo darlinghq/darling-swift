@@ -102,6 +102,44 @@ struct BadExport: Transferable {
     }
 }
 
+struct Nested: Transferable {
+    var value: String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { Data($0.value.utf8) }
+            .visibility(.ownProcess)
+            .visibility(.group)
+            .suggestedFileName("b")
+            .suggestedFileName("a")
+            .exportingCondition { $0.value.contains("A") }
+            .exportingCondition { $0.value.contains("B") }
+    }
+}
+
+struct Inner: Transferable {
+    var allowed: Bool
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { _ in Data("in".utf8) }
+            .exportingCondition { $0.allowed }
+            .suggestedFileName("InnerName")
+    }
+}
+
+struct Outer: Transferable {
+    var outer: Bool, inner: Bool
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation { (value: Outer) in Inner(allowed: value.inner) }
+            .exportingCondition { $0.outer }
+            .suggestedFileName("OuterName")
+    }
+}
+
+struct Bare: Transferable {
+    var inner: Bool
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation { (value: Bare) in Inner(allowed: value.inner) }
+    }
+}
+
 func decompose<R: TransferRepresentation>(_ representation: R) -> [ResolvedTransferRepresentation] {
     R._decomposedTransferRepresentation(_TransferRepresentationValue(representation), inputs: _TransferRepresentationInputs()).storage
 }
@@ -216,6 +254,13 @@ func run() async throws {
     do { _ = try await String(importing: Data("g".utf8), contentType: .utf8TabSeparatedText); check(false, "an import by a subtype fails") } catch {
         check((error as? TransferableError) == .importFailed, "an import by a subtype throws importFailed")
     }
+    check(Nested(value: "AB").exportedContentTypes(.group) == [.utf8PlainText] && Nested(value: "AB").exportedContentTypes() == [], "guard: the outer visibility wins")
+    check(Nested(value: "A").exportedContentTypes(.ownProcess) == [] && Nested(value: "B").exportedContentTypes(.ownProcess) == [], "guard: both conditions must hold")
+    check(Nested(value: "AB").suggestedFilename == "a", "guard: the outer file name wins")
+    check(Nested(value: "").suggestedFilename == "a", "a file name survives a false condition")
+    check(Outer(outer: true, inner: false).exportedContentTypes() == [] && Outer(outer: false, inner: true).exportedContentTypes() == [], "guard: a proxy applies its own and the outer condition")
+    check(Outer(outer: true, inner: true).suggestedFilename == "OuterName", "guard: the outer name of a proxy wins")
+    check(Bare(inner: true).suggestedFilename == "InnerName", "a proxy keeps the static name of its representation")
     // names-derived API and the decomposition requirement
     check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")

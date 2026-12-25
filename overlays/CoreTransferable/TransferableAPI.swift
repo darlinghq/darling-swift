@@ -45,9 +45,9 @@ extension Transferable {
 		return try await _withFile(payload, type: entry.contentType, suggestedName: entry.fileName(for: self), fileHandler)
 	}
 
-	/// The file name the first representation that exports this item suggests.
+	/// The file name the first exporting representation suggests, whether or not its condition holds.
 	public var suggestedFilename: String? {
-		_exportCandidates(as: nil).first?.fileName(for: self)
+		Self._allEntries().first { $0.exporting != nil }?.fileName(for: self)
 	}
 
 	public init(importing data: Data, contentType: UTType?) async throws {
