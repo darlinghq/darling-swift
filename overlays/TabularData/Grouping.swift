@@ -57,7 +57,7 @@ extension RowGroupingProtocol {
 	public func quantiles<N>(_ columnName: String, _ type: N.Type, quantile: N, order: Order? = nil) -> DataFrame where N: BinaryFloatingPoint {
 		aggregate(columnName, "quantile", N.self, order: order) { slice -> N? in
 			let present = slice.compactMap { $0 }.sorted()
-			return present.isEmpty ? nil : ProbeDefaults.quantile(present, quantile)
+			return ProbeDefaults.quantile(present, quantile)
 		}
 	}
 

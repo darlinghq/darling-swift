@@ -41,10 +41,31 @@ let ks = frame["k", String.self].summary()
 check(ks.uniqueCount == 3 && Set(ks.mode) == ["a", "b"] && ks.someCount == 5, "categorical summary with a tie: \(ks)")
 let table = frame.summary()
 check(table.shape.rows == 3 && table.shape.columns == 12, "frame summary shape \(table.shape)")
-check(table.columns.map(\.name) == ["Column", "Mean", "Standard Deviation", "Minimum", "Maximum", "Median", "First Quartile", "Third Quartile", "Mode", "Unique Items Count", "None Count", "Some Count"], "summary column names")
-check(table["Column", String.self].map { $0! } == ["k", "x", "y"], "summary rows")
-check(table["Mean", Double.self][1] == 3 && table["Mean", Double.self][0] == nil, "summary mean and missing mean for text")
-check(table["Unique Items Count", Int.self][0] == 3 && table["Unique Items Count", Int.self][1] == nil, "summary unique count")
+check(table.columns.map(\.name) == ["column", "mean", "std", "min", "max", "median", "Q1", "Q3", "mode", "uniqueCount", "noneCount", "someCount"], "summary column names")
+check(table["column", String.self].map { $0! } == ["k", "x", "y"], "summary rows")
+check(table["mean", Double.self][1] == 3 && table["mean", Double.self][0] == nil, "summary mean and missing mean for text")
+check(table["uniqueCount", Int.self][0] == 3 && table["uniqueCount", Int.self][1] == 5, "summary unique count")
+
+// Measured on macOS 26.1: X143, X153 and X154
+var measured = DataFrame()
+measured.append(column: Column<Int>(name: "i", contents: [1, 2, 2, 3, 3, nil]))
+measured.append(column: Column<String>(name: "s", contents: ["b", "a", "b", "a", nil, "c"]))
+let summary = measured.summary()
+check(summary["uniqueCount", Int.self].map { $0 } == [4, 4], "a missing value counts as unique: \(summary["uniqueCount", Int.self].map { $0 })")
+check((summary["mode"][0] as? [Any]) as? [Int] == [2, 3], "numeric columns have a mode: \(String(describing: summary["mode"][0]))")
+let numericText = "\(measured["i", Int.self].numericSummary())"
+check(numericText == "Numeric Summary:\n  someCount: 5\n  noneCount: 1\n  mean: 2.2\n  std-dev: 0.8366600265340756\n  min: 1.0\n  max: 3.0\n  25%: 2.0\n  median: 2.0\n  75%: 3.0", "numeric summary text: \(numericText)")
+let categoricalText = "\(measured["s", String.self].summary())"
+check(categoricalText == "Summary:\n  someCount: 5\n  noneCount: 1\n  unique: 4\n  mode: [\"b\", \"a\"]", "categorical summary text: \(categoricalText)")
+for contents: [Double?] in [[], [nil, nil]] {
+	let empty = Column<Double>(name: "x", contents: contents).numericSummary()
+	check([empty.mean, empty.standardDeviation, empty.min, empty.max, empty.median, empty.firstQuartile, empty.thirdQuartile].allSatisfy { $0.isNaN }, "empty summary is NaN: \(empty)")
+}
+var allNil = DataFrame()
+allNil.append(column: Column<String>(name: "g", contents: ["none", "none"]))
+allNil.append(column: Column<Double>(name: "x", contents: [nil, nil]))
+let quantiles = allNil.grouped(by: ColumnID("g", String.self)).quantiles(ColumnID("x", Double.self), quantile: 0.5)
+check(quantiles.columns[1].name == "quantile(x)" && (quantiles.columns[1][0] as? Double)?.isNaN == true, "quantile of no values: \(quantiles)")
 
 func col<T>(_ f: DataFrame, _ i: Int, _ t: T.Type) -> [T?] { Array(f.columns[i].assumingType(t)) }
 

@@ -37,27 +37,27 @@ enum ProbeDefaults {
 	static func aggregateColumnName(_ function: String, of column: String) -> String { "\(function)(\(column))" }
 	static let groupCountColumnName = "count"
 
-	// X153: the quantile of no values, and the summary of a column with no present values.
-	static func emptyQuantile<T: BinaryFloatingPoint>() -> T { 0 }
+	// X153 (measured): the quantile of no values and every statistic of a column with no present values are NaN.
+	static func emptyQuantile<T: BinaryFloatingPoint>() -> T { .nan }
 
 	static func emptyNumericSummary<T: BinaryFloatingPoint>(noneCount: Int) -> NumericSummary<T> {
-		NumericSummary(someCount: 0, noneCount: noneCount, mean: 0, standardDeviation: 0, min: 0, max: 0, median: 0, firstQuartile: 0, thirdQuartile: 0)
+		NumericSummary(someCount: 0, noneCount: noneCount, mean: .nan, standardDeviation: .nan, min: .nan, max: .nan, median: .nan, firstQuartile: .nan, thirdQuartile: .nan)
 	}
 
 	// X154: the names of the columns of a summary frame.
 	enum SummaryColumnNames {
-		static let columnName = "Column"
-		static let mean = "Mean"
-		static let standardDeviation = "Standard Deviation"
-		static let minimum = "Minimum"
-		static let maximum = "Maximum"
-		static let median = "Median"
-		static let firstQuartile = "First Quartile"
-		static let thirdQuartile = "Third Quartile"
-		static let mode = "Mode"
-		static let uniqueCount = "Unique Items Count"
-		static let noneCount = "None Count"
-		static let someCount = "Some Count"
+		static let columnName = "column"
+		static let mean = "mean"
+		static let standardDeviation = "std"
+		static let minimum = "min"
+		static let maximum = "max"
+		static let median = "median"
+		static let firstQuartile = "Q1"
+		static let thirdQuartile = "Q3"
+		static let mode = "mode"
+		static let uniqueCount = "uniqueCount"
+		static let noneCount = "noneCount"
+		static let someCount = "someCount"
 	}
 
 	// X155: the defaults of FormattingOptions not stated by the interface (maximumCellWidth 50, maximumRowCount 20 and

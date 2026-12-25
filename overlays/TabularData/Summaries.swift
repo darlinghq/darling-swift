@@ -21,7 +21,7 @@ public struct CategoricalSummary<Element>: Hashable, CustomDebugStringConvertibl
 	}
 
 	public var debugDescription: String {
-		"CategoricalSummary(someCount: \(someCount), noneCount: \(noneCount), uniqueCount: \(uniqueCount), mode: \(mode))"
+		"Summary:\n  someCount: \(someCount)\n  noneCount: \(noneCount)\n  unique: \(uniqueCount)\n  mode: \(mode)"
 	}
 
 	public static func == (a: CategoricalSummary<Element>, b: CategoricalSummary<Element>) -> Bool {
@@ -103,7 +103,7 @@ public struct NumericSummary<Element>: Hashable, CustomDebugStringConvertible wh
 	}
 
 	public var debugDescription: String {
-		"NumericSummary(someCount: \(someCount), noneCount: \(noneCount), mean: \(mean), standardDeviation: \(standardDeviation), min: \(min), max: \(max), median: \(median), firstQuartile: \(firstQuartile), thirdQuartile: \(thirdQuartile))"
+		"Numeric Summary:\n  someCount: \(someCount)\n  noneCount: \(noneCount)\n  mean: \(mean)\n  std-dev: \(standardDeviation)\n  min: \(min)\n  max: \(max)\n  25%: \(firstQuartile)\n  median: \(median)\n  75%: \(thirdQuartile)"
 	}
 
 	public static func == (a: NumericSummary<Element>, b: NumericSummary<Element>) -> Bool {
@@ -157,7 +157,8 @@ func categoricalSummary<T: Hashable>(_ values: [T?]) -> CategoricalSummary<T> {
 		counts[value, default: 0] += 1
 	}
 	let top = counts.values.max() ?? 0
-	return CategoricalSummary(someCount: values.count - none, noneCount: none, uniqueCount: order.count, mode: order.filter { counts[$0] == top })
+	// uniqueCount counts a missing value as one more value, mode does not (X143, X153).
+	return CategoricalSummary(someCount: values.count - none, noneCount: none, uniqueCount: order.count + (none > 0 ? 1 : 0), mode: order.filter { counts[$0] == top })
 }
 
 func numericSummary<T: BinaryFloatingPoint>(_ values: [T?]) -> NumericSummary<T> {
