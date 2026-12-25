@@ -345,8 +345,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			-Xcc -I${DARLING_TOP_DIRECTORY}/src/frameworks/CoreServices/include
 		LIBRARIES Foundation)
 
-	# Symbols.framework (macOS 14+): the public API shape that the symbols apps bind imply, as an opaque shim (see
-	# overlays/README.md). Library evolution, which every overlay is built with, is what makes swiftc emit those names.
+	# Symbols.framework (macOS 14+): the public Swift interface (see overlays/README.md). Library evolution, which every
+	# overlay is built with, is what makes swiftc emit Apple's names.
 	add_darling_swift_library(Symbols
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
