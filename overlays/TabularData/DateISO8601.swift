@@ -98,6 +98,10 @@ func parseISO8601Date(_ text: String) -> Date? {
 	return Date(timeIntervalSince1970: sawZone ? seconds : ProbeDefaults.zonelessDate(utcSeconds: seconds))
 }
 
+// Two parsers because JSONReadingOptions has two and CSVReadingOptions one, which leaves a bare date as text (X140).
+func parseISO8601DateTime(_ text: String) -> Date? { text.utf8.count > 10 ? parseISO8601Date(text) : nil }
+func parseISO8601DateOnly(_ text: String) -> Date? { text.utf8.count == 10 ? parseISO8601Date(text) : nil }
+
 // The default text of a date written to CSV or JSON: yyyy-MM-ddTHH:mm:ss in ProbeDefaults.writtenDateTimeZone, with the fraction when the date has one.
 func formatISO8601Date(_ date: Date) -> String {
 	let interval = date.timeIntervalSince1970

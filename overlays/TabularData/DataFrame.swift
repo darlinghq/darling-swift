@@ -78,6 +78,13 @@ public struct DataFrame: DataFrameProtocol {
 
 	public mutating func append(column: AnyColumn) {
 		requireRowCount(column.count, forColumn: column.name)
+		var column = column
+		let name = column.name
+		var suffix = 0
+		while !name.isEmpty, indexOfColumn(column.name) != nil {
+			suffix += 1
+			column.name = "\(name).\(suffix)"
+		}
 		storage.append(column)
 	}
 

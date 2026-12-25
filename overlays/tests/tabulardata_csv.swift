@@ -18,7 +18,7 @@ func csv(_ text: String, columns: [String]? = nil, rows: Range<Int>? = nil, type
 }
 
 // Inference and values
-let frame = try csv("id,price,ok,when,name\n1,2.5,true,2021-03-04,\"Smith, A\"\n2,,false,2021-03-05T10:00:00Z,\"say \"\"hi\"\"\"\n3,4,true,2021-03-06,plain\n")
+let frame = try csv("id,price,ok,when,name\n1,2.5,true,2021-03-04T00:00:00Z,\"Smith, A\"\n2,,false,2021-03-05T10:00:00Z,\"say \"\"hi\"\"\"\n3,4,true,2021-03-06T00:00:00Z,plain\n")
 check(frame.shape.rows == 3 && frame.shape.columns == 5, "shape")
 check(frame["id"].wrappedElementType == Int.self, "integer inferred")
 check(frame["price"].wrappedElementType == Double.self && frame["price"][1] == nil, "double inferred with a missing cell")
@@ -27,6 +27,29 @@ check(frame["when"].wrappedElementType == Date.self, "date inferred")
 check(frame["name"][0] as? String == "Smith, A" && frame["name"][1] as? String == "say \"hi\"", "quoted cells")
 check((frame["when", Date.self][0])?.timeIntervalSince1970 == 1_614_816_000, "date value")
 check((frame["when", Date.self][1])?.timeIntervalSince1970 == 1_614_938_400, "date and time value")
+
+// Measured on macOS 26.1: X140 and X156
+check(CSVReadingOptions().dateParsers.count == 1, "one default date parser")
+let bare = try csv("d\n2020-01-02\n2020-01-03\n")
+check(bare["d"].wrappedElementType == String.self, "a date without a time is text")
+for text in ["1.5\nnan", "nan\ninf\n-inf", "NaN", "Infinity"] {
+	let column = try csv("c\n" + text + "\n")["c"]
+	check(column.wrappedElementType == Double.self, "non-finite literal \(text.debugDescription): \(column.wrappedElementType)")
+}
+let duplicates = try csv("a,a,a\n1,2,3\n")
+check(duplicates.columns.map(\.name) == ["a", "a.1", "a.2"], "duplicate header names: \(duplicates.columns.map(\.name))")
+var appended = DataFrame()
+appended.append(column: Column(name: "a", contents: [1]))
+appended.append(column: Column(name: "a", contents: [2]))
+check(appended.columns.map(\.name) == ["a", "a.1"], "appending a taken name: \(appended.columns.map(\.name))")
+for (text, message) in [("a,b,c\n1,2\n4,5,6\n", "Wrong number of columns at row 1. Expected 3 but found 2."), ("a,b\n1,2,3\n4,5\n", "Wrong number of columns at row 1. Expected 2 but found 3.")] {
+	do {
+		_ = try csv(text)
+		check(false, "ragged rows throw")
+	} catch {
+		check("\(error)" == message && error.localizedDescription == message, "ragged row text: \(error)")
+	}
+}
 
 // Line endings, blank lines, BOM, embedded newline
 let messy = try csv("\u{FEFF}a,b\r\n1,\"x\ny\"\r\n\r\n2,z\r")

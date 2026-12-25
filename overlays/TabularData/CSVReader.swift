@@ -109,7 +109,7 @@ enum CSVReader {
 	static func parseInteger(_ text: String) -> Int? { Int(text) }
 
 	static func parseFloatingPoint(_ text: String) -> Double? {
-		if ProbeDefaults.csvReadsNonFiniteLiterals, let value = Double(text), !value.isFinite { return value }
+		if let value = Double(text), !value.isFinite { return value }
 		guard let first = text.utf8.first, first == 0x2B || first == 0x2D || first == 0x2E || (first >= 0x30 && first <= 0x39) else { return nil }
 		guard text.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || $0 == 0x2B || $0 == 0x2D || $0 == 0x2E || $0 == 0x65 || $0 == 0x45 }) else { return nil }
 		return Double(text)

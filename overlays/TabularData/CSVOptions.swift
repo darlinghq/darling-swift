@@ -32,7 +32,7 @@ public struct CSVReadingOptions {
 		self.trueEncodings = trueEncodings
 		self.falseEncodings = falseEncodings
 		self.floatingPointType = floatingPointType
-		self.dateParsers = [parseISO8601Date]
+		self.dateParsers = [parseISO8601DateTime]
 		self.ignoresEmptyLines = ignoresEmptyLines
 		self.usesQuoting = usesQuoting
 		self.usesEscaping = usesEscaping
@@ -145,7 +145,7 @@ extension CSVReadingError: CustomStringConvertible {
 		case let .misplacedQuote(row, column):
 			return "Misplaced quote in row \(row), column \(column)."
 		case let .wrongNumberOfColumns(row, columns, expected):
-			return "Row \(row) has \(columns) columns, expected \(expected)."
+			return "Wrong number of columns at row \(row). Expected \(expected) but found \(columns)."
 		case let .failedToParse(row, column, type, contents):
 			return "Failed to parse row \(row), column \(column) as \(type): '\(String(decoding: contents, as: UTF8.self))'."
 		case let .missingColumn(name):

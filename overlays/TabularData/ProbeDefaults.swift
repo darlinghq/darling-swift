@@ -71,10 +71,9 @@ enum ProbeDefaults {
 	static let missingValueText = "nil"
 	static let truncationMarker = "\u{2026}"
 
-	// X156: the order in which CSV column types are tried, and whether the literals nan and inf read as floating point.
+	// X156: the order in which CSV column types are tried.
 	enum CSVInferenceStep { case integer, floatingPoint, boolean, date }
 	static let csvInferenceOrder: [CSVInferenceStep] = [.integer, .floatingPoint, .boolean, .date]
-	static let csvReadsNonFiniteLiterals = false
 
 	// X157: the stored value of a cell in a column read as the data type.
 	static func csvDataValue(_ text: String) -> Data { Data(text.utf8) }
