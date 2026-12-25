@@ -11,6 +11,56 @@ extension Progress {
         defer { resignCurrent() }
         return try work()
     }
+
+    public var estimatedTimeRemaining: TimeInterval? {
+        get { __estimatedTimeRemaining?.doubleValue }
+        set { __estimatedTimeRemaining = newValue as NSNumber? }
+    }
+
+    public var throughput: Int? {
+        get {
+            let number: NSNumber? = __throughput
+            guard let number = number else { return nil }
+            return Int(truncating: number)
+        }
+        set {
+            var number: NSNumber?
+            if let newValue = newValue {
+                number = NSNumber(value: newValue)
+            }
+            __throughput = number
+        }
+    }
+
+    public var fileTotalCount: Int? {
+        get {
+            let number: NSNumber? = __fileTotalCount
+            guard let number = number else { return nil }
+            return Int(truncating: number)
+        }
+        set {
+            var number: NSNumber?
+            if let newValue = newValue {
+                number = NSNumber(value: newValue)
+            }
+            __fileTotalCount = number
+        }
+    }
+
+    public var fileCompletedCount: Int? {
+        get {
+            let number: NSNumber? = __fileCompletedCount
+            guard let number = number else { return nil }
+            return Int(truncating: number)
+        }
+        set {
+            var number: NSNumber?
+            if let newValue = newValue {
+                number = NSNumber(value: newValue)
+            }
+            __fileCompletedCount = number
+        }
+    }
 }
 
 @available(macOS 10.11, iOS 9.0, watchOS 2.0, tvOS 9.0, *)
