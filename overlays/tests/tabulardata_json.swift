@@ -74,6 +74,18 @@ check(prettyText.contains("\n"), "pretty print")
 let again = try DataFrame(jsonData: try out.jsonRepresentation())
 check(again["n"][0] as? Int == 1 && again["d"].wrappedElementType == Date.self, "round trip")
 
+// Written dates, measured on macOS 26: Julian before 1582-10-15, no fraction, a sign or more digits where needed
+let dateTexts: [(Double, String)] = [
+	(-62_135_769_600, "0001-01-01"), (-14_825_808_000, "1500-03-01"), (-12_219_379_200, "1582-10-04"), (-12_219_292_800, "1582-10-15"),
+	(-62_167_392_000, "0000-01-01"), (-62_198_928_000, "-0001-01-01"), (253_402_300_800, "10000-01-01"), (0.5, "1970-01-01"),
+]
+for (seconds, day) in dateTexts {
+	var written = DataFrame()
+	written.append(column: Column(name: "d", contents: [Date(timeIntervalSince1970: seconds)]))
+	let json = String(decoding: try written.jsonRepresentation(), as: UTF8.self), csv = String(decoding: try written.csvRepresentation(), as: UTF8.self)
+	check(json == "[{\"d\":\"\(day)T00:00:00Z\"}]" && csv == "d\n\(day)T00:00:00Z\n", "written date: \(json) \(csv)")
+}
+
 // Dates without types, measured on macOS 26
 for (text, seconds) in [
 	("2021-03-04T05:06:07Z", 1_614_834_367), ("2021-03-04T05:06:07+01:00", 1_614_830_767), ("2021-03-04T05:06:07+0100", 1_614_830_767),

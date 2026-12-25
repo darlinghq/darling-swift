@@ -100,7 +100,7 @@ public struct CSVWritingOptions {
 	) {
 		self.includesHeader = includesHeader
 		self.dateFormat = nil
-		self.dateFormatter = formatCSVDate
+		self.dateFormatter = formatWrittenDate
 		self.nilEncoding = nilEncoding
 		self.trueEncoding = trueEncoding
 		self.falseEncoding = falseEncoding

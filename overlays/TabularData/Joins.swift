@@ -19,7 +19,7 @@ extension DataFrameProtocol {
 		join(other, left: columnIDs.left.name, right: columnIDs.right.name, kind: kind)
 	}
 
-	// Rows pair up where the key columns hold equal values; a row with a missing key is dropped by every join (measured). Inner and left joins keep the left
+	// Rows pair up where the key columns, which have the same type (measured), hold equal values; a row with a missing key is dropped by every join (measured). Inner and left joins keep the left
 	// row order, right joins the right row order, and a full join appends the unmatched right rows. The result has one key
 	// column with the left name, filled from the right for right-only rows. The other columns are prefixed "left." and
 	// "right.", whether or not the names collide (measured).
@@ -28,6 +28,8 @@ extension DataFrameProtocol {
 		let rightFrame = other.frameValue
 		guard let leftIndex = leftFrame.indexOfColumn(leftName) else { fatalError("There is no column named '\(leftName)' in the left DataFrame.") }
 		guard let rightIndex = rightFrame.indexOfColumn(rightName) else { fatalError("There is no column named '\(rightName)' in the right DataFrame.") }
+		precondition(leftFrame.columns[leftIndex].wrappedElementType == rightFrame.columns[rightIndex].wrappedElementType,
+			"Left and right columns must have the same type when joining.")
 		let leftKeys = (0 ..< leftFrame.shape.rows).map { leftFrame.columns[leftIndex][$0] as? AnyHashable }
 		let rightKeys = (0 ..< rightFrame.shape.rows).map { rightFrame.columns[rightIndex][$0] as? AnyHashable }
 		var rightRows = [AnyHashable: [Int]]()
@@ -63,9 +65,10 @@ extension DataFrameProtocol {
 		for (index, column) in leftFrame.columns.enumerated() {
 			var gathered = column.gather(leftGather)
 			if index == leftIndex, pairs.contains(where: { $0.left == nil }) {
-				let fromRight = rightFrame.columns[rightIndex].gather(rightGather)
-				gathered = makeAnyColumn(name: column.name, values: (0 ..< pairs.count).map { gathered[$0] ?? fromRight[$0] })
-				if gathered.wrappedElementType != column.wrappedElementType { gathered = column.gather(leftGather) }
+				let rightKey = rightFrame.columns[rightIndex]
+				gathered = makeColumn(like: column.prototype, name: column.name, values: pairs.map { pair in
+					pair.left.map { column[$0] } ?? pair.right.flatMap { rightKey[$0] }
+				})
 			}
 			if index != leftIndex { gathered.name = "left.\(column.name)" }
 			result.append(column: gathered)

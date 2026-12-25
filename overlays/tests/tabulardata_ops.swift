@@ -175,6 +175,19 @@ for kind in [JoinKind.inner, .left, .right, .full] {
 	check(holes.joined(holes, on: "k", kind: kind).shape.rows == 1, "nil keys, \(kind)")
 }
 
+// The key columns keep a type of the app, measured on macOS 26
+enum Letter: Hashable { case a, b, c }
+var letters = DataFrame()
+letters.append(column: Column(name: "k", contents: [Letter.a, .b]))
+letters.append(column: Column(name: "v", contents: [1, 2]))
+var others = DataFrame()
+others.append(column: Column(name: "k", contents: [Letter.b, .c]))
+check(letters.joined(others, on: ColumnID("k", Letter.self), kind: .full)["k", Letter.self].map { $0 } == [.a, .b, .c], "enum keys, full")
+check(letters.joined(others, on: "k", kind: .right)["k", Letter.self].map { $0 } == [.b, .c], "enum keys, right")
+check(letters.grouped(by: "k").counts(order: nil)["k", Letter.self].map { $0 } == [.a, .b], "enum keys, one group column")
+let twoKeys = letters.grouped(by: "k", "v").counts(order: nil)
+check(twoKeys["k", Letter.self].map { $0 } == [.a, .b] && twoKeys["v", Int.self].map { $0 } == [1, 2], "enum keys, two group columns")
+
 // NaN keys, joins and distinct at a size where colliding hashes take seconds. macOS 26 takes 10 to 36 s for two of them
 let size = 10_000
 var colliding = DataFrame()

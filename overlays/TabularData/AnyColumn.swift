@@ -37,6 +37,14 @@ protocol AnyColumnSliceStorage {
 	func hash(into hasher: inout Hasher)
 }
 
+// A column of the prototype's element type. Every value has that type.
+func makeColumn(like prototype: any AnyColumnPrototype, name: String, values: [Any?]) -> AnyColumn {
+	var column = prototype.makeColumn(capacity: values.count)
+	column.name = name
+	for value in values { column.append(value) }
+	return column
+}
+
 func castElement<T>(_ value: Any?, to type: T.Type) -> T? {
 	guard let value else { return nil }
 	guard let typed = value as? T else {

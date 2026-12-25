@@ -136,7 +136,7 @@ extension DataFrameProtocol {
 	func groupedByErased(_ columnName: String) -> RowGrouping<AnyHashable> {
 		let column = frameValue[columnName]
 		let keys: [AnyHashable?] = (0 ..< column.count).map { column[$0] as? AnyHashable }
-		return RowGrouping(groups: groupRows(of: self, keys: keys), groupKeysColumnName: columnName)
+		return RowGrouping(groups: groupRows(of: self, keys: keys), keyColumnNames: [columnName], keyPrototypes: [column.prototype])
 	}
 
 	public func grouped<GroupingKey>(by columnID: ColumnID<GroupingKey>) -> RowGrouping<GroupingKey> where GroupingKey: Hashable {
@@ -164,7 +164,7 @@ extension DataFrameProtocol {
 		let frame = frameValue
 		let columns = names.map { frame[$0] }
 		let keys: [CompositeKey?] = (0 ..< frame.shape.rows).map { row in CompositeKey(parts: columns.map { $0[row] as? AnyHashable }) }
-		return RowGrouping(groups: groupRows(of: self, keys: keys), keyColumnNames: names)
+		return RowGrouping(groups: groupRows(of: self, keys: keys), keyColumnNames: names, keyPrototypes: columns.map(\.prototype))
 	}
 
 	public func grouped(by columnNames: String...) -> some RowGroupingProtocol {

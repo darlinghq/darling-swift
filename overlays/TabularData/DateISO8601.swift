@@ -30,9 +30,27 @@ private func daysFromJulian(year: Int, month: Int, day: Int) -> Int {
 	return 365 * y + (y >> 2) + dayOfYear - 719_470
 }
 
+private func julianFromDays(_ days: Int) -> (year: Int, month: Int, day: Int) {
+	let z = days + 719_470
+	let y = (4 * z + 3 - ((4 * z + 3) % 1461 + 1461) % 1461) / 1461
+	let dayOfYear = z - (365 * y + (y >> 2))
+	let mp = (5 * dayOfYear + 2) / 153
+	let month = mp < 10 ? mp + 3 : mp - 9
+	return (y + (month <= 2 ? 1 : 0), month, dayOfYear - (153 * mp + 2) / 5 + 1)
+}
+
+// As on macOS the calendar is Julian before 1582-10-15.
+private func daysFromDate(year: Int, month: Int, day: Int) -> Int {
+	(year, month, day) < (1582, 10, 15) ? daysFromJulian(year: year, month: month, day: day) : daysFromCivil(year: year, month: month, day: day)
+}
+
+private func dateFromDays(_ days: Int) -> (year: Int, month: Int, day: Int) {
+	days < -141_427 ? julianFromDays(days) : civilFromDays(days)
+}
+
 private func daysInMonth(year: Int, month: Int) -> Int {
 	switch month {
-	case 2: return (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ? 29 : 28
+	case 2: return (year % 4 == 0 && (year <= 1582 || year % 100 != 0 || year % 400 == 0)) ? 29 : 28
 	case 4, 6, 9, 11: return 30
 	default: return 31
 	}
@@ -65,7 +83,7 @@ func parseISO8601Date(_ text: String) -> Date? {
 
 	guard let year = digits(4), expect(0x2D), let month = digits(2), expect(0x2D), let day = digits(2),
 		(1 ... 12).contains(month), day >= 1, day <= daysInMonth(year: year, month: month) else { return nil }
-	var seconds = Double(daysFromCivil(year: year, month: month, day: day)) * 86_400
+	var seconds = Double(daysFromDate(year: year, month: month, day: day)) * 86_400
 	if index < bytes.count {
 		guard expect(0x54) || expect(0x20), let hour = digits(2), expect(0x3A), let minute = digits(2), hour < 24, minute < 60 else { return nil }
 		var second = 0
@@ -143,8 +161,7 @@ func parseJSONDate(_ text: String) -> Date? {
 		offset = sign * (zoneHour * 3600 + zoneMinute * 60)
 	}
 	guard index == bytes.count else { return nil }
-	let days = (year, month, day) < (1582, 10, 15) ? daysFromJulian(year: year, month: month, day: day) : daysFromCivil(year: year, month: month, day: day)
-	let seconds = days * 86_400 + hour * 3600 + minute * 60 + second - offset
+	let seconds = daysFromDate(year: year, month: month, day: day) * 86_400 + hour * 3600 + minute * 60 + second - offset
 	return Date(timeIntervalSince1970: Double(seconds))
 }
 
@@ -153,27 +170,19 @@ func parseISO8601DateTime(_ text: String) -> Date? { text.utf8.count > 10 ? pars
 func parseISO8601DateOnly(_ text: String) -> Date? { text.utf8.count == 10 ? parseISO8601Date(text) : nil }
 func parseJSONDateTime(_ text: String) -> Date? { parseJSONDate(text) ?? parseISO8601DateTime(text) }
 
-// CSVWritingOptions drops the fraction of a second (X141).
-func formatCSVDate(_ date: Date) -> String {
-	formatISO8601Date(Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)))
-}
-
-// The default text of a date written to CSV or JSON: yyyy-MM-ddTHH:mm:ss in Defaults.writtenDateTimeZone, with the fraction when the date has one.
-func formatISO8601Date(_ date: Date) -> String {
-	let interval = date.timeIntervalSince1970
+// The default text of a date written to CSV or JSON: yyyy-MM-ddTHH:mm:ss in Defaults.writtenDateTimeZone, without the
+// fraction of a second. Years below 0 have a sign, years above 9999 more digits (measured).
+func formatWrittenDate(_ date: Date) -> String {
 	let zoneOffset = Defaults.writtenDateTimeZone.secondsFromGMT(for: date)
-	var wholeSeconds = Int(interval.rounded(.down)) + zoneOffset
-	var fraction = interval - Double(wholeSeconds - zoneOffset)
-	if fraction >= 0.9995 { wholeSeconds += 1; fraction = 0 }
-	let days = Int((Double(wholeSeconds) / 86_400).rounded(.down))
-	let remainder = wholeSeconds - days * 86_400
-	let (year, month, day) = civilFromDays(days)
+	let seconds = Int(date.timeIntervalSince1970.rounded(.down)) + zoneOffset
+	let days = Int((Double(seconds) / 86_400).rounded(.down))
+	let remainder = seconds - days * 86_400
+	let (year, month, day) = dateFromDays(days)
 	func pad(_ value: Int, _ width: Int) -> String {
-		let text = String(value)
-		return String(repeating: "0", count: max(0, width - text.count)) + text
+		let text = String(abs(value))
+		return (value < 0 ? "-" : "") + String(repeating: "0", count: max(0, width - text.count)) + text
 	}
-	var text = "\(pad(year, 4))-\(pad(month, 2))-\(pad(day, 2))T\(pad(remainder / 3600, 2)):\(pad(remainder % 3600 / 60, 2)):\(pad(remainder % 60, 2))"
-	if fraction > 0 { text += "." + pad(Int((fraction * 1000).rounded()), 3) }
+	let text = "\(pad(year, 4))-\(pad(month, 2))-\(pad(day, 2))T\(pad(remainder / 3600, 2)):\(pad(remainder % 3600 / 60, 2)):\(pad(remainder % 60, 2))"
 	if zoneOffset == 0 { return text + "Z" }
 	let magnitude = abs(zoneOffset)
 	return text + (zoneOffset < 0 ? "-" : "+") + pad(magnitude / 3600, 2) + ":" + pad(magnitude % 3600 / 60, 2)

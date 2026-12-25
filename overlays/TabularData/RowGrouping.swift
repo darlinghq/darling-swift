@@ -29,14 +29,16 @@ struct CompositeKey: Hashable {
 public struct RowGrouping<GroupingKey>: RowGroupingProtocol where GroupingKey: Hashable {
 	var groups: [(key: GroupingKey?, group: DataFrame.Slice)]
 	var keyColumnNames: [String]
+	var keyPrototypes: [any AnyColumnPrototype] = []  // of the key columns, when GroupingKey does not tell their type
 
 	public init<D>(groups: [(GroupingKey?, D)], groupKeysColumnName: String) where D: DataFrameProtocol {
 		self.init(groups: groups, keyColumnNames: [groupKeysColumnName])
 	}
 
-	init<D>(groups: [(GroupingKey?, D)], keyColumnNames: [String]) where D: DataFrameProtocol {
+	init<D>(groups: [(GroupingKey?, D)], keyColumnNames: [String], keyPrototypes: [any AnyColumnPrototype] = []) where D: DataFrameProtocol {
 		self.groups = groups.map { (key: $0.0, group: DataFrame.Slice(base: $0.1.base, rangeMap: $0.1.rowMap)) }
 		self.keyColumnNames = keyColumnNames
+		self.keyPrototypes = keyPrototypes
 	}
 
 	public var description: String {
@@ -48,11 +50,13 @@ public struct RowGrouping<GroupingKey>: RowGroupingProtocol where GroupingKey: H
 		let keys = zip(groups, counts).flatMap { Array(repeating: $0.key, count: $1) }
 		if GroupingKey.self == CompositeKey.self {
 			return keyColumnNames.indices.map { part in
-				makeAnyColumn(name: keyColumnNames[part], values: keys.map { ($0 as! CompositeKey?)?.parts[part].map { $0.base } })
+				makeColumn(like: keyPrototypes[part], name: keyColumnNames[part], values: keys.map { ($0 as! CompositeKey?)?.parts[part].map { $0.base } })
 			}
 		}
 		if GroupingKey.self == AnyHashable.self {
-			return [makeAnyColumn(name: keyColumnNames[0], values: keys.map { $0.map { AnyHashable($0).base } })]
+			let values = keys.map { $0.map { AnyHashable($0).base } }
+			// a grouping that an app makes from its own groups has no key column to follow
+			return [keyPrototypes.first.map { makeColumn(like: $0, name: keyColumnNames[0], values: values) } ?? makeAnyColumn(name: keyColumnNames[0], values: values)]
 		}
 		return [Column<GroupingKey>(name: keyColumnNames[0], contents: keys).eraseToAnyColumn()]
 	}

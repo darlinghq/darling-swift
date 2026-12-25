@@ -22,7 +22,7 @@ public struct JSONWritingOptions {
 	public init() {
 		sortKeys = false
 		prettyPrint = false
-		dateFormatter = formatISO8601Date
+		dateFormatter = formatWrittenDate
 	}
 }
 

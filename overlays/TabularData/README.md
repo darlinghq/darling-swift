@@ -31,14 +31,14 @@ keeps the row numbers of its table. Still unmeasured, where the previous or the 
   start; `isNil(at:)` in a gap answers for the table's row (measured where that row holds a value); overlapping or
   unordered ranges given to `DiscontiguousColumnSlice` are merged and ordered.
 - CSV: which `nan`/`inf` spellings other than `nan`, `NaN`, `inf`, `-inf` and `Infinity` are numbers (every one Swift's
-  `Double` accepts is); date texts without a zone, with a fraction or an offset; a `newline` set after the initializer
+  `Double` accepts is); date texts without a zone, with a fraction or an offset, or before 1582-10-15 (Julian, as
+  in JSON and in writing); a `newline` set after the initializer
   (used); cells that are not UTF-8 in a column given another type than data (an error); other error texts and their row
   numbers; a taken name in `insert`, `renameColumn` or among unnamed columns.
 - JSON: dates in forms other than the measured ones (ours without types: a time and a zone, else text; with the date
-  type, also a fraction, no zone or a space); invalid code units in UTF-16 or UTF-32; written dates and CSV dates before 1582-10-15
-  (proleptic Gregorian, unlike JSON reading); NaN and infinity; whether `/` is escaped; the order of names for mixed case or digits; booleans
+  type, also a fraction, no zone or a space); invalid code units in UTF-16 or UTF-32; NaN and infinity; whether `/` is escaped; the order of names for mixed case or digits; booleans
   mixed with numbers (an error) or nested in arrays and objects (written as `true`/`false`); 0 read as boolean (an
-  error); a `Float` that is whole; a fraction of a second in a written date. Syntax errors are whatever Foundation's
+  error); a `Float` that is whole. Syntax errors are whatever Foundation's
   `JSONSerialization` throws; a byte order mark, UTF-16, UTF-32 and a trailing comma are read, as on macOS.
 - Tables: the text of a column's overflow footer past "5 mo"; empty frames and lines wider than `maximumLineWidth`;
   right alignment of numbers other than `Int` and `Double`; the largest number of fraction digits.
