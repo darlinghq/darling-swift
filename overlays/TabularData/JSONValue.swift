@@ -32,15 +32,44 @@ enum JSONValue {
 struct JSONSyntaxError: Error {}
 
 struct JSONValueParser {
-	private let bytes: [UInt8]
+	private var bytes: [UInt8]
 	private var index = 0
 
-	// Measured: a byte order mark and UTF-16 are read.
 	init(_ data: Data) {
-		var all = [UInt8](data)
-		if all.starts(with: [0xFF, 0xFE]) || all.starts(with: [0xFE, 0xFF]), let text = String(data: data, encoding: .utf16) { all = Array(text.utf8) }
-		if all.starts(with: [0xEF, 0xBB, 0xBF]) { all.removeFirst(3) }
-		bytes = all
+		bytes = [UInt8](data)
+		if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes.removeFirst(3) }
+	}
+
+	// Measured: UTF-16 and UTF-32 are read in both byte orders, told apart by the zeros around the first characters;
+	// UTF-16 may carry a byte order mark, UTF-32 may not.
+	static func utf8(_ data: Data) throws -> Data {
+		var bytes = [UInt8](data)
+		let invalid = CocoaError(.propertyListReadCorrupt)
+		if bytes.starts(with: [0xFF, 0xFE, 0, 0]) || bytes.starts(with: [0, 0, 0xFE, 0xFF]) { throw invalid }
+		var width = 2
+		var bigEndian = false
+		if bytes.starts(with: [0xFF, 0xFE]) {
+			bytes.removeFirst(2)
+		} else if bytes.starts(with: [0xFE, 0xFF]) {
+			bytes.removeFirst(2)
+			bigEndian = true
+		} else if bytes.count >= 4, bytes[0] == 0, bytes[1] == 0 {
+			width = 4
+			bigEndian = true
+		} else if bytes.count >= 4, bytes[1] == 0, bytes[2] == 0, bytes[3] == 0 {
+			width = 4
+		} else if bytes.count >= 2, bytes[0] == 0 || bytes[1] == 0 {
+			bigEndian = bytes[0] == 0
+		} else {
+			return data
+		}
+		guard bytes.count % width == 0 else { throw invalid }
+		let units = stride(from: 0, to: bytes.count, by: width).map { start -> UInt32 in
+			let unit = bytes[start ..< start + width]
+			return (bigEndian ? Array(unit) : unit.reversed()).reduce(0) { $0 << 8 | UInt32($1) }
+		}
+		let text = width == 4 ? String(decoding: units, as: UTF32.self) : String(decoding: units.map { UInt16($0) }, as: UTF16.self)
+		return Data(text.utf8)
 	}
 
 	static func parse(_ data: Data) throws -> JSONValue {

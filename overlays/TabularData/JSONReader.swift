@@ -8,6 +8,7 @@ extension DataFrame {
 	}
 
 	public init(jsonData data: Data, columns: [String]? = nil, types: [String: JSONType] = [:], options: JSONReadingOptions = .init()) throws {
+		let data = try JSONValueParser.utf8(data)
 		// JSONSerialization reports syntax errors as macOS does; JSONValueParser keeps the key order.
 		_ = try JSONSerialization.jsonObject(with: data)
 		let root: JSONValue

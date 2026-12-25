@@ -23,6 +23,13 @@ private func civilFromDays(_ days: Int) -> (year: Int, month: Int, day: Int) {
 	return (yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day)
 }
 
+// Days since 1970 of a date in the Julian calendar.
+private func daysFromJulian(year: Int, month: Int, day: Int) -> Int {
+	let y = month <= 2 ? year - 1 : year
+	let dayOfYear = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+	return 365 * y + (y >> 2) + dayOfYear - 719_470
+}
+
 private func daysInMonth(year: Int, month: Int) -> Int {
 	switch month {
 	case 2: return (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ? 29 : 28
@@ -98,8 +105,8 @@ func parseISO8601Date(_ text: String) -> Date? {
 	return Date(timeIntervalSince1970: sawZone ? seconds : Defaults.zonelessDate(utcSeconds: seconds))
 }
 
-// The date and time forms macOS reads in JSON (measured): y-M-dTH:m:s or yyyyMMddTHHmmss, then Z, +hhmm or +hh:mm,
-// with leading spaces allowed. A day up to 31 and hour 24 roll over.
+// The date and time forms macOS reads in JSON (measured): y-M-dTH:m:s or yyyyMMddTHHmmss, then Z, +hh, +hhmm or
+// +hh:mm, with leading spaces allowed. A day up to 31 and hour 24 roll over; before 1582-10-15 the calendar is Julian.
 func parseJSONDate(_ text: String) -> Date? {
 	let bytes = Array(text.utf8.drop { $0 == 0x20 })
 	var index = 0
@@ -131,12 +138,13 @@ func parseJSONDate(_ text: String) -> Date? {
 		let sign: Int
 		if expect(0x2B) { sign = 1 } else if expect(0x2D) { sign = -1 } else { return nil }
 		guard let zoneHour = number(2 ... 2) else { return nil }
-		_ = expect(0x3A)
-		guard let zoneMinute = number(2 ... 2), zoneHour < 24, zoneMinute < 60 else { return nil }
+		let hasMinutes = expect(0x3A) || index < bytes.count
+		guard let zoneMinute = hasMinutes ? number(2 ... 2) : 0, zoneHour < 24, zoneMinute < 60 else { return nil }
 		offset = sign * (zoneHour * 3600 + zoneMinute * 60)
 	}
 	guard index == bytes.count else { return nil }
-	let seconds = daysFromCivil(year: year, month: month, day: day) * 86_400 + hour * 3600 + minute * 60 + second - offset
+	let days = (year, month, day) < (1582, 10, 15) ? daysFromJulian(year: year, month: month, day: day) : daysFromCivil(year: year, month: month, day: day)
+	let seconds = days * 86_400 + hour * 3600 + minute * 60 + second - offset
 	return Date(timeIntervalSince1970: Double(seconds))
 }
 

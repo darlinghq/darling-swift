@@ -78,7 +78,10 @@ check(again["n"][0] as? Int == 1 && again["d"].wrappedElementType == Date.self, 
 for (text, seconds) in [
 	("2021-03-04T05:06:07Z", 1_614_834_367), ("2021-03-04T05:06:07+01:00", 1_614_830_767), ("2021-03-04T05:06:07+0100", 1_614_830_767),
 	("2021-02-30T05:06:07Z", 1_614_661_567), ("2021-03-04T24:00:00Z", 1_614_902_400), ("20210304T050607Z", 1_614_834_367),
-	("2021-3-4T5:6:7Z", 1_614_834_367), (" 2021-03-04T05:06:07Z", 1_614_834_367), ("0001-01-01T00:00:00Z", -62_135_596_800),
+	("2021-3-4T5:6:7Z", 1_614_834_367), (" 2021-03-04T05:06:07Z", 1_614_834_367), ("0001-01-01T00:00:00Z", -62_135_769_600),
+	("0000-01-01T00:00:00Z", -62_167_392_000), ("1500-03-01T00:00:00Z", -14_825_808_000), ("1582-10-04T00:00:00Z", -12_219_379_200),
+	("1582-10-10T00:00:00Z", -12_218_860_800), ("1582-10-15T00:00:00Z", -12_219_292_800), ("1600-01-01T00:00:00Z", -11_676_096_000),
+	("2021-03-04T05:06:07+01", 1_614_830_767),
 ] {
 	let cell = try DataFrame(jsonData: Data(#"[{"a":"\#(text)"}]"#.utf8))["a"][0] as? Date
 	check(cell?.timeIntervalSince1970 == Double(seconds), "date \(text): \(String(describing: cell))")
@@ -97,12 +100,28 @@ let dateAndText = #"[{"a":"2021-03-04T05:06:07Z"},{"a":"x"}]"#
 let mixedType = try DataFrame(jsonData: Data(dateAndText.utf8))["a"].wrappedElementType
 check(mixedType == String.self, "date and text")
 
-// Byte order mark, UTF-16 and a trailing comma, measured on macOS 26
-let one = #"[{"a":1}]"#
-for data in [Data([0xEF, 0xBB, 0xBF]) + Data(one.utf8), one.data(using: .utf16)!, Data(#"[{"a":1},]"#.utf8)] {
-	let found = try? DataFrame(jsonData: data)
-	check(found?.shape.rows == 1 && found?["a"][0] as? Int == 1, "accepted input: \([UInt8](data.prefix(4)))")
+// Encodings and trailing commas, measured on macOS 26. The bytes are written out: Foundations differ on byte order marks
+let one = Array(#"[{"a":1}]"#.utf8)
+func encoded(_ width: Int, bigEndian: Bool, mark: [UInt8] = []) -> Data {
+	let zeros = [UInt8](repeating: 0, count: width - 1)
+	return Data(mark + one.flatMap { bigEndian ? zeros + [$0] : [$0] + zeros })
 }
+for (name, data) in [
+	("UTF-8 with a mark", Data([0xEF, 0xBB, 0xBF] + one)), ("UTF-16LE", encoded(2, bigEndian: false)), ("UTF-16BE", encoded(2, bigEndian: true)),
+	("UTF-16LE with a mark", encoded(2, bigEndian: false, mark: [0xFF, 0xFE])), ("UTF-16BE with a mark", encoded(2, bigEndian: true, mark: [0xFE, 0xFF])),
+	("UTF-32LE", encoded(4, bigEndian: false)), ("UTF-32BE", encoded(4, bigEndian: true)),
+	("comma after an element", Data(#"[{"a":1},]"#.utf8)), ("comma after a member", Data(#"[{"a":1,}]"#.utf8)),
+] {
+	let found = try? DataFrame(jsonData: data)
+	check(found?.shape.rows == 1 && found?["a"][0] as? Int == 1, "accepted input: \(name)")
+}
+for (name, data) in [
+	("UTF-32 with a mark", encoded(4, bigEndian: false, mark: [0xFF, 0xFE, 0, 0])), ("only a comma", Data("[,]".utf8)),
+	("two commas", Data(#"[{"a":1},,]"#.utf8)),
+] {
+	check((try? DataFrame(jsonData: data)) == nil, "rejected input: \(name)")
+}
+
 // Many keys, to catch a quadratic reader
 let manyKeys = "[{" + (0 ..< 8000).map { "\"k\($0)\":1" }.joined(separator: ",") + "}]"
 let keysStart = Date()
