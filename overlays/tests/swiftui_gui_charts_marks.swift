@@ -174,6 +174,64 @@ do {
     expect(p, 225, 100, isGreen, "ForEach content: the second")
 }
 
+// Interpolation, log and date scales and annotations; the expected places are those of macOS 26.7.3.
+func steps(_ method: InterpolationMethod) -> Picture {
+    picture(bare(Chart {
+        ForEach([(0, 2), (5, 8), (10, 4)], id: \.0) { p in
+            LineMark(x: .value("x", p.0), y: .value("y", p.1)).foregroundStyle(red).interpolationMethod(method)
+        }
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+}
+do {
+    let start = steps(.stepStart)
+    expect(start, 75, 40, isRed, "stepStart: the next value holds from the previous point")
+    expect(start, 225, 120, isRed, "stepStart: the second step")
+    let center = steps(.stepCenter)
+    expect(center, 30, 160, isRed, "stepCenter: the first value up to half way")
+    expect(center, 150, 40, isRed, "stepCenter: the second around its point")
+    expect(center, 270, 120, isRed, "stepCenter: the third from half way")
+    let end = steps(.stepEnd)
+    expect(end, 75, 160, isRed, "stepEnd: a value holds up to the next point")
+    expect(end, 225, 40, isRed, "stepEnd: the second step")
+    for (name, method) in [("catmullRom", InterpolationMethod.catmullRom), ("monotone", .monotone), ("cardinal", .cardinal)] {
+        let p = steps(method)
+        expect(p, 150, 40, isRed, "\(name): through the middle point")
+        expect(p, 75, 100, isWhite, "\(name): a curve, not the straight segment")
+    }
+}
+do {
+    let p = picture(bare(Chart {
+        ForEach([(1, 1), (2, 10), (3, 100), (4, 1000)], id: \.0) { p in
+            PointMark(x: .value("x", p.0), y: .value("y", p.1)).symbolSize(100).foregroundStyle(red)
+        }
+    }.chartXScale(domain: 0...5).chartYScale(domain: 1...1000, type: .log)))
+    expect(p, 120, 133, isRed, "log scale: 10 is a third up")
+    expect(p, 180, 67, isRed, "log scale: 100 is two thirds up")
+    expect(p, 180, 100, isWhite, "log scale: not on the linear place")
+}
+do {
+    let day0 = Date(timeIntervalSinceReferenceDate: 0)
+    func day(_ n: Int) -> Date { day0.addingTimeInterval(Double(n) * 86400) }
+    let p = picture(bare(Chart {
+        ForEach([2, 5, 8], id: \.self) { n in
+            PointMark(x: .value("Day", day(n)), y: .value("y", 5)).symbolSize(100).foregroundStyle(red)
+        }
+    }.chartXScale(domain: day(0)...day(10)).chartYScale(domain: 0...10)))
+    expect(p, 60, 100, isRed, "date scale: the second day")
+    expect(p, 150, 100, isRed, "date scale: the fifth")
+    expect(p, 240, 100, isRed, "date scale: the eighth")
+}
+do {
+    let p = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red)
+            .annotation(position: .top) { blue.frame(width: 20, height: 20) }
+        BarMark(x: .value("n", "B"), y: .value("y", 8)).foregroundStyle(red)
+            .annotation(position: .overlay) { blue.frame(width: 20, height: 20) }
+    }.chartYScale(domain: 0...10)))
+    expect(p, 75, 86, isBlue, "annotation above its bar")
+    expect(p, 225, 120, isBlue, "annotation over its bar")
+}
+
 // The proxy: the plot area leaves room for the default axes, and positions and values invert each other.
 var plotFrame = CGRect.zero
 var positions: [CGFloat] = []

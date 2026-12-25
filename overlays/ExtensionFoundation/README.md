@@ -5,8 +5,8 @@
 `/System/Library/Frameworks/ExtensionFoundation.framework/Versions/A/ExtensionFoundation` and the ExtensionKit equivalent, for
 apps built for macOS 10.15 to 14.0, which ask for the libswift names.
 
-`libswiftExtensionFoundation.dylib` is installed with Darling's ExtensionFoundation.framework (darling,
-`src/frameworks/ExtensionFoundation`). `libswiftExtensionKit.dylib` is built but not installed: Darling has ExtensionKit for
+`extensionfoundation.cmake` also builds Darling's ExtensionFoundation.framework (`AppExtensionPoint.swift`: extension
+points, and a monitor that finds no extensions). `libswiftExtensionFoundation.dylib` is installed with it. `libswiftExtensionKit.dylib` is built but not installed: Darling has ExtensionKit for
 Mac Catalyst only. Darling's dyld prefers a file on disk over a macOS shared cache, so the installed framework is used also
 where a cache has the real one. A zero-export stand-in with the framework install name is built only so that ld64 can record
 the re-export.
