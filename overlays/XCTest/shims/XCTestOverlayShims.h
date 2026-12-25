@@ -1,0 +1,37 @@
+//===--- XCTestOverlayShims.h -----------------------------------*- C++ -*-===//
+//
+// This source file is part of the Swift.org open source project
+//
+// Copyright (c) 2014 - 2017 Apple Inc. and the Swift project authors
+// Licensed under Apache License v2.0 with Runtime Library Exception
+//
+// See https://swift.org/LICENSE.txt for license information
+// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef SWIFT_STDLIB_SHIMS_XCTEST_OVERLAY_H
+#define SWIFT_STDLIB_SHIMS_XCTEST_OVERLAY_H
+
+#import <Foundation/Foundation.h>
+
+@class XCTestCase;
+
+NS_ASSUME_NONNULL_BEGIN
+
+XCTestCase *_XCTCurrentTestCase(void) __attribute__((weak_import));
+
+NSDictionary<NSString *, NSString *> * _Nullable
+_XCTRunThrowableBlockBridge(void (^ _Nonnull NS_NOESCAPE block)(void));
+
+extern NSString * XCTActivityTypeUserCreated __attribute__((weak_import));
+@protocol XCTActivity;
+@class XCTContext;
+XCTContext *_XCTContextCurrent(void) __attribute__((weak_import));
+BOOL _XCTContextShouldStartActivity(XCTContext *context, NSString *activityType) __attribute__((weak_import));
+id<XCTActivity> _XCTContextWillStartActivity(XCTContext *context, NSString *name, NSString *activityType) __attribute__((weak_import));
+void _XCTContextDidFinishActivity(XCTContext *context, id<XCTActivity> activity) __attribute__((weak_import));
+
+NS_ASSUME_NONNULL_END
+
+#endif // SWIFT_STDLIB_SHIMS_XCTEST_OVERLAY_H
