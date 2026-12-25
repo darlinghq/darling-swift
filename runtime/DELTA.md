@@ -1,16 +1,22 @@
 # libswiftCore arm64 build: delta against swift.org 6.3.3
 
-Built from `swift-6.3.3-RELEASE` (064859e41d6) with the two patches in `patches/` (patched) and without them
-(unpatched control: `ProtocolConformance.cpp` at blob aeaa383b1659). Both use the settings in `build.sh` and are ad-hoc signed.
-Compared with the arm64 slice of the swift.org 6.3.3 `libswiftCore.dylib` by export names and load-command headers only.
+Built from `swift-6.3.3-RELEASE` (064859e41d6) with the three patches in `patches/` (`0001`/`0002` conformance index and `0003` disabling direct TSD in `Darwin.h`). Uses the settings in `build.sh` and is ad-hoc signed.
+Compared with the arm64 slice of the swift.org 6.3.3 `libswiftCore.dylib` by export names, undefined pthread imports and load-command headers only.
 
 ## sha256
-ff43cbfce4beaa662fecaf9f1ba3c758a9d62fff573d37aefc4008a77419ae02  patched
-17a5f08fd2d42f3839c7625591f9644d44d9055fba60730df2053aceb17d659e  unpatched control
+d374925d441f5abb792779d9150e681da5c6a315d571b43ce685d9f6830274e8  patched (with patch 0003)
+67aacb8610870fb0d75579a4ea7f120b5b283657407250a2abb467aeaf628ee1  merged universal libswiftCore.dylib
+ff43cbfce4beaa662fecaf9f1ba3c758a9d62fff573d37aefc4008a77419ae02  prior patched (direct TSD enabled)
+17a5f08fd2d42f3839c7625591f9644d44d9055fba60730df2053aceb17d659e  prior unpatched control (direct TSD enabled)
 1ecbe3904a0d26b7efe3a78da3cbc4e6357693314f9da557a592a36c3a746052  swift.org arm64 slice (reference)
 
 ## Export set (names only)
-Both arms export 14884 symbols, identical to swift.org: no names only in swift.org, none only in ours.
+Exports 14884 symbols, identical to swift.org: no names only in swift.org, none only in ours.
+
+## TLS / pthread imports
+- Zero `TPIDRRO_EL0` references in the arm64 disassembly.
+- Imports `_pthread_getspecific`, `_pthread_setspecific` and `_pthread_key_init_np`, matching swift.org.
+- Does not import `_sys_thread_get_tsd_base`.
 
 ## Load commands (both arms)
 - cmd LC_ID_DYLIB

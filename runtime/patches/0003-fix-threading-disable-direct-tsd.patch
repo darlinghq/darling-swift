@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cristian Magherusan-Stanciu <95209+cristim@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 22:45:00 +0100
+Subject: [PATCH 3/3] fix(threading): disable direct TSD in Darwin.h
+
+Darling's SDK ships <pthread/tsd_private.h>, whose <os/tsd.h> emits raw
+TPIDRRO_EL0 reads when compiled without -DDARLING (always zero on Linux
+arm64). Disable the direct-TSD branch so libswiftCore uses the public
+pthread_key_init_np / pthread_getspecific / pthread_setspecific path,
+matching swift.org's 6.3.3 macOS build.
+
+Sources: open-source Swift 6.3.3 runtime headers; export names of the
+swift.org 6.3.3 libswiftCore.dylib. No Apple binary or private source read.
+---
+ include/swift/Threading/Impl/Darwin.h | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/include/swift/Threading/Impl/Darwin.h b/include/swift/Threading/Impl/Darwin.h
+index 2cb48dc0bff..1450f08f809 100644
+--- a/include/swift/Threading/Impl/Darwin.h
++++ b/include/swift/Threading/Impl/Darwin.h
+@@ -231,7 +231,9 @@ inline void once_impl(once_t &predicate, void (*fn)(void *), void *context) {
+ // On Darwin, we want to use the reserved keys
+ #define SWIFT_THREADING_USE_RESERVED_TLS_KEYS 1
+ 
+-#if !(SWIFT_THREADING_IS_COMPATIBILITY_LIBRARY && (__ARM_ARCH_7K__ || __ARM64_ARCH_8_32__)) && __has_include(<pthread/tsd_private.h>)
++// Darling's SDK ships <pthread/tsd_private.h>, whose <os/tsd.h> emits raw
++// TPIDRRO_EL0 reads without -DDARLING; use public pthread_* APIs like swift.org.
++#if 0 && !(SWIFT_THREADING_IS_COMPATIBILITY_LIBRARY && (__ARM_ARCH_7K__ || __ARM64_ARCH_8_32__)) && __has_include(<pthread/tsd_private.h>)
+ } // namespace threading_impl
+ } // namespace swift
+ 
+-- 
+2.56.1
