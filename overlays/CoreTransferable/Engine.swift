@@ -30,7 +30,6 @@ enum _TransferError: Error, CustomStringConvertible {
 
 extension TransferableError {
 	static func _noExport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypesForExport(type: $0) } ?? .exportFailed }
-	static func _noImport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypes(type: $0) } ?? .importFailed }
 }
 
 func _decompose<R: TransferRepresentation>(_ representation: R, inputs: _TransferRepresentationInputs = _TransferRepresentationInputs()) -> [ResolvedTransferRepresentation] {
@@ -48,7 +47,8 @@ extension Transferable {
 extension ResolvedTransferRepresentation {
 	func _export(_ item: any Transferable) async throws -> _SentPayload {
 		guard let exporting else { throw TransferableError.exportFailed }
-		let currency = try await exporting(item)
+		let currency: any TransferableCurrency
+		do { currency = try await exporting(item) } catch { throw TransferableError.exportFailed }
 		if let data = currency as? Data { return .data(data) }
 		if let file = currency as? SentTransferredFile { return .file(file) }
 		throw _TransferError.invalidData("an exporter produced \(type(of: currency)), not bytes or a file")
@@ -57,6 +57,14 @@ extension ResolvedTransferRepresentation {
 	/// Runs the importer on `payload`: a file importer given bytes reads a scratch file, a data importer given a file
 	/// reads its bytes.
 	func _import(_ payload: _ReceivedPayload) async throws -> any Transferable {
+		do {
+			return try await _runImporter(payload)
+		} catch {
+			throw TransferableError.importFailed
+		}
+	}
+
+	private func _runImporter(_ payload: _ReceivedPayload) async throws -> any Transferable {
 		guard let importing else { throw TransferableError.importFailed }
 		if isFile {
 			switch payload {
@@ -149,7 +157,7 @@ extension Transferable {
 	}
 
 	static func _importing(_ payload: _ReceivedPayload, contentType: UTType?) async throws -> Self {
-		guard let entry = _importCandidates(of: contentType).first else { throw TransferableError._noImport(contentType) }
+		guard let entry = _importCandidates(of: contentType).first else { throw TransferableError.importFailed }
 		guard let item = try await entry._import(payload) as? Self else {
 			throw _TransferError.invalidData("the importer of \(entry.contentType.identifier) did not produce a \(Self.self)")
 		}

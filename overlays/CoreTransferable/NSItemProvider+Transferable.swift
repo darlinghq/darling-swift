@@ -92,7 +92,7 @@ extension NSItemProvider {
 		if entry.isFile {
 			// The provider removes the file it hands over when this handler returns, so the item reads a copy.
 			let load: @Sendable (URL?, Bool, (any Error)?) -> Void = { url, isInPlace, error in
-				guard let url else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(type: entry.contentType))) }
+				guard let url else { return completionHandler(.failure(error ?? TransferableError.importFailed)) }
 				if isInPlace { return finish(.file(ReceivedTransferredFile(file: url, isOriginalFile: true)), nil) }
 				do {
 					let directory = try _makeScratchDirectory()
@@ -114,7 +114,7 @@ extension NSItemProvider {
 			return loadFileRepresentation(forTypeIdentifier: type) { url, error in load(url, false, error) }
 		}
 		return loadDataRepresentation(forTypeIdentifier: type) { data, error in
-			guard let data else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(type: entry.contentType))) }
+			guard let data else { return completionHandler(.failure(error ?? TransferableError.importFailed)) }
 			finish(.data(data), nil)
 		}
 	}

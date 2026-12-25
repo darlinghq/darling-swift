@@ -1,5 +1,6 @@
 // CoreTransferable through the libswiftCoreTransferable overlay: representation order, content type selection,
 // conditions, visibility, file names, data and file conversion, and the proxy and Codable representations.
+// A check labelled "guard:" held before the macOS measurements were applied.
 // Marker: SWIFTOVL-CORETRANSFERABLE-4C7A.
 import Foundation
 @_spi(CoreTransferable) import CoreTransferable
@@ -67,6 +68,37 @@ struct Named: Transferable {
     var name: String
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .utf8PlainText) { _ in Data("new".utf8) }.suggestedFileName { $0.name }
+    }
+}
+
+struct Mixed: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(contentType: .json, exporting: { _ in Data() }, importing: { _ in Mixed() }).visibility(.ownProcess)
+        DataRepresentation(contentType: .utf8PlainText, exporting: { _ in Data() }, importing: { _ in Mixed() }).visibility(.group)
+        DataRepresentation(contentType: .png, exporting: { _ in Data() }, importing: { _ in Mixed() })
+    }
+}
+
+struct Refused: Error {}
+struct Failing: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(importedContentType: .utf8PlainText) { _ -> Failing in throw Refused() }
+    }
+}
+
+struct Unread: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .utf8PlainText) { _ in Unread() }
+    }
+}
+
+struct BadExport: Transferable {
+    var cancel: Bool
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { value -> Data in
+            if value.cancel { throw CancellationError() }
+            throw Refused()
+        }
     }
 }
 
@@ -160,6 +192,23 @@ func run() async throws {
     _ = try await Relayed(name: "../\u{301}victim.txt").export(to: inside, contentType: nil)
     let relayed = try Data(contentsOf: marked)
     check(relayed == Data("precious".utf8), "a marked separator does not leave the folder through a proxy")
+    do { _ = try await Failing(importing: Data(), contentType: .utf8PlainText); check(false, "guard: a failing importer throws") } catch {
+        check((error as? TransferableError) == .importFailed, "a failing importer's error reaches the caller as importFailed")
+    }
+    _ = try await Unread(importing: URL(fileURLWithPath: "/nonexistent/missing.txt"), contentType: .utf8PlainText)
+    check(true, "guard: a file importer that reads nothing accepts a missing file")
+    check(Mixed.exportedContentTypes() == [.png], "guard: .all lists only the entries everyone sees")
+    check(Mixed.exportedContentTypes(visibility: .group) == [.utf8PlainText, .png], "guard: .group lists group and wider, in declaration order")
+    check(Mixed.exportedContentTypes(visibility: .ownProcess) == [.json, .utf8PlainText, .png], "guard: .ownProcess lists everything")
+    check(Mixed.importedContentTypes() == [.json, .utf8PlainText, .png], "guard: imports ignore visibility")
+    let untyped = try await note.exported(as: nil)
+    check(try await Note(importing: untyped, contentType: .json) == note, "guard: no requested type takes the first exporter")
+    for cancel in [false, true] {
+        do { _ = try await BadExport(cancel: cancel).exported(as: .utf8PlainText); check(false, "guard: a failing exporter throws") } catch {
+            let matches = (error as? TransferableError) == .exportFailed && error._code == 4 && "\(error)" == "[CoreTransferble] Exporting the item failed for an unknown reason."
+            check(matches, "an exporter's \(cancel ? "cancellation" : "error") arrives as exportFailed, code 4")
+        }
+    }
     // names-derived API and the decomposition requirement
     check(Note.readableContentTypes == Note.importedContentTypes(), "readableContentTypes lists the imported types")
     check(Note.writableContentTypes == Note.exportedContentTypes(), "writableContentTypes lists the exported types")
@@ -171,10 +220,14 @@ func run() async throws {
     try await report.file(contentType: .pdf) { handled = $0.lastPathComponent }
     check(handled == "report-qua.pdf", "file(contentType:fileHandler:) runs the handler on the exported file")
     do { _ = try await "x".exported(as: .pdf); check(false, "export of .pdf throws") } catch {
-        check((error as? TransferableError) == .noConformingContentTypesForExport(type: .pdf), "export with no match throws noConformingContentTypesForExport")
+        check((error as? TransferableError) == .noConformingContentTypesForExport(type: .pdf), "guard: export with no match throws noConformingContentTypesForExport")
+        check("\(error)" == "[CoreTransferable] No content types conforming to com.adobe.pdf found.", "export failure description")
+        check(error._code == 0, "export failure has code 0")
     }
     do { _ = try await String(importing: Data(), contentType: .pdf); check(false, "import of .pdf throws") } catch {
-        check((error as? TransferableError) == .noConformingContentTypes(type: .pdf), "import with no match throws noConformingContentTypes")
+        check((error as? TransferableError) == .importFailed, "import with no match throws importFailed")
+        check("\(error)" == "[CoreTransferble] Importing the item failed for an unknown reason.", "import failure description, misspelled as on macOS")
+        check(error._code == 3, "import failure has code 3")
     }
     let resolved = decompose(Note.transferRepresentation)
     check(resolved.map(\.contentType) == [.json, .utf8PlainText, .utf8PlainText], "decomposition lists the representations in order, the proxy's after")
