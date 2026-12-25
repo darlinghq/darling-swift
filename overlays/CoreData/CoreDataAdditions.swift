@@ -114,7 +114,7 @@ extension NSLightweightMigrationStage {
 
 extension NSCustomMigrationStage {
     public convenience init(migratingFrom currentModel: NSManagedObjectModelReference, to nextModel: NSManagedObjectModelReference) {
-        self.init(migratingFromModel: currentModel, toModel: nextModel)
+        self.init(__currentModelReference: currentModel, nextModelReference: nextModel)
     }
 
     public var willMigrateHandler: ((NSStagedMigrationManager, NSCustomMigrationStage) throws -> Void)? {
