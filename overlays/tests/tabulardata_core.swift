@@ -63,9 +63,9 @@ frame.appendEmptyRow()
 check(frame.rows[4]["age"] == nil, "empty row")
 frame.removeRow(at: 4)
 let adults = frame.filter(on: ageID) { ($0 ?? 0) >= 20 }
-check(adults.shape.rows == 3 && adults.rows[0]["name"] as? String == "b", "filter slice")
+check(adults.shape.rows == 3 && adults.rows[1]["name"] as? String == "b", "filter slice")
 check(DataFrame(adults).shape.rows == 3, "materialized slice")
-check(frame.prefix(2).shape.rows == 2 && frame.suffix(1).rows[0]["name"] as? String == "d", "prefix and suffix")
+check(frame.prefix(2).shape.rows == 2 && frame.suffix(1).rows[3]["name"] as? String == "d", "prefix and suffix")
 frame.transformColumn("age") { (value: Int) -> Int? in value + 1 }
 check(frame[ageID].sum() == 104, "transformColumn")
 frame.renameColumn("age", to: "years")
@@ -78,8 +78,52 @@ literal.rows[1] = literal.rows[0]
 check(literal["y"][1] as? String == "p", "row assignment")
 check(literal == literal && literal.hashValue == literal.hashValue, "hashable")
 var first = literal[1 ..< 3]
-first.rows[0] = first.rows[1]
-check(first.base["x"][1] as? Int == 3, "slice row write goes through the base at the mapped row")
+first.rows[1] = first.rows[2]
+check(first.base["x"][1] as? Int == 3 && first["x"].map { $0 as? Int } == [3, 3], "slice row write goes through the base at the mapped row")
+
+// A slice keeps the row numbers of its table (measured on macOS 26). odd has the rows 1 and 3.
+var table = DataFrame()
+table.append(column: Column(name: "name", contents: ["a", "b", "c", "d"]))
+table.append(column: Column(name: "age", contents: [10, 20, 30, 40]))
+let odd = table.filter(on: ColumnID("age", Int.self)) { $0 == 20 || $0 == 40 }
+check(Array(odd.rows.indices) == [1, 3] && odd.rows.startIndex == 1 && odd.rows.endIndex == 4 && odd.rows.count == 2, "row indices")
+check(odd.rows.index(after: 1) == 3 && odd.rows.index(before: 4) == 3 && odd.rows.map(\.index) == [1, 3], "index after a gap")
+check(odd.rows.first?["name"] as? String == "b" && odd.rows.last?["name"] as? String == "d" && odd.rows[3]["age"] as? Int == 40, "row subscript")
+let ages = odd["age", Int.self]
+check(Array(ages.indices) == [1, 3] && ages.count == 2 && ages[3] == 40 && ages.map { $0 } == [20, 40], "column slice indices")
+check(ages.sum() == 60 && ages.argmin() == 1 && ages.argmax() == 3 && ages.missingCount == 0, "column slice aggregates")
+check(ages.filter { $0 == 40 }.indices.map { $0 } == [3] && ages.distinct().indices.map { $0 } == [1, 3], "filter and distinct of a gap")
+check(ages[2 ..< 4].indices.map { $0 } == [3], "range of a column slice")
+check(odd["name"].count == 2 && odd["name"].first as? String == "b" && odd["name"][3] as? String == "d" && odd["name"].map { $0 as? String } == ["b", "d"], "erased column slice")
+check(odd["name"].distinct().count == 2 && odd == table.filter(on: ColumnID("age", Int.self)) { $0 == 20 || $0 == 40 }, "distinct and equality")
+check(Array(DataFrame(odd).rows.indices) == [0, 1], "materialized rows count from zero")
+check(Array(odd.filter(on: "age", Int.self) { $0 == 40 }.rows.indices) == [3], "filter of a slice")
+check(Array(odd.prefix(1).rows.indices) == [1] && Array(odd.suffix(1).rows.indices) == [3], "prefix and suffix of a slice")
+check(Array(table.suffix(2).rows.indices) == [2, 3] && Array(table[1 ..< 4].prefix(2).rows.indices) == [1, 2], "slice of a slice")
+check(table[1 ..< 4][2 ..< 4].rows.map { $0["name"] as? String } == ["c", "d"], "a range of a slice takes base rows")
+check(odd.grouped(by: ColumnID("name", String.self)).map { Array($0.group.rows.indices) } == [[1], [3]], "groups of a slice")
+check(odd.grouped(by: "name", "age").ungrouped().shape.rows == 2, "composite grouping of a slice")
+let parts = odd.randomSplit(by: 0.5, seed: 1)
+check((Array(parts.0.rows.indices) + Array(parts.1.rows.indices)).sorted() == [1, 3], "split of a slice")
+check(odd.stratifiedSplit(on: "name", by: 1.0).0.shape.rows == 2, "stratified split of a slice")
+let oddCSV = String(decoding: try odd.csvRepresentation(), as: UTF8.self)
+check(oddCSV == "name,age\nb,20\nd,40\n", "CSV of a slice")
+let json = try DataFrame(jsonData: try odd.jsonRepresentation())
+check(json["age"].map { $0 as? Int } == [20, 40], "JSON of a slice")
+check(odd.sorted(on: "age", Int.self, order: .descending)["age"].map { $0 as? Int } == [40, 20], "sort of a slice")
+check(odd.summary(of: "age")["max", Double.self][0] == 40, "summary of a slice")
+check(odd.joined(table, on: "name").shape.rows == 2 && table.joined(odd, on: "name", kind: .left).shape.rows == 4, "join of a slice")
+let encoded = try Column(name: "age", contents: ages).encoded(using: JSONEncoder())
+check(encoded.count == 2, "Combine encoding of a column slice")
+let oddText = "\(odd)"
+check(oddText.contains("│ 1 │ b ") && oddText.contains("│ 3 │ d ") && !oddText.contains("│ 0 │"), "printed row numbers: \(oddText)")
+var shifted = ages
+shifted += 1
+shifted[3 ..< 4] = shifted[1 ..< 2]
+check(shifted.map { $0 } == [21, 21], "writing through a column slice")
+var writable = odd
+writable.rows[1] = writable.rows[3]
+check(writable.base["age"].map { $0 as? Int } == [10, 40, 30, 40], "row write at a base row")
 
 // Row subscripts with setters
 var rowFrame: DataFrame = ["n": [1, 2, 3], "s": ["a", "b", "c"]]

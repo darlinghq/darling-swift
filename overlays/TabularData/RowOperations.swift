@@ -11,13 +11,14 @@ extension DataFrameProtocol {
 
 	public subscript(range: Range<Int>) -> DataFrame.Slice {
 		get {
-			precondition(range.lowerBound >= 0 && range.upperBound <= shape.rows, "Range out of bounds")
-			return DataFrame.Slice(base: base, rangeMap: rowMap.sub(range))
+			// bounds are base row numbers, which for a DataFrame are its positions
+			return DataFrame.Slice(base: base, rangeMap: rowMap.within(range))
 		}
 		set {
-			precondition(newValue.shape.rows == range.count, "A range of rows can only be replaced by one of the same length")
+			let targets = rowMap.within(range)
+			precondition(newValue.shape.rows == targets.count, "A range of rows can only be replaced by one of the same length")
 			var updated = rows
-			for (offset, row) in newValue.rows.enumerated() { updated[range.lowerBound + offset] = row }
+			for (index, row) in zip(targets.allBaseIndices, newValue.rows) { updated[index] = row }
 			if var slice = self as? DataFrame.Slice {
 				slice.rows = updated
 				self = slice as! Self
@@ -28,8 +29,8 @@ extension DataFrameProtocol {
 	}
 
 	public subscript<R>(r: R) -> DataFrame.Slice where R: RangeExpression, R.Bound == Int {
-		get { self[r.relative(to: 0 ..< shape.rows)] }
-		set { self[r.relative(to: 0 ..< shape.rows)] = newValue }
+		get { self[r.relative(to: rows)] }
+		set { self[r.relative(to: rows)] = newValue }
 	}
 }
 

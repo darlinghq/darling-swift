@@ -10,13 +10,12 @@ extension DataFrameProtocol {
 
 	public func randomSplit<G>(by proportion: Double, using generator: inout G) -> (DataFrame.Slice, DataFrame.Slice) where G: RandomNumberGenerator {
 		precondition((0 ... 1).contains(proportion), "The proportion must be between 0 and 1")
-		let frame = frameValue
-		var rows = Array(0 ..< frame.shape.rows)
+		var rows = Array(self.rows.indices)
 		rows.shuffle(using: &generator)
 		let cut = Int((Double(rows.count) * proportion).rounded())
 		return (
-			DataFrame.Slice(base: frame, rangeMap: RangeMap(indices: Array(rows[..<cut]))),
-			DataFrame.Slice(base: frame, rangeMap: RangeMap(indices: Array(rows[cut...])))
+			DataFrame.Slice(base: base, rangeMap: RangeMap(indices: Array(rows[..<cut]))),
+			DataFrame.Slice(base: base, rangeMap: RangeMap(indices: Array(rows[cut...])))
 		)
 	}
 

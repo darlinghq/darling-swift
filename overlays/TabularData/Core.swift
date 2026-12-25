@@ -116,36 +116,39 @@ extension ShapedData: Hashable where Element: Hashable {
 
 extension ShapedData: Sendable where Element: Sendable {}
 
-// An ordered set of disjoint-or-not ranges addressed as one contiguous index space.
+// The rows of a slice, as a sorted set of base row numbers. A slice keeps those numbers as its indices, so most members
+// take a base row; `base(_:)` and `ordinal(of:)` convert from and to the position within the set.
 struct RangeMap: Equatable {
-	var ranges: [Range<Int>]
+	private(set) var ranges: [Range<Int>]
 	private var starts: [Int]
 	let count: Int
 
 	init(_ ranges: [Range<Int>]) {
-		self.ranges = ranges
+		var merged = [Range<Int>]()
+		for range in ranges.filter({ !$0.isEmpty }).sorted(by: { $0.lowerBound < $1.lowerBound }) {
+			if let last = merged.last, range.lowerBound <= last.upperBound {
+				merged[merged.count - 1] = last.lowerBound ..< Swift.max(last.upperBound, range.upperBound)
+			} else {
+				merged.append(range)
+			}
+		}
 		var running = 0
 		var starts = [Int]()
-		starts.reserveCapacity(ranges.count)
-		for range in ranges {
+		for range in merged {
 			starts.append(running)
 			running += range.count
 		}
+		self.ranges = merged
 		self.starts = starts
 		self.count = running
 	}
 
 	init(indices: [Int]) {
-		var ranges = [Range<Int>]()
-		for index in indices {
-			if let last = ranges.last, last.upperBound == index {
-				ranges[ranges.count - 1] = last.lowerBound ..< index + 1
-			} else {
-				ranges.append(index ..< index + 1)
-			}
-		}
-		self.init(ranges)
+		self.init(indices.map { $0 ..< $0 + 1 })
 	}
+
+	var startIndex: Int { ranges.first?.lowerBound ?? 0 }
+	var endIndex: Int { ranges.last?.upperBound ?? 0 }
 
 	func base(_ position: Int) -> Int {
 		precondition(position >= 0 && position < count, "Index out of range")
@@ -158,10 +161,51 @@ struct RangeMap: Equatable {
 		return ranges[low].lowerBound + (position - starts[low])
 	}
 
+	// The number of rows of the set below a base row.
+	func ordinal(of row: Int) -> Int {
+		var low = 0
+		var high = ranges.count
+		while low < high {
+			let mid = (low + high) / 2
+			if ranges[mid].upperBound <= row { low = mid + 1 } else { high = mid }
+		}
+		guard low < ranges.count else { return count }
+		return starts[low] + Swift.max(0, row - ranges[low].lowerBound)
+	}
+
+	func contains(_ row: Int) -> Bool {
+		let position = ordinal(of: row)
+		return position < count && base(position) == row
+	}
+
+	// The base row at a position, or the end index one past the last position.
+	func index(at position: Int) -> Int { position == count ? endIndex : base(position) }
+
+	func index(after row: Int) -> Int { index(at: ordinal(of: row + 1)) }
+	func index(before row: Int) -> Int { base(ordinal(of: row) - 1) }
+	func index(_ row: Int, offsetBy distance: Int) -> Int { index(at: ordinal(of: row) + distance) }
+	func distance(from start: Int, to end: Int) -> Int { ordinal(of: end) - ordinal(of: start) }
+
+	func require(_ row: Int) -> Int {
+		precondition(contains(row), "Index out of range")
+		return row
+	}
+
+	// The rows of the set inside bounds given in base rows.
+	func clamped(to bounds: Range<Int>) -> RangeMap {
+		RangeMap(ranges.map { $0.clamped(to: bounds) })
+	}
+
+	func within(_ bounds: Range<Int>) -> RangeMap {
+		precondition(bounds.lowerBound >= startIndex && bounds.upperBound <= endIndex, "Range out of bounds")
+		return clamped(to: bounds)
+	}
+
 	var allBaseIndices: [Int] { ranges.flatMap { Array($0) } }
 
-	func sub(_ bounds: Range<Int>) -> RangeMap {
-		precondition(bounds.lowerBound >= 0 && bounds.upperBound <= count, "Range out of bounds")
-		return RangeMap(allBaseIndices[bounds].isEmpty ? [] : RangeMap(indices: Array(allBaseIndices[bounds])).ranges)
+	// The rows at a range of positions.
+	func sub(_ positions: Range<Int>) -> RangeMap {
+		precondition(positions.lowerBound >= 0 && positions.upperBound <= count, "Range out of bounds")
+		return RangeMap(indices: Array(allBaseIndices[positions]))
 	}
 }

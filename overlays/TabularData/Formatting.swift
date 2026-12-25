@@ -127,11 +127,12 @@ extension DataFrameProtocol {
 	public func description(options: FormattingOptions) -> String {
 		let shown = Swift.min(shape.rows, options.maximumRowCount)
 		let columns = self.columns
-		let cells = (0 ..< shown).map { row in columns.map { options.text(for: $0[row]) } }
+		let numbers = Array(rows.indices.prefix(shown))
+		let cells = numbers.map { row in columns.map { options.text(for: $0[row]) } }
 		return formatTable(
 			names: columns.map(\.name), types: columns.map { String(describing: $0.wrappedElementType) }, cells: cells,
 			rightAligned: columns.map { isNumber($0.wrappedElementType) },
-			rowIndices: options.includesRowIndices ? Array(0 ..< shown) : nil, overflow: shape.rows > shown ? "..." : nil,
+			rowIndices: options.includesRowIndices ? numbers : nil, overflow: shape.rows > shown ? "..." : nil,
 			counts: options.includesRowAndColumnCounts ? "\(counted(shape.rows, "row")), \(counted(columns.count, "column"))" : nil,
 			options: options)
 	}

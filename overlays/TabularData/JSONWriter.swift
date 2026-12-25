@@ -10,7 +10,7 @@ extension DataFrameProtocol {
 	public func jsonRepresentation(options: JSONWritingOptions = .init()) throws -> Data {
 		let columns = self.columns
 		var objects = [String]()
-		for row in 0 ..< shape.rows {
+		for row in rows.indices {
 			var pairs = columns.map { (key: $0.name, value: $0[row]) }
 			if options.sortKeys { pairs.sort { $0.key < $1.key } }
 			let members = pairs.map { JSONText.string($0.key) + (options.prettyPrint ? " : " : ":") + JSONText.value($0.value, options: options) }

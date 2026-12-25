@@ -19,14 +19,14 @@ struct SeededGenerator: RandomNumberGenerator {
 }
 
 func groupRows<K: Hashable, D: DataFrameProtocol>(of source: D, keys: [K?]) -> [(K?, DataFrame.Slice)] {
-	let frame = source.frameValue
+	// keys are in the order of the source's rows, whose numbers the groups keep
 	var order = [K?]()
 	var members = [K?: [Int]]()
-	for (row, key) in keys.enumerated() {
+	for (row, key) in zip(source.rows.indices, keys) {
 		if members[key] == nil { order.append(key) }
 		members[key, default: []].append(row)
 	}
-	return order.map { ($0, DataFrame.Slice(base: frame, rangeMap: RangeMap(indices: members[$0]!))) }
+	return order.map { ($0, DataFrame.Slice(base: source.base, rangeMap: RangeMap(indices: members[$0]!))) }
 }
 
 extension RowGroupingProtocol {
@@ -159,7 +159,7 @@ extension DataFrameProtocol {
 		let frame = frameValue
 		let columns = names.map { frame[$0] }
 		let keys: [CompositeKey?] = (0 ..< frame.shape.rows).map { row in CompositeKey(parts: columns.map { $0[row] as? AnyHashable }) }
-		return RowGrouping(groups: groupRows(of: frame, keys: keys), keyColumnNames: names)
+		return RowGrouping(groups: groupRows(of: self, keys: keys), keyColumnNames: names)
 	}
 
 	public func grouped(by columnNames: String...) -> some RowGroupingProtocol {

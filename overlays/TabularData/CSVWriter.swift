@@ -24,10 +24,10 @@ extension DataFrameProtocol {
 
 		let columns = self.columns
 		if options.includesHeader { emit(columns.map { $0.name }) }
-		for row in 0 ..< shape.rows {
+		for (row, index) in rows.indices.enumerated() {
 			var fields = [String]()
 			for column in columns {
-				fields.append(try text(for: column[row], column: column.name, row: row, options: options))
+				fields.append(try text(for: column[index], column: column.name, row: row, options: options))
 			}
 			emit(fields)
 		}

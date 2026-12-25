@@ -15,7 +15,7 @@ protocol AnyColumnStorage {
 	mutating func append(contentsOf other: any AnyColumnSliceStorage)
 	mutating func remove(at index: Int)
 	func slice(_ range: Range<Int>) -> any AnyColumnSliceStorage
-	func slice(positions: [Int]) -> any AnyColumnSliceStorage
+	func slice(rows: RangeMap) -> any AnyColumnSliceStorage
 	func gather(_ indices: [Int?]) -> AnyColumn
 	func isEqual(to other: any AnyColumnStorage) -> Bool
 	func hash(into hasher: inout Hasher)
@@ -23,14 +23,14 @@ protocol AnyColumnStorage {
 
 protocol AnyColumnSliceStorage {
 	var name: String { get set }
-	var count: Int { get }
+	var rows: RangeMap { get }
 	var missingCount: Int { get }
 	var wrappedElementType: any Any.Type { get }
 	func isNil(at index: Int) -> Bool
 	func element(at index: Int) -> Any?
 	mutating func set(_ value: Any?, at index: Int)
 	func slice(_ range: Range<Int>) -> any AnyColumnSliceStorage
-	func slice(positions: [Int]) -> any AnyColumnSliceStorage
+	func slice(rows: RangeMap) -> any AnyColumnSliceStorage
 	func distinct() -> any AnyColumnSliceStorage
 	func column() -> AnyColumn
 	func isEqual(to other: any AnyColumnSliceStorage) -> Bool
@@ -80,7 +80,7 @@ struct ColumnStorage<T>: AnyColumnStorage {
 
 	mutating func append(contentsOf other: any AnyColumnSliceStorage) {
 		precondition(other.wrappedElementType == T.self, "Cannot append a column of \(other.wrappedElementType) to a column of \(T.self)")
-		for index in 0 ..< other.count { column.append(castElement(other.element(at: index), to: T.self)) }
+		for index in other.rows.allBaseIndices { column.append(castElement(other.element(at: index), to: T.self)) }
 	}
 
 	mutating func remove(at index: Int) { column.remove(at: index) }
@@ -89,8 +89,8 @@ struct ColumnStorage<T>: AnyColumnStorage {
 		SliceStorage(slice: DiscontiguousColumnSlice(column: column, ranges: [range]))
 	}
 
-	func slice(positions: [Int]) -> any AnyColumnSliceStorage {
-		SliceStorage(slice: DiscontiguousColumnSlice(column: column, rangeMap: RangeMap(indices: positions)))
+	func slice(rows: RangeMap) -> any AnyColumnSliceStorage {
+		SliceStorage(slice: DiscontiguousColumnSlice(column: column, rangeMap: rows))
 	}
 
 	func gather(_ indices: [Int?]) -> AnyColumn {
@@ -116,7 +116,7 @@ struct SliceStorage<T>: AnyColumnSliceStorage {
 		get { slice.name }
 		set { slice.name = newValue }
 	}
-	var count: Int { slice.count }
+	var rows: RangeMap { slice.rangeMap }
 	var missingCount: Int { slice.missingCount }
 	var wrappedElementType: any Any.Type { T.self }
 
@@ -128,14 +128,14 @@ struct SliceStorage<T>: AnyColumnSliceStorage {
 		SliceStorage(slice: slice[range])
 	}
 
-	func slice(positions: [Int]) -> any AnyColumnSliceStorage {
-		SliceStorage(slice: DiscontiguousColumnSlice(column: slice.column, rangeMap: RangeMap(indices: positions.map { slice.rangeMap.base($0) })))
+	func slice(rows: RangeMap) -> any AnyColumnSliceStorage {
+		SliceStorage(slice: DiscontiguousColumnSlice(column: slice.column, rangeMap: rows))
 	}
 
 	func distinct() -> any AnyColumnSliceStorage {
 		var seen = Set<AnyHashable?>()
 		var kept = [Int]()
-		for index in 0 ..< count {
+		for index in rows.allBaseIndices {
 			let value = element(at: index)
 			guard let hashable = value as? AnyHashable else {
 				kept.append(index)
@@ -143,20 +143,20 @@ struct SliceStorage<T>: AnyColumnSliceStorage {
 			}
 			if seen.insert(hashable).inserted { kept.append(index) }
 		}
-		return slice(positions: kept)
+		return slice(rows: RangeMap(indices: kept))
 	}
 
 	func column() -> AnyColumn { Column(name: slice.name, contents: Array(slice)).eraseToAnyColumn() }
 
 	func isEqual(to other: any AnyColumnSliceStorage) -> Bool {
-		guard other.wrappedElementType == T.self, other.name == name, other.count == count else { return false }
-		return (0 ..< count).allSatisfy { equalAny(element(at: $0), other.element(at: $0)) }
+		guard other.wrappedElementType == T.self, other.name == name, other.rows.count == rows.count else { return false }
+		return zip(rows.allBaseIndices, other.rows.allBaseIndices).allSatisfy { equalAny(element(at: $0), other.element(at: $1)) }
 	}
 
 	func hash(into hasher: inout Hasher) {
 		hasher.combine(name)
-		hasher.combine(count)
-		for index in 0 ..< count { hashAny(element(at: index), into: &hasher) }
+		hasher.combine(rows.count)
+		for index in rows.allBaseIndices { hashAny(element(at: index), into: &hasher) }
 	}
 }
 
@@ -228,13 +228,13 @@ extension AnyColumn: RandomAccessCollection, MutableCollection {
 		}
 		set {
 			precondition(newValue.count == range.count, "A column slice can only be replaced by one of the same length")
-			for offset in 0 ..< range.count { storage.set(newValue[offset], at: range.lowerBound + offset) }
+			for (offset, value) in newValue.enumerated() { storage.set(value, at: range.lowerBound + offset) }
 		}
 	}
 
 	public subscript<C>(mask: C) -> AnyColumnSlice where C: Collection, C.Element == Bool {
 		precondition(mask.count == count, "The mask must have one entry per element")
-		return AnyColumnSlice(storage: storage.slice(positions: mask.enumerated().filter { $0.element }.map { $0.offset }))
+		return AnyColumnSlice(storage: storage.slice(rows: RangeMap(indices: mask.enumerated().filter { $0.element }.map { $0.offset })))
 	}
 
 	public static func == (lhs: AnyColumn, rhs: AnyColumn) -> Bool { lhs.storage.isEqual(to: rhs.storage) }
@@ -273,7 +273,7 @@ public struct AnyColumnSlice: AnyColumnProtocol, Hashable {
 	}
 
 	public var wrappedElementType: any Any.Type { storage.wrappedElementType }
-	public var count: Int { storage.count }
+	public var count: Int { storage.rows.count }
 	public var missingCount: Int { storage.missingCount }
 
 	public func assumingType<T>(_ type: T.Type) -> DiscontiguousColumnSlice<T> {
@@ -293,25 +293,27 @@ public struct AnyColumnSlice: AnyColumnProtocol, Hashable {
 }
 
 extension AnyColumnSlice: RandomAccessCollection, MutableCollection {
-	public var startIndex: Int { 0 }
-	public var endIndex: Int { count }
+	public var startIndex: Int { storage.rows.startIndex }
+	public var endIndex: Int { storage.rows.endIndex }
 
-	public func index(after i: Int) -> Int { i + 1 }
-	public func index(before i: Int) -> Int { i - 1 }
+	public func index(after i: Int) -> Int { storage.rows.index(after: i) }
+	public func index(before i: Int) -> Int { storage.rows.index(before: i) }
+	public func index(_ i: Int, offsetBy distance: Int) -> Int { storage.rows.index(i, offsetBy: distance) }
+	public func distance(from start: Int, to end: Int) -> Int { storage.rows.distance(from: start, to: end) }
 
 	public subscript(position: Int) -> Any? {
-		get { storage.element(at: position) }
-		set { storage.set(newValue, at: position) }
+		get { storage.element(at: storage.rows.require(position)) }
+		set { storage.set(newValue, at: storage.rows.require(position)) }
 	}
 
 	public subscript(range: Range<Int>) -> AnyColumnSlice {
 		get {
-			precondition(range.lowerBound >= 0 && range.upperBound <= count, "Range out of bounds")
-			return AnyColumnSlice(storage: storage.slice(range))
+			AnyColumnSlice(storage: storage.slice(rows: storage.rows.within(range)))
 		}
 		set {
-			precondition(newValue.count == range.count, "A column slice can only be replaced by one of the same length")
-			for offset in 0 ..< range.count { storage.set(newValue[offset], at: range.lowerBound + offset) }
+			let rows = storage.rows.within(range)
+			precondition(newValue.count == rows.count, "A column slice can only be replaced by one of the same length")
+			for (index, value) in zip(rows.allBaseIndices, newValue) { storage.set(value, at: index) }
 		}
 	}
 

@@ -32,7 +32,9 @@ extension DataFrameProtocol {
 			if try precedes(right, left) { return false }
 			return left < right
 		}
-		return DataFrame(DataFrame.Slice(base: frame, rangeMap: RangeMap(indices: order)))
+		var result = DataFrame(columns: frame.storage.map { $0.gather(order) })
+		result.aliases = frame.aliases
+		return result
 	}
 
 	func rowPrecedes<T>(_ column: Column<T>, order: Order, _ areOrdered: @escaping (T, T) throws -> Bool) -> (Int, Int) throws -> Bool {

@@ -92,43 +92,36 @@ extension DataFrame {
 
 	public struct Rows: BidirectionalCollection, MutableCollection {
 		var base: DataFrame
-		var rangeMap: RangeMap?
-		var bounds: Range<Int>
+		var rangeMap: RangeMap
 
-		init(base: DataFrame, rangeMap: RangeMap?, bounds: Range<Int>) {
+		init(base: DataFrame, rangeMap: RangeMap) {
 			self.base = base
 			self.rangeMap = rangeMap
-			self.bounds = bounds
 		}
 
-		public var startIndex: Int { bounds.lowerBound }
-		public var endIndex: Int { bounds.upperBound }
-		public var count: Int { bounds.count }
+		public var startIndex: Int { rangeMap.startIndex }
+		public var endIndex: Int { rangeMap.endIndex }
+		public var count: Int { rangeMap.count }
 
-		public func index(after i: Int) -> Int { i + 1 }
-		public func index(before i: Int) -> Int { i - 1 }
-
-		func baseIndex(_ position: Int) -> Int {
-			precondition(bounds.contains(position), "Index out of range")
-			return rangeMap?.base(position) ?? position
-		}
+		public func index(after i: Int) -> Int { rangeMap.index(after: i) }
+		public func index(before i: Int) -> Int { rangeMap.index(before: i) }
+		public func index(_ i: Int, offsetBy distance: Int) -> Int { rangeMap.index(i, offsetBy: distance) }
+		public func distance(from start: Int, to end: Int) -> Int { rangeMap.distance(from: start, to: end) }
 
 		public subscript(position: Int) -> DataFrame.Row {
-			get { Row(base: base, index: baseIndex(position)) }
+			get { Row(base: base, index: rangeMap.require(position)) }
 			set {
-				let target = baseIndex(position)
+				let target = rangeMap.require(position)
 				for column in 0 ..< base.storage.count { base.storage[column][target] = newValue[column] }
 			}
 		}
 
 		public subscript(bounds: Range<Int>) -> DataFrame.Rows {
-			get {
-				precondition(bounds.lowerBound >= self.bounds.lowerBound && bounds.upperBound <= self.bounds.upperBound, "Range out of bounds")
-				return Rows(base: base, rangeMap: rangeMap, bounds: bounds)
-			}
+			get { Rows(base: base, rangeMap: rangeMap.within(bounds)) }
 			set {
-				precondition(newValue.count == bounds.count, "A slice of rows can only be replaced by one of the same length")
-				for (offset, row) in newValue.enumerated() { self[bounds.lowerBound + offset] = row }
+				let targets = rangeMap.within(bounds)
+				precondition(newValue.count == targets.count, "A slice of rows can only be replaced by one of the same length")
+				for (index, row) in zip(targets.allBaseIndices, newValue) { self[index] = row }
 			}
 		}
 
@@ -197,12 +190,12 @@ extension DataFrame {
 		public var base: DataFrame { frame }
 
 		public var rows: DataFrame.Rows {
-			get { Rows(base: frame, rangeMap: rangeMap, bounds: 0 ..< rangeMap.count) }
+			get { Rows(base: frame, rangeMap: rangeMap) }
 			set { frame = newValue.base }
 		}
 
 		public var columns: [AnyColumnSlice] {
-			frame.storage.map { AnyColumnSlice(storage: $0.storage.slice(positions: rangeMap.allBaseIndices)) }
+			frame.storage.map { AnyColumnSlice(storage: $0.storage.slice(rows: rangeMap)) }
 		}
 
 		public var shape: (rows: Int, columns: Int) { (rows: rangeMap.count, columns: frame.storage.count) }
@@ -213,7 +206,7 @@ extension DataFrame {
 
 extension DataFrame.Slice {
 	func columnSlice(_ index: Int) -> AnyColumnSlice {
-		AnyColumnSlice(storage: frame.storage[index].storage.slice(positions: rangeMap.allBaseIndices))
+		AnyColumnSlice(storage: frame.storage[index].storage.slice(rows: rangeMap))
 	}
 
 	func requireColumn(_ name: String) -> Int {
@@ -244,7 +237,7 @@ extension DataFrame.Slice {
 	public func filter<T>(on columnName: String, _ type: T.Type, _ isIncluded: (T?) throws -> Bool) rethrows -> DataFrame.Slice {
 		let column = self[columnName, T.self]
 		var kept = [Int]()
-		for position in 0 ..< rangeMap.count where try isIncluded(column[position]) { kept.append(rangeMap.base(position)) }
+		for index in column.indices where try isIncluded(column[index]) { kept.append(index) }
 		return DataFrame.Slice(base: frame, rangeMap: RangeMap(indices: kept))
 	}
 
@@ -257,8 +250,10 @@ extension DataFrame.Slice {
 		return DataFrame.Slice(base: frame, rangeMap: rangeMap.sub(0 ..< Swift.min(length, rangeMap.count)))
 	}
 
-	public func prefix(through position: Int) -> DataFrame.Slice { prefix(position + 1) }
-	public func prefix(upTo position: Int) -> DataFrame.Slice { prefix(position) }
+	public func prefix(through position: Int) -> DataFrame.Slice { prefix(upTo: position + 1) }
+	public func prefix(upTo position: Int) -> DataFrame.Slice {
+		DataFrame.Slice(base: frame, rangeMap: rangeMap.clamped(to: Swift.min(rangeMap.startIndex, position) ..< position))
+	}
 
 	public func suffix(_ length: Int) -> DataFrame.Slice {
 		precondition(length >= 0, "Can't take a suffix of negative length")
@@ -266,7 +261,7 @@ extension DataFrame.Slice {
 	}
 
 	public func suffix(from position: Int) -> DataFrame.Slice {
-		DataFrame.Slice(base: frame, rangeMap: rangeMap.sub(position ..< rangeMap.count))
+		DataFrame.Slice(base: frame, rangeMap: rangeMap.clamped(to: position ..< Swift.max(position, rangeMap.endIndex)))
 	}
 
 	public func selecting<S>(columnNames: S) -> DataFrame.Slice where S: Sequence, S.Element == String {

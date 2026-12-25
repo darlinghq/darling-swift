@@ -20,7 +20,7 @@ public struct DataFrame: DataFrameProtocol {
 	public var columns: [AnyColumn] { storage }
 
 	public var rows: DataFrame.Rows {
-		get { Rows(base: self, rangeMap: nil, bounds: 0 ..< shape.rows) }
+		get { Rows(base: self, rangeMap: RangeMap([0 ..< shape.rows])) }
 		set { self = newValue.base }
 	}
 
