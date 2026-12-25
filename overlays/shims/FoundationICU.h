@@ -7,6 +7,7 @@
 #include <unicode/uatimeunitformat.h>
 #include <unicode/ucal.h>
 #include <unicode/udat.h>
+#include <unicode/udateintervalformat.h>
 #include <unicode/udatpg.h>
 #include <unicode/udisplaycontext.h>
 #include <unicode/ufieldpositer.h>

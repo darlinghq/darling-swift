@@ -18,8 +18,8 @@ func style(_ locale: String, _ tz: TimeZone = utc) -> Date.FormatStyle {
 
 check(style("en_US").year().month(.wide).day().format(instant), "March 8, 2023", "en_US yMMMMd")
 check(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: Locale(identifier: "en_US"), calendar: gregorian, timeZone: utc).format(instant), "Mar 8, 2023", "en_US abbreviated date")
-check(style("en_US").hour().minute().format(instant), "8:26 PM", "en_US hmm")
-check(style("en_US").hour(.twoDigits(amPM: .abbreviated)).minute().format(instant), "08:26 PM", "en_US hhmm keeps field length")
+check(style("en_US").hour().minute().format(instant), "8:26\u{202F}PM", "en_US hmm")
+check(style("en_US").hour(.twoDigits(amPM: .abbreviated)).minute().format(instant), "08:26\u{202F}PM", "en_US hhmm keeps field length")
 check(style("ja_JP").year().month().day().format(instant), "2023年3月8日", "ja_JP yMMMd")
 check(style("fr_FR", TimeZone(identifier: "Europe/Paris")!).year().month(.wide).day().format(instant), "8 mars 2023", "fr_FR Europe/Paris")
 check(instant.formatted(style("en_US").year().month().day()), "Mar 8, 2023", "Date.formatted(_:)")

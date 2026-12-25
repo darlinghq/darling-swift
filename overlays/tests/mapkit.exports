@@ -1,0 +1,8 @@
+# Exports of libswiftMapKit.dylib, from the declarations of MapKit/NSValue.swift. Check with exact_exports.py.
+# The _ObjectiveCBridgeable methods and the conformance descriptor of the public conformance.
+__swift_FORCE_LOAD_$_swiftMapKit
+(extension in MapKit):__C.MKCoordinateSpan._bridgeToObjectiveC() -> __C.NSValue
+static (extension in MapKit):__C.MKCoordinateSpan._forceBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.MKCoordinateSpan?) -> ()
+static (extension in MapKit):__C.MKCoordinateSpan._conditionallyBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.MKCoordinateSpan?) -> Swift.Bool
+static (extension in MapKit):__C.MKCoordinateSpan._unconditionallyBridgeFromObjectiveC(__C.NSValue?) -> __C.MKCoordinateSpan
+protocol conformance descriptor for __C.MKCoordinateSpan : Swift._ObjectiveCBridgeable in MapKit

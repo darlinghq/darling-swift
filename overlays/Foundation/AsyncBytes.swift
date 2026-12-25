@@ -159,7 +159,7 @@ private final class _URLSessionByteSource: NSObject, _AsyncByteSource, NSURLSess
         continuation?.resume()
     }
 
-    func urlSession(_ session: URLSession, task: NSURLSessionTask, didCompleteWithError error: Error?) {
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         lock.lock()
         finished = true
         failure = error

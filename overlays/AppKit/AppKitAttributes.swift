@@ -38,6 +38,10 @@
 // value. The keys encode and decode like the font and paragraph style keys (NSKeyedArchiver archive of the value,
 // INFERRED from those two siblings, not observed for NSColor).
 //
+// UnderlineStyleAttribute: Value is NSUnderlineStyle and the name is NSAttributedString.Key.underlineStyle's raw value.
+// The Objective-C value is the style's NSNumber. It encodes as that integer (observed on macOS 27.3: JSON
+// ["hi",{"NSUnderline":9}] for a double underline, and it decodes back).
+//
 // The other documented attribute members of the scope (kern, ...) and `accessibility` are not defined: no analysed
 // app has demanded them yet.
 
@@ -55,6 +59,7 @@ extension AttributeScopes {
         public let strikethroughColor: StrikethroughColorAttribute
         public let strokeColor: StrokeColorAttribute
         public let underlineColor: UnderlineColorAttribute
+        public let underlineStyle: UnderlineStyleAttribute
         public let paragraphStyle: ParagraphStyleAttribute
         @available(macOS 15, *)
         public let adaptiveImageGlyph: AdaptiveImageGlyphAttribute
@@ -194,6 +199,32 @@ extension AttributeScopes.AppKitAttributes {
         }
     }
 }
+
+// An attribute's value has to be Hashable, which the imported option set is not by itself.
+extension NSUnderlineStyle : Hashable {}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes {
+    @frozen
+    public enum UnderlineStyleAttribute : EncodableAttributedStringKey, DecodableAttributedStringKey, ObjectiveCConvertibleAttributedStringKey {
+        public typealias Value = NSUnderlineStyle
+        public typealias ObjectiveCValue = NSNumber
+
+        public static var name: String { NSAttributedString.Key.underlineStyle.rawValue }
+
+        public static func encode(_ value: NSUnderlineStyle, to encoder: Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(value.rawValue)
+        }
+
+        public static func decode(from decoder: Decoder) throws -> NSUnderlineStyle {
+            return NSUnderlineStyle(rawValue: try decoder.singleValueContainer().decode(Int.self))
+        }
+    }
+}
+
+@available(macOS 12, *)
+extension AttributeScopes.AppKitAttributes.UnderlineStyleAttribute : Sendable {}
 
 @available(macOS 12, *)
 extension AttributeScopes.AppKitAttributes.FontAttribute : Sendable {}

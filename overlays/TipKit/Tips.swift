@@ -34,19 +34,68 @@ import SwiftUI
             }
         }
 
+        public init<Donation>(_ event: Tips.Event<Donation>,
+                              _ eventBuilder: (PredicateExpressions.Variable<Tips.Event<Donation>>)
+                                  -> any EventPredicateExpression<Bool>)
+        where Donation: Decodable, Donation: Encodable, Donation: Sendable {
+            let variable = PredicateExpressions.Variable<Tips.Event<Donation>>()
+            let expression = UncheckedExpression(value: eventBuilder(variable))
+            evaluate = {
+                // A rule that throws (for example on a missing value) is not satisfied.
+                (try? expression.value.evaluate(PredicateBindings((variable, event)))) ?? false
+            }
+        }
+
+        public init<Value>(_ parameter: Tips.Parameter<Value>,
+                           _ predicate: (PredicateExpressions.Variable<Value>)
+                               -> any StandardPredicateExpression<Bool>)
+        where Value: Decodable, Value: Encodable, Value: Sendable {
+            let variable = PredicateExpressions.Variable<Value>()
+            let expression = UncheckedExpression(value: predicate(variable))
+            evaluate = {
+                (try? expression.value.evaluate(PredicateBindings((variable, parameter.wrappedValue)))) ?? false
+            }
+        }
+
         var isSatisfied: Bool { evaluate() }
     }
 
-    public struct Action: Identifiable {
+    // Predicate expressions are immutable values that are not declared Sendable.
+    private struct UncheckedExpression: @unchecked Sendable {
+        let value: any PredicateExpression<Bool>
+    }
+
+    public struct Action: Identifiable, Sendable {
         public let id: String
+        /// The position of the action among its tip's actions, once the tip is presented.
+        public let index: Int?
         public let label: @Sendable () -> Text
         public let handler: @MainActor @Sendable () -> Void
 
         public init(id: String? = nil, perform handler: @escaping @MainActor @Sendable () -> Void = {},
                     _ label: @escaping @Sendable () -> Text) {
             self.id = id ?? UUID().uuidString
+            self.index = nil
             self.label = label
             self.handler = handler
+        }
+
+        @preconcurrency public init(id: String? = nil, title: some StringProtocol,
+                                    perform handler: @escaping @MainActor @Sendable () -> Void = {}) {
+            let title = String(title)
+            self.init(id: id, perform: handler) { Text(title) }
+        }
+
+        init(id: String, index: Int?, label: @escaping @Sendable () -> Text,
+             handler: @escaping @MainActor @Sendable () -> Void) {
+            self.id = id
+            self.index = index
+            self.label = label
+            self.handler = handler
+        }
+
+        public func with(index: Int) -> Action {
+            Action(id: id, index: index, label: label, handler: handler)
         }
     }
 
@@ -56,20 +105,46 @@ import SwiftUI
         public static func buildBlock(_ components: [Action]...) -> [Action] { components.flatMap { $0 } }
     }
 
-    @resultBuilder public enum RuleBuilder {
+    @resultBuilder public struct RuleBuilder {
         public static func buildExpression(_ value: Rule) -> [Rule] { [value] }
         public static func buildExpression(_ values: [Rule]) -> [Rule] { values }
-        public static func buildBlock(_ components: [Rule]...) -> [Rule] { components.flatMap { $0 } }
-    }
-
-    @resultBuilder public enum OptionsBuilder {
-        public static func buildExpression(_ value: any TipOption) -> [any TipOption] { [value] }
-        public static func buildExpression(_ values: [any TipOption]) -> [any TipOption] { values }
-        public static func buildBlock(_ components: [any TipOption]...) -> [any TipOption] { components.flatMap { $0 } }
+        public static func buildBlock() -> [Rule] { [] }
+        public static func buildPartialBlock(first: [Rule]) -> [Rule] { first }
+        public static func buildPartialBlock(accumulated: [Rule], next: [Rule]) -> [Rule] { accumulated + next }
     }
 
     public struct ConfigurationOption: Sendable {
-        fileprivate let store: DatastoreLocation
+        fileprivate var store: DatastoreLocation?
+        fileprivate var frequency: DisplayFrequency?
+
+        /// The least time between the first displays of two different tips.
+        public struct DisplayFrequency: Equatable, Sendable {
+            private enum Unit { case hour, day, week, month }
+            private let unit: Unit?
+
+            public static var immediate: Self { Self(unit: nil) }
+            public static var hourly: Self { Self(unit: .hour) }
+            public static var daily: Self { Self(unit: .day) }
+            public static var weekly: Self { Self(unit: .week) }
+            public static var monthly: Self { Self(unit: .month) }
+
+            func end(after start: Date) -> Date? {
+                let component: Calendar.Component
+                switch unit {
+                case nil: return nil
+                case .hour: component = .hour
+                case .day: component = .day
+                case .week: component = .weekOfYear
+                case .month: component = .month
+                }
+                return Calendar.current.date(byAdding: component, value: 1, to: start)
+            }
+        }
+
+        public static func displayFrequency(_ displayFrequency: DisplayFrequency) -> ConfigurationOption {
+            Self(frequency: displayFrequency)
+        }
+
         public struct DatastoreLocation: Equatable, Sendable {
             fileprivate var directory: URL?
             public static var applicationDefault: Self { Self(directory: nil) }
@@ -81,17 +156,25 @@ import SwiftUI
         }
     }
 
+    /// Call before configure().
+    public static func resetDatastore() throws {
+        try Store.shared.reset()
+    }
+
+    public static func showAllTipsForTesting() {
+        Store.shared.showAll()
+    }
+
     public static func configure(_ configuration: [ConfigurationOption] = []) throws {
-        let custom = configuration.last?.store.directory
+        let custom = configuration.compactMap({ $0.store }).last?.directory
         let base = try custom ?? FileManager.default.url(for: .applicationSupportDirectory,
             in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName, isDirectory: true)
             .appendingPathComponent("TipKit", isDirectory: true)
-        try Store.shared.configure(directory: base)
+        let frequency = configuration.compactMap({ $0.frequency }).last ?? .immediate
+        try Store.shared.configure(directory: base, frequency: frequency)
     }
 }
-
-public protocol TipOption: Sendable {}
 
 @_typeEraser(AnyTip)
 public protocol Tip: Identifiable, Sendable {
@@ -109,6 +192,11 @@ extension Tip {
     public typealias InvalidationReason = Tips.InvalidationReason
     public typealias Rule = Tips.Rule
     public typealias Action = Tips.Action
+    public typealias Event = Tips.Event
+    public typealias Option = TipOption
+    public typealias MaxDisplayCount = Tips.MaxDisplayCount
+    public typealias IgnoresDisplayFrequency = Tips.IgnoresDisplayFrequency
+    public typealias Parameter = Tips.Parameter
 
     public var id: String { String(describing: Self.self) }
     public var message: Text? { nil }
@@ -118,13 +206,13 @@ extension Tip {
     public var options: [any TipOption] { [] }
 
     public var status: Status {
-        Store.shared.status(id, eligible: rules.allSatisfy { $0.isSatisfied })
+        Store.shared.status(self)
     }
 
     public var shouldDisplay: Bool { status == .available }
 
     public var statusUpdates: AsyncStream<Status> {
-        Store.shared.updates(id, eligible: rules.allSatisfy { $0.isSatisfied })
+        Store.shared.updates(self)
     }
 
     public var shouldDisplayUpdates: AsyncMapSequence<AsyncStream<Status>, Bool> {
@@ -148,4 +236,15 @@ public struct AnyTip: Tip {
     public var actions: [Action] { tip.actions }
     public var rules: [Rule] { tip.rules }
     public var options: [any TipOption] { tip.options }
+}
+
+public struct TipKitError: Error, LocalizedError, Hashable {
+    private let message: String
+    public var description: String { message }
+    public var errorDescription: String? { message }
+    public static let tipsDatastoreAlreadyConfigured = TipKitError(message: "The tips datastore is already configured.")
+
+    public static func ~= (lhs: TipKitError, rhs: any Error) -> Bool {
+        rhs as? TipKitError == lhs
+    }
 }
