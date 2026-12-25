@@ -477,6 +477,7 @@ if (TARGET swiftObservation)
 	set(osui_native_observation_module Observation)
 	list(APPEND osui_swiftui_flags -DOPENSWIFTUI_DARLING_OBSERVATION)
 endif()
+list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/SharedStyles.swift")
 add_darling_swift_library(SwiftUI
 	FRAMEWORK
 	MODULES Logging OpenObservation AttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims

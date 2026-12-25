@@ -29,10 +29,6 @@ public struct NavigationBarItem: Sendable {
 	}
 }
 
-public struct InsetGroupedListStyle: ListStyle {
-	public init() {}
-}
-
 public struct SearchFieldPlacement: Sendable {
 	public static var automatic: SearchFieldPlacement { SearchFieldPlacement() }
 }
@@ -40,11 +36,6 @@ public struct SearchFieldPlacement: Sendable {
 public struct ListRowInsetsTraitKey {}
 
 public struct ListRowBackgroundTraitKey {}
-
-extension ToolbarItemPlacement {
-	public static var cancellationAction: ToolbarItemPlacement { .navigation }
-	public static var principal: ToolbarItemPlacement { .automatic }
-}
 
 extension View {
 	public func navigationViewStyle<S: NavigationViewStyle>(_ style: S) -> some View { self }
@@ -82,6 +73,25 @@ extension Image {
 			self.init(decorative: "")
 		}
 	}
+}
+
+// Applications bind these initializers by the names SwiftUI's own module gives them. An extension here is in
+// another module for the compiler, which puts that into the name, so each is also exported under SwiftUI's name.
+// An initializer of a struct takes its argument owned and returns the value, as these functions do.
+
+@_silgen_name("$s7SwiftUI5ColorV02uiC0ACSo7UIColorC_tcfC")
+public func darlingColor(uiColor: __owned UIColor) -> Color {
+	Color(uiColor: uiColor)
+}
+
+@_silgen_name("$s7SwiftUI5ColorVyACSo7UIColorCcfC")
+public func darlingColor(_ color: __owned UIColor) -> Color {
+	Color(color)
+}
+
+@_silgen_name("$s7SwiftUI5ImageV02uiC0ACSo7UIImageC_tcfC")
+public func darlingImage(uiImage: __owned UIImage) -> Image {
+	Image(uiImage: uiImage)
 }
 
 extension Stepper where Label == Text {
