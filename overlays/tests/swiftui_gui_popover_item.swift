@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Lubos Dolezel
 //
-// popover(item:) shows content for as long as the item has a value and new content for another identity. Needs a window server (X11 or Wayland); run by run_swiftui_gui.sh.
+// popover(item:) shows content for as long as the item has a value and new content for another identity, and a click outside closes it. Needs a window server (X11 or Wayland); run by run_swiftui_gui.sh.
 import AppKit
 import SwiftUI
 
@@ -55,10 +55,12 @@ func probes(in view: NSView) -> [Int: ProbeView] {
 struct Item: Identifiable { var id: Int }
 
 var setItem: ((Item?) -> Void)?
+var currentItem: (() -> Item?)?
 struct Root: View {
     @State var item: Item?
     var body: some View {
         setItem = { item = $0 }
+        currentItem = { item }
         return Color.red.frame(width: 100, height: 100)
             .popover(item: $item, arrowEdge: .bottom) { Probe(id: $0.id).frame(width: 40, height: 30) }
     }
@@ -85,6 +87,13 @@ check(popover?.isVisible != true, "no item closes the popover")
 setItem?(Item(id: 3))
 settle { shown(3)?.window != nil }
 check(shown(3)?.window?.isVisible == true, "it opens again")
+// A click outside closes it, as a transient NSPopover, and clears the item.
+let reopened = shown(3)?.window
+app.sendEvent(NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 190, y: 190), modifierFlags: [], timestamp: 0,
+                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+settle { reopened?.isVisible != true && currentItem?() == nil }
+check(reopened?.isVisible != true, "a click outside closes it")
+check(currentItem?() == nil, "and clears the item")
 
 print(failures == 0 ? "PASS: swiftui_gui_popover_item" : "FAIL: \(failures) check(s)")
 exit(failures == 0 ? 0 : 1)
