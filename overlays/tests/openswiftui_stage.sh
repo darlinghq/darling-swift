@@ -80,6 +80,19 @@ mkdir -p "$scratch/offscreen/OpenSwiftUICore/Render/DisplayList" "$scratch/offsc
 printf 'import CoreGraphics\npackage func drawOffscreen() {}\n' > "$scratch/offscreen/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
 python3 "$dir/stage/stage-as-swiftui.py" "$scratch/offscreen" "$scratch/offscreenstage" > /dev/null
 check "DisplayList.Offscreen CoreGraphics import is promoted to package" grep -qx 'package import CoreGraphics' "$scratch/offscreenstage/OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift"
+mkdir -p "$scratch/imgr_bare/OpenSwiftUICore" "$scratch/imgr_bare/OpenSwiftUI/Render/DisplayList"
+printf 'public import OpenSwiftUICore\n' > "$scratch/imgr_bare/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/imgr_bare" "$scratch/imgr_barestage" > /dev/null
+check "ImageRenderer bare OpenSwiftUICore import gains @_spi(ForOpenSwiftUIOnly)" grep -qx '@_spi(ForOpenSwiftUIOnly) public import SwiftUICore' "$scratch/imgr_barestage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+mkdir -p "$scratch/imgr_same/OpenSwiftUICore" "$scratch/imgr_same/OpenSwiftUI/Render/DisplayList"
+printf '@_spi(ForOpenSwiftUIOnly) public import OpenSwiftUICore\n' > "$scratch/imgr_same/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/imgr_same" "$scratch/imgr_samestage" > /dev/null
+check "ImageRenderer same-line SPI import is not duplicated" grep -qx '@_spi(ForOpenSwiftUIOnly) public import SwiftUICore' "$scratch/imgr_samestage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+mkdir -p "$scratch/imgr_prev/OpenSwiftUICore" "$scratch/imgr_prev/OpenSwiftUI/Render/DisplayList"
+printf '@_spi(ForOpenSwiftUIOnly)\npublic import OpenSwiftUICore\n' > "$scratch/imgr_prev/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
+python3 "$dir/stage/stage-as-swiftui.py" "$scratch/imgr_prev" "$scratch/imgr_prevstage" > /dev/null
+check "ImageRenderer preceding-line SPI import is not duplicated" test "$(grep -c '@_spi(ForOpenSwiftUIOnly)' "$scratch/imgr_prevstage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift")" -eq 1
+check "ImageRenderer preceding-line SPI leaves public import SwiftUICore intact" grep -qx 'public import SwiftUICore' "$scratch/imgr_prevstage/OpenSwiftUI/Render/DisplayList/ImageRenderer.swift"
 
 # A condition on Accessibility is turned off, its #endif comment is left alone, and a form the script does not know is refused.
 mkdir -p "$scratch/ax/OpenSwiftUICore" "$scratch/ax/OpenSwiftUI"

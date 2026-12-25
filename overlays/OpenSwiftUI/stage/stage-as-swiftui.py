@@ -53,6 +53,7 @@ for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
                 text.pop()
             rel = os.path.relpath(s, SRC).replace(os.sep, '/')
             is_offscreen = rel == 'OpenSwiftUICore/Render/DisplayList/DisplayList.Offscreen.swift'
+            is_image_renderer = rel == 'OpenSwiftUI/Render/DisplayList/ImageRenderer.swift'
             for line in text:
                 alias_match = SELF_ALIAS.match(line)
                 if alias_match and alias_match.group(2) == target:
@@ -61,6 +62,9 @@ for target in ('OpenSwiftUICore', 'OpenSwiftUI'):
                 # Bridge pinned OpenSwiftUI commits whose package drawOffscreen() relied on SwiftUI's @_exported CoreGraphics.
                 if is_offscreen and line == 'import CoreGraphics':
                     line = 'package import CoreGraphics'
+                # Bridge pinned OpenSwiftUI commits where ImageRenderer calls GraphHost's package methods without importing its SPI.
+                if is_image_renderer and line == 'public import OpenSwiftUICore' and (not out or not out[-1].strip().startswith('@_spi(ForOpenSwiftUIOnly)')):
+                    line = '@_spi(ForOpenSwiftUIOnly) public import OpenSwiftUICore'
                 line, count = IMPORT.subn(r'\1SwiftUICore', line)
                 rewritten_imports += count
                 line, count = ACCESSIBILITY.subn(r'\1false', line)
