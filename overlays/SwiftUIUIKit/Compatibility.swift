@@ -29,9 +29,12 @@ public struct NavigationBarItem: Sendable {
 	}
 }
 
+// Declared here only when the OpenSwiftUI that is built lacks it (openswiftui.cmake).
+#if !OPENSWIFTUI_HAS_SEARCH_FIELD_PLACEMENT
 public struct SearchFieldPlacement: Sendable {
 	public static var automatic: SearchFieldPlacement { SearchFieldPlacement() }
 }
+#endif
 
 public struct ListRowInsetsTraitKey {}
 
@@ -92,14 +95,4 @@ public func darlingColor(_ color: __owned UIColor) -> Color {
 @_silgen_name("$s7SwiftUI5ImageV02uiC0ACSo7UIImageC_tcfC")
 public func darlingImage(uiImage: __owned UIImage) -> Image {
 	Image(uiImage: uiImage)
-}
-
-extension Stepper where Label == Text {
-	public init<V: Strideable>(_ titleKey: LocalizedStringKey, value: Binding<V>, in bounds: ClosedRange<V>,
-	                           step: V.Stride = 1, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
-		self.init(titleKey,
-		          onIncrement: { value.wrappedValue = min(value.wrappedValue.advanced(by: step), bounds.upperBound) },
-		          onDecrement: { value.wrappedValue = max(value.wrappedValue.advanced(by: -step), bounds.lowerBound) },
-		          onEditingChanged: onEditingChanged)
-	}
 }

@@ -525,11 +525,20 @@ include("${OPENSWIFTUI_DIR}/tests.cmake")
 if (COMPONENT_gui)
 	set(swiftui_uikit_dir "${OPENSWIFTUI_DIR}/../SwiftUIUIKit")
 	set(DARLING_SWIFT_STDLIB_MODULES "${DARLING_SWIFT_SOURCE_DIR}/stdlib-modules")
+	# A type that the OpenSwiftUI being built declares is not declared again: its symbols would be defined twice.
+	set(swiftui_uikit_flags "")
+	foreach(source IN LISTS openswiftui_swift_sources)
+		file(STRINGS "${source}" declaration REGEX "^public struct SearchFieldPlacement[^A-Za-z0-9_]")
+		if (declaration)
+			set(swiftui_uikit_flags -DOPENSWIFTUI_HAS_SEARCH_FIELD_PLACEMENT)
+			break()
+		endif()
+	endforeach()
 	add_darling_swift_object(SwiftUIUIKit
 		SOURCES "${swiftui_uikit_dir}/UIViewRepresentable.swift" "${swiftui_uikit_dir}/Compatibility.swift"
 		MODULES SwiftUI Foundation
 		MODULE_SUBDIR iOSSupport
-		FLAGS -module-abi-name SwiftUI -enable-library-evolution ${osui_swiftui_test_flags}
+		FLAGS -module-abi-name SwiftUI -enable-library-evolution ${osui_swiftui_test_flags} ${swiftui_uikit_flags}
 			-F "${DARLING_SWIFT_SDK}/System/iOSSupport/System/Library/Frameworks"
 			-define-availability "SwiftStdlib 5.7:macOS 13.0")
 
