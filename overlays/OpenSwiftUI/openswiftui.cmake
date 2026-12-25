@@ -603,3 +603,5 @@ add_darling_swift_library(TipKit
     FLAGS ${osui_swiftui_test_flags}
     LIBRARIES AppKit Foundation)
 add_dependencies(openswiftui swiftTipKit)
+
+include("${OPENSWIFTUI_DIR}/../Charts/charts.cmake")

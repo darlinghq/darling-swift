@@ -36,8 +36,10 @@ for src in "$here"/swiftui_gui_*.swift; do
 	name=$(basename "$src" .swift)
 	# shellcheck disable=SC2086
 	"$swiftc" -c $common @"$build/openswiftui-test-flags.rsp" -o "$work/$name.o" "$src" 2> "$work/compile.log" || { grep -a "error" "$work/compile.log"; echo "FAIL: $name does not compile"; fail=1; continue; }
+	charts=
+	grep -q "^import Charts" "$src" && charts=$framework/Charts.framework/Versions/A/Charts
 	"$ld" -arch "$arch" -platform_version macos 26.0 26.0 -syslibroot "$root" -o "$work/$name" "$work/$name.o" -L "$root/usr/lib" -L "$root/usr/lib/swift" \
-		-F "$framework" -lSystem -lobjc "$framework/SwiftUI.framework/Versions/A/SwiftUI" "$framework/Combine.framework/Versions/A/Combine" \
+		-F "$framework" -lSystem -lobjc "$framework/SwiftUI.framework/Versions/A/SwiftUI" ${charts:+"$charts"} "$framework/Combine.framework/Versions/A/Combine" \
 		"$framework/Symbols.framework/Versions/A/Symbols" -undefined dynamic_lookup 2>&1 | grep -av "^ld: warning" || true
 	envs="DARLING_NOTHING=1"
 	[ -z "${DISPLAY:-}" ] || envs="$envs DISPLAY=$DISPLAY DARLING_APPKIT_BACKEND=x11"

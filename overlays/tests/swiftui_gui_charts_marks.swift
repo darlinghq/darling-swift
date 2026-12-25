@@ -1,0 +1,228 @@
+// Copyright (C) 2026 Lubos Dolezel
+//
+// Charts.framework: every mark type draws at the place the scales give it, the plot area and positions of ChartProxy agree
+// with what is drawn, and the default axes and legend appear. Needs a window server (X11 or Wayland); run by
+// run_swiftui_gui.sh (CTest: openswiftui_gui).
+import AppKit
+import Charts
+import SwiftUI
+
+var failures = 0
+func check(_ condition: Bool, _ label: String) {
+    print(condition ? "ok:" : "FAIL:", label)
+    if !condition { failures += 1 }
+}
+setvbuf(stdout, nil, _IONBF, 0)
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+
+func spin(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+
+let width = 300, height = 200
+
+/// A rendering of a view, in coordinates whose origin is the top left corner.
+struct Picture {
+    var bytes: [UInt8]
+    var flipped = false
+
+    func color(_ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
+        let row = flipped ? height - 1 - y : y
+        let o = row * width * 4 + x * 4
+        return (Int(bytes[o]), Int(bytes[o + 1]), Int(bytes[o + 2]))
+    }
+}
+
+func render<V: View>(_ view: V) -> Picture {
+    let hosting = NSHostingView(rootView: view.frame(width: CGFloat(width), height: CGFloat(height)).background(Color.white))
+    let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: width, height: height), styleMask: [.titled], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = hosting
+    window.makeKeyAndOrderFront(nil)
+    spin(0.6)
+    hosting.layoutSubtreeIfNeeded()
+    let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: numericCast(width), pixelsHigh: numericCast(height), bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: "NSDeviceRGBColorSpace", bytesPerRow: numericCast(width * 4), bitsPerPixel: 32)!
+    hosting.layer!.render(in: NSGraphicsContext(bitmapImageRep: image)!.cgContext)
+    let data = image.bitmapData()!
+    let picture = Picture(bytes: Array(UnsafeBufferPointer(start: data, count: width * height * 4)))
+    window.close()
+    return picture
+}
+
+let red = Color(.sRGB, red: 1, green: 0, blue: 0)
+let green = Color(.sRGB, red: 0, green: 1, blue: 0)
+let blue = Color(.sRGB, red: 0, green: 0, blue: 1)
+
+// Which way up the rendering is: a red square in the top left corner.
+let marker = render(VStack(spacing: 0) { HStack(spacing: 0) { red.frame(width: 40, height: 40); Spacer() }; Spacer() })
+var flip = false
+if marker.color(10, 10).g > 100 { flip = true }
+
+func picture<V: View>(_ view: V) -> Picture {
+    var p = render(view)
+    p.flipped = flip
+    return p
+}
+
+func isRed(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 180 && c.g < 90 && c.b < 90 }
+func isGreen(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.g > 180 && c.r < 90 && c.b < 90 }
+func isBlue(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.b > 180 && c.r < 90 && c.g < 90 }
+func isWhite(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 240 && c.g > 240 && c.b > 240 }
+
+/// The chart fills the view: no axes, no legend.
+func bare<V: View>(_ chart: V) -> some View {
+    chart.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden)
+}
+
+func expect(_ p: Picture, _ x: Int, _ y: Int, _ test: ((r: Int, g: Int, b: Int)) -> Bool, _ what: String) {
+    let c = p.color(x, y)
+    check(test(c), "\(what) at (\(x), \(y)) \(c)")
+}
+
+do {
+    struct Item: Identifiable { let id: String; let value: Double }
+    let items = [Item(id: "A", value: 10), Item(id: "B", value: 5)]
+    let p = picture(bare(Chart(items) { BarMark(x: .value("Name", $0.id), y: .value("Value", $0.value)).foregroundStyle(red) }
+        .chartYScale(domain: 0...10)))
+    expect(p, 75, 100, isRed, "BarMark: the first bar")
+    expect(p, 75, 5, isRed, "BarMark: the first bar reaches the top")
+    expect(p, 225, 150, isRed, "BarMark: the second bar is half as high")
+    expect(p, 225, 50, isWhite, "BarMark: above the second bar")
+    expect(p, 150, 150, isWhite, "BarMark: the gap between bars")
+}
+do {
+    let p = picture(bare(Chart {
+        BarMark(x: .value("Name", "A"), y: .value("Value", 5)).foregroundStyle(by: .value("Kind", "low"))
+        BarMark(x: .value("Name", "A"), y: .value("Value", 5)).foregroundStyle(by: .value("Kind", "high"))
+    }.chartForegroundStyleScale(["low": red, "high": green]).chartYScale(domain: 0...10)))
+    expect(p, 150, 150, isRed, "BarMark stacking: the first series at the bottom")
+    expect(p, 150, 50, isGreen, "BarMark stacking: the second series on top")
+}
+do {
+    let p = picture(bare(Chart {
+        BarMark(x: .value("Name", "A"), y: .value("Value", 10)).foregroundStyle(red).position(by: .value("Kind", "one"))
+        BarMark(x: .value("Name", "A"), y: .value("Value", 5)).foregroundStyle(green).position(by: .value("Kind", "two"))
+    }.chartYScale(domain: 0...10)))
+    expect(p, 90, 50, isRed, "position(by:): the first bar is on the left")
+    expect(p, 210, 150, isGreen, "position(by:): the second on the right")
+    expect(p, 210, 50, isWhite, "position(by:): above the shorter bar")
+}
+do {
+    let p = picture(bare(Chart {
+        BarMark(x: .value("Value", 10), y: .value("Name", "A")).foregroundStyle(red)
+        BarMark(x: .value("Value", 5), y: .value("Name", "B")).foregroundStyle(red)
+    }.chartXScale(domain: 0...10)))
+    expect(p, 250, 50, isRed, "horizontal bars: the first category on top")
+    expect(p, 250, 150, isWhite, "horizontal bars: the shorter one")
+    expect(p, 100, 150, isRed, "horizontal bars: the second")
+}
+do {
+    let p = picture(bare(Chart {
+        LineMark(x: .value("x", 0), y: .value("y", 0)).foregroundStyle(red)
+        LineMark(x: .value("x", 10), y: .value("y", 10)).foregroundStyle(red)
+    }).chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+    expect(p, 150, 100, isRed, "LineMark: the middle of the line")
+    expect(p, 150, 40, isWhite, "LineMark: away from the line")
+}
+do {
+    let p = picture(bare(Chart { PointMark(x: .value("x", 5), y: .value("y", 5)).symbolSize(900).foregroundStyle(red) })
+        .chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+    expect(p, 150, 100, isRed, "PointMark: the point")
+    expect(p, 150, 60, isWhite, "PointMark: nothing around it")
+}
+do {
+    let p = picture(bare(Chart {
+        AreaMark(x: .value("x", 0), y: .value("y", 5)).foregroundStyle(red)
+        AreaMark(x: .value("x", 10), y: .value("y", 5)).foregroundStyle(red)
+    }).chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+    expect(p, 150, 150, isRed, "AreaMark: below the line")
+    expect(p, 150, 50, isWhite, "AreaMark: above the line")
+}
+do {
+    let p = picture(bare(Chart { RuleMark(y: .value("y", 5)).lineStyle(StrokeStyle(lineWidth: 6)).foregroundStyle(red) })
+        .chartYScale(domain: 0...10))
+    expect(p, 20, 100, isRed, "RuleMark: a horizontal rule, left")
+    expect(p, 280, 100, isRed, "RuleMark: right")
+    expect(p, 150, 60, isWhite, "RuleMark: above the rule")
+}
+do {
+    let p = picture(bare(Chart {
+        RectangleMark(xStart: .value("x", 2), xEnd: .value("x", 8), yStart: .value("y", 2), yEnd: .value("y", 8)).foregroundStyle(red)
+    }).chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+    expect(p, 150, 100, isRed, "RectangleMark: inside")
+    expect(p, 30, 20, isWhite, "RectangleMark: outside")
+}
+do {
+    let p = picture(bare(Chart {
+        SectorMark(angle: .value("v", 1), innerRadius: .ratio(0.5)).foregroundStyle(red)
+        SectorMark(angle: .value("v", 1), innerRadius: .ratio(0.5)).foregroundStyle(green)
+    }))
+    expect(p, 225, 100, isRed, "SectorMark: the first sector is the right half")
+    expect(p, 75, 100, isGreen, "SectorMark: the second the left half")
+    expect(p, 150, 100, isWhite, "SectorMark: the hole")
+}
+do {
+    // Conditional and repeated content.
+    let showSecond = false
+    let p = picture(bare(Chart {
+        ForEach(["A", "B"], id: \.self) { name in
+            BarMark(x: .value("Name", name), y: .value("Value", 10)).foregroundStyle(name == "A" ? red : green)
+        }
+        if showSecond { RuleMark(y: .value("y", 5)).foregroundStyle(blue) }
+    }.chartYScale(domain: 0...10)))
+    expect(p, 75, 100, isRed, "ForEach content: the first")
+    expect(p, 225, 100, isGreen, "ForEach content: the second")
+}
+
+// The proxy: the plot area leaves room for the default axes, and positions and values invert each other.
+var plotFrame = CGRect.zero
+var positions: [CGFloat] = []
+var values: [Double] = []
+do {
+    let p = picture(Chart {
+        BarMark(x: .value("x", 1), y: .value("y", 4)).foregroundStyle(red)
+        BarMark(x: .value("x", 2), y: .value("y", 8)).foregroundStyle(red)
+    }.chartYScale(domain: 0...10).chartOverlay { proxy in
+        GeometryReader { geometry -> Color in
+            if let anchor = proxy.plotFrame {
+                plotFrame = geometry[anchor]
+                positions = [proxy.position(forX: 1) ?? -1, proxy.position(forY: 10) ?? -1, proxy.position(forY: 0) ?? -1]
+                values = [proxy.value(atY: 0, as: Double.self) ?? -1]
+            }
+            return Color.clear
+        }
+    })
+    check(plotFrame.width > 200 && plotFrame.width < 300 && plotFrame.height > 130 && plotFrame.height < 200,
+          "the plot area leaves room for the axes \(plotFrame)")
+    check(positions.count == 3 && abs(positions[1]) < 0.5 && abs(positions[2] - plotFrame.height) < 0.5,
+          "positions span the plot \(positions)")
+    check(values.first.map { abs($0 - 10) < 0.01 } ?? false, "value(atY: 0) is the top of the domain \(values)")
+    if let x = positions.first {
+        expect(p, Int(plotFrame.minX + x), Int(plotFrame.maxY) - 5, isRed, "a bar is where position(forX:) says")
+    }
+    var labelPixels = 0
+    for y in Int(plotFrame.maxY) + 1..<height { for x in 0..<width where !isWhite(p.color(x, y)) { labelPixels += 1 } }
+    check(labelPixels > 10, "x axis labels are drawn below the plot (\(labelPixels) pixels)")
+    labelPixels = 0
+    for y in 0..<Int(plotFrame.maxY) { for x in Int(plotFrame.maxX) + 2..<width where !isWhite(p.color(x, y)) { labelPixels += 1 } }
+    check(labelPixels > 10, "y axis labels are drawn beside the plot (\(labelPixels) pixels)")
+}
+
+// Custom axis marks and a legend.
+do {
+    let p = picture(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 8)).foregroundStyle(by: .value("Kind", "one"))
+    }.chartForegroundStyleScale(["one": red]).chartXAxis(.hidden)
+        .chartYAxis { AxisMarks(position: .leading, values: [0, 5, 10]) { _ in
+            AxisGridLine()
+            AxisValueLabel()
+        } })
+    var legend = 0, left = 0
+    for y in height - 20..<height { for x in 0..<width where isRed(p.color(x, y)) { legend += 1 } }
+    for y in 0..<height - 30 { for x in 0..<14 where !isWhite(p.color(x, y)) { left += 1 } }
+    check(legend > 20, "the legend shows the series colour (\(legend) pixels)")
+    check(left > 5, "leading y axis labels are drawn (\(left) pixels)")
+}
+
+print(failures == 0 ? "PASS: swiftui_gui_charts_marks" : "FAIL: swiftui_gui_charts_marks (\(failures))")
+exit(failures == 0 ? 0 : 1)
