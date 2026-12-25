@@ -111,6 +111,13 @@ accents.append(column: Column(name: "s", contents: ["a,\u{301}b", "q\"\u{301}z",
 let accented = String(decoding: try accents.csvRepresentation(), as: UTF8.self)
 check(accented.unicodeScalars.elementsEqual("s\na,\u{301}b\nq\"\u{301}z\n\"n\n\u{301}\"\n\"r\r\u{301}\"\n".unicodeScalars), "accents: \(accented.debugDescription)")
 
+// Quotes followed by a combining accent, byte for byte as measured on macOS 26
+var quotes = DataFrame()
+quotes.append(column: Column(name: "s", contents: ["q\"\u{301}z", "\"\u{301}", "a\"b", ",\u{301}", "x\"\u{301}y\"z"]))
+let quotedText = String(decoding: try quotes.csvRepresentation(), as: UTF8.self)
+let quotedBytes = "s\nq\"\u{301}z\n\"\u{301}\n\"a\"\"b\"\n,\u{301}\n\"x\"\u{301}y\"\"z\"\n"
+check(quotedText.utf8.elementsEqual(quotedBytes.utf8), "quotes: \(quotedText.debugDescription)")
+
 // Not measured: bytes that are not UTF-8 in a column of another type than data are an error
 do {
 	_ = try DataFrame(csvData: Data("a\n".utf8) + Data([0xFF, 0x0A]), types: ["a": .string])
