@@ -62,12 +62,12 @@ enum ProbeDefaults {
 
 	// X155: the defaults of FormattingOptions not stated by the interface (maximumCellWidth 50, maximumRowCount 20 and
 	// includesColumnTypes true are, at swiftinterface line 2633), and the text used for a missing value and for a cut-off cell.
-	static let maximumLineWidth = 240
+	static let maximumLineWidth = 200
 	static let includesRowIndices = true
 	static let includesRowAndColumnCounts = true
-	static var floatingPointFormatStyle: FloatingPointFormatStyle<Double> { FloatingPointFormatStyle<Double>() }
+	static var floatingPointFormatStyle: FloatingPointFormatStyle<Double> { FloatingPointFormatStyle<Double>().precision(.fractionLength(1...6)) }
 	static var integerFormatStyle: IntegerFormatStyle<Int> { IntegerFormatStyle<Int>() }
-	static var dateFormatStyle: Date.FormatStyle { Date.FormatStyle(date: .numeric, time: .standard) }
+	static var dateFormatStyle: Date.FormatStyle { Date.FormatStyle(date: .numeric, time: .shortened) }
 	static let missingValueText = "nil"
 	static let truncationMarker = "\u{2026}"
 

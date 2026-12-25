@@ -27,6 +27,10 @@ public struct FormattingOptions {
 	public init(locale: Locale) {
 		self.init(maximumLineWidth: ProbeDefaults.maximumLineWidth)
 		self.locale = locale
+		// didSet does not run in an initializer
+		floatingPointFormatStyle = floatingPointFormatStyle.locale(locale)
+		integerFormatStyle = integerFormatStyle.locale(locale)
+		dateFormatStyle = dateFormatStyle.locale(locale)
 	}
 
 	// The defaults 50, 20 and true are the interface's (TabularData.swiftinterface, FormattingOptions.init).
@@ -61,36 +65,63 @@ public struct FormattingOptions {
 	}
 }
 
-func formatTable(names: [String], types: [String], cells: [[String]], rowIndices: [Int]?, totalRows: Int, options: FormattingOptions) -> String {
+// The box drawing table of macOS (X143, X144, X155). Every description ends with a newline.
+func formatTable(
+	names: [String], types: [String], cells: [[String]], rightAligned: [Bool], rowIndices: [Int]?, overflow: String?, counts: String?,
+	options: FormattingOptions
+) -> String {
 	var header = names.map(options.fit)
-	let typeRow = options.includesColumnTypes ? types.map(options.fit) : nil
+	var typeLine = options.includesColumnTypes ? types.map { options.fit("<\($0)>") } : nil
 	var table = cells.map { $0.map(options.fit) }
+	var right = rightAligned
 	if let rowIndices {
 		header.insert("", at: 0)
+		typeLine?.insert("", at: 0)
 		table = zip(rowIndices, table).map { [String($0)] + $1 }
+		right.insert(false, at: 0)
 	}
-	let typeLine = typeRow.map { (rowIndices == nil ? [] : [""]) + $0 }
 	var widths = header.map(\.count)
 	for line in table + (typeLine.map { [$0] } ?? []) {
 		for (index, cell) in line.enumerated() { widths[index] = max(widths[index], cell.count) }
 	}
-	func line(_ cells: [String]) -> String {
-		var result = ""
-		for (index, cell) in cells.enumerated() {
-			result += "| " + cell + String(repeating: " ", count: widths[index] - cell.count) + " "
-		}
-		var text = result + "|"
-		if text.count > options.maximumLineWidth, options.maximumLineWidth > 1 { text = String(text.prefix(options.maximumLineWidth - 1)) + ProbeDefaults.truncationMarker }
-		return text
+	func rule(_ start: String, _ fill: String, _ joint: String, _ end: String) -> String {
+		start + widths.map { String(repeating: fill, count: $0 + 2) }.joined(separator: joint) + end
 	}
-	var lines = [line(header)]
-	if let typeLine { lines.append(line(typeLine)) }
-	lines.append("|" + widths.map { String(repeating: "-", count: $0 + 2) }.joined(separator: "+") + "|")
-	lines.append(contentsOf: table.map(line))
-	if totalRows > table.count { lines.append("... \(totalRows - table.count) more rows") }
-	if options.includesRowAndColumnCounts { lines.append("\(totalRows) rows, \(names.count) columns") }
-	return lines.joined(separator: "\n")
+	func line(_ cells: [String], _ bar: String, alignRight: Bool = false) -> String {
+		let padded = cells.enumerated().map { index, cell in
+			let padding = String(repeating: " ", count: widths[index] - cell.count)
+			return " " + (alignRight && right[index] ? padding + cell : cell + padding) + " "
+		}
+		return bar + padded.joined(separator: bar) + bar
+	}
+	var lines = [String]()
+	if !names.isEmpty {
+		lines = [rule("┏", "━", "┳", "┓"), line(header, "┃")]
+		if let typeLine { lines.append(line(typeLine, "┃")) }
+		lines.append(rule("┡", "━", "╇", "┩"))
+		lines.append(contentsOf: table.map { line($0, "│", alignRight: true) })
+		if let overflow {
+			let inner = widths.reduce(0) { $0 + $1 + 2 } + widths.count - 1
+			var text = overflow
+			if text.count > inner - 2 { text = String(text.prefix(max(inner - 3, 0))) + ProbeDefaults.truncationMarker }
+			lines.append(rule("┢", "╍", "┷", "┪"))
+			lines.append("┇ " + text + String(repeating: " ", count: max(inner - 2 - text.count, 0)) + " ┇")
+			lines.append("┗" + String(repeating: "╍", count: inner) + "┛")
+		} else {
+			lines.append(rule("└", "─", "┴", "┘"))
+		}
+	}
+	if let counts { lines.append(counts) }
+	let width = options.maximumLineWidth
+	if width > 1 {
+		lines = lines.map { $0.count > width ? String($0.prefix(width - 1)) + ProbeDefaults.truncationMarker : $0 }
+	}
+	return lines.joined(separator: "\n") + "\n"
 }
+
+private func isNumber(_ type: any Any.Type) -> Bool { type == Int.self || type == Double.self }
+
+private func counted(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
 
 extension DataFrameProtocol {
 	public func description(options: FormattingOptions) -> String {
@@ -99,7 +130,10 @@ extension DataFrameProtocol {
 		let cells = (0 ..< shown).map { row in columns.map { options.text(for: $0[row]) } }
 		return formatTable(
 			names: columns.map(\.name), types: columns.map { String(describing: $0.wrappedElementType) }, cells: cells,
-			rowIndices: options.includesRowIndices ? Array(0 ..< shown) : nil, totalRows: shape.rows, options: options)
+			rightAligned: columns.map { isNumber($0.wrappedElementType) },
+			rowIndices: options.includesRowIndices ? Array(0 ..< shown) : nil, overflow: shape.rows > shown ? "..." : nil,
+			counts: options.includesRowAndColumnCounts ? "\(counted(shape.rows, "row")), \(counted(columns.count, "column"))" : nil,
+			options: options)
 	}
 }
 
@@ -130,9 +164,12 @@ extension DataFrame.Row: CustomStringConvertible, CustomDebugStringConvertible, 
 
 extension OptionalColumnProtocol {
 	public func description(options: FormattingOptions) -> String {
-		var frame = DataFrame()
-		frame.append(column: Column<WrappedElement>(name: name, contents: Array(self)).eraseToAnyColumn())
-		return frame.description(options: options)
+		let values = Array(self)
+		let shown = Swift.min(values.count, options.maximumRowCount)
+		return formatTable(
+			names: [name], types: [String(describing: WrappedElement.self)],
+			cells: values.prefix(shown).map { [options.text(for: $0.map { $0 as Any })] }, rightAligned: [isNumber(WrappedElement.self)],
+			rowIndices: nil, overflow: values.count > shown ? "\(values.count - shown) more rows" : nil, counts: nil, options: options)
 	}
 }
 
