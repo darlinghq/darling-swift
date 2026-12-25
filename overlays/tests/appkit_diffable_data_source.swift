@@ -21,6 +21,10 @@ func check(_ condition: Bool, _ label: String) {
     @objc(tableView:viewForTableColumn:row:) func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView?
 }
 
+@objc protocol RowReader {
+    @objc(tableView:rowViewForRow:) func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView?
+}
+
 var snapshot = NSDiffableDataSourceSnapshot<String, Int>()
 snapshot.appendSections(["a", "b"])
 snapshot.appendItems([1, 2], toSection: "a")
@@ -100,5 +104,16 @@ check(table.row(forItemIdentifier: 2) == 1 && table.row(forItemIdentifier: 99) =
 _ = tableReader.tableView(tableView, viewFor: column, row: 1)
 check(cellRequests.count == 1 && cellRequests[0] == (1, 2), "table: the cell provider gets the row and the identifier")
 check(tableReader.tableView(tableView, viewFor: column, row: 9) == nil, "table: no view outside the snapshot")
+
+var rowRequests: [(Int, AnyHashable)] = []
+let providedRow = NSTableRowView(frame: .zero)
+table.rowViewProvider = { _, row, identifier in
+    rowRequests.append((row, identifier))
+    return providedRow
+}
+check((table as NSObject).responds(to: Selector(("tableView:rowViewForRow:"))), "table: serves row views")
+let rowReader = unsafeBitCast(table as AnyObject, to: RowReader.self)
+check(rowReader.tableView(tableView, rowViewForRow: 1) === providedRow, "table: the row view comes from the provider")
+check(rowRequests.count == 1 && rowRequests[0] == (1, AnyHashable(2)), "table: the provider gets the row and the identifier")
 
 if failures != 0 { exit(1) }

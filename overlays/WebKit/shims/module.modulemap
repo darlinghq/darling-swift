@@ -1,0 +1,4 @@
+module _DarlingWebKitShim {
+  header "WebKitShim.h"
+  export *
+}

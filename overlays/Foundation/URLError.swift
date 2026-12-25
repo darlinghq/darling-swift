@@ -19,7 +19,7 @@ public struct URLError : _BridgedStoredNSError {
   public let _nsError: NSError
 
   public init(_nsError error: NSError) {
-    precondition(error.domain() == NSURLErrorDomain)
+    precondition(error._domain == NSURLErrorDomain)
     self._nsError = error
   }
 
@@ -231,7 +231,7 @@ private let _NSURLErrorNetworkUnavailableReasonKey = "NSURLErrorNetworkUnavailab
 
 extension URLError {
   private var _nsUserInfo: [AnyHashable : Any] {
-    return (self as NSError).userInfo() ?? [:]
+    return (self as NSError)._userInfo as? [AnyHashable: Any] ?? [:]
   }
 
   /// The URL which caused a load to fail.

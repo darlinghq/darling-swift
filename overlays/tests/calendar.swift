@@ -146,11 +146,17 @@ check(gregorian.date(bySettingHour: 18, minute: 45, second: 0, of: summer) == ut
 check(gregorian.date(bySetting: .hour, value: 20, of: summer) == utcDate(2021, 7, 15, 20), "date(bySetting:value:of:)")
 check(gregorian.date(summer, matchesComponents: DateComponents(month: 7, day: 15)), "date(_:matchesComponents:)")
 
-// Symbols, compared with DateFormatter since Darling's CFDateFormatter provides them
+// Symbols are those of the calendar's locale, compared with DateFormatter since Darling's CFDateFormatter provides
+// them. Calendar(identifier:) has the root locale, whose weekday symbols are the abbreviated English names (macOS 10.14).
 let formatter = DateFormatter()
 formatter.calendar = gregorian
+formatter.locale = Locale(identifier: "")
 let objcWeekdays = (formatter.weekdaySymbols() ?? []).compactMap { $0 as? String }
 check(gregorian.weekdaySymbols == objcWeekdays, "weekdaySymbols matches NSDateFormatter (\(gregorian.weekdaySymbols))")
+check(gregorian.weekdaySymbols == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "weekdaySymbols of the root locale")
+var english = gregorian
+english.locale = Locale(identifier: "en_US")
+check(english.weekdaySymbols.first == "Sunday", "weekdaySymbols of en_US (\(english.weekdaySymbols))")
 
 // Value semantics, equality and bridging
 var copy = gregorian

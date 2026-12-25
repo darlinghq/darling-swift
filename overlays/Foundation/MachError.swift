@@ -19,7 +19,7 @@ public struct MachError : _BridgedStoredNSError {
   public let _nsError: NSError
 
   public init(_nsError error: NSError) {
-    precondition(error.domain() == NSMachErrorDomain)
+    precondition(error._domain == NSMachErrorDomain)
     self._nsError = error
   }
 

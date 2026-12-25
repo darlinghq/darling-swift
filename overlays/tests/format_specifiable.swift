@@ -20,8 +20,8 @@ extension Int : LocalFormatSpecifiable {
 func argType<T : Foundation._FormatSpecifiable>(_ value: T) -> Any.Type { return type(of: value._arg) }
 check(argType(5 as Int) == Int64.self && argType(Int8(1)) == Int32.self && argType(UInt(1)) == UInt64.self, "_Arg types")
 
-check(String(localized: "\(Int8(-3), specifier: "%d") \(UInt16(65000), specifier: "%u")") == "-3 65000", "narrow integers pass as 32-bit")
-check(String(localized: "\(Int.min, specifier: "%lld") \(UInt64.max, specifier: "%llu")") == "\(Int.min) \(UInt64.max)", "64-bit integers")
+check(String(localized: "\(Int8(-3), specifier: "%d") \(UInt16(65000), specifier: "%u")") == String(format: "%d %u", locale: .current, Int32(-3), UInt32(65000)), "narrow integers pass as 32-bit")
+check(String(localized: "\(Int.min, specifier: "%lld") \(UInt64.max, specifier: "%llu")") == String(format: "%lld %llu", locale: .current, Int64(Int.min), UInt64.max), "64-bit integers")
 check(String(localized: "\(Float(0.5), specifier: "%.2f") \(CGFloat(1.25), specifier: "%.2f")") == "0.50 1.25", "Float and CGFloat")
 
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")

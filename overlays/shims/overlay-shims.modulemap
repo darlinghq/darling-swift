@@ -23,3 +23,6 @@ module _SwiftCryptoKitOverlayShims {
 module _SwiftFoundationOverlayShims {
   header "FoundationOverlayShims.h"
 }
+module _SwiftSafariServicesOverlayShims {
+  header "SafariServicesOverlayShims.h"
+}

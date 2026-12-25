@@ -1,0 +1,54 @@
+# Exports of libswiftAVFoundation.dylib, from the public declarations of the AVFoundation/*.swift sources (macOS
+# branches; the iOS-only files declare nothing there). Check with exact_exports.py. An imported type appears under its
+# C name.
+# - AVError is the struct the Clang importer synthesizes for an NS_ERROR_ENUM, so the members of its extension are in
+#   __C_Synthesized ("related decl 'e'", mangled SC7AVErrorLeV), not on an imported So7AVErrorV: apple/swift
+#   docs/ABI/Mangling.rst, related-entity names for ClangImporter-synthesized declarations. The 24 AVError lines were
+#   first written as __C.AVError and corrected to this after the first linked dylib showed the difference.
+# - A public property exports its getter and its property descriptor. The obsoleted spellings are still compiled.
+# - A conformance to another module's protocol (_ObjectiveCBridgeable) exports its descriptor and the four methods.
+# - __swift_FORCE_LOAD_$_swiftAVFoundation comes from -autolink-force-load.
+__swift_FORCE_LOAD_$_swiftAVFoundation
+(extension in AVFoundation):__C.AVCaptureVideoDataOutput.availableVideoCVPixelFormatTypes.getter : [Any]?
+property descriptor for (extension in AVFoundation):__C.AVCaptureVideoDataOutput.availableVideoCVPixelFormatTypes : [Any]?
+(extension in AVFoundation):__C.AVCaptureVideoDataOutput.availableVideoPixelFormatTypes.getter : [Swift.UInt32]
+property descriptor for (extension in AVFoundation):__C.AVCaptureVideoDataOutput.availableVideoPixelFormatTypes : [Swift.UInt32]
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.device.getter : Swift.String?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.device : Swift.String?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.device.getter : __C.AVCaptureDevice?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.device : __C.AVCaptureDevice?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.time.getter : __C.CMTime?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.time : __C.CMTime?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.fileSize.getter : Swift.Int64?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.fileSize : Swift.Int64?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.processID.getter : Swift.Int?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.processID : Swift.Int?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.recordingSuccessfullyFinished.getter : Swift.Bool?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.recordingSuccessfullyFinished : Swift.Bool?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.mediaType.getter : Swift.String?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.mediaType : Swift.String?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.mediaType.getter : __C.AVMediaType?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.mediaType : __C.AVMediaType?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.mediaSubtypes.getter : [Swift.Int]?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.mediaSubtypes : [Swift.Int]?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.presentationTimeStamp.getter : __C.CMTime?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.presentationTimeStamp : __C.CMTime?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.persistentTrackID.getter : Swift.Int32?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.persistentTrackID : Swift.Int32?
+(extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.fileType.getter : __C.AVFileType?
+property descriptor for (extension in AVFoundation):__C_Synthesized.related decl 'e' for AVError.fileType : __C.AVFileType?
+(extension in AVFoundation):__C.CMTime._bridgeToObjectiveC() -> __C.NSValue
+static (extension in AVFoundation):__C.CMTime._forceBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CMTime?) -> ()
+static (extension in AVFoundation):__C.CMTime._conditionallyBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CMTime?) -> Swift.Bool
+static (extension in AVFoundation):__C.CMTime._unconditionallyBridgeFromObjectiveC(__C.NSValue?) -> __C.CMTime
+protocol conformance descriptor for __C.CMTime : Swift._ObjectiveCBridgeable in AVFoundation
+(extension in AVFoundation):__C.CMTimeRange._bridgeToObjectiveC() -> __C.NSValue
+static (extension in AVFoundation):__C.CMTimeRange._forceBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CMTimeRange?) -> ()
+static (extension in AVFoundation):__C.CMTimeRange._conditionallyBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CMTimeRange?) -> Swift.Bool
+static (extension in AVFoundation):__C.CMTimeRange._unconditionallyBridgeFromObjectiveC(__C.NSValue?) -> __C.CMTimeRange
+protocol conformance descriptor for __C.CMTimeRange : Swift._ObjectiveCBridgeable in AVFoundation
+(extension in AVFoundation):__C.CMTimeMapping._bridgeToObjectiveC() -> __C.NSValue
+static (extension in AVFoundation):__C.CMTimeMapping._forceBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CMTimeMapping?) -> ()
+static (extension in AVFoundation):__C.CMTimeMapping._conditionallyBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CMTimeMapping?) -> Swift.Bool
+static (extension in AVFoundation):__C.CMTimeMapping._unconditionallyBridgeFromObjectiveC(__C.NSValue?) -> __C.CMTimeMapping
+protocol conformance descriptor for __C.CMTimeMapping : Swift._ObjectiveCBridgeable in AVFoundation
