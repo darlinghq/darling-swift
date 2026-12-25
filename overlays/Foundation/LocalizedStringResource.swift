@@ -83,8 +83,9 @@ extension String {
         internal var _attributedArguments: [Int : _AttributedArgument]
         /// Whether `_key` is a format string built by interpolation (with "%" escaped), rather than a plain literal.
         internal var _isFormat: Bool
-        /// Whether the key holds placeholder specifiers that have no arguments, so it can't be formatted.
-        internal var _hasPlaceholder: Bool
+        /// The specifiers in `_key` that get their argument from `String.LocalizationOptions.replacements`.
+        internal var _placeholders: [_PlaceholderSlot]
+        internal var _hasPlaceholder: Bool { return !_placeholders.isEmpty }
 
         public init(_ value: String) {
             _key = value
@@ -92,7 +93,7 @@ extension String {
             _argumentValues = []
             _attributedArguments = [:]
             _isFormat = false
-            _hasPlaceholder = false
+            _placeholders = []
         }
 
         public init(stringLiteral value: String) {
@@ -105,20 +106,28 @@ extension String {
             _argumentValues = stringInterpolation._argumentValues
             _attributedArguments = stringInterpolation._attributedArguments
             _isFormat = true
-            _hasPlaceholder = stringInterpolation._hasPlaceholder
+            _placeholders = stringInterpolation._placeholders
         }
 
         /// The localized format with the arguments substituted.
-        internal func _formatted(_ format: String, locale: Locale?) -> String {
+        internal func _formatted(_ format: String, locale: Locale?, replacements: [any CVarArg]? = nil) -> String {
             guard _isFormat else { return format }
-            guard !_hasPlaceholder else { return format.replacingOccurrences(of: "%%", with: "%") }
-            return withVaList(_arguments) {
+            var arguments = _arguments
+            if !_placeholders.isEmpty {
+                // GUESS: with no replacements array the specifiers stay in the string.
+                guard let replacements else { return format.replacingOccurrences(of: "%%", with: "%") }
+                // Replacements follow the order of the placeholders in the key; surplus ones are ignored.
+                for (index, slot) in _placeholders.enumerated() {
+                    arguments.insert(slot.kind.argument(index < replacements.count ? replacements[index] : nil), at: slot.position)
+                }
+            }
+            return withVaList(arguments) {
                 NSString(format: format, locale: locale.map { $0 as NSLocale }, arguments: $0) as String
             }
         }
 
         public static func == (a: LocalizationValue, b: LocalizationValue) -> Bool {
-            a._key == b._key && a._isFormat == b._isFormat && a._hasPlaceholder == b._hasPlaceholder
+            a._key == b._key && a._isFormat == b._isFormat && a._placeholders == b._placeholders
                 && a._argumentValues.count == b._argumentValues.count
                 && zip(a._argumentValues, b._argumentValues).allSatisfy { $0.isEqual($1.value) }
         }
@@ -137,7 +146,7 @@ extension String {
             internal var _arguments: [CVarArg] = []
             internal var _argumentValues: [_EquatableValue] = []
             internal var _attributedArguments: [Int : _AttributedArgument] = [:]
-            internal var _hasPlaceholder = false
+            internal var _placeholders: [_PlaceholderSlot] = []
 
             @_semantics("localization.interpolation_init")
             public init(literalCapacity: Int, interpolationCount: Int) {
@@ -244,27 +253,87 @@ extension String {
             @_semantics("localization.interpolation.appendInterpolation_param_specifier")
             public mutating func appendInterpolation(placeholder: Placeholder, specifier: String) {
                 _key += specifier
-                _hasPlaceholder = true
+                let kind: _PlaceholderKind
+                switch placeholder {
+                case .int: kind = .signed
+                case .uint: kind = .unsigned
+                case .float, .double: kind = .floating
+                case .object: kind = .object
+                }
+                _placeholders.append(_PlaceholderSlot(position: _arguments.count + _placeholders.count, kind: kind))
             }
         }
     }
 
+    /// Values for the `\(placeholder:)` interpolations of a localization value.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public struct LocalizationOptions : @unchecked Sendable {
+        public var replacements: [any CVarArg]?
+
+        public init() {}
+    }
+
     public init(localized keyAndValue: LocalizationValue, table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
-        let bundle = bundle ?? Bundle.main
-        let format = bundle.localizedString(forKey: keyAndValue._key, value: keyAndValue._key, table: table) ?? keyAndValue._key
-        self = keyAndValue._formatted(format, locale: locale)
+        self = String._localized(keyAndValue, key: keyAndValue._key, table: table, bundle: bundle ?? Bundle.main, locale: locale)
+    }
+
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public init(localized keyAndValue: LocalizationValue, options: LocalizationOptions, table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
+        self = String._localized(keyAndValue, key: keyAndValue._key, table: table, bundle: bundle ?? Bundle.main, locale: locale, replacements: options.replacements)
     }
 
     public init(localized key: StaticString, defaultValue: LocalizationValue, table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
-        let bundle = bundle ?? Bundle.main
-        let format = bundle.localizedString(forKey: key.description, value: defaultValue._key, table: table) ?? defaultValue._key
-        self = defaultValue._formatted(format, locale: locale)
+        self = String._localized(defaultValue, key: key.description, table: table, bundle: bundle ?? Bundle.main, locale: locale)
+    }
+
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public init(localized key: StaticString, defaultValue: LocalizationValue, options: LocalizationOptions, table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
+        self = String._localized(defaultValue, key: key.description, table: table, bundle: bundle ?? Bundle.main, locale: locale, replacements: options.replacements)
     }
 
     public init(localized resource: LocalizedStringResource) {
-        let format = resource._bundle?.localizedString(forKey: resource.key, value: resource._defaultValue._key, table: resource.table) ?? resource._defaultValue._key
-        self = resource._defaultValue._formatted(format, locale: resource.locale)
+        self = String._localized(resource._defaultValue, key: resource.key, table: resource.table, bundle: resource._bundle, locale: resource.locale)
     }
+
+    // Disfavored so that a literal argument picks the `LocalizationValue` form.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    @_disfavoredOverload
+    public init(localized resource: LocalizedStringResource, options: LocalizationOptions) {
+        self = String._localized(resource._defaultValue, key: resource.key, table: resource.table, bundle: resource._bundle, locale: resource.locale, replacements: options.replacements)
+    }
+
+    private static func _localized(_ value: LocalizationValue, key: String, table: String?, bundle: Bundle?, locale: Locale, replacements: [any CVarArg]? = nil) -> String {
+        let format = bundle?.localizedString(forKey: key, value: value._key, table: table) ?? value._key
+        return value._formatted(format, locale: locale, replacements: replacements)
+    }
+}
+
+internal enum _PlaceholderKind : Equatable, Sendable {
+    case signed, unsigned, floating, object
+
+    /// `replacement` as the vararg for this kind of placeholder. A missing or mistyped one becomes 0 or "(null)".
+    /// GUESS: any integer type that holds the value matches an integer placeholder, and only floating-point
+    /// values match a floating-point one.
+    func argument(_ replacement: (any CVarArg)?) -> any CVarArg {
+        let value: Any? = replacement
+        switch self {
+        case .signed: return (value as? any BinaryInteger).flatMap { Int64(exactly: $0) } ?? Int64(0)
+        case .unsigned: return (value as? any BinaryInteger).flatMap { UInt64(exactly: $0) } ?? UInt64(0)
+        case .floating: return (value as? any BinaryFloatingPoint).map { Double($0) } ?? Double(0)
+        case .object:
+            // Anything that is not an object or bridged to one would be read as a pointer by "%@".
+            guard let replacement, type(of: replacement) is AnyClass || value is String || value is [Any]
+                || value is [AnyHashable : Any] || value is Set<AnyHashable>
+            else { return "(null)" }
+            return replacement
+        }
+    }
+}
+
+internal struct _PlaceholderSlot : Equatable, Sendable {
+    /// Index in the argument list once every placeholder has its argument.
+    var position: Int
+    var kind: _PlaceholderKind
 }
 
 @_semantics("constant_evaluable") @_alwaysEmitIntoClient

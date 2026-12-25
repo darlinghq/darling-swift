@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // ExtensionFoundation: AppExtension and AppExtensionConfiguration, conformed to the way an extension's main type does.
-// In a guest this binds to the shared cache's framework (ours is not installed), so it checks that a conformance compiled
-// against our module is ABI compatible with Apple's binary, not that our binary works.
 // Marker: SWIFTOVL-EXTENSIONFOUNDATION-7B2E
 import Darwin
 import Foundation

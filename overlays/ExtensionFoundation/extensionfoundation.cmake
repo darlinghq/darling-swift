@@ -4,9 +4,9 @@
 # (usr/lib/swift/libswiftExtensionFoundation.tbd and libswiftExtensionKit.tbd). Apps built for macOS 10.15 to 14.0 ask for
 # the libswift names, which have no exports of their own.
 #
-# The frameworks themselves are served by the dyld shared cache, so no framework binary is installed: a file on disk at the
-# framework path would win over the cache. ld64 needs a dylib with the framework's install name to record the re-export, so each
-# re-exporter links against a stand-in that stays in the build tree and is never installed.
+# A re-exporter is installed together with its framework.
+# ld64 needs a dylib with the framework's install name to record the re-export, so each re-exporter links against a
+# stand-in that stays in the build tree.
 #
 # The $ld$previous entries of the framework tbd are not reproduced; they only matter to clients linking against our image.
 function(add_extension_reexporter name framework)
@@ -20,17 +20,30 @@ function(add_extension_reexporter name framework)
 	target_link_libraries(${name}LinkStub system)
 	set_target_properties(${name}LinkStub PROPERTIES LINKER_LANGUAGE C)
 
-	# The target is not `${name}`: the framework built from source (CMakeLists.txt) is the target swift<Module>.
+	# The framework built from source below is the target swift<Module>.
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
 	add_darling_library(${name}Reexport SHARED "${CMAKE_CURRENT_LIST_DIR}/reexport.S")
 	target_link_libraries(${name}Reexport system)
-	set_target_properties(${name}Reexport PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}")
+	# Away from the overlay build directory, where lib${name}.dylib of the build is the framework that autolinked
+	# code links with.
+	set_target_properties(${name}Reexport PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}"
+		LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/reexport")
 	target_link_options(${name}Reexport PRIVATE "LINKER:-reexport_library,$<TARGET_FILE:${name}LinkStub>")
 	add_dependencies(${name}Reexport ${name}LinkStub)
 	unset(DYLIB_INSTALL_NAME)
-
-	install(TARGETS ${name}Reexport DESTINATION libexec/darling/usr/lib/swift)
 endfunction()
 
 add_extension_reexporter(swiftExtensionFoundation ExtensionFoundation)
 add_extension_reexporter(swiftExtensionKit ExtensionKit)
+# Darling has ExtensionFoundation (darling, src/frameworks/ExtensionFoundation), so its re-exporter is installed. ExtensionKit
+# exists for Mac Catalyst only, so its macOS re-exporter is not.
+install(TARGETS swiftExtensionFoundationReexport DESTINATION libexec/darling/usr/lib/swift)
+
+if (SWIFT_TOOLCHAIN_FOUND)
+	add_darling_swift_library(ExtensionFoundation
+		FRAMEWORK
+		SOURCES "${CMAKE_CURRENT_LIST_DIR}/AppExtensionPoint.swift" "${CMAKE_CURRENT_LIST_DIR}/Protocols.swift"
+		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES Foundation)
+endif()

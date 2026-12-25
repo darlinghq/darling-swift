@@ -69,7 +69,7 @@ if let dirPointer = mkdtemp(&template) {
     mkdir(dir + "/sub", 0o755)
     touch(dir + "/sub/b.txt")
 
-    func names(_ enumerator: NSDirectoryEnumerator?) -> Set<String> {
+    func names(_ enumerator: FileManager.DirectoryEnumerator?) -> Set<String> {
         guard let enumerator = enumerator else { return ["<nil enumerator>"] }
         var result = Set<String>()
         for item in enumerator {

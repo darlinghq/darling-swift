@@ -9,7 +9,8 @@ import Foundation
 }
 
 /// An app extension: a main-actor value that is created without arguments and names its configuration.
-// `extensionPoint` (26.2, with a default) and `main()` are not declared: they need AppExtensionPoint, which has no caller yet.
+// `extensionPoint` (26.2, with a default) and `main()` are not declared: nothing needs them yet (AppExtensionPoint.swift has
+// the type they use).
 @available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
 public protocol AppExtension {
   associatedtype Configuration: AppExtensionConfiguration

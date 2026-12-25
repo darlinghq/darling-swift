@@ -107,7 +107,7 @@ do { try parent.performAsCurrent(withPendingUnitCount: 0) { throw Boom() } } cat
 // UndoManager
 final class Box { var value = 0 }
 MainActor.assumeIsolated {
-    let manager = NSUndoManager()
+    let manager = UndoManager()
     manager.setGroupsByEvent(false)
     let box = Box()
     manager.beginUndoGrouping()
@@ -167,7 +167,7 @@ Task {
     }
     final class Delegate: NSObject, NSURLSessionTaskDelegate {
         let completed = DispatchSemaphore(value: 0)
-        @objc(URLSession:task:didCompleteWithError:) func urlSession(_ session: URLSession, task: NSURLSessionTask, didCompleteWithError error: NSError?) { completed.signal() }
+        @objc(URLSession:task:didCompleteWithError:) func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: NSError?) { completed.signal() }
     }
     let delegate = Delegate()
     // attach() fails the call with featureUnsupported exactly when the task cannot take a delegate, and

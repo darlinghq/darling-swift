@@ -147,7 +147,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	file(GLOB_RECURSE COLLECTIONS_UTILITIES_SOURCES "${OVERLAYS}/Collections/InternalCollectionsUtilities/*.swift")
 	add_darling_swift_object(InternalCollectionsUtilities SOURCES ${COLLECTIONS_UTILITIES_SOURCES})
 	add_darling_swift_object(_RopeModule SOURCES ${ROPE_SOURCES} MODULES InternalCollectionsUtilities)
-	file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt"
+	_darling_swift_write_if_different("${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt"
 		"_$s*11_RopeModule*\n_$s*28InternalCollectionsUtilities*\n")
 	# The rest of Foundation's Swift API (AttributedString, the format styles and parse strategies) is
 	# apple/swift-foundation at the tag in swift-foundation-sources.cmake. Its files are compiled from a checkout of
@@ -181,7 +181,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			# The Apple-internal modules these import carry no API the overlay uses (NSNotificationCenter is Darling's).
 			string(REGEX REPLACE "internal import (_ForSwiftFoundation|Foundation_Private[A-Za-z.]*)\n" "" text "${text}")
 		endif()
-		file(WRITE "${copy}" "${text}")
+		_darling_swift_write_if_different("${copy}" "${text}")
 		list(APPEND FOUNDATION_UPSTREAM_SOURCES "${copy}")
 	endforeach()
 	file(GLOB CMARK_SOURCES "${SWIFT_CMARK_SOURCE_DIR}/src/*.c" "${SWIFT_CMARK_SOURCE_DIR}/extensions/*.c")
@@ -210,11 +210,6 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LINK_FLAGS -Wl,-unexported_symbols_list,${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt
 		LIBRARIES Foundation CoreFoundation icucore)
 	set_property(TARGET swiftFoundation APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt")
-
-	# Built when a dependant needs its module; never installed (overlays/ExtensionFoundation/CMakeLists.txt). It comes right
-	# after Foundation and before every overlay below because add_darling_swift_library drops a MODULES entry whose target
-	# does not exist yet, so an overlay included earlier that imports ExtensionFoundation would silently never build it.
-	add_subdirectory(overlays/ExtensionFoundation EXCLUDE_FROM_ALL)
 
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
@@ -272,7 +267,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		"${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Sources/ArgumentParser/*.swift")
 	add_darling_swift_object(ArgumentParserToolInfo SOURCES ${ARGUMENT_PARSER_TOOLINFO_SOURCES}
 		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin)
-	file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt" "_$s*22ArgumentParserToolInfo*\n")
+	_darling_swift_write_if_different("${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt" "_$s*22ArgumentParserToolInfo*\n")
 	add_darling_swift_library(ArgumentParserInternal
 		PRIVATE_FRAMEWORK
 		SOURCES ${ARGUMENT_PARSER_SOURCES}
@@ -354,6 +349,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	add_darling_swift_library(Symbols
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
+		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolEffect.m"
+		LIBRARIES Foundation objc
 		FLAGS ${overlay_shims}
 		LINK_FLAGS -Wl,-current_version,190.4.0)
 
@@ -466,7 +463,7 @@ if (TARGET swift_DarwinFoundation1)
 endif()
 install(TARGETS swift_errno DESTINATION libexec/darling/usr/lib/swift)
 
-# Code-free re-exporters; they need no Swift toolchain, so they are built (and installed) without one.
+# Code-free re-exporters; they need no Swift toolchain, so they are built without one.
 include(overlays/ExtensionFoundation/extensionfoundation.cmake)
 
 set(DYLIB_INSTALL_NAME "/usr/lib/swift/libswiftWebKit.dylib")
@@ -479,6 +476,22 @@ set_target_properties(swiftWebKit PROPERTIES
 	OUTPUT_NAME "swiftWebKit"
 )
 install(TARGETS swiftWebKit DESTINATION libexec/darling/usr/lib/swift)
+
+# The Swift methods of WKWebView, in the same library. Emitted apart from the other modules, whose imports of
+# WebKit mean the framework's Clang module.
+if (SWIFT_TOOLCHAIN_FOUND AND BUILD_TARGET_64BIT AND TARGET swiftFoundation)
+	add_darling_swift_object(WebKit
+		SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/WebKit/WebKit.swift"
+		MODULES Foundation
+		MODULE_SUBDIR webkit
+		FLAGS -Xcc -fmodule-map-file=${CMAKE_CURRENT_SOURCE_DIR}/overlays/WebKit/shims/module.modulemap
+			-enable-library-evolution -module-link-name swiftWebKit)
+	target_sources(swiftWebKit PRIVATE ${WebKit_OBJECT})
+	set_property(TARGET swiftWebKit APPEND_STRING PROPERTY LINK_FLAGS
+		" -mmacosx-version-min=${DARLING_SWIFT_DEPLOYMENT_TARGET} -Wl,-L,${CMAKE_CURRENT_SOURCE_DIR} -Wl,-L,${CMAKE_CURRENT_BINARY_DIR}")
+	target_link_libraries(swiftWebKit "${CMAKE_CURRENT_SOURCE_DIR}/libswiftCore.dylib" swiftFoundation objc)
+	add_dependencies(swiftWebKit swiftFoundation)
+endif()
 
 include(swift_markers.cmake)
 

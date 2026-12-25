@@ -23,6 +23,16 @@ add_darling_swift_library(CoreAudio
 	FLAGS ${overlay_shims}
 	LIBRARIES CoreAudio)
 
+# CoreMIDI: the packet and event-list Swift types over MIDIPacket, MIDIPacketList, MIDIEventPacket and MIDIEventList,
+# written for Darling from the documented API. Darling's CoreMIDI headers declare those structures but no Clang
+# module, so overlays/CoreMIDI/shims is the `CoreMIDI` module (Darling's umbrella header, which
+# imports Foundation: declared, for the same reason as CoreMedia).
+add_darling_swift_library(CoreMIDI
+	SOURCES "${OVERLAYS}/CoreMIDI/CoreMIDI.swift" "${OVERLAYS}/CoreMIDI/CoreMIDIEvents.swift"
+	MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
+	FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/CoreMIDI/shims/module.modulemap
+	LIBRARIES CoreMIDI Foundation)
+
 # UniformTypeIdentifiers: UTType and UTTagClass over the framework's Objective-C UTType
 # (imported as UTTypeReference through the framework's Clang module and API notes in the SDK). Written for Darling.
 add_darling_swift_library(UniformTypeIdentifiers
@@ -66,6 +76,7 @@ add_darling_swift_library(CoreText
 # build links it after them.
 add_darling_swift_library(CoreMedia
 	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
+		"${OVERLAYS}/CoreMedia/CMObjects.swift"
 	MODULES Foundation CoreAudio CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
 
@@ -89,6 +100,7 @@ if (DARLING_BUILD_SWIFT_NATURALLANGUAGE)
 				"${OVERLAYS}/NaturalLanguage/NLTagger.swift"
 				"${OVERLAYS}/NaturalLanguage/NLTokenizer.swift"
 				"${OVERLAYS}/NaturalLanguage/NLContextualEmbedding.swift"
+				"${OVERLAYS}/NaturalLanguage/NLEmbedding.swift"
 				"${OVERLAYS}/NaturalLanguage/StringRanges.swift"
 		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
@@ -135,15 +147,33 @@ if (OpenCL IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES OpenCL)
 endif()
 
+# Metal: the Swift 5.2.2 overlay (stdlib/public/Darwin/Metal), unmodified. Needs the refinements and protocol
+# methods in darlinghq/darling-metal#220.
+if (Metal IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	add_darling_swift_library(Metal
+		SOURCES "${OVERLAYS}/Metal/Metal.swift"
+		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
+		WEAK_MODULES Combine
+		FLAGS ${overlay_shims}
+		LIBRARIES Metal Foundation)
+endif()
+
 # AppKit: the 5.2.2 overlay sources (AppKit.swift, AppKit_FoundationExtensions.swift, NSError.swift, NSEvent.swift,
 # NSGraphics.swift, NSOpenGL.swift), unmodified. They compile against the declarations, API notes and module map of
 # Darling's AppKit headers (nested type names, typed enums, the `__`-prefixed refined functions). AppKit's headers
 # import CoreText and QuartzCore, so its objects autolink libswiftCoreText and libswiftQuartzCore: declared, and after
-# those overlays, so that they are linked and a parallel clean build links it after them.
+# those overlays, so that they are linked and a parallel clean build links it after them. QuartzCore's CAMetalLayer.h
+# imports Metal, so when the Metal overlay is built the objects autolink it as well; without it in MODULES, whether
+# they did depended on whether Metal.swiftmodule happened to exist when AppKit was compiled.
+set(appkit_metal)
+if (TARGET swiftMetal)
+	set(appkit_metal Metal)
+endif()
 file(GLOB APPKIT_OVERLAY_SOURCES "${OVERLAYS}/AppKit/*.swift")
 add_darling_swift_library(AppKit
 	SOURCES ${APPKIT_OVERLAY_SOURCES}
-	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText QuartzCore Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES DeveloperToolsSupport Foundation CoreGraphics CoreText QuartzCore ${appkit_metal} Dispatch CoreFoundation
+		ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES AppKit Foundation)
 
@@ -158,6 +188,7 @@ if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 			"${OVERLAYS}/AVFoundation/AVCaptureVideoDataOutput.swift"
 			"${OVERLAYS}/AVFoundation/AVError.swift"
 			"${OVERLAYS}/AVFoundation/AVMetadataObject.swift"
+			"${OVERLAYS}/AVFoundation/AVAsyncProperty.swift"
 			"${OVERLAYS}/AVFoundation/NSValue.swift"
 		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText QuartzCore UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
 		WEAK_MODULES Combine
@@ -240,6 +271,7 @@ if (CloudKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 				"${OVERLAYS}/CloudKit/CKSubscription_NotificationInfo.swift"
 				"${OVERLAYS}/CloudKit/CKRecordValue.swift"
 				"${OVERLAYS}/CloudKit/DefaultParameters.swift"
+				"${OVERLAYS}/CloudKit/CKResultBlocks.swift"
 			MODULES CoreLocation Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
 			WEAK_MODULES Combine
 			FLAGS ${overlay_shims}
@@ -286,9 +318,9 @@ if (MapKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 	endif()
 endif()
 
-# The opt-in Accelerate overlay adds the Swift 5.2.2 vDSP geometry, interpolation, vForce and vImage wrappers to BNNS and replaces
+# The opt-in Accelerate overlay adds the Swift 5.2.2 vDSP geometry, interpolation, vForce, vImage and Quadrature wrappers to BNNS and replaces
 # the default BNNS-only overlay below; it does not yet cover the rest of the legacy export surface.
-option(DARLING_SWIFT_ACCELERATE_BNNS "Build the opt-in source Swift Accelerate overlay with the vDSP, vForce and vImage wrappers" OFF)
+option(DARLING_SWIFT_ACCELERATE_BNNS "Build the opt-in source Swift Accelerate overlay with the vDSP, vForce, vImage and Quadrature wrappers" OFF)
 if (DARLING_SWIFT_ACCELERATE_BNNS)
 	add_darling_swift_library(Accelerate
 		SOURCES
@@ -296,35 +328,81 @@ if (DARLING_SWIFT_ACCELERATE_BNNS)
 			"${OVERLAYS}/Accelerate/VDSPClang.swift"
 			"${OVERLAYS}/Accelerate/VForceClang.swift"
 			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/vImage_Members.swift"
+			"${OVERLAYS}/Accelerate/vImage_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Arithmetic.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Channels.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Conversions.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Convolution.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Curves.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Rotation.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Images.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Shear.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Separable.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_LookupTable.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Compositing.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Histogram.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Morphology.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Perspective.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Planes.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
 			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/Quadrature.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vDSP_Geometry.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vDSP_Interpolation.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vForce_Operations.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_CVImageFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Converter.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
 		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
-		LIBRARIES vDSP vMisc vImage)
+		LIBRARIES vDSP vMisc vImage Quadrature CoreVideo)
 else ()
 	# Accelerate: BNNS.Shape, BNNSScalar and BNNSNDArrayDescriptor.init(data:shape:), written from the public
-	# Accelerate.swiftinterface, and the Swift 5.2.2 vImage wrappers (vImage.Error, vImage.Options, the vImage_Buffer
-	# and vImage_CGImageFormat members and vImageConverter) over the vImage C API.
+	# Accelerate.swiftinterface, and the Swift 5.2.2 vImage wrappers (vImage.Error, vImage.Options, the vImage_Buffer,
+	# vImage_CGImageFormat and vImageCVImageFormat members and vImageConverter) over the vImage C API, and
+	# its Quadrature wrapper.
 	add_darling_swift_library(Accelerate
 		SOURCES
 			"${OVERLAYS}/Accelerate/BNNSShape.swift"
 			"${OVERLAYS}/Accelerate/VImageClang.swift"
+			"${OVERLAYS}/Accelerate/vImage_Members.swift"
+			"${OVERLAYS}/Accelerate/vImage_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Arithmetic.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Channels.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Conversions.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Convolution.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Curves.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Geometry.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Rotation.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Images.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Shear.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Separable.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_LookupTable.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Compositing.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Histogram.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Morphology.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Perspective.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelBuffer_Planes.swift"
+			"${OVERLAYS}/Accelerate/vImage_PixelFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/Accelerate.swift"
+			"${OVERLAYS}/Accelerate/Swift522/AccelerateBuffer.swift"
+			"${OVERLAYS}/Accelerate/Swift522/Quadrature.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Buffer.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_CGImageFormat.swift"
+			"${OVERLAYS}/Accelerate/Swift522/vImage_CVImageFormat.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Converter.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Error.swift"
 			"${OVERLAYS}/Accelerate/Swift522/vImage_Options.swift"
 		MODULES CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
-		LIBRARIES Accelerate)
+		LIBRARIES Accelerate CoreVideo)
 endif ()
 
 # SceneKit: the SCNVector3/SCNVector4/CATransform3D conversions and SCNBoundingVolume's bounds, adapted for Darling from
