@@ -23,27 +23,30 @@ and symbols and misses the generic and inlinable-support names.
 
 ## Measured and unmeasured behaviour
 
-Behaviour the documentation leaves open was measured on macOS 26.1 with public API programs (probes X140 to X144 and
-X153 to X159); the values are in `Defaults.swift` and the tests. Still unmeasured, where the previous choice is kept:
+Behaviour the documentation leaves open was measured on macOS 26 with public API programs (probes X140 to X144 and
+X153 to X159, and the tests run against Apple's framework); the values are in `Defaults.swift` and the tests. A slice
+keeps the row numbers of its table. Still unmeasured, where the previous or the simplest choice is made:
 
+- Slices: a position in a gap traps (`AnyColumnSlice.Indices` is `Range<Int>` in the interface, so `indices` includes
+  the gap); overlapping or unordered ranges given to `DiscontiguousColumnSlice` are merged and ordered.
 - CSV: which `nan`/`inf` spellings other than `nan`, `NaN`, `inf`, `-inf` and `Infinity` are numbers (every one Swift's
-  `Double` accepts is); date texts without a zone, with a fraction or an offset; error texts other than the wrong column
-  count; the row number of the other errors; a taken name in `insert`, `renameColumn` or among unnamed columns.
+  `Double` accepts is); date texts without a zone, with a fraction or an offset; a `newline` set after the initializer
+  (used); cells that are not UTF-8 in a column given another type than data (an error); other error texts and their row
+  numbers; a taken name in `insert`, `renameColumn` or among unnamed columns.
 - JSON: which forms each of the two default date parsers reads (ours: with a time, and date only); NaN and infinity;
-  whether `/` is escaped; the order of `sortKeys` for mixed case or digits; a `Float` that is whole; a fraction of a
-  second in a written date; error texts other than the two structure errors. Syntax errors are whatever Foundation's
-  `JSONSerialization` throws.
-- Tables: the text of a column's overflow footer past "5 mo"; a column that is not cut off; `AnyColumn`, slices, rows,
-  empty frames and lines wider than `maximumLineWidth`; right alignment of numbers other than `Int` and `Double`; the
-  largest number of fraction digits.
+  whether `/` is escaped; the order of names for mixed case or digits; booleans mixed with numbers (an error) or nested
+  in arrays and objects (written as `true`/`false`); 0 read as boolean (an error); a `Float` that is whole; a fraction of
+  a second in a written date. Syntax errors are whatever Foundation's `JSONSerialization` throws.
+- Tables: the text of a column's overflow footer past "5 mo"; empty frames and lines wider than `maximumLineWidth`;
+  right alignment of numbers other than `Int` and `Double`; the largest number of fraction digits.
 - Summaries: the deviation of one value; grouped summaries; the names of the minimum and maximum aggregates.
-- Joins: the name of a left column that the right frame does not have (kept unprefixed); the position of a key column
-  that is not first.
+- Joins: the position of a key column that is not first.
 
 ## Known differences
 
-macOS writes the keys of a JSON object in no stable order (two rows of one frame differ, X142), so `jsonRepresentation`
-writes column order; use `sortKeys` for the same bytes.
+- macOS writes the keys of a JSON object in no stable order (two rows of one frame differ, X142), so
+  `jsonRepresentation` writes column order; use `sortKeys` for the same bytes.
+- `randomSplit` uses its own generator, so a seed picks other rows than on macOS.
 
 ## Tests
 

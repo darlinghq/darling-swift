@@ -39,9 +39,7 @@ extension JSONReadingError: CustomStringConvertible {
 		case .unsupportedStructure:
 			return "Usupported JSON structure. Top-level object must be a sequence."  // sic, as measured (X142)
 		case let .wrongType(row, column, expectedType, value):
-			// macOS says "boolean" when an integer was expected (measured).
-			let expected = expectedType == .integer ? "boolean" : "\(expectedType)"
-			return "Wrong type for value '\(value)' at row \(row), column '\(column)'. Expected a value of type \(expected)."
+			return "Wrong type for value '\(value)' at row \(row), column '\(column)'. Expected a value of type \(expectedType)."
 		case let .incompatibleValues(column):
 			return "Incompatible values in column '\(column)'. All values in a given column must have the same type."
 		case let .failedToParse(row, column, type, contents):
