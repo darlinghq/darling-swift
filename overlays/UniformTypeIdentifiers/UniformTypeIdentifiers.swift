@@ -4,8 +4,8 @@
 // forwards to it. Built with library evolution, so apps reach UTType only through these symbols.
 //
 // Not included: the String extensions, the other NSItemProvider extensions (only loadDataRepresentation(for:) is
-// here) and the other URL extensions (only
-// appendingPathComponent(_:conformingTo:) is here), macOS 26's referenceAccessoryURL
+// here), the mutating URL
+// forms of appendingPathComponent(_:conformingTo:) and appendingPathExtension(for:), macOS 26's referenceAccessoryURL
 // and setDefaultHandler(to:completionHandler:).
 
 // The framework's Clang module: UTTypeReference (Darling's Objective-C UTType under its Swift name) and the UTType*
@@ -151,21 +151,63 @@ extension UTType: Codable {
 	}
 }
 
-extension URL {
-    @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
-    public func appendingPathExtension(for contentType: UTType) -> URL {
-        guard let preferred = contentType.preferredFilenameExtension else {
-            return self
-        }
+// How a name gets its extension, measured on macOS 26.7.3. Test: tests/uniform_type_identifiers.swift.
+extension UTType {
+	// The direct supertypes: those that no other supertype conforms to.
+	private var _parents: [UTType] {
+		let all = supertypes
+		let covered = all.reduce(into: Set<UTType>()) { $0.formUnion($1.supertypes) }
+		return all.subtracting(covered).sorted { $0.identifier < $1.identifier }
+	}
 
-        let existing = pathExtension
-        if contentType.tags[.filenameExtension]?.contains(where: {
-            $0.caseInsensitiveCompare(existing) == .orderedSame
-        }) == true {
-            return self
-        }
-        return appendingPathExtension(preferred)
-    }
+	/// The preferred extension of this type, or else of its nearest supertype that has one.
+	private var _inheritedFilenameExtension: String? {
+		var level = [self]
+		var seen: Set<UTType> = [self]
+		while !level.isEmpty {
+			if let found = level.lazy.compactMap({ $0.preferredFilenameExtension }).first { return found }
+			level = level.flatMap { $0._parents }.filter { seen.insert($0).inserted }
+		}
+		return nil
+	}
+
+	/// What to append to a name ending in `existing` for a file of this type; nil when the name may stay.
+	fileprivate func _extensionToAppend(after existing: String) -> String? {
+		guard let inherited = _inheritedFilenameExtension, existing != inherited else { return nil }
+		if tags[.filenameExtension]?.contains(where: { $0.caseInsensitiveCompare(existing) == .orderedSame }) == true { return nil }
+		// A lookup with a supertype can return a dynamic type that only claims to conform, so require a declared one.
+		if !existing.isEmpty, let current = UTType(filenameExtension: existing, conformingTo: self),
+			current.isDeclared, current.conforms(to: self) {
+			return nil
+		}
+		return inherited
+	}
+
+	fileprivate func _fileName(_ partialName: String) -> String {
+		guard !partialName.isEmpty, let ext = _extensionToAppend(after: (partialName as NSString).pathExtension) else { return partialName }
+		return "\(partialName).\(ext)"
+	}
+}
+
+extension URL {
+	@available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
+	public func appendingPathExtension(for contentType: UTType) -> URL {
+		guard let ext = contentType._extensionToAppend(after: pathExtension) else { return self }
+		return appendingPathExtension(ext)
+	}
+}
+
+extension NSString {
+	@available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
+	public func appendingPathComponent(_ partialName: String, conformingTo contentType: UTType) -> String {
+		appendingPathComponent(contentType._fileName(partialName))
+	}
+
+	@available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
+	public func appendingPathExtension(for contentType: UTType) -> String {
+		guard let ext = contentType._extensionToAppend(after: pathExtension) else { return self as String }
+		return appendingPathExtension(ext) ?? (self as String)
+	}
 }
 
 extension URLResourceValues {
@@ -439,31 +481,12 @@ public enum UTHardwareColor: Sendable, Hashable, Codable {
 }
 
 extension URL {
-	/// Appends `partialName`, then the preferred filename extension of `contentType` unless the name already ends in an
-	/// extension of a type that conforms to it (or the type has no preferred extension). The result is a directory URL
-	/// (`hasDirectoryPath`) for a type that conforms to `.directory`, as on macOS. An empty `partialName` is not
-	/// specially handled.
+	/// Appends `partialName`, with the extension of `contentType` unless the name may stay as it is. The result is a
+	/// directory URL (`hasDirectoryPath`) for a type that conforms to `.directory`, as on macOS.
 	public func appendingPathComponent(_ partialName: String, conformingTo contentType: UTType) -> URL {
 		// QUIRK: the result is a directory URL for a type that conforms to .directory ("Foo" with .folder, "Foo.app" with
 		// .applicationBundle); observed on macOS 26.7.3 (black-box, evidence tier 2). Test: tests/uti_hardware_color.swift
-		let isDirectory = contentType.conforms(to: .directory)
-		let existing = (partialName as NSString).pathExtension
-		// A lookup with a supertype can return a dynamic type that only claims to conform, so require a declared one.
-		if !existing.isEmpty, let current = UTType(filenameExtension: existing, conformingTo: contentType),
-			current.isDeclared, current.conforms(to: contentType) {
-			return appendingPathComponent(partialName, isDirectory: isDirectory)
-		}
-		guard let preferred = contentType.preferredFilenameExtension else {
-			return appendingPathComponent(partialName, isDirectory: isDirectory)
-		}
-		return appendingPathComponent(partialName).appendingPathExtension(preferred)
-			.appendingDirectoryFlag(isDirectory)
-	}
-}
-
-private extension URL {
-	func appendingDirectoryFlag(_ isDirectory: Bool) -> URL {
-		isDirectory && !hasDirectoryPath ? URL(fileURLWithPath: path, isDirectory: true) : self
+		appendingPathComponent(contentType._fileName(partialName), isDirectory: contentType.conforms(to: .directory))
 	}
 }
 
