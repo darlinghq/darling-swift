@@ -24,7 +24,10 @@ function(add_extension_reexporter name framework)
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
 	add_darling_library(${name}Reexport SHARED "${CMAKE_CURRENT_LIST_DIR}/reexport.S")
 	target_link_libraries(${name}Reexport system)
-	set_target_properties(${name}Reexport PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}")
+	# Away from the overlay build directory, where lib${name}.dylib of the build is the framework that autolinked
+	# code links with.
+	set_target_properties(${name}Reexport PROPERTIES LINKER_LANGUAGE C OUTPUT_NAME "${name}"
+		LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/reexport")
 	target_link_options(${name}Reexport PRIVATE "LINKER:-reexport_library,$<TARGET_FILE:${name}LinkStub>")
 	add_dependencies(${name}Reexport ${name}LinkStub)
 	unset(DYLIB_INSTALL_NAME)
