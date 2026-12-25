@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Sorting, summaries, grouping, joins, splits and explode. Build the overlay module, then: swiftc tabulardata_ops.swift -I <module dir> -L <lib dir> -lTabularData
-// Assertions on probe-dependent defaults (generated names, quartile method, join suffix) go through the same constants as the implementation.
+// Values commented with an X id were measured on macOS 26.1.
 
 import Foundation
 import TabularData

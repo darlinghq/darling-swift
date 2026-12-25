@@ -33,9 +33,9 @@ extension RowGroupingProtocol {
 	public func counts() -> DataFrame { counts(order: nil) }
 
 	func aggregate<N, R>(_ name: String, _ prefix: String, _ type: N.Type, order: Order?, _ transform: (DiscontiguousColumnSlice<N>) -> R?) -> DataFrame {
-		let result = aggregated(on: [name], naming: { ProbeDefaults.aggregateColumnName(prefix, of: $0) }, transform: transform)
+		let result = aggregated(on: [name], naming: { Defaults.aggregateColumnName(prefix, of: $0) }, transform: transform)
 		guard let order else { return result }
-		return result.sorted(on: ProbeDefaults.aggregateColumnName(prefix, of: name), order: order)
+		return result.sorted(on: Defaults.aggregateColumnName(prefix, of: name), order: order)
 	}
 
 	public func sums<N>(_ columnName: String, _ type: N.Type, order: Order? = nil) -> DataFrame where N: AdditiveArithmetic, N: Comparable {
@@ -57,7 +57,7 @@ extension RowGroupingProtocol {
 	public func quantiles<N>(_ columnName: String, _ type: N.Type, quantile: N, order: Order? = nil) -> DataFrame where N: BinaryFloatingPoint {
 		aggregate(columnName, "quantile", N.self, order: order) { slice -> N? in
 			let present = slice.compactMap { $0 }.sorted()
-			return ProbeDefaults.quantile(present, quantile)
+			return Defaults.quantile(present, quantile)
 		}
 	}
 

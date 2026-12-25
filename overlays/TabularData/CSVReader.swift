@@ -28,7 +28,7 @@ extension DataFrame {
 		let headerOffset = options.hasHeaderRow ? 1 : 0
 		let expected = records.first?.count ?? 0
 		for (row, record) in records.enumerated() where record.count != expected {
-			throw CSVReadingError.wrongNumberOfColumns(row: ProbeDefaults.csvErrorRow(record: row), columns: record.count, expected: expected)
+			throw CSVReadingError.wrongNumberOfColumns(row: Defaults.csvErrorRow(record: row), columns: record.count, expected: expected)
 		}
 
 		var names = [String]()
@@ -40,7 +40,7 @@ extension DataFrame {
 				names.append(name)
 			}
 		} else {
-			names = (0 ..< expected).map { ProbeDefaults.generatedColumnName(at: $0) }
+			names = (0 ..< expected).map { Defaults.generatedColumnName(at: $0) }
 		}
 
 		let dataRecords = Array(records.dropFirst(headerOffset))
@@ -67,7 +67,7 @@ extension DataFrame {
 			for rowIndex in rowRange {
 				let raw = dataRecords[rowIndex][columnIndex]
 				guard let text = String(data: raw, encoding: .utf8) else {
-					throw CSVReadingError.badEncoding(row: ProbeDefaults.csvErrorRow(record: rowIndex + headerOffset), column: columnIndex, cellContents: raw)
+					throw CSVReadingError.badEncoding(row: Defaults.csvErrorRow(record: rowIndex + headerOffset), column: columnIndex, cellContents: raw)
 				}
 				cells.append(options.nilEncodings.contains(text) ? nil : text)
 			}
@@ -75,7 +75,7 @@ extension DataFrame {
 			let type = types[name] ?? CSVReader.inferType(cells, options: options)
 			append(column: try CSVReader.makeColumn(
 				name: name, type: type, cells: cells, options: options,
-				location: { (ProbeDefaults.csvErrorRow(record: rowRange.lowerBound + $0 + headerOffset), columnIndex) }))
+				location: { (Defaults.csvErrorRow(record: rowRange.lowerBound + $0 + headerOffset), columnIndex) }))
 		}
 	}
 
@@ -115,11 +115,11 @@ enum CSVReader {
 		return Double(text)
 	}
 
-	// The first step of ProbeDefaults.csvInferenceOrder that parses every non-missing cell, else string.
+	// The first step of Defaults.csvInferenceOrder that parses every non-missing cell, else string.
 	static func inferType(_ cells: [String?], options: CSVReadingOptions) -> CSVType {
 		let present = cells.compactMap { $0 }
 		guard !present.isEmpty else { return .string }
-		for step in ProbeDefaults.csvInferenceOrder {
+		for step in Defaults.csvInferenceOrder {
 			switch step {
 			case .integer: if present.allSatisfy({ parseInteger($0) != nil }) { return .integer }
 			case .floatingPoint: if present.allSatisfy({ parseFloatingPoint($0) != nil }) { return options.floatingPointType == .float ? .float : .double }
@@ -161,7 +161,7 @@ enum CSVReader {
 				return nil
 			}
 		case .string: return try convert { $0 }
-		case .data: return try convert(ProbeDefaults.csvDataValue)
+		case .data: return try convert(Defaults.csvDataValue)
 		}
 	}
 }

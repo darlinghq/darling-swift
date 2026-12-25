@@ -25,7 +25,7 @@ public struct FormattingOptions {
 	}
 
 	public init(locale: Locale) {
-		self.init(maximumLineWidth: ProbeDefaults.maximumLineWidth)
+		self.init(maximumLineWidth: Defaults.maximumLineWidth)
 		self.locale = locale
 		// didSet does not run in an initializer
 		floatingPointFormatStyle = floatingPointFormatStyle.locale(locale)
@@ -39,17 +39,17 @@ public struct FormattingOptions {
 		self.maximumCellWidth = maximumCellWidth
 		self.maximumRowCount = maximumRowCount
 		self.includesColumnTypes = includesColumnTypes
-		self.includesRowIndices = ProbeDefaults.includesRowIndices
-		self.includesRowAndColumnCounts = ProbeDefaults.includesRowAndColumnCounts
-		self.floatingPointFormatStyle = ProbeDefaults.floatingPointFormatStyle
-		self.integerFormatStyle = ProbeDefaults.integerFormatStyle
-		self.dateFormatStyle = ProbeDefaults.dateFormatStyle
+		self.includesRowIndices = Defaults.includesRowIndices
+		self.includesRowAndColumnCounts = Defaults.includesRowAndColumnCounts
+		self.floatingPointFormatStyle = Defaults.floatingPointFormatStyle
+		self.integerFormatStyle = Defaults.integerFormatStyle
+		self.dateFormatStyle = Defaults.dateFormatStyle
 		self.locale = .autoupdatingCurrent
 	}
 
 	func text(for value: Any?) -> String {
 		switch value {
-		case nil: return ProbeDefaults.missingValueText
+		case nil: return Defaults.missingValueText
 		case let value as Int: return value.formatted(integerFormatStyle)
 		case let value as Double: return value.formatted(floatingPointFormatStyle)
 		case let value as Float: return Double(value).formatted(floatingPointFormatStyle)
@@ -61,7 +61,7 @@ public struct FormattingOptions {
 	func fit(_ text: String) -> String {
 		let flat = text.replacingOccurrences(of: "\n", with: " ")
 		guard flat.count > maximumCellWidth, maximumCellWidth > 1 else { return flat }
-		return String(flat.prefix(maximumCellWidth - 1)) + ProbeDefaults.truncationMarker
+		return String(flat.prefix(maximumCellWidth - 1)) + Defaults.truncationMarker
 	}
 }
 
@@ -103,7 +103,7 @@ func formatTable(
 		if let overflow {
 			let inner = widths.reduce(0) { $0 + $1 + 2 } + widths.count - 1
 			var text = overflow
-			if text.count > inner - 2 { text = String(text.prefix(max(inner - 3, 0))) + ProbeDefaults.truncationMarker }
+			if text.count > inner - 2 { text = String(text.prefix(max(inner - 3, 0))) + Defaults.truncationMarker }
 			lines.append(rule("┢", "╍", "┷", "┪"))
 			lines.append("┇ " + text + String(repeating: " ", count: max(inner - 2 - text.count, 0)) + " ┇")
 			lines.append("┗" + String(repeating: "╍", count: inner) + "┛")
@@ -114,7 +114,7 @@ func formatTable(
 	if let counts { lines.append(counts) }
 	let width = options.maximumLineWidth
 	if width > 1 {
-		lines = lines.map { $0.count > width ? String($0.prefix(width - 1)) + ProbeDefaults.truncationMarker : $0 }
+		lines = lines.map { $0.count > width ? String($0.prefix(width - 1)) + Defaults.truncationMarker : $0 }
 	}
 	return lines.joined(separator: "\n") + "\n"
 }

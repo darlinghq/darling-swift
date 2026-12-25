@@ -83,7 +83,7 @@ struct CSVParser {
 				continue
 			}
 			if let escape, byte == escape, index + 1 < bytes.count {
-				guard !closedQuote else { throw CSVReadingError.misplacedQuote(row: ProbeDefaults.csvErrorRow(record: records.count), column: record.count) }
+				guard !closedQuote else { throw CSVReadingError.misplacedQuote(row: Defaults.csvErrorRow(record: records.count), column: record.count) }
 				field.append(bytes[index + 1])
 				index += 2
 				startedField = true
@@ -97,20 +97,20 @@ struct CSVParser {
 				endField()
 				endRecord()
 			} else if usesQuoting, byte == quote {
-				guard !startedField, !closedQuote else { throw CSVReadingError.misplacedQuote(row: ProbeDefaults.csvErrorRow(record: records.count), column: record.count) }
+				guard !startedField, !closedQuote else { throw CSVReadingError.misplacedQuote(row: Defaults.csvErrorRow(record: records.count), column: record.count) }
 				inQuote = true
 				startedField = true
 				recordHasContent = true
 				index += 1
 			} else {
-				guard !closedQuote else { throw CSVReadingError.misplacedQuote(row: ProbeDefaults.csvErrorRow(record: records.count), column: record.count) }
+				guard !closedQuote else { throw CSVReadingError.misplacedQuote(row: Defaults.csvErrorRow(record: records.count), column: record.count) }
 				field.append(byte)
 				startedField = true
 				recordHasContent = true
 				index += 1
 			}
 		}
-		if inQuote { throw CSVReadingError.misplacedQuote(row: ProbeDefaults.csvErrorRow(record: records.count), column: record.count) }
+		if inQuote { throw CSVReadingError.misplacedQuote(row: Defaults.csvErrorRow(record: records.count), column: record.count) }
 		if recordHasContent || !field.isEmpty || startedField || closedQuote || !record.isEmpty {
 			endField()
 			endRecord()

@@ -76,7 +76,7 @@ public struct RowGrouping<GroupingKey>: RowGroupingProtocol where GroupingKey: H
 
 	public func counts(order: Order? = nil) -> DataFrame {
 		let sizes = groups.map { $0.group.shape.rows }
-		return frame(keys: keyColumns(Array(repeating: 1, count: groups.count)), values: [Column(name: ProbeDefaults.groupCountColumnName, contents: sizes).eraseToAnyColumn()], order: order, by: 0)
+		return frame(keys: keyColumns(Array(repeating: 1, count: groups.count)), values: [Column(name: Defaults.groupCountColumnName, contents: sizes).eraseToAnyColumn()], order: order, by: 0)
 	}
 
 	public func aggregated<Element, Result>(on columnNames: [String], naming: (String) -> String, transform: (DiscontiguousColumnSlice<Element>) throws -> Result?) rethrows -> DataFrame {

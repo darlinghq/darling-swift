@@ -21,15 +21,29 @@ and symbols and misses the generic and inlinable-support names.
   `ColumnAssignment.swift` repeat one pattern per operator and protocol constraint.
 - `DataFrame.swift`, `Rows.swift`, `RowOperations.swift`: the frame, its rows and slices.
 
-## Open behaviours
+## Measured and unmeasured behaviour
 
-Each value below is a placeholder isolated in `ProbeDefaults.swift` and waits for a Mac probe (ids in
-`cl-xcode-mac-requests.md`): CSV header-less column names, error row numbers and zoneless dates (X140); date zone and
-JSON nil and non-finite text (X141, X142); quantile method and the deviation of one value (X143); generated aggregate and
-count column names (X144); the empty quantile and empty summary (X153); summary column names (X154); `FormattingOptions`
-defaults, the missing-value text and the cut-off marker (X155); CSV type inference order and `nan`/`inf` literals
-(X156); the stored value of a cell read as `.data` (X157); where missing values sort (X158); join key merge and renaming of
-colliding columns, including whether the two sides get `left.` and `right.` prefixes (X159).
+Behaviour the documentation leaves open was measured on macOS 26.1 with public API programs (probes X140 to X144 and
+X153 to X159); the values are in `Defaults.swift` and the tests. Still unmeasured, where the previous choice is kept:
+
+- CSV: which `nan`/`inf` spellings other than `nan`, `NaN`, `inf`, `-inf` and `Infinity` are numbers (every one Swift's
+  `Double` accepts is); date texts without a zone, with a fraction or an offset; error texts other than the wrong column
+  count; the row number of the other errors; a taken name in `insert`, `renameColumn` or among unnamed columns.
+- JSON: which forms each of the two default date parsers reads (ours: with a time, and date only); NaN and infinity;
+  whether `/` is escaped; the order of `sortKeys` for mixed case or digits; a `Float` that is whole; a fraction of a
+  second in a written date; error texts other than the two structure errors. Syntax errors are whatever Foundation's
+  `JSONSerialization` throws.
+- Tables: the text of a column's overflow footer past "5 mo"; a column that is not cut off; `AnyColumn`, slices, rows,
+  empty frames and lines wider than `maximumLineWidth`; right alignment of numbers other than `Int` and `Double`; the
+  largest number of fraction digits.
+- Summaries: the deviation of one value; grouped summaries; the names of the minimum and maximum aggregates.
+- Joins: the name of a left column that the right frame does not have (kept unprefixed); the position of a key column
+  that is not first.
+
+## Known differences
+
+macOS writes the keys of a JSON object in no stable order (two rows of one frame differ, X142), so `jsonRepresentation`
+writes column order; use `sortKeys` for the same bytes.
 
 ## Tests
 

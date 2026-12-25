@@ -49,11 +49,11 @@ enum JSONText {
 
 	static func value(_ item: Any?, options: JSONWritingOptions) -> String {
 		switch item {
-		case nil: return ProbeDefaults.jsonNil
+		case nil: return Defaults.jsonNil
 		case let flag as Bool: return flag ? "true" : "false"
 		case let number as Int: return String(number)
-		case let number as Double: return number.isFinite ? wholeWithoutFraction(String(number)) : ProbeDefaults.jsonNonFiniteNumber
-		case let number as Float: return number.isFinite ? String(number) : ProbeDefaults.jsonNonFiniteNumber
+		case let number as Double: return number.isFinite ? wholeWithoutFraction(String(number)) : Defaults.jsonNonFiniteNumber
+		case let number as Float: return number.isFinite ? String(number) : Defaults.jsonNonFiniteNumber
 		case let text as String: return string(text)
 		case let date as Date: return string(options.dateFormatter(date))
 		case let data as Data: return string(data.base64EncodedString())

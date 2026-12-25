@@ -32,7 +32,7 @@ private func daysInMonth(year: Int, month: Int) -> Int {
 }
 
 // Parses an ISO 8601 date (yyyy-MM-dd) optionally followed by a time (THH:mm[:ss[.fraction]]) and a zone (Z, +hh:mm,
-// +hhmm or +hh). A value without a zone is read per ProbeDefaults.zonelessDate.
+// +hhmm or +hh). A value without a zone is read per Defaults.zonelessDate.
 func parseISO8601Date(_ text: String) -> Date? {
 	var sawZone = false
 	let bytes = Array(text.utf8)
@@ -95,7 +95,7 @@ func parseISO8601Date(_ text: String) -> Date? {
 		}
 		guard index == bytes.count else { return nil }
 	}
-	return Date(timeIntervalSince1970: sawZone ? seconds : ProbeDefaults.zonelessDate(utcSeconds: seconds))
+	return Date(timeIntervalSince1970: sawZone ? seconds : Defaults.zonelessDate(utcSeconds: seconds))
 }
 
 // Two parsers because JSONReadingOptions has two and CSVReadingOptions one, which leaves a bare date as text (X140).
@@ -107,10 +107,10 @@ func formatCSVDate(_ date: Date) -> String {
 	formatISO8601Date(Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)))
 }
 
-// The default text of a date written to CSV or JSON: yyyy-MM-ddTHH:mm:ss in ProbeDefaults.writtenDateTimeZone, with the fraction when the date has one.
+// The default text of a date written to CSV or JSON: yyyy-MM-ddTHH:mm:ss in Defaults.writtenDateTimeZone, with the fraction when the date has one.
 func formatISO8601Date(_ date: Date) -> String {
 	let interval = date.timeIntervalSince1970
-	let zoneOffset = ProbeDefaults.writtenDateTimeZone.secondsFromGMT(for: date)
+	let zoneOffset = Defaults.writtenDateTimeZone.secondsFromGMT(for: date)
 	var wholeSeconds = Int(interval.rounded(.down)) + zoneOffset
 	var fraction = interval - Double(wholeSeconds - zoneOffset)
 	if fraction >= 0.9995 { wholeSeconds += 1; fraction = 0 }
