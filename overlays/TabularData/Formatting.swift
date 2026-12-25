@@ -163,14 +163,18 @@ extension DataFrame.Row: CustomStringConvertible, CustomDebugStringConvertible, 
 	}
 }
 
+// A single column prints without row numbers and counts.
+private func columnTable<Element>(name: String, type: any Any.Type, values: [Element], options: FormattingOptions, value: (Element) -> Any?) -> String {
+	let shown = Swift.min(values.count, options.maximumRowCount)
+	return formatTable(
+		names: [name], types: [String(describing: type)], cells: values.prefix(shown).map { [options.text(for: value($0))] },
+		rightAligned: [isNumber(type)], rowIndices: nil, overflow: values.count > shown ? "\(values.count - shown) more rows" : nil, counts: nil,
+		options: options)
+}
+
 extension OptionalColumnProtocol {
 	public func description(options: FormattingOptions) -> String {
-		let values = Array(self)
-		let shown = Swift.min(values.count, options.maximumRowCount)
-		return formatTable(
-			names: [name], types: [String(describing: WrappedElement.self)],
-			cells: values.prefix(shown).map { [options.text(for: $0.map { $0 as Any })] }, rightAligned: [isNumber(WrappedElement.self)],
-			rowIndices: nil, overflow: values.count > shown ? "\(values.count - shown) more rows" : nil, counts: nil, options: options)
+		columnTable(name: name, type: WrappedElement.self, values: Array(self), options: options) { $0.map { $0 as Any } }
 	}
 }
 
@@ -202,13 +206,13 @@ extension FilledColumn: CustomStringConvertible {
 }
 
 extension AnyColumn: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-	public var description: String { DataFrame(columns: [self]).description }
+	public var description: String { columnTable(name: name, type: wrappedElementType, values: Array(self), options: FormattingOptions()) { $0 } }
 	public var debugDescription: String { description }
 	public var customMirror: Mirror { Mirror(self, children: ["name": name, "elements": Array(self)], displayStyle: .struct) }
 }
 
 extension AnyColumnSlice: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-	public var description: String { DataFrame(columns: [storage.column()]).description }
+	public var description: String { columnTable(name: name, type: wrappedElementType, values: Array(self), options: FormattingOptions()) { $0 } }
 	public var debugDescription: String { description }
 	public var customMirror: Mirror { Mirror(self, children: ["name": name, "elements": Array(self)], displayStyle: .struct) }
 }

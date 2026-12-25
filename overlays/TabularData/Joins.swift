@@ -21,8 +21,8 @@ extension DataFrameProtocol {
 
 	// Rows pair up where the key columns hold equal values; a missing key never matches. Inner and left joins keep the left
 	// row order, right joins the right row order, and a full join appends the unmatched right rows. The result has one key
-	// column with the left name, filled from the right for right-only rows. The other right columns are prefixed "right.",
-	// a left column is prefixed "left." when the right has one of its name (X144, X159).
+	// column with the left name, filled from the right for right-only rows. The other columns are prefixed "left." and
+	// "right.", whether or not the names collide (measured).
 	func join<R: DataFrameProtocol>(_ other: R, left leftName: String, right rightName: String, kind: JoinKind) -> DataFrame {
 		let leftFrame = frameValue
 		let rightFrame = other.frameValue
@@ -58,7 +58,6 @@ extension DataFrameProtocol {
 		}
 
 		var result = DataFrame()
-		let rightNames = Set(rightFrame.columns.indices.filter { $0 != rightIndex }.map { rightFrame.columns[$0].name })
 		let leftGather = pairs.map(\.left)
 		let rightGather = pairs.map(\.right)
 		for (index, column) in leftFrame.columns.enumerated() {
@@ -68,7 +67,7 @@ extension DataFrameProtocol {
 				gathered = makeAnyColumn(name: column.name, values: (0 ..< pairs.count).map { gathered[$0] ?? fromRight[$0] })
 				if gathered.wrappedElementType != column.wrappedElementType { gathered = column.gather(leftGather) }
 			}
-			if index != leftIndex, rightNames.contains(column.name) { gathered.name = "left.\(column.name)" }
+			if index != leftIndex { gathered.name = "left.\(column.name)" }
 			result.append(column: gathered)
 		}
 		for (index, column) in rightFrame.columns.enumerated() where index != rightIndex {

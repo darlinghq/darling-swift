@@ -105,7 +105,7 @@ check(inner.columns.count == 4 && Set(inner.columns.map(\.name)).count == 4, "ov
 var renamed = other
 renamed.renameColumn("k", to: "key")
 let differentKeys = frame.joined(renamed, on: (left: "k", right: "key"))
-check(differentKeys.shape.rows == 4 && differentKeys.columns.map(\.name) == ["k", "left.x", "y", "right.x"], "join on different key names \(differentKeys.columns.map(\.name))")
+check(differentKeys.shape.rows == 4 && differentKeys.columns.map(\.name) == ["k", "left.x", "left.y", "right.x"], "join on different key names \(differentKeys.columns.map(\.name))")
 
 // Measured on macOS 26.1: X144, X158 and X159
 func texts(_ f: DataFrame, _ i: Int) -> [String] { (0 ..< f.shape.rows).map { f.columns[i][$0].map { "\($0)" } ?? "nil" } }
@@ -144,8 +144,26 @@ var listed = DataFrame()
 listed.append(column: Column(name: "id", contents: [1, 2, 3]))
 listed.append(column: Column(name: "v", contents: [[1, 2], [], [3]]))
 let flat = listed.explodingColumn(ColumnID("v", [Int].self))
-check(flat.shape.rows == 4 && flat["id", Int.self].map { $0! } == [1, 1, 2, 3], "explode ids")
-check(flat["v", Int.self][0] == 1 && flat["v", Int.self][1] == 2 && flat["v", Int.self][2] == nil && flat["v", Int.self][3] == 3, "explode values, empty list becomes nil")
+check(flat.shape.rows == 3 && flat["id", Int.self].map { $0! } == [1, 1, 3], "explode drops the row with an empty list")
+check(flat["v", Int.self].map { $0 } == [1, 2, 3], "explode values")
+var missing = DataFrame()
+missing.append(column: Column<Int>(name: "id", contents: [1, 2]))
+missing.append(column: Column<[Int]>(name: "v", contents: [nil, [3]]))
+check(missing.explodingColumn(ColumnID("v", [Int].self))["id"].map { $0 as? Int } == [2], "explode drops the row with a missing list")
+
+var sides = DataFrame()
+sides.append(column: Column(name: "id", contents: [2]))
+sides.append(column: Column(name: "w", contents: [1.5]))
+var only = DataFrame()
+only.append(column: Column(name: "id", contents: [2]))
+only.append(column: Column(name: "only", contents: ["b"]))
+check(only.joined(sides, on: "id").columns.map(\.name) == ["id", "left.only", "right.w"], "prefixes without a collision")
+
+// A column by itself prints without row numbers
+let lonely = "┏━━━━━━━┓\n┃ only  ┃\n┃ <Int> ┃\n┡━━━━━━━┩\n│    10 │\n└───────┘\n"
+var single = DataFrame()
+single.append(column: Column(name: "only", contents: [10]))
+check("\(single["only"])" == lonely && "\(single[0 ..< 1]["only"])" == lonely, "erased column text: \(single["only"])")
 
 // Combine
 var combined = frame

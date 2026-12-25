@@ -3,8 +3,8 @@
 import Foundation
 
 extension DataFrame {
-	// Each row becomes one row per element of the collection in the column, the other columns repeated; a missing or empty
-	// collection leaves one row with a missing element.
+	// Each row becomes one row per element of the collection in the column, the other columns repeated; a row with a missing
+	// or empty collection is dropped (measured).
 	public mutating func explodeColumn<T>(_ id: ColumnID<T>) where T: Collection {
 		self = explodingColumn(id.name, T.self)
 	}
@@ -19,12 +19,8 @@ extension DataFrame {
 		var rowSources = [Int?]()
 		var elements = [T.Element?]()
 		for row in 0 ..< source.count {
-			if let collection = source[row], !collection.isEmpty {
-				for element in collection { rowSources.append(row); elements.append(element) }
-			} else {
-				rowSources.append(row)
-				elements.append(nil)
-			}
+			guard let collection = source[row] else { continue }
+			for element in collection { rowSources.append(row); elements.append(element) }
 		}
 		var result = DataFrame()
 		for (index, column) in storage.enumerated() {
