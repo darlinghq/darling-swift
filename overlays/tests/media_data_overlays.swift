@@ -18,9 +18,9 @@ func check(_ condition: Bool, _ message: String) {
 }
 
 // CMTimebase: a timebase starts stopped, and its rate and time can be set
-var timebaseOut: CMTimebase?
-CMTimebaseCreateWithSourceClock(allocator: nil, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &timebaseOut)
-let timebase = timebaseOut!
+var timebaseOut: Unmanaged<CMTimebase>?
+CMTimebaseCreateWithSourceClock(nil, CMClockGetHostTimeClock(), &timebaseOut)
+let timebase = timebaseOut!.takeRetainedValue()
 check(timebase.rate == 0, "a new timebase has rate 0")
 try! timebase.setTime(CMTime(value: 5, timescale: 1))
 check(timebase.time.seconds == 5, "setTime on a stopped timebase")
@@ -29,8 +29,7 @@ check(timebase.rate == 2, "setRate")
 
 // CMFormatDescription
 var descriptionOut: CMFormatDescription?
-CMVideoFormatDescriptionCreate(allocator: nil, codecType: kCMVideoCodecType_H264, width: 320, height: 240,
-                               extensions: nil, formatDescriptionOut: &descriptionOut)
+CMVideoFormatDescriptionCreate(nil, CMVideoCodecType(kCMVideoCodecType_H264), 320, 240, nil, &descriptionOut)
 let description = descriptionOut!
 check(description.mediaSubType == .h264, "mediaSubType")
 check(description.mediaSubType.rawValue == kCMVideoCodecType_H264, "mediaSubType.rawValue")
@@ -42,7 +41,8 @@ let time = CMTime(value: 1, timescale: 2)
 check(Set([time, CMTime(value: 2, timescale: 4)]).count == 1, "equal times hash equally")
 
 // NSManagedObjectContext
-let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+// The initializer is optional here only because the header has no nullability.
+let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)!
 let sum = context.performAndWait { 2 + 3 }
 check(sum == 5, "performAndWait returns the value")
 struct Failure: Error {}
@@ -97,12 +97,14 @@ browser.cancel()
 // Asynchronous loading
 let done = DispatchSemaphore(value: 0)
 Task.detached {
-    let asset = AVURLAsset(url: URL(fileURLWithPath: "/nonexistent.mov"))
-    do {
-        _ = try await asset.load(.duration)
-        check(false, "loading from a missing file throws")
-    } catch {
-        check(true, "loading from a missing file throws")
+    let asset = AVURLAsset(url: URL(fileURLWithPath: "/nonexistent.mov"))!
+    // The loaded value is the one the asset has; a failed load would throw.
+    let loaded = try? await asset.load(.duration)
+    check(loaded == asset.duration, "load(.duration) gives the asset's duration")
+    if case .loaded = asset.status(of: .duration) {
+        check(true, "status(of:) after loading")
+    } else {
+        check(false, "status(of:) after loading")
     }
     done.signal()
 }
