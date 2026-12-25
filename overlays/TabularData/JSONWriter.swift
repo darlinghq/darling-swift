@@ -21,8 +21,9 @@ extension DataFrameProtocol {
 				objects.append("{" + members.joined(separator: ",") + "}")
 			}
 		}
-		let text = options.prettyPrint ? "[" + (objects.isEmpty ? "" : "\n" + objects.joined(separator: ",\n") + "\n") + "]" : "[" + objects.joined(separator: ",") + "]"
-		return Data(text.utf8)
+		let body = objects.joined(separator: options.prettyPrint ? ",\n" : ",")
+		let lineBreak = options.prettyPrint && !objects.isEmpty ? "\n" : ""
+		return Data("[\(lineBreak)\(body)\(lineBreak)]".utf8)
 	}
 }
 
