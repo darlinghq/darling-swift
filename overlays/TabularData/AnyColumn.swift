@@ -145,7 +145,7 @@ struct SliceStorage<T>: AnyColumnSliceStorage {
 			let value = element(at: index)
 			let hashable = value.flatMap { $0 as? AnyHashable }
 			// Values that cannot be compared (not hashable, NaN) are all kept.
-			if value != nil, hashable.map({ $0 != $0 }) ?? true {
+			if value != nil, hashable.map({ !isFindable($0) }) ?? true {
 				kept.append(index)
 				continue
 			}

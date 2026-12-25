@@ -159,11 +159,28 @@ only.append(column: Column(name: "id", contents: [2]))
 only.append(column: Column(name: "only", contents: ["b"]))
 check(only.joined(sides, on: "id").columns.map(\.name) == ["id", "left.only", "right.w"], "prefixes without a collision")
 
-// A missing key never matches
+// A row with a missing key is dropped by every join, measured on macOS 26
 var holes = DataFrame()
 holes.append(column: Column(name: "k", contents: ["a", nil]))
-check(holes.joined(holes, on: "k").shape.rows == 1 && holes.joined(holes, on: "k", kind: .left).shape.rows == 2, "nil keys, inner and left")
-check(holes.joined(holes, on: "k", kind: .right).shape.rows == 2 && holes.joined(holes, on: "k", kind: .full).shape.rows == 3, "nil keys, right and full")
+for kind in [JoinKind.inner, .left, .right, .full] {
+	check(holes.joined(holes, on: "k", kind: kind).shape.rows == 1, "nil keys, \(kind)")
+}
+
+// NaN keys, joins and distinct at a size where colliding hashes take seconds. The time limits are not measured
+let size = 10_000
+var colliding = DataFrame()
+colliding.append(column: Column(name: "x", contents: Array(repeating: Double.nan, count: size)))
+colliding.append(column: Column(name: "y", contents: Array(0 ..< size)))
+func timed(_ label: String, _ body: () -> Int, expecting: Int) {
+	let start = Date()
+	let found = body()
+	let seconds = Date().timeIntervalSince(start)
+	check(found == expecting && seconds < 5, "\(label): \(found) in \(seconds) s")
+}
+timed("composite NaN groups", { colliding.grouped(by: "x", "y").counts(order: nil).shape.rows }, expecting: size)
+timed("stratified NaN split", { let parts = colliding.stratifiedSplit(on: "x", by: 0.5); return parts.0.shape.rows + parts.1.shape.rows }, expecting: size)
+timed("NaN join", { colliding.joined(colliding, on: "x").shape.rows }, expecting: 0)
+timed("NaN distinct", { colliding["x", Double.self].distinct().count }, expecting: size)
 
 // NaN, measured on macOS 26
 var nans = DataFrame()
@@ -173,8 +190,16 @@ check(nans.grouped(by: "x").counts(order: .descending)["count", Int.self].map { 
 let nanSummary = nans.summary(of: "x")
 check(nanSummary["min", Double.self][0] == 1.5 && nanSummary["max", Double.self][0] == 1.5 && nanSummary["uniqueCount", Int.self][0] == 4, "NaN summary")
 check(nans["x", Double.self].numericSummary().min == 1.5, "NaN numeric summary")
-// Not measured: min() of a column follows the summary
-check(nans["x", Double.self].min() == 1.5, "min after a leading NaN")
+// A leading NaN stays in min() and max(), a later one is passed over, measured on macOS 26
+let leading = Column(name: "x", contents: [Double.nan, 1.5, nil, .nan, 1])
+check(leading.min()?.isNaN == true && leading.max()?.isNaN == true, "leading NaN")
+check(leading.numericSummary().min == 1 && leading.numericSummary().max == 1.5, "numeric summary passes over NaN")
+let later = Column(name: "x", contents: [2, 1.5, Double.nan])
+check(later.min() == 1.5 && later.max() == 2, "later NaN")
+// Not measured: a filled column follows
+let filled = Column(name: "x", contents: [Double.nan, 1.5, 1]).filled(with: 0)
+check(filled.min()?.isNaN == true && filled.max()?.isNaN == true, "leading NaN, filled")
+check(later.filled(with: 3).min() == 1.5 && later.filled(with: 3).max() == 2, "later NaN, filled")
 var many = DataFrame()
 many.append(column: Column(name: "x", contents: Array(repeating: Double.nan, count: 20_000)))
 let started = Date()

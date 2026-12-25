@@ -97,7 +97,7 @@ extension ColumnSlice: Hashable where WrappedElement: Hashable {
 	public func distinct() -> DiscontiguousColumnSlice<WrappedElement> {
 		var seen = Set<WrappedElement?>()
 		var kept = [Int]()
-		for index in indices where seen.insert(slice.base[index]).inserted { kept.append(index) }
+		for index in indices where !isFindable(slice.base[index]) || seen.insert(slice.base[index]).inserted { kept.append(index) }
 		return DiscontiguousColumnSlice(column: slice.base, rangeMap: RangeMap(indices: kept))
 	}
 
@@ -221,7 +221,7 @@ extension DiscontiguousColumnSlice: Hashable where WrappedElement: Hashable {
 	public func distinct() -> DiscontiguousColumnSlice<WrappedElement> {
 		var seen = Set<WrappedElement?>()
 		var kept = [Int]()
-		for index in indices where seen.insert(self[index]).inserted { kept.append(index) }
+		for index in indices where !isFindable(self[index]) || seen.insert(self[index]).inserted { kept.append(index) }
 		return DiscontiguousColumnSlice(column: column, rangeMap: RangeMap(indices: kept))
 	}
 

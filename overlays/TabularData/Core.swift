@@ -116,6 +116,13 @@ extension ShapedData: Hashable where Element: Hashable {
 
 extension ShapedData: Sendable where Element: Sendable {}
 
+// Whether a hash table can find the key again. A NaN cannot be found, and all of them hash alike, so keys with one
+// stay out of the table. A composite key is asked part by part: an array of NaN equals its own buffer.
+func isFindable<K: Equatable>(_ key: K) -> Bool {
+	guard let composite = key as? CompositeKey else { return key == key }
+	return composite.parts.allSatisfy { part in part.map { $0 == $0 } ?? true }
+}
+
 // The rows of a slice, as a sorted set of base row numbers. A slice keeps those numbers as its indices, so most members
 // take a base row; `base(_:)` and `ordinal(of:)` convert from and to the position within the set.
 struct RangeMap: Equatable {

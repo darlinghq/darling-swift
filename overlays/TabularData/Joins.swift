@@ -19,7 +19,7 @@ extension DataFrameProtocol {
 		join(other, left: columnIDs.left.name, right: columnIDs.right.name, kind: kind)
 	}
 
-	// Rows pair up where the key columns hold equal values; a missing key never matches. Inner and left joins keep the left
+	// Rows pair up where the key columns hold equal values; a row with a missing key is dropped by every join (measured). Inner and left joins keep the left
 	// row order, right joins the right row order, and a full join appends the unmatched right rows. The result has one key
 	// column with the left name, filled from the right for right-only rows. The other columns are prefixed "left." and
 	// "right.", whether or not the names collide (measured).
@@ -31,9 +31,9 @@ extension DataFrameProtocol {
 		let leftKeys = (0 ..< leftFrame.shape.rows).map { leftFrame.columns[leftIndex][$0] as? AnyHashable }
 		let rightKeys = (0 ..< rightFrame.shape.rows).map { rightFrame.columns[rightIndex][$0] as? AnyHashable }
 		var rightRows = [AnyHashable: [Int]]()
-		for (row, key) in rightKeys.enumerated() { if let key { rightRows[key, default: []].append(row) } }
+		for (row, key) in rightKeys.enumerated() { if let key, isFindable(key) { rightRows[key, default: []].append(row) } }
 		var leftRows = [AnyHashable: [Int]]()
-		for (row, key) in leftKeys.enumerated() { if let key { leftRows[key, default: []].append(row) } }
+		for (row, key) in leftKeys.enumerated() { if let key, isFindable(key) { leftRows[key, default: []].append(row) } }
 
 		var pairs = [(left: Int?, right: Int?)]()
 		switch kind {
@@ -42,16 +42,16 @@ extension DataFrameProtocol {
 			for (row, key) in leftKeys.enumerated() {
 				if let key, let matches = rightRows[key] {
 					for match in matches { pairs.append((row, match)); matchedRight.insert(match) }
-				} else if kind != .inner {
+				} else if kind != .inner, !leftFrame.columns[leftIndex].isNil(at: row) {
 					pairs.append((row, nil))
 				}
 			}
-			if kind == .full { for row in rightKeys.indices where !matchedRight.contains(row) { pairs.append((nil, row)) } }
+			if kind == .full { for row in rightKeys.indices where !matchedRight.contains(row) && !rightFrame.columns[rightIndex].isNil(at: row) { pairs.append((nil, row)) } }
 		case .right:
 			for (row, key) in rightKeys.enumerated() {
 				if let key, let matches = leftRows[key] {
 					for match in matches { pairs.append((match, row)) }
-				} else {
+				} else if !rightFrame.columns[rightIndex].isNil(at: row) {
 					pairs.append((nil, row))
 				}
 			}

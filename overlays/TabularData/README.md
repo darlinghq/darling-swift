@@ -35,16 +35,16 @@ keeps the row numbers of its table. Still unmeasured, where the previous or the 
   (used); cells that are not UTF-8 in a column given another type than data (an error); other error texts and their row
   numbers; a taken name in `insert`, `renameColumn` or among unnamed columns.
 - JSON: dates in forms other than the measured ones (ours without types: a time and a zone, else text; with the date
-  type, also a fraction, no zone or a space); UTF-16 without a byte order mark; a comma after the last member of an
-  object (accepted); NaN and infinity; whether `/` is escaped; the order of names for mixed case or digits; booleans
+  type, also a fraction, no zone or a space); invalid code units in UTF-16 or UTF-32; written dates and CSV dates before 1582-10-15
+  (proleptic Gregorian, unlike JSON reading); NaN and infinity; whether `/` is escaped; the order of names for mixed case or digits; booleans
   mixed with numbers (an error) or nested in arrays and objects (written as `true`/`false`); 0 read as boolean (an
   error); a `Float` that is whole; a fraction of a second in a written date. Syntax errors are whatever Foundation's
-  `JSONSerialization` throws; a byte order mark, UTF-16 and a trailing comma are read, as on macOS.
+  `JSONSerialization` throws; a byte order mark, UTF-16, UTF-32 and a trailing comma are read, as on macOS.
 - Tables: the text of a column's overflow footer past "5 mo"; empty frames and lines wider than `maximumLineWidth`;
   right alignment of numbers other than `Int` and `Double`; the largest number of fraction digits.
-- Summaries: the deviation of one value; grouped summaries; the names of the minimum and maximum aggregates;
-  `min()`/`max()` of a column with NaN (they pass over it, as the summary does) and the extremes of only NaN.
-- Joins: the position of a key column that is not first.
+- Summaries: the deviation of one value; grouped summaries; the names of the minimum and maximum aggregates.
+- Joins: the position of a key column that is not first; keys that are not hashable (they match nothing).
+- The range setter of a `DataFrame` or `DataFrame.Slice`, `table[0 ..< 2] = ...`.
 
 ## Known differences
 
@@ -54,6 +54,10 @@ keeps the row numbers of its table. Still unmeasured, where the previous or the 
 - A range subscript of a `DataFrame.Slice` with rows 1, 3 and 4 traps on macOS for `1..<4`, `1..<3` and `0..<2`;
   ours accepts the first two, which lie between its start and end index, and traps for the third.
 - The wording of trap messages differs.
+- macOS finds two frames with array or object columns equal whatever the cells hold; ours compares the cells.
+- The range setter of `DataFrame.Rows` changes nothing on macOS; ours writes the rows.
+- macOS reads as a JSON date also: text after the zone (ignored), a zone of `+25:00`, `20210304T050607` without a
+  zone, a space before `Z`, and years below 0 or above 9999. Ours keeps these as text.
 - As on macOS, CSV writing does not quote a field whose delimiter or quote is followed by a combining accent.
 
 ## Tests

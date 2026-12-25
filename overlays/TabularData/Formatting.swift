@@ -59,7 +59,8 @@ public struct FormattingOptions {
 	}
 
 	func fit(_ text: String) -> String {
-		let flat = text.replacingOccurrences(of: "\n", with: " ")
+		// By scalar with the standard library, so that Darling and Linux flatten the same line breaks.
+		let flat = String(String.UnicodeScalarView(text.unicodeScalars.map { $0 == "\n" ? " " : $0 }))
 		guard flat.count > maximumCellWidth, maximumCellWidth > 1 else { return flat }
 		return String(flat.prefix(maximumCellWidth - 1)) + Defaults.truncationMarker
 	}

@@ -12,11 +12,17 @@ extension DataFrameProtocol {
 		var output = [UInt8]()
 
 		func quoted(_ text: String) -> String {
-			let needsQuotes = text.contains(options.delimiter) || text.contains("\"") 
-				// Line breaks by scalar, delimiter and quote by character, as measured with a combining accent after each.
+			// Standard library only: Foundation's string search and replace work by scalar on Darling. As measured, the delimiter
+			// and the quote match whole characters and a line break matches by scalar.
+			let needsQuotes = text.contains { $0 == options.delimiter || $0 == "\"" }
 				|| text.unicodeScalars.contains("\n") || text.unicodeScalars.contains("\r")
 			guard needsQuotes else { return text }
-			return "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+			var escaped = "\""
+			for character in text {
+				if character == "\"" { escaped.append(character) }
+				escaped.append(character)
+			}
+			return escaped + "\""
 		}
 
 		func emit(_ fields: [String]) {

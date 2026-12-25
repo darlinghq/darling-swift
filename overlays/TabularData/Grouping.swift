@@ -27,8 +27,8 @@ func groupRows<K: Hashable, D: DataFrameProtocol>(of source: D, keys: [K?]) -> [
 			groups[position].rows.append(row)
 			continue
 		}
-		// A NaN key is its own group (measured); kept out of the dictionary, where all of them would collide.
-		if key == key { positions[key] = groups.count }
+		// A NaN key is its own group (measured).
+		if isFindable(key) { positions[key] = groups.count }
 		groups.append((key, [row]))
 	}
 	return groups.map { ($0.key, DataFrame.Slice(base: source.base, rangeMap: RangeMap(indices: $0.rows))) }

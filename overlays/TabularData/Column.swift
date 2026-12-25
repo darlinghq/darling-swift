@@ -180,7 +180,7 @@ extension Column: Hashable where WrappedElement: Hashable {
 	public func distinct() -> DiscontiguousColumnSlice<WrappedElement> {
 		var seen = Set<WrappedElement?>()
 		var kept = [Int]()
-		for (index, element) in elements.enumerated() where seen.insert(element).inserted { kept.append(index) }
+		for (index, element) in elements.enumerated() where !isFindable(element) || seen.insert(element).inserted { kept.append(index) }
 		return DiscontiguousColumnSlice(column: self, rangeMap: RangeMap(indices: kept))
 	}
 
