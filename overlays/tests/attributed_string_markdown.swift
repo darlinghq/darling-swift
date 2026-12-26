@@ -254,12 +254,15 @@ do {
         let string = try AttributedString(markdown: "^[x](ratio: \(list))", including: TestAttributes.self)
         check(string.runs.first?[RatioAttribute.self] == value, "the number \(list)")
     }
-    for (list, value) in [(#"'a\x41'"#, "aA"), (#"'a"b'"#, "a\"b"), (#""q""#, "q"), ("'x',", "x"), (#"'\u0041'"#, "A")] {
+    for (list, value) in [(#"'a\x41'"#, "aA"), (#"'a"b'"#, "a\"b"), (#""q""#, "q"), ("'x',", "x"), (#"'\u0041'"#, "A"), ("'a\\\nb'", "a\nb")] {
         let string = try AttributedString(markdown: "^[x](rainbow: \(list))", including: TestAttributes.self)
         check(string.runs.first?[RainbowAttribute.self] == value, "the string \(list)")
     }
     check(try AttributedString(markdown: "^[x]({rainbow: 'x'})", including: TestAttributes.self).runs.first?[RainbowAttribute.self] == "x", "a list in braces")
-    for list in ["rainbow: 'x' count: 1", "un-quoted: 1", ",", "rainbow"] {
+    check(try AttributedString(markdown: "^[x](ratio: -NaN)", including: TestAttributes.self).runs.first?[RatioAttribute.self]?.isNaN == true, "the number -NaN")
+    check(try AttributedString(markdown: "^[x](ratio: 1 // c\r, rainbow: 'x')", including: TestAttributes.self).runs.first?[RainbowAttribute.self] == "x", "a comment ends at a carriage return")
+    for list in ["rainbow: 'x' count: 1", "un-quoted: 1", ",", "rainbow", "{ratio: 1}, rainbow: 'x'",
+                 #"rainbow: 'a\0b'"#, #"rainbow: 'a\vb'"#, #"rainbow: 'a\qb'"#, #"rainbow: '\u12\34'"#] {
         do {
             _ = try AttributedString(markdown: "^[x](\(list))", including: TestAttributes.self)
             check(false, "\(list) throws")
