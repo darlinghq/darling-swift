@@ -129,6 +129,12 @@ enum { ScopeByLayer = 1, ScopeWholeSymbol };
 
 @implementation NSSymbolMagicReplaceContentTransition
 
+// NSSecureCoding asks a subclass that overrides -initWithCoder: to say so itself.
++ (BOOL)supportsSecureCoding
+{
+	return YES;
+}
+
 + (instancetype)transitionWithFallback:(NSSymbolReplaceContentTransition *)fallback
 {
 	NSSymbolMagicReplaceContentTransition *transition = [self transitionWithVariant:0];
