@@ -36,17 +36,22 @@ public struct SearchFieldPlacement: Sendable {
 }
 #endif
 
+#if !OPENSWIFTUI_HAS_LIST_ROW_MODIFIERS
 public struct ListRowInsetsTraitKey {}
 
 public struct ListRowBackgroundTraitKey {}
+
+extension View {
+	public func listRowInsets(_ insets: EdgeInsets?) -> some View { self }
+	public func listRowBackground<V: View>(_ view: V?) -> some View { self }
+}
+#endif
 
 extension View {
 	public func navigationViewStyle<S: NavigationViewStyle>(_ style: S) -> some View { self }
 	public func navigationBarTitleDisplayMode(_ displayMode: NavigationBarItem.TitleDisplayMode) -> some View { self }
 	public func navigationBarItems<L: View>(leading: L) -> some View { self }
 	public func keyboardType(_ type: UIKeyboardType) -> some View { self }
-	public func listRowInsets(_ insets: EdgeInsets?) -> some View { self }
-	public func listRowBackground<V: View>(_ view: V?) -> some View { self }
 
 	public func searchable<S: StringProtocol>(text: Binding<String>, placement: SearchFieldPlacement = .automatic,
 	                                          prompt: S) -> some View {
