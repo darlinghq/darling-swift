@@ -276,6 +276,10 @@ extension CGContext {
     CGContextAddCurveToPoint(self, control1.x, control1.y, control2.x, control2.y, end.x, end.y)
   }
 
+  public func addQuadCurve(to end: CGPoint, control: CGPoint) {
+    CGContextAddQuadCurveToPoint(self, control.x, control.y, end.x, end.y)
+  }
+
   public func addLines(between points: [CGPoint]) {
     guard !points.isEmpty else { return }
     CGContextAddLines(self, points, UInt32(points.count))
