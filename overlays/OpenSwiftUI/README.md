@@ -3,8 +3,8 @@
 Darling has no SwiftUI. [OpenSwiftUI](https://github.com/OpenSwiftUIProject/OpenSwiftUI) (MIT) is an open source reimplementation. Compiled as one Swift module named `SwiftUI`, it exports the mangled names that applications bind, because a Swift symbol name is the declared API plus the module name. This directory holds what is needed to build it here.
 
 As on macOS 15, the result is two frameworks: `SwiftUICore`, and `SwiftUI`, which re-exports it. The module is compiled
-once and only linked apart: the objects of `OpenSwiftUICore` and `OpenSwiftUI_SPI` make `SwiftUICore`, the others
-`SwiftUI`. Compiling two modules would change the names of conformances and extensions that cross them, which programs
+once and only linked apart: the objects of `OpenSwiftUICore`, `OpenSwiftUI_SPI` and the files of
+`core-link-sources.txt` make `SwiftUICore`, the others `SwiftUI`. Compiling two modules would change the names of conformances and extensions that cross them, which programs
 bind. After the link `check-exports.py` fails the build if a name is missing from both frameworks, if `SwiftUICore` needs
 `SwiftUI`, or if a name of `required-exports.txt` is gone.
 

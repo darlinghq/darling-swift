@@ -8,8 +8,8 @@ For every slice:
 - every name the objects define for other images is exported by one of the two (what one framework linked from the same
   objects would export is what the two export together);
 - SwiftUICore imports nothing that only SwiftUI defines, since SwiftUI is above it and may not be loaded;
-- every name of required-exports.txt is exported by one of the two. SwiftUI re-exports SwiftUICore, so a program that
-  binds a name to SwiftUI finds it in either.
+- every name of required-exports.txt is exported by one of the two (SwiftUI re-exports SwiftUICore, so a program that
+  binds a name to SwiftUI finds it in either), and by SwiftUICore where its line says so.
 """
 import subprocess
 import sys
@@ -68,7 +68,10 @@ def main():
         where = f" ({arch})" if arch else ""
         failed |= report(f"defined by the objects and exported by neither framework{where}", defined - exports)
         failed |= report(f"imported by SwiftUICore and defined only by SwiftUI{where}", (imports & ui_exports) - core_exports)
-        failed |= report(f"required and exported by neither framework{where}", required - exports)
+        in_core = {line.split()[1] for line in required if line.startswith("SwiftUICore ")}
+        anywhere = {line for line in required if " " not in line}
+        failed |= report(f"required and exported by neither framework{where}", anywhere - exports)
+        failed |= report(f"required of SwiftUICore and not exported by it{where}", in_core - core_exports)
     sys.exit(1 if failed else 0)
 
 
