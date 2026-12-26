@@ -32,10 +32,16 @@ extension Transferable {
 	/// Exports the item as a file in `destinationDirectory`, and returns the file.
 	public func export(to destinationDirectory: URL, contentType: UTType?) async throws -> URL {
 		let (entry, payload) = try await _exporting(as: contentType)
-		return try await _withFile(payload, type: entry.contentType, suggestedName: entry.fileName(for: self)) { source in
-			let destination = Self._unusedURL(for: source.lastPathComponent, in: destinationDirectory)
-			try FileManager.default.copyItem(at: source, to: destination)
+		switch payload {
+		case .data(let data):
+			// Bytes replace a file of the same name; only a sent file is renamed out of the way.
+			let destination = destinationDirectory.appendingPathComponent(_fileName(suggested: entry.fileName(for: self), for: entry.contentType))
+			try _exportingFile { try data.write(to: destination, options: .atomic) }
 			return destination
+		case .file:
+			return try await _withFile(payload, type: entry.contentType, suggestedName: nil) { source in
+				try _exportingFile { try Self._copy(source, into: destinationDirectory) }
+			}
 		}
 	}
 
@@ -45,9 +51,9 @@ extension Transferable {
 		return try await _withFile(payload, type: entry.contentType, suggestedName: entry.fileName(for: self), fileHandler)
 	}
 
-	/// The file name the first representation that exports this item suggests.
+	/// The file name the first exporting representation suggests, whether or not its condition holds.
 	public var suggestedFilename: String? {
-		_exportCandidates(as: nil).first?.fileName(for: self)
+		Self._allEntries().first { $0.exporting != nil }?.fileName(for: self)
 	}
 
 	public init(importing data: Data, contentType: UTType?) async throws {
@@ -92,15 +98,24 @@ extension Transferable {
 		return entries.map(\.contentType).filter { seen.insert($0).inserted }
 	}
 
-	static func _unusedURL(for name: String, in directory: URL) -> URL {
-		let manager = FileManager.default
-		var candidate = directory.appendingPathComponent(name)
-		let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
-		var index = 2
-		while manager.fileExists(atPath: candidate.path) {
-			candidate = directory.appendingPathComponent(ext.isEmpty ? "\(base) \(index)" : "\(base) \(index).\(ext)")
-			index += 1
+	/// Copies under the source's name, or under a unique one when that is taken. The copy itself reports it, so two
+	/// exports cannot both settle on one name.
+	static func _copy(_ source: URL, into directory: URL) throws -> URL {
+		let name = source.lastPathComponent
+		var destination = directory.appendingPathComponent(name)
+		do {
+			try FileManager.default.copyItem(at: source, to: destination)
+		} catch where _isFileExists(error) {
+			let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+			let unique = "\(base)-\(UUID().uuidString)"
+			destination = directory.appendingPathComponent(ext.isEmpty ? unique : "\(unique).\(ext)")
+			try FileManager.default.copyItem(at: source, to: destination)
 		}
-		return candidate
+		return destination
 	}
+}
+
+// Foundation reports a Cocoa error, or EEXIST when the file appears while it copies.
+private func _isFileExists(_ error: any Error) -> Bool {
+	(error as? CocoaError)?.code == .fileWriteFileExists || (error as? POSIXError)?.code == .EEXIST
 }

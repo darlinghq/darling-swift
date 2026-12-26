@@ -120,5 +120,75 @@ do {
 	check(done.wait(timeout: .now() + 10) == .success && loaded == Data([1, 2, 3]), "loadDataRepresentation(for:)")
 }
 
+// File names, every value measured on macOS 26.7.3. Three of them need declarations that an older CoreTypes lacks.
+func undeclared(_ type: String, _ name: String) -> Bool {
+	switch type {
+	case "public.source-code": return !UTType.sourceCode.conforms(to: .plainText)
+	case "public.utf8-tab-separated-values-text": return !UTType.utf8TabSeparatedText.conforms(to: .tabSeparatedText)
+	case "public.plain-text": return name == "x.md" && UTType(filenameExtension: "md")?.isDeclared != true
+	default: return false
+	}
+}
+func trimmed(_ path: String) -> String { path.hasSuffix("/") ? String(path.dropLast()) : path }
+
+let partialNames = ["plain", "dot.name", "x.txt", "x.text", "x.md", "x.json", "x.jpg", "x.TXT", "x.", "", "..", "a/b"]
+let composed: [(String, String)] = [
+	("public.utf8-plain-text", "plain.txt|dot.name.txt|x.txt|x.text.txt|x.md.txt|x.json.txt|x.jpg.txt|x.TXT.txt|x..txt||...txt|a/b.txt"),
+	("public.plain-text", "plain.txt|dot.name.txt|x.txt|x.text|x.md|x.json.txt|x.jpg.txt|x.TXT|x..txt||...txt|a/b.txt"),
+	("public.utf16-plain-text", "plain.txt|dot.name.txt|x.txt|x.text.txt|x.md.txt|x.json.txt|x.jpg.txt|x.TXT.txt|x..txt||...txt|a/b.txt"),
+	("public.text", "plain|dot.name|x.txt|x.text|x.md|x.json|x.jpg|x.TXT|x.||..|a/b"),
+	("public.data", "plain|dot.name|x.txt|x.text|x.md|x.json|x.jpg|x.TXT|x.||..|a/b"),
+	("public.json", "plain.json|dot.name.json|x.txt.json|x.text.json|x.md.json|x.json|x.jpg.json|x.TXT.json|x..json||...json|a/b.json"),
+	("public.jpeg", "plain.jpeg|dot.name.jpeg|x.txt.jpeg|x.text.jpeg|x.md.jpeg|x.json.jpeg|x.jpg|x.TXT.jpeg|x..jpeg||...jpeg|a/b.jpeg"),
+	("public.image", "plain|dot.name|x.txt|x.text|x.md|x.json|x.jpg|x.TXT|x.||..|a/b"),
+	("public.utf8-tab-separated-values-text", "plain.tsv|dot.name.tsv|x.txt.tsv|x.text.tsv|x.md.tsv|x.json.tsv|x.jpg.tsv|x.TXT.tsv|x..tsv||...tsv|a/b.tsv"),
+	("public.source-code", "plain.txt|dot.name.txt|x.txt|x.text.txt|x.md.txt|x.json.txt|x.jpg.txt|x.TXT.txt|x..txt||...txt|a/b.txt"),
+	("public.folder", "plain|dot.name|x.txt|x.text|x.md|x.json|x.jpg|x.TXT|x.||..|a/b"),
+	("com.apple.flat-rtfd", "plain|dot.name|x.txt|x.text|x.md|x.json|x.jpg|x.TXT|x.||..|a/b"),
+]
+let extended: [(String, String, String)] = [
+	("public.utf8-plain-text", "plain.txt", "x.md.txt"),
+	("public.plain-text", "plain.txt", "x.md"),
+	("public.utf16-plain-text", "plain.txt", "x.md.txt"),
+	("public.text", "plain", "x.md"),
+	("public.data", "plain", "x.md"),
+	("public.json", "plain.json", "x.md.json"),
+	("public.jpeg", "plain.jpeg", "x.md.jpeg"),
+	("public.image", "plain", "x.md"),
+	("public.utf8-tab-separated-values-text", "plain.tsv", "x.md.tsv"),
+	("public.source-code", "plain.txt", "x.md.txt"),
+	("public.folder", "plain", "x.md"),
+	("com.apple.flat-rtfd", "plain", "x.md"),
+]
+
+let folderBase = URL(fileURLWithPath: "/tmp/d", isDirectory: true)
+let stringBase: NSString = "/tmp/d"
+for (identifier, row) in composed {
+	guard let type = UTType(identifier) else { check(false, "\(identifier) is declared"); continue }
+	for (name, expected) in zip(partialNames, row.split(separator: "|", omittingEmptySubsequences: false)) {
+		if undeclared(identifier, name) { print("SKIP: \(identifier) \(name)"); continue }
+		let want = expected.isEmpty ? "/tmp/d" : "/tmp/d/\(expected)"
+		let got = trimmed(folderBase.appendingPathComponent(name, conformingTo: type).path)
+		check(got == want, "URL \(identifier) '\(name)' is \(got), macOS \(want)")
+		let string = trimmed(stringBase.appendingPathComponent(name, conformingTo: type))
+		check(string == want, "NSString \(identifier) '\(name)' is \(string), macOS \(want)")
+	}
+}
+for (identifier, plain, marked) in extended {
+	guard let type = UTType(identifier) else { continue }
+	for (name, want) in [("plain", plain), ("x.md", marked)] {
+		if undeclared(identifier, name) { print("SKIP: \(identifier) \(name)"); continue }
+		let got = folderBase.appendingPathComponent(name).appendingPathExtension(for: type).lastPathComponent
+		check(got == want, "URL extension \(identifier) '\(name)' is \(got), macOS \(want)")
+		let string = (name as NSString).appendingPathExtension(for: type)
+		check(string == want, "NSString extension \(identifier) '\(name)' is \(string), macOS \(want)")
+	}
+}
+check(UTType.utf8PlainText.preferredFilenameExtension == nil, "guard: utf8PlainText has no preferred extension of its own")
+
+// Its own extension comes before those of its supertypes public.xml and com.apple.property-list.
+let xmlList = UTType("com.apple.xml-property-list")
+check(xmlList.map { ("Info" as NSString).appendingPathExtension(for: $0) } == "Info.plist", "XML property list extension")
+
 print("failures=\(failures)")
 exit(failures == 0 ? 0 : 1)

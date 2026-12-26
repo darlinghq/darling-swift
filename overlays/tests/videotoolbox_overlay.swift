@@ -196,7 +196,7 @@ if NSClassFromString("VTTemporalNoiseFilterConfiguration") == nil {
           "an unsupported temporal noise filter has no configuration")
 } else if let config = VTTemporalNoiseFilterConfiguration(frameWidth: 64, frameHeight: 64,
                                                           sourcePixelFormat: OSType(kCVPixelFormatType_32BGRA)) {
-    check(config.supportedPixelFormats == config.__frameSupportedPixelFormats.map { $0.unsignedIntValue },
+    check(config.supportedPixelFormats == config.__frameSupportedPixelFormats.map { $0.uint32Value },
           "TNF supportedPixelFormats mirrors frameSupportedPixelFormats")
 }
 

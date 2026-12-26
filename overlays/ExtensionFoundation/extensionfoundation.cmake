@@ -42,7 +42,7 @@ install(TARGETS swiftExtensionFoundationReexport DESTINATION libexec/darling/usr
 if (SWIFT_TOOLCHAIN_FOUND)
 	add_darling_swift_library(ExtensionFoundation
 		FRAMEWORK
-		SOURCES "${CMAKE_CURRENT_LIST_DIR}/AppExtensionPoint.swift"
+		SOURCES "${CMAKE_CURRENT_LIST_DIR}/AppExtensionPoint.swift" "${CMAKE_CURRENT_LIST_DIR}/Protocols.swift"
 		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
