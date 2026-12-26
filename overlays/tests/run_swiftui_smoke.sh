@@ -42,13 +42,6 @@ compile_and_link() { # <source> <output> [extra ld inputs...]
 		-F "$root/System/Library/Frameworks" -lSystem -lobjc "$@" 2>&1 | grep -av "^ld: warning" || true
 }
 framework=$root/System/Library/Frameworks
-check "SwiftUICore.framework exists" test -f "$framework/SwiftUICore.framework/Versions/A/SwiftUICore"
-nm_tool=$(dirname "$swiftc")/llvm-nm
-otool_tool=$(dirname "$swiftc")/llvm-otool
-check 'SwiftUICore exports _$s7SwiftUI4ViewMp' sh -c '"$1" -gU --defined-only --arch="$2" "$3" | grep -q " _\$s7SwiftUI4ViewMp$"' _ "$nm_tool" "$arch" "$framework/SwiftUICore.framework/Versions/A/SwiftUICore"
-check 'SwiftUI exports _$s7SwiftUI13NSHostingViewCMn' sh -c '"$1" -gU --defined-only --arch="$2" "$3" | grep -q " _\$s7SwiftUI13NSHostingViewCMn$"' _ "$nm_tool" "$arch" "$framework/SwiftUI.framework/Versions/A/SwiftUI"
-check 'SwiftUI does not locally define _$s7SwiftUI4ViewMp' sh -c 'out=$("$1" -gU --defined-only --arch="$2" "$3") || exit 1; ! printf "%s\n" "$out" | grep -q " _\$s7SwiftUI4ViewMp$"' _ "$nm_tool" "$arch" "$framework/SwiftUI.framework/Versions/A/SwiftUI"
-check "SwiftUI re-exports SwiftUICore" sh -c '"$1" -arch "$2" -l "$3" | grep -A2 LC_REEXPORT_DYLIB | grep -q "/System/Library/Frameworks/SwiftUICore.framework/Versions/A/SwiftUICore"' _ "$otool_tool" "$arch" "$framework/SwiftUI.framework/Versions/A/SwiftUI"
 compile_and_link "$here/swiftui_smoke.swift" "$work/smoke" "$framework/SwiftUI.framework/Versions/A/SwiftUI" \
 	"$framework/Combine.framework/Versions/A/Combine" "$framework/Symbols.framework/Versions/A/Symbols" \
 	"$framework/DeveloperToolsSupport.framework/Versions/A/DeveloperToolsSupport"
@@ -68,7 +61,7 @@ check "the smoke program passes without DYLD_INSERT_LIBRARIES" test "$smoke" -eq
 # No file means nothing was collected; any other failure of grep (exit 2) is an error, not an empty list.
 : > "$work/missing-names.txt"
 if [ -f "$work/missing.txt" ]; then
-	grep -aE "SwiftUI(Core)?\.framework" "$work/missing.txt" > "$work/missing-lines.txt" || [ $? -eq 1 ]
+	grep -a "SwiftUI.framework" "$work/missing.txt" > "$work/missing-lines.txt" || [ $? -eq 1 ]
 	cut -f2 "$work/missing-lines.txt" | sort -u > "$work/missing-names.txt"
 fi
 rc=0
