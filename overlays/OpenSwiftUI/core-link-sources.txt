@@ -35,7 +35,7 @@ App/Window/WindowSceneConfiguration.swift
 Data/State/LazyState.swift
 Event/Focus/EvaluateDefaultFocusAction.swift
 Event/Focus/FocusGroup.swift
-Event/Focus/FocusedValueKey.swift
+Event/Focus/FocusedValue.swift
 Event/HitTest/HitTestingSupport.swift
 Event/HitTest/ResponderBasedHitTesting.swift
 Event/InputEvent/Keyboard/KeyPressModifier.swift
@@ -86,3 +86,8 @@ View/LazyView.swift
 View/List/HeaderProminence.swift
 View/Modifier/PhaseAnimator.swift
 View/Text/TextSelection.swift
+App/Window/PresentedWindowContent.swift
+App/Window/Window.swift
+App/Window/WindowBehaviors.swift
+App/Window/WindowDefaults.swift
+App/Window/WindowResizability.swift
