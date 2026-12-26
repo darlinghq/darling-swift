@@ -31,8 +31,8 @@ let note = Notification(name: name, object: sender, userInfo: ["count": 3])
 check(note.name == name, "Notification name")
 check((note.userInfo?["count"] as? Int) == 3, "Notification userInfo")
 let nsNote = note as NSNotification
-check(nsNote.name() == name, "Notification bridges to NSNotification")
-check((nsNote.userInfo()?["count"] as? Int) == 3, "NSNotification userInfo from Swift")
+check(nsNote.name == name, "Notification bridges to NSNotification")
+check((nsNote.userInfo?["count"] as? Int) == 3, "NSNotification userInfo from Swift")
 let back = nsNote as Notification
 check(back.name == name && (back.object as AnyObject?) === sender, "NSNotification bridges back")
 check(back == note, "Notification equality after a round trip")

@@ -26,7 +26,7 @@ extension URL {
 
     /// The process's current directory.
     public static func currentDirectory() -> URL {
-        URL(filePath: FileManager.default.currentDirectoryPath() ?? "/", directoryHint: .isDirectory)
+        URL(filePath: FileManager.default.currentDirectoryPath ?? "/", directoryHint: .isDirectory)
     }
 
     /// Appends path components.

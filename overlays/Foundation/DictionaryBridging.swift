@@ -59,7 +59,7 @@ extension Dictionary : _ObjectiveCBridgeable {
 
     // Assign through the subscript: two distinct NSString keys can be equal Strings ("\u{E9}" and "e\u{301}"),
     // and _DictionaryBuilder doesn't allow duplicate keys.
-    var dictionary = Dictionary<Key, Value>(minimumCapacity: d.count())
+    var dictionary = Dictionary<Key, Value>(minimumCapacity: d.count)
     d.enumerateKeysAndObjects({ anyKey, anyValue, _ in
       dictionary[anyKey as! Key] = (anyValue as! Value)
     })

@@ -179,7 +179,7 @@ public struct IndexSet : ReferenceConvertible, Equatable, BidirectionalCollectio
     
     /// Returns the number of integers in `self`.
     public var count: Int {
-        return _handle.map { $0.count() }
+        return _handle.map { $0.count }
     }
     
     public func makeIterator() -> IndexingIterator<IndexSet> {
@@ -276,12 +276,12 @@ public struct IndexSet : ReferenceConvertible, Equatable, BidirectionalCollectio
 
     /// Returns the first integer in `self`, or nil if `self` is empty.
     public var first: Element? {
-        return _handle.map { _toOptional($0.firstIndex()) }
+        return _handle.map { _toOptional($0.firstIndex) }
     }
     
     /// Returns the last integer in `self`, or nil if `self` is empty.
     public var last: Element? {
-        return _handle.map { _toOptional($0.lastIndex()) }
+        return _handle.map { _toOptional($0.lastIndex) }
     }
     
     /// Returns an integer contained in `self` which is greater than `integer`, or `nil` if a result could not be found.

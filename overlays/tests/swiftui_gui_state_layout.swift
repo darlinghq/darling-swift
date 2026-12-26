@@ -73,13 +73,13 @@ func click(_ id: Int, _ window: NSWindow, _ hosting: NSView) {
     guard let view = probes(in: hosting)[id] else { return }
     let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-        app.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime(),
+        app.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
     }
     pump()
 }
 func key(_ characters: String, _ code: UInt16, _ window: NSWindow) {
-    app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime(),
+    app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                    windowNumber: window.windowNumber, context: nil, characters: characters,
                                    charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
     pump()

@@ -28,7 +28,7 @@ check(Set([small, Data([1, 2, 3]), d]).count == 2, "Data is Hashable")
 
 // Bridging
 let ns = small as NSData
-check(ns.length() == 3, "Data bridges to NSData")
+check(ns.length == 3, "Data bridges to NSData")
 check((ns as Data) == small, "NSData bridges back")
 let objc = NSData(bytes: [5, 6, 7] as [UInt8], length: 3)!
 let fromObjC = objc as Data
@@ -36,7 +36,7 @@ check(Array(fromObjC) == [5, 6, 7], "NSData created in ObjC bridges to Data")
 let mutable = NSMutableData(bytes: [1, 2] as [UInt8], length: 2)!
 var copied = mutable as Data
 copied.append(3)
-check(mutable.length() == 2 && copied.count == 3, "mutating a bridged copy doesn't change the NSMutableData")
+check(mutable.length == 2 && copied.count == 3, "mutating a bridged copy doesn't change the NSMutableData")
 
 // Base64 and files
 check(small.base64EncodedString() == "AQID", "base64EncodedString (\(small.base64EncodedString()))")

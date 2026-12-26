@@ -183,14 +183,14 @@ internal enum _JSONSerialization {
         }
 
         mutating func writeArray(_ array: NSArray, depth: Int) throws {
-            guard array.count() > 0 else {
+            guard array.count > 0 else {
                 append(options.prettyPrinted ? "[\n\n" : "[")
                 if options.prettyPrinted { indent(depth) }
                 append("]")
                 return
             }
             append("[")
-            for index in 0..<array.count() {
+            for index in 0..<array.count {
                 if index > 0 { append(",") }
                 if options.prettyPrinted {
                     append("\n")

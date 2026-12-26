@@ -10,16 +10,16 @@ func check(_ condition: Bool, _ label: String) {
 
 // NSString literals: ASCII, non-ASCII (UTF-8) and a mutable subclass.
 let ascii: NSString = "hello"
-check(ascii.length() == 5 && (ascii as String) == "hello", "ASCII NSString literal")
+check(ascii.length == 5 && (ascii as String) == "hello", "ASCII NSString literal")
 let accented: NSString = "h\u{e9}llo \u{1F600}"
-check((accented as String) == "h\u{e9}llo \u{1F600}" && accented.length() == 8, "non-ASCII NSString literal (length \(accented.length()))")
+check((accented as String) == "h\u{e9}llo \u{1F600}" && accented.length == 8, "non-ASCII NSString literal (length \(accented.length))")
 let empty: NSString = ""
-check(empty.length() == 0, "empty NSString literal")
+check(empty.length == 0, "empty NSString literal")
 // A single-scalar literal arrives as a StaticString without a pointer representation.
 let letter: NSString = "x"
-check((letter as String) == "x" && letter.length() == 1, "single-scalar ASCII NSString literal (\(letter))")
+check((letter as String) == "x" && letter.length == 1, "single-scalar ASCII NSString literal (\(letter))")
 let emoji: NSString = "\u{1F600}"
-check((emoji as String) == "\u{1F600}" && emoji.length() == 2, "single-scalar non-BMP NSString literal (length \(emoji.length()))")
+check((emoji as String) == "\u{1F600}" && emoji.length == 2, "single-scalar non-BMP NSString literal (length \(emoji.length))")
 let mutable: NSMutableString = "abc"
 mutable.append("d")
 check((mutable as String) == "abcd", "NSMutableString literal stays mutable (\(mutable))")
