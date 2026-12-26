@@ -369,7 +369,9 @@ endforeach()
 list(APPEND osui_shim_flags -I "${OO_SRC}/Sources/OpenObservationCxx/include" -I "${osui_combine_helpers}"
 	-I "${OSUI_SRC}/Sources/OpenSwiftUI_SPI" -I "${OSUI_SRC}/Sources/COpenSwiftUI")
 # The shims that import frameworks with @import need clang modules; the others are built without, as SwiftPM does.
-# OpenSwiftUI_SPI is linked into SwiftUICore, COpenSwiftUI into SwiftUI.
+# OpenSwiftUI_SPI is linked into SwiftUICore, COpenSwiftUI into SwiftUI, except for the files whose names macOS has in
+# SwiftUICore.
+set(osui_core_shims "/Sources/OpenSwiftUI_SPI/|/COpenSwiftUI/(Overlay/CoreVideo/DisplayLink\\.c|Overlay/AppKit/OpenSwiftUI\\+NSColor\\.m|Overlay/Foundation/OpenSwiftUI\\+NSThread\\.m|Util/ProtocolDescriptor\\.c)$")
 set(osui_modular_shims ${osui_shim_sources})
 list(FILTER osui_modular_shims INCLUDE REGEX "/Overlay/CoreGraphics/[^/]*\\.m$|/CUIDefaultDisplayGamut\\.m$")
 set(osui_plain_shims ${osui_shim_sources})
@@ -378,12 +380,12 @@ foreach(part IN ITEMS core ui)
 	set(part_plain ${osui_plain_shims})
 	set(part_modular ${osui_modular_shims})
 	if (part STREQUAL "core")
-		list(FILTER part_plain INCLUDE REGEX "/Sources/OpenSwiftUI_SPI/")
-		list(FILTER part_modular INCLUDE REGEX "/Sources/OpenSwiftUI_SPI/")
+		list(FILTER part_plain INCLUDE REGEX "${osui_core_shims}")
+		list(FILTER part_modular INCLUDE REGEX "${osui_core_shims}")
 		set(part_module SwiftUICore)
 	else()
-		list(FILTER part_plain EXCLUDE REGEX "/Sources/OpenSwiftUI_SPI/")
-		list(FILTER part_modular EXCLUDE REGEX "/Sources/OpenSwiftUI_SPI/")
+		list(FILTER part_plain EXCLUDE REGEX "${osui_core_shims}")
+		list(FILTER part_modular EXCLUDE REGEX "${osui_core_shims}")
 		set(part_module SwiftUI)
 	endif()
 	set(plain_objects)
