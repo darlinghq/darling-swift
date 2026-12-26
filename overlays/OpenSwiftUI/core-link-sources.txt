@@ -91,3 +91,4 @@ App/Window/Window.swift
 App/Window/WindowBehaviors.swift
 App/Window/WindowDefaults.swift
 App/Window/WindowResizability.swift
+Accessibility/AccessibilityAttachmentTypes.swift
