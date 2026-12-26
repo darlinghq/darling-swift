@@ -222,6 +222,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	include(overlays/CoreMediaIO/coremediaio.cmake)
 	include(overlays/RelevanceKit/relevancekit.cmake)
 	# links the VideoToolbox, CoreVideo and Metal frameworks
 	if (COMPONENT_dev_gui_common AND COMPONENT_dev_gui_stubs_common)
@@ -352,10 +353,11 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	add_darling_swift_library(Symbols
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
-		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolEffect.m"
-		LIBRARIES Foundation objc
 		FLAGS ${overlay_shims}
-		LINK_FLAGS -Wl,-current_version,190.4.0)
+		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolContentTransition.m" "${OVERLAYS}/Symbols/NSSymbolEffect.m" "${OVERLAYS}/Symbols/NSSymbolEffectOptions.m"
+		NATIVE_FLAGS -I${OVERLAYS}/Symbols/include
+		LINK_FLAGS -Wl,-current_version,190.4.0
+		LIBRARIES Foundation objc)
 
 	if (DARLING_OPENSWIFTUI_ENABLED)
 		include(overlays/OpenSwiftUI/openswiftui.cmake)
