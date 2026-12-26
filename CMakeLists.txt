@@ -181,6 +181,12 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			# The Apple-internal modules these import carry no API the overlay uses (NSNotificationCenter is Darling's).
 			string(REGEX REPLACE "internal import (_ForSwiftFoundation|Foundation_Private[A-Za-z.]*)\n" "" text "${text}")
 		endif()
+		if (file MATCHES "/NSPredicateConversion\\.swift$")
+			# The file imports Apple-private modules; a shim header declares the Darling methods it calls (DARLING-CHANGES.md).
+			string(REPLACE "#if canImport(Foundation_Private.NSExpression)" "#if true" text "${text}")
+			string(REPLACE "internal import Foundation_Private.NSExpression" "internal import _SwiftFoundationOverlayShims" text "${text}")
+			string(REPLACE "internal import Foundation_Private.NSPredicate\n" "" text "${text}")
+		endif()
 		_darling_swift_write_if_different("${copy}" "${text}")
 		list(APPEND FOUNDATION_UPSTREAM_SOURCES "${copy}")
 	endforeach()
