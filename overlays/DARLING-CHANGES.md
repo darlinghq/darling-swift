@@ -284,8 +284,8 @@ key string swift-corelibs-foundation uses while `darling-foundation` declares no
 trees): `NSAttributedString(attributedString)` boxes `Morphology` as `__SwiftValue` under `"NSMorphology"`, which
 round-trips back to `AttributedString`, while non-`Morphology` Objective-C values under `"NSMorphology"` throw
 `CocoaError.coderInvalidValue` in scoped conversion and are dropped in unscoped conversion. Not provided: the macOS 14
-properties and `Morphology.Pronoun`, `isUnspecified`, `Morphology.user`, and the `inflect` and `inflectionAlternative`
-attributes (`canInflect` answers `false`).
+properties and `Morphology.Pronoun`, `isUnspecified` and `Morphology.user`. The `inflect` and `inflectionAlternative`
+attributes are stored and coded, but nothing inflects text (`canInflect` answers `false`).
 
 `tests/morphology.swift` (it also passes against the macOS 26.7.3 Foundation) covers `Morphology` raw values and `Codable` string forms, `CustomPronoun` language
 checks, case-insensitive storage and decoding as written, `InflectionRule`, `AttributedString` and
@@ -399,6 +399,10 @@ comparing:)`, the `String.StandardComparator` selectors, `StringLocalizedStandar
 One more edit is applied to `SortDescriptor.swift`: Darling's `NSSortDescriptor.h` declares `key`, `selector` and
 `ascending` as methods where Apple's header has properties, so the copy calls `descriptor.key()`, `.selector()` and
 `.ascending()`. Declaring them as properties in the header makes that edit unnecessary.
+
+`AttributedStringCodable.swift` is in the list for `AttributedString: Codable`, the `CodableWithConfiguration`
+conformances of `AttributedString` and `AttributeContainer`, and the coding of attribute values that conform to
+`NSSecureCoding`. Its import of Apple's `CollectionsInternal` becomes one of `_RopeModule`, which this overlay builds.
 
 Still not usable this way: `Predicate/Archiving` imports `ReflectionInternal` and `AsyncMessage+AsyncSequence.swift` needs
 `Deque`; those need Darling-written replacements. The `NotificationCenter` message files compile this way with their
