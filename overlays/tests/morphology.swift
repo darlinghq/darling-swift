@@ -118,8 +118,7 @@ do {
     _ = try AttributedString(markdown: badMarkdown, options: .init(allowsExtendedAttributes: true))
     check(false, "invalid morphology Markdown throws")
 } catch let error as CocoaError {
-    // (The code differs: macOS 26.7.3 throws coderInvalidValue, this overlay NSFormattingError from the generic Markdown parser.)
-    check(error.code == .coderInvalidValue || error.code.rawValue == NSFormattingError, "invalid morphology Markdown throws a CocoaError")
+    check(error.code == .coderInvalidValue, "invalid morphology Markdown throws coderInvalidValue (\(error.code.rawValue))")
 }
 let partialMarkdown = try AttributedString(
     markdown: badMarkdown,
