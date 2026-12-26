@@ -235,7 +235,7 @@ public struct FileRepresentation<Item>: TransferRepresentation where Item: Trans
 
 /// The entries of the proxy type, re-pointed at the item: an export converts the item to the proxy first, an import
 /// converts the proxy back. Conditions and dynamic file names of the proxy's own representations are evaluated on the
-/// proxy value, which only a synchronous exporter can produce there; the proxy's static names are dropped.
+/// proxy value, which only a synchronous exporter can produce there.
 func _proxyResolved<Item: Transferable, Proxy: Transferable>(
 	syncExporter: (@Sendable (Item) throws -> Proxy)?,
 	exporter: (@Sendable (Item) async throws -> Proxy)?,
@@ -246,7 +246,6 @@ func _proxyResolved<Item: Transferable, Proxy: Transferable>(
 		entry.exporting = nil
 		entry.importing = nil
 		entry.exportingCondition = nil
-		entry.suggestedFileNameStorage = nil
 		if let exporter, let innerExport = inner.exporting {
 			entry.exporting = { item in try await innerExport(try await exporter(item as! Item)) }
 		}
@@ -257,9 +256,9 @@ func _proxyResolved<Item: Transferable, Proxy: Transferable>(
 			if let innerCondition = inner.exportingCondition {
 				entry.exportingCondition = { item in try innerCondition(try syncExporter(item as! Item)) }
 			}
-			if case .dynamic(let innerName)? = inner.suggestedFileNameStorage {
-				entry.suggestedFileNameStorage = .dynamic { item in (try? syncExporter(item as! Item)).flatMap { innerName($0) } }
-			}
+		}
+		if case .dynamic(let innerName)? = inner.suggestedFileNameStorage {
+			entry.suggestedFileNameStorage = syncExporter.map { convert in .dynamic { item in (try? convert(item as! Item)).flatMap { innerName($0) } } }
 		}
 		return entry
 	}

@@ -91,23 +91,24 @@ extension ResolvedTransferRepresentation {
 	}
 }
 
-/// Why an import or export failed. The cases are those of the module's exported enum; which one each failure throws,
-/// and the descriptions, are probe data.
+/// Why an import or export failed. The order of the cases is chosen so that the two failures measured on macOS keep
+/// their `NSError` codes (0: nothing exports the type, 3: import failed, 4: export failed); cases with a payload are numbered first.
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
 public enum TransferableError: Error, Hashable, CustomStringConvertible, Sendable {
-	case exportFailed
-	case importFailed
+	case noConformingContentTypesForExport(type: UTType)
 	case noConformingContentTypes(type: UTType)
 	case coordinatedFileReadingFailed(URL)
-	case noConformingContentTypesForExport(type: UTType)
+	case importFailed
+	case exportFailed
 
 	public var description: String {
 		switch self {
-		case .exportFailed: return "the item could not be exported"
-		case .importFailed: return "the item could not be imported"
+		case .exportFailed: return "[CoreTransferble] Exporting the item failed for an unknown reason."
+		// The misspelled prefix is what macOS returns.
+		case .importFailed: return "[CoreTransferble] Importing the item failed for an unknown reason."
 		case .noConformingContentTypes(let type): return "no representation imports \(type.identifier)"
 		case .coordinatedFileReadingFailed(let url): return "coordinated reading of \(url.path) failed"
-		case .noConformingContentTypesForExport(let type): return "no representation exports as \(type.identifier)"
+		case .noConformingContentTypesForExport(let type): return "[CoreTransferable] No content types conforming to \(type.identifier) found."
 		}
 	}
 }
