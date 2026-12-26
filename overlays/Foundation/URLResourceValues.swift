@@ -201,6 +201,9 @@ public struct URLResourceValues {
         get { return _get(.localizedLabelKey) }
     }
         
+    /// The type of the file system object.
+    public var fileResourceType: URLFileResourceType? { return _get(.fileResourceTypeKey) }
+    
     /// An identifier which can be used to compare two file system objects for equality using `isEqual`.
     ///
     /// Two object identifiers are equal if they have the same file system path or if the paths are linked to same inode on the same file system. This identifier is not persistent across system restarts.
