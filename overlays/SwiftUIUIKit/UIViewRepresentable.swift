@@ -90,6 +90,15 @@ private func mount<R: UIViewRepresentable>(_ representable: R) -> MountedView {
 	                   dismantle: { R.dismantleUIView(view, coordinator: context.coordinator) })
 }
 
+public struct UIHostingControllerSizingOptions: OptionSet, Sendable {
+	public let rawValue: Int
+
+	public init(rawValue: Int) { self.rawValue = rawValue }
+
+	public static let preferredContentSize = UIHostingControllerSizingOptions(rawValue: 1 << 0)
+	public static let intrinsicContentSize = UIHostingControllerSizingOptions(rawValue: 1 << 1)
+}
+
 @preconcurrency @MainActor
 open class UIHostingController<Content: View>: UIViewController {
 	private var mounted: MountedView?
@@ -97,6 +106,12 @@ open class UIHostingController<Content: View>: UIViewController {
 	public var rootView: Content {
 		didSet { mounted?.update(rootView) }
 	}
+
+	// These options are only remembered: Darling neither sizes the controller by its content nor insets the
+	// content by the safe area. sizeThatFits(in:) is missing: the size of the content is not known here.
+	public var sizingOptions: UIHostingControllerSizingOptions = []
+	public final var safeAreaRegions: SafeAreaRegions = .all
+	public var _disableSafeArea = false
 
 	public init(rootView: Content) {
 		self.rootView = rootView
