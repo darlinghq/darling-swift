@@ -24,9 +24,10 @@ fixes them, so they mirror it. No other body of the interface was copied.
 ## Build and test
 
 `overlays/tests/coretransferable.swift` (marker SWIFTOVL-CORETRANSFERABLE-4C7A) covers selection, order, conditions,
-visibility, names, data/file conversion, Codable, proxy and the item provider round trip. The non-provider part was run
-on Linux against stand-in `UniformTypeIdentifiers` and `Combine` modules (PASS); the provider part and the real `UTType`
-need a guest run (pending).
+visibility, names, data/file conversion, Codable, proxy, the version symbols and the item provider round trip. A check
+labelled `guard:` held before the macOS measurements were applied. The part that needs neither `NSItemProvider` nor
+Objective-C was run on Linux against stand-in `UniformTypeIdentifiers` and `Combine` modules (PASS); the rest and the
+real `UTType` need a guest run (pending).
 
 ## Export parity (names only)
 
@@ -43,7 +44,6 @@ follow from it being a requirement), `ResolvedTransferRepresentation`, `Transfer
 Not implemented, with the reason:
 
 - `__callVisitTransferRepresentationType1`, `__transferRepresentationDescriptor`: the names carry no type or signature.
-- `_CoreTransferableVersionString`, `_CoreTransferableVersionNumber`: the values cannot be derived; a placeholder would be a guess.
 - `$ld$previous$` entries (SwiftUI move on older systems; this build emits `$ld$hide$` for macOS).
 - Extra exports: names this build exports that the cache does not (reported per build in the PR body).
 
@@ -51,41 +51,64 @@ The `body` witness of the Never-bodied representations is `@_spi(CoreTransferabl
 interface declares none. Its property descriptor is exported; nothing else is. The module builds with it at -O2. Whether a separate client module sees
 it as satisfying the requirement is checked by the guest run; the fallback is a public per-struct `body`.
 
+## Measured on macOS 26.1 and 26.7.3
+
+Public API probes.
+
+- Visibility: a content type is listed when its entry is at least as widely visible as requested, in declaration order.
+  `importedContentTypes`, `exported(as:)`, `withExportedFile` and `export(to:)` ignore visibility. `NSItemProvider`
+  registers every visibility; `.all`, `.group` and `.ownProcess` have the raw values 0, 2 and 3.
+- Selection: an export takes the first entry whose type conforms to the requested one. With no type, `withExportedFile`
+  and `export(to:)` take the first entry even when its condition is false. An import takes the first entry whose type
+  is the requested one or conforms to it, so a supertype works and a subtype fails; with no type, the first importer.
+- Errors: a type nothing exports throws "[CoreTransferable] No content types conforming to <type> found." (code 0). A
+  type nothing imports and a throwing or cancelled importer give "[CoreTransferble] Importing the item failed for an
+  unknown reason." (code 3). A throwing or cancelled exporter gives the same with "Exporting" (code 4). The
+  misspelling is Apple's. A write that fails in
+  `export(to:)` is exportFailed too; here so is a sent file that cannot be read.
+- Modifiers: the outer `visibility` and `suggestedFileName` win, conditions combine with AND, and `suggestedFilename`
+  does not depend on conditions. A proxy applies its representation's conditions and keeps its static name unless an
+  outer one is set.
+- File names: a file representation keeps the sent file's name and adds "-<UUID>" on a collision; `withExportedFile`
+  hands over a copy even with `allowAccessingOriginalFile`. Bytes take the suggestion, else a UUID, get the extension
+  `URL.appendingPathComponent(_:conformingTo:)` gives, and overwrite.
+- Import: `init(importing:)` passes the original file. From an item provider it is a copy, there after the completion
+  and gone two seconds later, unless the representation opens in place.
+- Built-ins: `String` is utf8PlainText. `Data` is `.data`. `URL` imports `.url` and `.fileURL` and exports a file URL
+  as both. `NSAttributedString`, `Int` and `Bool` do not conform.
+- `NSItemProvider.register` takes the item at once, leaves out entries whose condition is false, and runs an exporter
+  only when its type is loaded.
+- Version symbols: number 1, string "@(#)PROGRAM:CoreTransferable  PROJECT:CoreTransferable-1" and a newline.
+
+## Still different from macOS
+
+- Suggested names: macOS writes "../x.txt" outside the destination folder, writes "", "." and ".." beside it, and fails
+  for "a/b.txt". Only the last path component is used here ("x.txt", "b.txt"), and a UUID stands in for "", "." and
+  "..": a suggested name often comes from a document's content, and must not choose where a file lands.
+- `AttributedString` is plain text only. macOS exports flat RTFD, RTF and plain text and also imports HTML; writing
+  those needs AppKit's document writers, which this framework does not link.
+- Scratch and received files are in the temporary directory, not `Library/Caches/com.apple.CoreTransferable`.
+- A file loaded through an item provider keeps the source's name on macOS; Darling's Foundation names it "item".
+- Darling's Foundation treats every registration visibility as `.all` and has no public getter for it, so the value a
+  registration passes is not tested. It also matches a provider's type identifiers exactly, without conformance.
+
 ## Probe data needed
 
-Behaviour that public documentation does not fix; the overlay picks the plain choice and each needs a Mac probe:
+The overlay picks the plain choice for these.
 
-1. `exportedContentTypes(visibility:)`: an entry is listed when it is at least as widely visible as requested.
-2. Export content type match: the first exporting entry whose type conforms to the requested one; no request: the first.
-3. Import match: the first importing entry whose type the given type conforms to; no type: the first importer.
-3a. `TransferableError` case thrown per failure (here: no match for a requested type throws `noConformingContentTypes` /
-    `noConformingContentTypesForExport`, otherwise `importFailed` / `exportFailed`; `coordinatedFileReadingFailed` is never
-    thrown) and its description strings.
-4. Does `exported(as:)` / `withExportedFile` honour visibility? Here it does not.
-6. Nested modifiers: outer `visibility` and `suggestedFileName` win; conditions combine with AND.
-7. `export(to:)` file naming (suggestion, else "Untitled", extension from the type) and collision rule (here " 2", " 3").
-8. `SentTransferredFile` with `allowAccessingOriginalFile: false` hands the receiver a copy.
-9. Built-in representations: `String` (utf8PlainText only), `URL` (`.url` text only; file URLs not special-cased),
-   `AttributedString` (plain text only; attributes, RTF and RTFD not covered), `Data` (`.data`).
-10. `TransferRepresentationVisibility` team/group mapping to
-    `NSItemProviderRepresentationVisibility`.
-11. Proxy over an async exporter: nested conditions and file names of the proxy's own representations are ignored.
-12. `SentTransferredFile.init(_:isTemporary:)` sets `allowAccessingOriginalFile = isTemporary` (a guess; the symbol exists).
-13. `NSItemProvider.init(transferable:)` registers as `register(_:)` does (a guess; the symbol exists).
-14. A file entry passes `allowAccessingOriginalFile` as the provider's `coordinated` flag.
-15. `suggestedFileName` is ignored when the original file is handed over (`allowAccessingOriginalFile` or temporary).
-16. `representationType` of a file representation: here `SentTransferredFile`; its importer is given `ReceivedTransferredFile`.
-17. A throwing `exportingCondition` counts as false; `suggestedFileName` setter stores a static name, its getter is nil
-    for a dynamic one.
-18. `readableContentTypes` = imported types, `writableContentTypes` = exported types at `.all`; `data(contentType:)` =
-    `exported(as:)`; `file(contentType:fileHandler:)` = `withExportedFile`; `exportedDataContentTypes` and
-    `exportedFileContentTypes` split the exported types by data or file.
-19. `registerTransferable` exports eagerly (its autoclosure is declared `@escaping`, as the cache mangling `yYbXA` shows, but is evaluated before the first suspension) and registers the results; a temporary sent
-    file is not removed there (it answers every load), and `register(_:)` removes it after the load completion returns
-    (does the provider copy the file before then?).
-20. `_TransferRepresentationInputs` members, `TransferableCurrency` requirements and the members of `CTAttributedStringWrapper`
-    and `CTAttributedStringConstant`: none is derivable from the names, so none exists here.
-21. Version string and number values (`_CoreTransferableVersionString/Number`).
+1. The other `TransferableError` cases, their descriptions, and which payload case macOS numbers 0.
+2. `exported(as:)` with a type when no condition holds (here it throws), and `exported(as: nil)` (here it takes the
+   first entry, as the file calls do).
+3. Proxy over an async exporter: its representation's conditions and computed file names are ignored here.
+4. `SentTransferredFile.init(_:isTemporary:)` sets `allowAccessingOriginalFile = isTemporary` (a guess; not public).
+5. `NSItemProvider.init(transferable:)` registers as `register(_:)` does, and `registerTransferable` exports at once,
+   keeping a temporary file because it answers every load.
+6. A file entry passes `allowAccessingOriginalFile` as the provider's `coordinated` flag.
+7. `representationType` of a file representation: here `SentTransferredFile`; its importer is given `ReceivedTransferredFile`.
+8. The SPI accessors (`readableContentTypes`, `data(contentType:)` and the like) map to the public calls; the
+   `suggestedFileName` getter of a resolved representation is nil for a computed name.
+9. `_TransferRepresentationInputs` members, `TransferableCurrency` requirements and the members of
+   `CTAttributedStringWrapper` and `CTAttributedStringConstant`: none is derivable from the names, so none exists here.
 
 Dependencies: the Foundation overlay's `URL` is not `Sendable` (the compiler synthesizes the conformance here, with a
 warning). `Never.body` is declared as originally defined in SwiftUI, as the interface does; a SwiftUI build that

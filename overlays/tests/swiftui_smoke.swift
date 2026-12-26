@@ -4,6 +4,7 @@
 //
 // Run by overlays/tests/run_swiftui_smoke.sh (CTest: openswiftui_smoke), which compiles it against the module of the
 // build and runs it in a Darling guest without DYLD_INSERT_LIBRARIES or DARLING_DYLD_COLLECT_MISSING.
+import Foundation
 import SwiftUI
 
 var failures = 0
@@ -49,6 +50,18 @@ check(Alignment.center == Alignment(horizontal: .center, vertical: .center), "Al
 let transaction = Transaction()
 check(transaction.disablesAnimations == false, "Transaction defaults")
 check(Animation.easeInOut(duration: 1) == Animation.easeInOut(duration: 1), "Animation equality")
+
+// MutableCollection.move(fromOffsets:toOffset:): the elements at the offsets keep their order and land before the element at
+// the destination offset, as List and ForEach moves need; any mutable collection, also one of a fixed size.
+for (offsets, destination, expected) in [([0], 3, [2, 3, 1, 4, 5]), ([4], 0, [5, 1, 2, 3, 4]), ([1, 3], 0, [2, 4, 1, 3, 5]),
+                                         ([0, 2], 5, [2, 4, 5, 1, 3]), ([0, 4], 2, [2, 1, 5, 3, 4]), ([2], 3, [1, 2, 3, 4, 5])] {
+    var numbers = [1, 2, 3, 4, 5]
+    numbers.move(fromOffsets: IndexSet(offsets), toOffset: destination)
+    check(numbers == expected, "move(fromOffsets: \(offsets), toOffset: \(destination)) gives \(numbers)")
+}
+var fixed = [1, 2, 3, 4, 5, 6]
+fixed.withUnsafeMutableBufferPointer { $0.move(fromOffsets: IndexSet([1, 4]), toOffset: 6) }
+check(fixed == [1, 3, 4, 6, 2, 5], "move(fromOffsets:toOffset:) in a buffer of fixed size")
 
 print(failures == 0 ? "PASS: swiftui_smoke" : "FAIL: \(failures) check(s)")
 exit(failures == 0 ? 0 : 1)

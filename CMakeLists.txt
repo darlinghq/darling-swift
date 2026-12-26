@@ -89,11 +89,20 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	# OS_OBJECT_SWIFT3 makes the dispatch headers declare the OS_dispatch_source_* protocols, as when Swift imports them.
 	file(GLOB DISPATCH_SOURCES "${OVERLAYS}/Dispatch/*.swift")
+	# libdispatch 1542's headers give the queue subclasses their Swift names and hide the workloop setters from Swift;
+	# the overlay supplies both under older headers (Darling+NewerSDK.swift).
+	set(dispatch_workloop_h "${DARLING_SWIFT_SDK}/usr/include/dispatch/workloop.h")
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${dispatch_workloop_h}")
+	file(STRINGS "${dispatch_workloop_h}" dispatch_swift_names REGEX "DispatchWorkloop")
+	set(dispatch_flags ${overlay_shims})
+	if (dispatch_swift_names)
+		list(APPEND dispatch_flags -DDARLING_DISPATCH_SWIFT_NAMES)
+	endif()
 	add_darling_swift_library(Dispatch
 		SOURCES ${DISPATCH_SOURCES}
 		MODULES ObjectiveC Darwin
 		WEAK_MODULES Combine
-		FLAGS ${overlay_shims}
+		FLAGS ${dispatch_flags}
 		NATIVE_SOURCES "${OVERLAYS}/Dispatch/Dispatch.mm"
 		NATIVE_FLAGS -std=c++17 -fobjc-arc -DOS_OBJECT_SWIFT3=1 -I${OVERLAYS}/Dispatch/include)
 
@@ -138,7 +147,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	file(GLOB_RECURSE COLLECTIONS_UTILITIES_SOURCES "${OVERLAYS}/Collections/InternalCollectionsUtilities/*.swift")
 	add_darling_swift_object(InternalCollectionsUtilities SOURCES ${COLLECTIONS_UTILITIES_SOURCES})
 	add_darling_swift_object(_RopeModule SOURCES ${ROPE_SOURCES} MODULES InternalCollectionsUtilities)
-	file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt"
+	_darling_swift_write_if_different("${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt"
 		"_$s*11_RopeModule*\n_$s*28InternalCollectionsUtilities*\n")
 	# The rest of Foundation's Swift API (AttributedString, the format styles and parse strategies) is
 	# apple/swift-foundation at the tag in swift-foundation-sources.cmake. Its files are compiled from a checkout of
@@ -168,17 +177,17 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		file(READ "${upstream}" text)
 		string(REPLACE "#if FOUNDATION_FRAMEWORK" "#if true" text "${text}")
 		string(REPLACE "#if !FOUNDATION_FRAMEWORK" "#if false" text "${text}")
-		if (file MATCHES "/SortDescriptor\\.swift$")
-			# Darling's NSSortDescriptor.h declares key, selector and ascending as methods, Apple's as properties.
-			string(REPLACE "descriptor.key else" "descriptor.key() else" text "${text}")
-			string(REPLACE "descriptor.selector else" "descriptor.selector() else" text "${text}")
-			string(REPLACE "descriptor.ascending ?" "descriptor.ascending() ?" text "${text}")
-		endif()
 		if (file MATCHES "/NotificationCenter/")
 			# The Apple-internal modules these import carry no API the overlay uses (NSNotificationCenter is Darling's).
 			string(REGEX REPLACE "internal import (_ForSwiftFoundation|Foundation_Private[A-Za-z.]*)\n" "" text "${text}")
 		endif()
-		file(WRITE "${copy}" "${text}")
+		if (file MATCHES "/NSPredicateConversion\\.swift$")
+			# The file imports Apple-private modules; a shim header declares the Darling methods it calls (DARLING-CHANGES.md).
+			string(REPLACE "#if canImport(Foundation_Private.NSExpression)" "#if true" text "${text}")
+			string(REPLACE "internal import Foundation_Private.NSExpression" "internal import _SwiftFoundationOverlayShims" text "${text}")
+			string(REPLACE "internal import Foundation_Private.NSPredicate\n" "" text "${text}")
+		endif()
+		_darling_swift_write_if_different("${copy}" "${text}")
 		list(APPEND FOUNDATION_UPSTREAM_SOURCES "${copy}")
 	endforeach()
 	file(GLOB CMARK_SOURCES "${SWIFT_CMARK_SOURCE_DIR}/src/*.c" "${SWIFT_CMARK_SOURCE_DIR}/extensions/*.c")
@@ -208,23 +217,18 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation CoreFoundation icucore)
 	set_property(TARGET swiftFoundation APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/foundation-unexported.txt")
 
-	add_darling_swift_library(QuartzCore
-		SOURCES "${OVERLAYS}/QuartzCore/QuartzCore.swift"
-		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
-		FLAGS ${overlay_shims}
-		LIBRARIES QuartzCore)
-
 	include(overlays/SystemFoundation/system-foundation.cmake)
 	include(overlays/AssetKit/assetkit.cmake)
 
 	add_darling_swift_library(DeveloperToolsSupport
 		FRAMEWORK
-		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift"
+		SOURCES "${OVERLAYS}/DeveloperToolsSupport/Resources.swift" "${OVERLAYS}/DeveloperToolsSupport/Previews.swift"
 		MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	include(overlays/CoreMediaIO/coremediaio.cmake)
 	include(overlays/SwiftData/swiftdata.cmake)
 	include(overlays/RelevanceKit/relevancekit.cmake)
 	# links the VideoToolbox, CoreVideo and Metal frameworks
@@ -232,10 +236,12 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		include(overlays/VideoToolbox/videotoolbox.cmake)
 	endif()
 	include(overlays/CoreTransferable/coretransferable.cmake)
+	include(overlays/GeoToolbox/geotoolbox.cmake)
 	if (COMPONENT_dev_gui_common)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
 	include(overlays/MLCompute/mlcompute.cmake)
+	include(overlays/XCTest/xctest.cmake)
 
 	add_darling_swift_library(Feedback
 		PRIVATE_FRAMEWORK
@@ -270,7 +276,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		"${SWIFT_ARGUMENT_PARSER_SOURCE_DIR}/Sources/ArgumentParser/*.swift")
 	add_darling_swift_object(ArgumentParserToolInfo SOURCES ${ARGUMENT_PARSER_TOOLINFO_SOURCES}
 		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin)
-	file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt" "_$s*22ArgumentParserToolInfo*\n")
+	_darling_swift_write_if_different("${CMAKE_CURRENT_BINARY_DIR}/argumentparser-unexported.txt" "_$s*22ArgumentParserToolInfo*\n")
 	add_darling_swift_library(ArgumentParserInternal
 		PRIVATE_FRAMEWORK
 		SOURCES ${ARGUMENT_PARSER_SOURCES}
@@ -347,13 +353,18 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			-Xcc -I${DARLING_TOP_DIRECTORY}/src/frameworks/CoreServices/include
 		LIBRARIES Foundation)
 
-	# Symbols.framework (macOS 14+): the public API shape that the symbols apps bind imply, as an opaque shim (see
-	# overlays/README.md). Library evolution, which every overlay is built with, is what makes swiftc emit those names.
+	include(overlays/TabularData/tabulardata.cmake)
+
+	# Symbols.framework (macOS 14+): the public Swift interface (see overlays/README.md). Library evolution, which every
+	# overlay is built with, is what makes swiftc emit Apple's names.
 	add_darling_swift_library(Symbols
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
 		FLAGS ${overlay_shims}
-		LINK_FLAGS -Wl,-current_version,190.4.0)
+		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolContentTransition.m" "${OVERLAYS}/Symbols/NSSymbolEffect.m" "${OVERLAYS}/Symbols/NSSymbolEffectOptions.m"
+		NATIVE_FLAGS -I${OVERLAYS}/Symbols/include
+		LINK_FLAGS -Wl,-current_version,190.4.0
+		LIBRARIES Foundation objc)
 
 	if (DARLING_OPENSWIFTUI_ENABLED)
 		include(overlays/OpenSwiftUI/openswiftui.cmake)
@@ -367,7 +378,8 @@ endif()
 # libraries (_math, _stdio, ...) re-export the DarwinFoundation library that holds their symbols, as on macOS.
 function(add_swift_darwin_foundation name)
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
-	add_darling_library(${name} SHARED ${ARGN})
+	add_darling_library(${name} SHARED ${ARGN} swift_force_load.c)
+	target_compile_definitions(${name} PRIVATE SWIFT_FORCE_LOAD_LIB=${name})
 	# The objects' autolink entries name libswiftDarwin, which re-exports this library (ignored by -ignore_auto_link).
 	target_link_libraries(${name} system "${DARLING_SWIFT_RUNTIME_DIR}/libswiftCore.dylib")
 	set_target_properties(${name} PROPERTIES
@@ -382,7 +394,8 @@ endfunction()
 
 function(add_swift_darwin_reexport name target)
 	set(DYLIB_INSTALL_NAME "/usr/lib/swift/lib${name}.dylib")
-	add_darling_library(${name} SHARED swift_darwin_split.S)
+	add_darling_library(${name} SHARED swift_force_load.c)
+	target_compile_definitions(${name} PRIVATE SWIFT_FORCE_LOAD_LIB=${name})
 	target_link_libraries(${name} system)
 	set_target_properties(${name} PROPERTIES
 		LINKER_LANGUAGE C
@@ -462,6 +475,11 @@ if (TARGET swift_DarwinFoundation1)
 endif()
 install(TARGETS swift_errno DESTINATION libexec/darling/usr/lib/swift)
 
+# Code-free re-exporters; they need no Swift toolchain, so they are built without one.
+# add_darling_swift_library drops a MODULES entry whose target does not exist yet: move this include above any overlay
+# that imports ExtensionFoundation.
+include(overlays/ExtensionFoundation/extensionfoundation.cmake)
+
 set(DYLIB_INSTALL_NAME "/usr/lib/swift/libswiftWebKit.dylib")
 add_darling_library(swiftWebKit SHARED
 	libswiftWebKit.S
@@ -472,5 +490,23 @@ set_target_properties(swiftWebKit PROPERTIES
 	OUTPUT_NAME "swiftWebKit"
 )
 install(TARGETS swiftWebKit DESTINATION libexec/darling/usr/lib/swift)
+
+# The Swift methods of WKWebView, in the same library. Emitted apart from the other modules, whose imports of
+# WebKit mean the framework's Clang module.
+if (SWIFT_TOOLCHAIN_FOUND AND BUILD_TARGET_64BIT AND TARGET swiftFoundation)
+	add_darling_swift_object(WebKit
+		SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/WebKit/WebKit.swift"
+		MODULES Foundation
+		MODULE_SUBDIR webkit
+		FLAGS -Xcc -fmodule-map-file=${CMAKE_CURRENT_SOURCE_DIR}/overlays/WebKit/shims/module.modulemap
+			-enable-library-evolution -module-link-name swiftWebKit)
+	target_sources(swiftWebKit PRIVATE ${WebKit_OBJECT})
+	set_property(TARGET swiftWebKit APPEND_STRING PROPERTY LINK_FLAGS
+		" -mmacosx-version-min=${DARLING_SWIFT_DEPLOYMENT_TARGET} -Wl,-L,${CMAKE_CURRENT_SOURCE_DIR} -Wl,-L,${CMAKE_CURRENT_BINARY_DIR}")
+	target_link_libraries(swiftWebKit "${CMAKE_CURRENT_SOURCE_DIR}/libswiftCore.dylib" swiftFoundation objc)
+	add_dependencies(swiftWebKit swiftFoundation)
+endif()
+
+include(swift_markers.cmake)
 
 include(prebuilt_install.cmake)

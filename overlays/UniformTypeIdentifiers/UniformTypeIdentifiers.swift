@@ -3,10 +3,10 @@
 // Darling's Objective-C UTType, which holds the type table, conformances and tag lookups; every member here
 // forwards to it. Built with library evolution, so apps reach UTType only through these symbols.
 //
-// Not included: the String and NSItemProvider extensions and the other URL extensions (only
-// appendingPathComponent(_:conformingTo:) is here), macOS 26's referenceAccessoryURL
-// and setDefaultHandler(to:completionHandler:), and the static types whose Objective-C constants Darling does not
-// export yet (css, heics, exr, dng, jpegxl, tarArchive, ahap, geoJSON, linkPresentationMetadata).
+// Not included: the String extensions, the other NSItemProvider extensions (only loadDataRepresentation(for:) is
+// here), the mutating URL
+// forms of appendingPathComponent(_:conformingTo:) and appendingPathExtension(for:), macOS 26's referenceAccessoryURL
+// and setDefaultHandler(to:completionHandler:).
 
 // The framework's Clang module: UTTypeReference (Darling's Objective-C UTType under its Swift name) and the UTType*
 // constants. Re-exported so that clients need no module map of their own.
@@ -41,7 +41,7 @@ extension UTType {
 	public var preferredFilenameExtension: String? { _reference.preferredFilenameExtension }
 	public var preferredMIMEType: String? { _reference.preferredMIMEType }
 	public var localizedDescription: String? { _reference.localizedDescription }
-	public var version: Int? { _reference.typeVersion?.integerValue }
+	public var version: Int? { _reference.typeVersion?.intValue }
 	public var referenceURL: URL? { _reference.referenceURL.map { $0 as URL } }
 	public var isDynamic: Bool { _reference.isDynamic }
 	public var isDeclared: Bool { _reference.isDeclared }
@@ -124,37 +124,90 @@ extension UTType: ReferenceConvertible {
 	}
 }
 
+// macOS encodes a built-in type as a dictionary of its identifier and an index, any other type as its identifier
+// alone, and decodes both. The index is private to it, so here every type is encoded as its identifier.
 extension UTType: Codable {
+	private enum CodingKeys: CodingKey {
+		case identifier
+	}
+
 	public func encode(to encoder: any Encoder) throws {
 		var container = encoder.singleValueContainer()
 		try container.encode(identifier)
 	}
 
 	public init(from decoder: any Decoder) throws {
-		let container = try decoder.singleValueContainer()
-		let identifier = try container.decode(String.self)
+		let identifier: String
+		if let fields = try? decoder.container(keyedBy: CodingKeys.self) {
+			identifier = try fields.decode(String.self, forKey: .identifier)
+		} else {
+			identifier = try decoder.singleValueContainer().decode(String.self)
+		}
 		guard let type = UTType(identifier) else {
-			throw DecodingError.dataCorruptedError(in: container, debugDescription: "\(identifier) is not a valid type identifier")
+			throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+				debugDescription: "\(identifier) is not a valid type identifier"))
 		}
 		self = type
 	}
 }
 
-extension URL {
-    @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
-    public func appendingPathExtension(for contentType: UTType) -> URL {
-        guard let preferred = contentType.preferredFilenameExtension else {
-            return self
-        }
+// How a name gets its extension, measured on macOS 26.7.3. Test: tests/uniform_type_identifiers.swift.
+extension UTType {
+	// The direct supertypes: those that no other supertype conforms to.
+	private var _parents: [UTType] {
+		let all = supertypes
+		let covered = all.reduce(into: Set<UTType>()) { $0.formUnion($1.supertypes) }
+		return all.subtracting(covered).sorted { $0.identifier < $1.identifier }
+	}
 
-        let existing = pathExtension
-        if contentType.tags[.filenameExtension]?.contains(where: {
-            $0.caseInsensitiveCompare(existing) == .orderedSame
-        }) == true {
-            return self
-        }
-        return appendingPathExtension(preferred)
-    }
+	/// The preferred extension of this type, or else of its nearest supertype that has one.
+	private var _inheritedFilenameExtension: String? {
+		var level = [self]
+		var seen: Set<UTType> = [self]
+		while !level.isEmpty {
+			if let found = level.lazy.compactMap({ $0.preferredFilenameExtension }).first { return found }
+			level = level.flatMap { $0._parents }.filter { seen.insert($0).inserted }
+		}
+		return nil
+	}
+
+	/// What to append to a name ending in `existing` for a file of this type; nil when the name may stay.
+	fileprivate func _extensionToAppend(after existing: String) -> String? {
+		guard let inherited = _inheritedFilenameExtension, existing != inherited else { return nil }
+		if tags[.filenameExtension]?.contains(where: { $0.caseInsensitiveCompare(existing) == .orderedSame }) == true { return nil }
+		// A lookup with a supertype can return a dynamic type that only claims to conform, so require a declared one.
+		if !existing.isEmpty, let current = UTType(filenameExtension: existing, conformingTo: self),
+			current.isDeclared, current.conforms(to: self) {
+			return nil
+		}
+		return inherited
+	}
+
+	fileprivate func _fileName(_ partialName: String) -> String {
+		guard !partialName.isEmpty, let ext = _extensionToAppend(after: (partialName as NSString).pathExtension) else { return partialName }
+		return "\(partialName).\(ext)"
+	}
+}
+
+extension URL {
+	@available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
+	public func appendingPathExtension(for contentType: UTType) -> URL {
+		guard let ext = contentType._extensionToAppend(after: pathExtension) else { return self }
+		return appendingPathExtension(ext)
+	}
+}
+
+extension NSString {
+	@available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
+	public func appendingPathComponent(_ partialName: String, conformingTo contentType: UTType) -> String {
+		appendingPathComponent(contentType._fileName(partialName))
+	}
+
+	@available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
+	public func appendingPathExtension(for contentType: UTType) -> String {
+		guard let ext = contentType._extensionToAppend(after: pathExtension) else { return self as String }
+		return appendingPathExtension(ext) ?? (self as String)
+	}
 }
 
 extension URLResourceValues {
@@ -298,6 +351,27 @@ extension UTType {
 }
 
 extension UTType {
+	@available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, visionOS 1.0, *)
+	public static var ahap: UTType { UTType(_reference: UTTypeAHAP) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var css: UTType { UTType(_reference: UTTypeCSS) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var tarArchive: UTType { UTType(_reference: UTTypeTarArchive) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var heics: UTType { UTType(_reference: UTTypeHEICS) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var exr: UTType { UTType(_reference: UTTypeEXR) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var dng: UTType { UTType(_reference: UTTypeDNG) }
+	@available(macOS 15.2, iOS 18.2, tvOS 18.2, watchOS 11.2, visionOS 2.2, *)
+	public static var jpegxl: UTType { UTType(_reference: UTTypeJPEGXL) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var geoJSON: UTType { UTType(_reference: UTTypeGeoJSON) }
+	@available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+	public static var linkPresentationMetadata: UTType { UTType(_reference: UTTypeLinkPresentationMetadata) }
+}
+
+extension UTType {
 	// QUIRK: device models use the longest declared tag prefix. A matching color on a
 	// shorter prefix takes priority over an unqualified match. An unrecognized model
 	// falls back to the Apple device type. Evidence: black-box macOS 26.7.3 probes
@@ -407,31 +481,12 @@ public enum UTHardwareColor: Sendable, Hashable, Codable {
 }
 
 extension URL {
-	/// Appends `partialName`, then the preferred filename extension of `contentType` unless the name already ends in an
-	/// extension of a type that conforms to it (or the type has no preferred extension). The result is a directory URL
-	/// (`hasDirectoryPath`) for a type that conforms to `.directory`, as on macOS. An empty `partialName` is not
-	/// specially handled.
+	/// Appends `partialName`, with the extension of `contentType` unless the name may stay as it is. The result is a
+	/// directory URL (`hasDirectoryPath`) for a type that conforms to `.directory`, as on macOS.
 	public func appendingPathComponent(_ partialName: String, conformingTo contentType: UTType) -> URL {
 		// QUIRK: the result is a directory URL for a type that conforms to .directory ("Foo" with .folder, "Foo.app" with
 		// .applicationBundle); observed on macOS 26.7.3 (black-box, evidence tier 2). Test: tests/uti_hardware_color.swift
-		let isDirectory = contentType.conforms(to: .directory)
-		let existing = (partialName as NSString).pathExtension
-		// A lookup with a supertype can return a dynamic type that only claims to conform, so require a declared one.
-		if !existing.isEmpty, let current = UTType(filenameExtension: existing, conformingTo: contentType),
-			current.isDeclared, current.conforms(to: contentType) {
-			return appendingPathComponent(partialName, isDirectory: isDirectory)
-		}
-		guard let preferred = contentType.preferredFilenameExtension else {
-			return appendingPathComponent(partialName, isDirectory: isDirectory)
-		}
-		return appendingPathComponent(partialName).appendingPathExtension(preferred)
-			.appendingDirectoryFlag(isDirectory)
-	}
-}
-
-private extension URL {
-	func appendingDirectoryFlag(_ isDirectory: Bool) -> URL {
-		isDirectory && !hasDirectoryPath ? URL(fileURLWithPath: path, isDirectory: true) : self
+		appendingPathComponent(contentType._fileName(partialName), isDirectory: contentType.conforms(to: .directory))
 	}
 }
 
@@ -468,5 +523,13 @@ extension UTTagClass: Codable {
 
 	public init(from decoder: any Decoder) throws {
 		self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+	}
+}
+
+extension NSItemProvider {
+	/// Loads the data of the representation with the given content type.
+	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+	public func loadDataRepresentation(for contentType: UTType, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) -> Progress {
+		return loadDataRepresentation(forTypeIdentifier: contentType.identifier, completionHandler: completionHandler)
 	}
 }

@@ -19,7 +19,7 @@ foreach(sym IN LISTS mlc_weak_symbols)
 	string(APPEND mlc_link_options "-Wl,-U,${sym}\n")
 endforeach()
 set(mlc_link_file "${CMAKE_CURRENT_BINARY_DIR}/swiftMLCompute-undefined.rsp")
-file(WRITE "${mlc_link_file}" "${mlc_link_options}")
+_darling_swift_write_if_different("${mlc_link_file}" "${mlc_link_options}")
 
 add_darling_swift_library(MLCompute
 	SOURCES "${mlc_overlay}/MLCompute.swift" "${mlc_overlay}/Layers.swift"

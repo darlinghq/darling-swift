@@ -45,9 +45,9 @@ public struct NSErrorContainer: RawRepresentable, Codable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         #if DARLING_MERCURY
-        let code = rawValue.code()
-        let domain = rawValue.domain() ?? ""
-        let pairs = (rawValue.userInfo() ?? [:]).compactMap { key, value in
+        let code = rawValue._code
+        let domain = rawValue._domain
+        let pairs = (rawValue._userInfo as? [AnyHashable: Any] ?? [:]).compactMap { key, value in
             (key as? String).map { ($0, value) }
         }
         let info = Dictionary(uniqueKeysWithValues: pairs)
@@ -98,18 +98,11 @@ private enum ErrorProperty: Codable {
             if CFGetTypeID(object) == CFBooleanGetTypeID() {
                 self = .bool(object.boolValue)
             } else {
-                #if DARLING_MERCURY
-                let unsigned = object.unsignedLongLongValue
-                let signed = object.longLongValue
-                #else
-                let unsigned = object.uint64Value
-                let signed = object.int64Value
-                #endif
                 switch UnicodeScalar(UInt8(bitPattern: object.objCType.pointee)) {
                 case "f", "d": self = .double(object.doubleValue)
-                case "C", "S", "I", "L", "Q": self = .unsigned(unsigned)
+                case "C", "S", "I", "L", "Q": self = .unsigned(object.uint64Value)
                 default:
-                    let integer = signed
+                    let integer = object.int64Value
                     self = integer < 0 ? .signed(integer) : .unsigned(UInt64(integer))
                 }
             }

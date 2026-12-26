@@ -40,7 +40,7 @@ public struct URLResourceValues {
         return (_values[key] as? NSNumber)?.boolValue
     }
     private func _get(_ key: URLResourceKey) -> Int? {
-        return (_values[key] as? NSNumber)?.integerValue
+        return (_values[key] as? NSNumber)?.intValue
     }
     
     private mutating func _set(_ key : URLResourceKey, newValue : __owned Any?) {
@@ -116,6 +116,9 @@ public struct URLResourceValues {
         set { _set(.isPackageKey, newValue: newValue) }
     }
     
+    /// The date the resource was created, or renamed into or within its parent directory. Note that inconsistent behavior may be observed when this attribute is requested on hard-linked items. This property is not supported by all volumes.
+    @available(macOS 10.10, iOS 8.0, *)
+    public var addedToDirectoryDate: Date? { return _get(.addedToDirectoryDateKey) }
     
     /// The quarantine properties of the file, or nil when it is not quarantined.
     @available(macOS 10.10, *)
@@ -198,6 +201,9 @@ public struct URLResourceValues {
         get { return _get(.localizedLabelKey) }
     }
         
+    /// The type of the file system object.
+    public var fileResourceType: URLFileResourceType? { return _get(.fileResourceTypeKey) }
+    
     /// An identifier which can be used to compare two file system objects for equality using `isEqual`.
     ///
     /// Two object identifiers are equal if they have the same file system path or if the paths are linked to same inode on the same file system. This identifier is not persistent across system restarts.
@@ -268,7 +274,7 @@ public struct URLResourceValues {
     @available(tvOS, unavailable)
     @available(watchOS, unavailable)
     public var volumeAvailableCapacityForImportantUsage: Int64? {
-        (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
+        (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.int64Value
     }
     
 #if os(macOS) || os(iOS)

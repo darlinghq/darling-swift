@@ -7,6 +7,7 @@ file(GLOB coretransferable_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/
 add_darling_swift_library(CoreTransferable
 	FRAMEWORK
 	SOURCES ${coretransferable_sources}
+	NATIVE_SOURCES "${CMAKE_CURRENT_LIST_DIR}/version.c"
 	MODULES Combine UniformTypeIdentifiers Foundation Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES Foundation UniformTypeIdentifiers)
