@@ -144,7 +144,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     ///
     /// - note: The autoupdating Calendar will only compare equal to another autoupdating Calendar.
     public static var autoupdatingCurrent : Calendar {
-        if let reference = NSCalendar.autoupdatingCurrentCalendar() as? NSCalendar, reference.calendarIdentifier() != nil {
+        if let reference = NSCalendar.autoupdatingCurrentCalendar() as? NSCalendar, reference.calendarIdentifier != nil {
             return Calendar(adoptingReference: reference, autoupdating: true)
         }
         // NSAutoCalendar wraps a nil calendar when +currentCalendar is nil.
@@ -192,46 +192,46 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
 
     /// The identifier of the calendar.
     public var identifier : Identifier {
-        return Calendar._fromNSCalendarIdentifier(_ns.calendarIdentifier() ?? "")
+        return Calendar._fromNSCalendarIdentifier(_ns.calendarIdentifier ?? "")
     }
 
     /// The locale of the calendar.
     public var locale : Locale? {
         get {
-            return _ns.locale()
+            return _ns.locale
         }
         set {
-            _applyMutation { $0.setLocale(newValue) }
+            _applyMutation { $0.locale = newValue }
         }
     }
 
     /// The time zone of the calendar.
     public var timeZone : TimeZone {
         get {
-            return _ns.timeZone() ?? TimeZone.current
+            return _ns.timeZone ?? TimeZone.current
         }
         set {
-            _applyMutation { $0.setTimeZone(newValue) }
+            _applyMutation { $0.timeZone = newValue }
         }
     }
 
     /// The first weekday of the calendar.
     public var firstWeekday : Int {
         get {
-            return _ns.firstWeekday()
+            return _ns.firstWeekday
         }
         set {
-            _applyMutation { $0.setFirstWeekday(newValue) }
+            _applyMutation { $0.firstWeekday = newValue }
         }
     }
 
     /// The number of minimum days in the first week.
     public var minimumDaysInFirstWeek : Int {
         get {
-            return _ns.minimumDaysInFirstWeek()
+            return _ns.minimumDaysInFirstWeek
         }
         set {
-            _applyMutation { $0.setMinimumDaysInFirstWeek(newValue) }
+            _applyMutation { $0.minimumDaysInFirstWeek = newValue }
         }
     }
 
@@ -244,7 +244,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         // NSCalendar's accessors are still method pairs; if those are ever converted too, the
         // getter here has to become _ns.locale as well, since a Swift property cannot be called.
         formatter.calendar = self
-        if let locale = _ns.locale() {
+        if let locale = _ns.locale {
             formatter.locale = locale
         }
         return formatter
@@ -261,64 +261,64 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     }
 
     /// A list of eras in this calendar, localized to the Calendar's `locale`.
-    public var eraSymbols: [String] { return _symbols { $0.eraSymbols() } }
+    public var eraSymbols: [String] { return _symbols { $0.eraSymbols } }
 
     /// A list of longer-named eras in this calendar, localized to the Calendar's `locale`.
-    public var longEraSymbols: [String] { return _symbols { $0.longEraSymbols() } }
+    public var longEraSymbols: [String] { return _symbols { $0.longEraSymbols } }
 
     /// A list of months in this calendar, localized to the Calendar's `locale`.
-    public var monthSymbols: [String] { return _symbols { $0.monthSymbols() } }
+    public var monthSymbols: [String] { return _symbols { $0.monthSymbols } }
 
     /// A list of shorter-named months in this calendar, localized to the Calendar's `locale`.
-    public var shortMonthSymbols: [String] { return _symbols { $0.shortMonthSymbols() } }
+    public var shortMonthSymbols: [String] { return _symbols { $0.shortMonthSymbols } }
 
     /// A list of very-shortly-named months in this calendar, localized to the Calendar's `locale`.
-    public var veryShortMonthSymbols: [String] { return _symbols { $0.veryShortMonthSymbols() } }
+    public var veryShortMonthSymbols: [String] { return _symbols { $0.veryShortMonthSymbols } }
 
     /// A list of standalone months in this calendar, localized to the Calendar's `locale`.
-    public var standaloneMonthSymbols: [String] { return _symbols { $0.standaloneMonthSymbols() } }
+    public var standaloneMonthSymbols: [String] { return _symbols { $0.standaloneMonthSymbols } }
 
     /// A list of shorter-named standalone months in this calendar, localized to the Calendar's `locale`.
-    public var shortStandaloneMonthSymbols: [String] { return _symbols { $0.shortStandaloneMonthSymbols() } }
+    public var shortStandaloneMonthSymbols: [String] { return _symbols { $0.shortStandaloneMonthSymbols } }
 
     /// A list of very-shortly-named standalone months in this calendar, localized to the Calendar's `locale`.
-    public var veryShortStandaloneMonthSymbols: [String] { return _symbols { $0.veryShortStandaloneMonthSymbols() } }
+    public var veryShortStandaloneMonthSymbols: [String] { return _symbols { $0.veryShortStandaloneMonthSymbols } }
 
     /// A list of weekdays in this calendar, localized to the Calendar's `locale`.
-    public var weekdaySymbols: [String] { return _symbols { $0.weekdaySymbols() } }
+    public var weekdaySymbols: [String] { return _symbols { $0.weekdaySymbols } }
 
     /// A list of shorter-named weekdays in this calendar, localized to the Calendar's `locale`.
-    public var shortWeekdaySymbols: [String] { return _symbols { $0.shortWeekdaySymbols() } }
+    public var shortWeekdaySymbols: [String] { return _symbols { $0.shortWeekdaySymbols } }
 
     /// A list of very-shortly-named weekdays in this calendar, localized to the Calendar's `locale`.
-    public var veryShortWeekdaySymbols: [String] { return _symbols { $0.veryShortWeekdaySymbols() } }
+    public var veryShortWeekdaySymbols: [String] { return _symbols { $0.veryShortWeekdaySymbols } }
 
     /// A list of standalone weekday names in this calendar, localized to the Calendar's `locale`.
-    public var standaloneWeekdaySymbols: [String] { return _symbols { $0.standaloneWeekdaySymbols() } }
+    public var standaloneWeekdaySymbols: [String] { return _symbols { $0.standaloneWeekdaySymbols } }
 
     /// A list of shorter-named standalone weekdays in this calendar, localized to the Calendar's `locale`.
-    public var shortStandaloneWeekdaySymbols: [String] { return _symbols { $0.shortStandaloneWeekdaySymbols() } }
+    public var shortStandaloneWeekdaySymbols: [String] { return _symbols { $0.shortStandaloneWeekdaySymbols } }
 
     /// A list of very-shortly-named weekdays in this calendar, localized to the Calendar's `locale`.
-    public var veryShortStandaloneWeekdaySymbols: [String] { return _symbols { $0.veryShortStandaloneWeekdaySymbols() } }
+    public var veryShortStandaloneWeekdaySymbols: [String] { return _symbols { $0.veryShortStandaloneWeekdaySymbols } }
 
     /// A list of quarter names in this calendar, localized to the Calendar's `locale`.
-    public var quarterSymbols: [String] { return _symbols { $0.quarterSymbols() } }
+    public var quarterSymbols: [String] { return _symbols { $0.quarterSymbols } }
 
     /// A list of shorter-named quarters in this calendar, localized to the Calendar's `locale`.
-    public var shortQuarterSymbols: [String] { return _symbols { $0.shortQuarterSymbols() } }
+    public var shortQuarterSymbols: [String] { return _symbols { $0.shortQuarterSymbols } }
 
     /// A list of standalone quarter names in this calendar, localized to the Calendar's `locale`.
-    public var standaloneQuarterSymbols: [String] { return _symbols { $0.standaloneQuarterSymbols() } }
+    public var standaloneQuarterSymbols: [String] { return _symbols { $0.standaloneQuarterSymbols } }
 
     /// A list of shorter-named standalone quarters in this calendar, localized to the Calendar's `locale`.
-    public var shortStandaloneQuarterSymbols: [String] { return _symbols { $0.shortStandaloneQuarterSymbols() } }
+    public var shortStandaloneQuarterSymbols: [String] { return _symbols { $0.shortStandaloneQuarterSymbols } }
 
     /// The symbol used to represent "AM", localized to the Calendar's `locale`.
-    public var amSymbol: String { return _symbol { $0.amSymbol() } }
+    public var amSymbol: String { return _symbol { $0.amSymbol } }
 
     /// The symbol used to represent "PM", localized to the Calendar's `locale`.
-    public var pmSymbol: String { return _symbol { $0.pmSymbol() } }
+    public var pmSymbol: String { return _symbol { $0.pmSymbol } }
 
     // MARK: -
     //
@@ -1098,20 +1098,20 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
         let gregorian = NSCalendar(calendarIdentifier: _toNSCalendarIdentifier(.gregorian))
         if identifier == .iso8601, let gregorian {
             // swift-foundation's ISO 8601 calendar is Gregorian with ISO weeks: Monday first, 4 days in week 1.
-            gregorian.setFirstWeekday(2)
-            gregorian.setMinimumDaysInFirstWeek(4)
+            gregorian.firstWeekday = 2
+            gregorian.minimumDaysInFirstWeek = 4
         }
         return gregorian ?? (NSCalendar.currentCalendar() as! NSCalendar)
     }
 
     /// Copies a calendar with its settings; Darling's -copyWithZone: only keeps the identifier.
     private static func _copy(_ reference: NSCalendar) -> NSCalendar {
-        let copy = NSCalendar(calendarIdentifier: reference.calendarIdentifier() ?? "")
-            ?? _makeReference(_fromNSCalendarIdentifier(reference.calendarIdentifier() ?? ""))
-        copy.setLocale(reference.locale())
-        copy.setTimeZone(reference.timeZone())
-        copy.setFirstWeekday(reference.firstWeekday())
-        copy.setMinimumDaysInFirstWeek(reference.minimumDaysInFirstWeek())
+        let copy = NSCalendar(calendarIdentifier: reference.calendarIdentifier ?? "")
+            ?? _makeReference(_fromNSCalendarIdentifier(reference.calendarIdentifier ?? ""))
+        copy.locale = reference.locale
+        copy.timeZone = reference.timeZone
+        copy.firstWeekday = reference.firstWeekday
+        copy.minimumDaysInFirstWeek = reference.minimumDaysInFirstWeek
         return copy
     }
 

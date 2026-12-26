@@ -27,7 +27,7 @@ check(initialWindow == nil, "instantiateInitialController(creator: nil) as NSWin
 // The last check cannot be caught in Swift: the scene's nib is missing, so the plain path raises
 // NSInternalInconsistencyException after the identifier is found. The uncaught-exception handler asserts that.
 NSSetUncaughtExceptionHandler { exception in
-	let name = exception?.name() ?? "nil"
+	let name = exception?.name ?? "nil"
 	let ok = name == NSInternalInconsistencyException
 	print("\(ok ? "PASS" : "FAIL"): instantiateController(identifier:creator: nil) finds the scene and fails on its missing nib (\(name))")
 	try? FileManager.default.removeItem(atPath: directory)

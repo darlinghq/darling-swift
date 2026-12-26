@@ -11,7 +11,7 @@ func check(_ condition: Bool, _ label: String) {
 
 func pattern(_ n: Int) -> Data { Data((0..<n).map { UInt8(truncatingIfNeeded: $0 &* 7 &+ 1) }) }
 func contents(_ nsdata: NSData) -> [UInt8] {
-    Array(UnsafeRawBufferPointer(start: nsdata.bytes, count: nsdata.length()))
+    Array(UnsafeRawBufferPointer(start: nsdata.bytes, count: nsdata.length))
 }
 func edited(_ bytes: [UInt8], _ index: Int, _ value: UInt8) -> [UInt8] {
     var copy = bytes
@@ -95,7 +95,7 @@ if let probe = malloc(largeCount) {
         var referencing = Data(referencing: huge)
         write(&referencing, at: largeCount - 1, 0x7F)
         check(referencing[largeCount - 1] == 0x7F && referencing[0] == 0, "a Data of Int32.max bytes made from an NSData shows its own write")
-        check(memory.load(fromByteOffset: largeCount - 1, as: UInt8.self) == 0 && huge.length() == largeCount,
+        check(memory.load(fromByteOffset: largeCount - 1, as: UInt8.self) == 0 && huge.length == largeCount,
             "a withUnsafeMutableBytes write to a Data of Int32.max bytes made from an NSData leaves the NSData unchanged")
         referencing = Data()
         free(memory)

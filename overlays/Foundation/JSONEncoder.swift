@@ -580,7 +580,7 @@ private struct _JSONUnkeyedEncodingContainer : UnkeyedEncodingContainer {
 
     /// The number of elements encoded into the container.
     public var count: Int {
-        return self.container.count()
+        return self.container.count
     }
 
     // MARK: - Initialization
@@ -649,7 +649,7 @@ private struct _JSONUnkeyedEncodingContainer : UnkeyedEncodingContainer {
     }
 
     public mutating func superEncoder() -> Encoder {
-        return __JSONReferencingEncoder(referencing: self.encoder, at: self.container.count(), wrapping: self.container)
+        return __JSONReferencingEncoder(referencing: self.encoder, at: self.container.count, wrapping: self.container)
     }
 }
 

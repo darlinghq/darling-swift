@@ -108,13 +108,13 @@ do { try parent.performAsCurrent(withPendingUnitCount: 0) { throw Boom() } } cat
 final class Box { var value = 0 }
 MainActor.assumeIsolated {
     let manager = UndoManager()
-    manager.setGroupsByEvent(false)
+    manager.groupsByEvent = false
     let box = Box()
     manager.beginUndoGrouping()
     manager.registerUndo(withTarget: box) { $0.value = 1 }
     manager.setActionName(LocalizedStringResource("Rename"))
     manager.endUndoGrouping()
-    check(manager.undoActionName() == "Rename", "setActionName(LocalizedStringResource) (\(manager.undoActionName()))")
+    check(manager.undoActionName == "Rename", "setActionName(LocalizedStringResource) (\(manager.undoActionName))")
     manager.undo()
     check(box.value == 1, "registerUndo handler ran")
 }

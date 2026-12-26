@@ -114,12 +114,12 @@ public struct URL : ReferenceConvertible, Equatable {
     ///
     /// If `baseURL` is nil, or if the receiver is itself absolute, this is the same as `absoluteString`.
     public var relativeString: String {
-        return _url.relativeString() ?? ""
+        return _url.relativeString ?? ""
     }
 
     private static func filePathStorage(for reference: NSURL) -> NSObject {
         let url = _converted(from: reference)
-        if let escaped = url.relativeString(), let path = escaped.removingPercentEncoding, path != escaped {
+        if let escaped = url.relativeString, let path = escaped.removingPercentEncoding, path != escaped {
             return FilePathReference(url: url, originalData: Data(path.utf8))
         }
         return url
@@ -146,14 +146,14 @@ public struct URL : ReferenceConvertible, Equatable {
     ///
     /// If the URL is itself absolute, then this value is nil.
     public var baseURL: URL? {
-        return _url.base()
+        return _url.base
     }
 
     /// Returns the absolute URL.
     ///
     /// If the URL is itself absolute, this will return self.
     public var absoluteURL: URL {
-        if let url = _url.absolute() {
+        if let url = _url.absolute {
             return url
         } else {
             // This should never fail for non-file reference URLs
@@ -163,7 +163,7 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// Returns the scheme of the URL.
     public var scheme: String? {
-        return _url.scheme()
+        return _url.scheme
     }
 
     /// Returns true if the scheme is `file:`.
@@ -173,22 +173,22 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the host component of the URL; otherwise it returns nil.
     public var host: String? {
-        return _url.host()
+        return _url.host
     }
 
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the port component of the URL; otherwise it returns nil.
     public var port: Int? {
-        return _url.port()?.intValue
+        return _url.port?.intValue
     }
 
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the user component of the URL; otherwise it returns nil.
     public var user: String? {
-        return _url.user()
+        return _url.user
     }
 
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the password component of the URL; otherwise it returns nil.
     public var password: String? {
-        return _url.password()
+        return _url.password
     }
 
     // The component accessors of macOS 13+ (swift-foundation URL.swift): the component as written in the URL
@@ -239,13 +239,13 @@ public struct URL : ReferenceConvertible, Equatable {
     ///
     /// If the URL contains a parameter string, it is appended to the path with a `;`.
     public var path: String {
-        if let parameterString = _url.parameterString() {
-            if let path = _url.path() {
+        if let parameterString = _url.parameterString {
+            if let path = _url.path {
                 return path + ";" + parameterString
             } else {
                 return ";" + parameterString
             }
-        } else if let path = _url.path() {
+        } else if let path = _url.path {
             return path
         } else {
             return ""
@@ -256,13 +256,13 @@ public struct URL : ReferenceConvertible, Equatable {
     ///
     /// This is the same as path if baseURL is nil.
     public var relativePath: String {
-        if let parameterString = _url.parameterString() {
-            if let path = _url.relativePath() {
+        if let parameterString = _url.parameterString {
+            if let path = _url.relativePath {
                 return path + ";" + parameterString
             } else {
                 return ";" + parameterString
             }
-        } else if let path = _url.relativePath() {
+        } else if let path = _url.relativePath {
             return path
         } else {
             return ""
@@ -272,7 +272,7 @@ public struct URL : ReferenceConvertible, Equatable {
     /// Returns the path of the URL, optionally percent-encoded (macOS 13+ API).
     public func path(percentEncoded: Bool = true) -> String {
         // CFURLCopyPath keeps the trailing slash and the URL's own percent-encoding, which -[NSURL path] drops.
-        let absolute = unsafeBitCast(_url.absolute().map { $0 as NSURL } ?? _url, to: CFURL.self)
+        let absolute = unsafeBitCast(_url.absolute.map { $0 as NSURL } ?? _url, to: CFURL.self)
         var encoded = CFURLCopyPath(absolute).map { $0 as String } ?? ""
         if let parameterString = CFURLCopyParameterString(absolute, nil) {
             encoded += ";" + (parameterString as String)
@@ -283,12 +283,12 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the fragment component of the URL; otherwise it returns nil.
     public var fragment: String? {
-        return _url.fragment()
+        return _url.fragment
     }
 
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the query of the URL; otherwise it returns nil.
     public var query: String? {
-        return _url.query()
+        return _url.query
     }
 
     /// Returns true if the URL path represents a directory.
@@ -311,17 +311,17 @@ public struct URL : ReferenceConvertible, Equatable {
     /// Returns the path components of the URL, or an empty array if the path is an empty string.
     public var pathComponents: [String] {
         // In accordance with our above change to never return a nil path, here we return an empty array.
-        return (_url.pathComponents() as? [String]) ?? []
+        return (_url.pathComponents as? [String]) ?? []
     }
 
     /// Returns the last path component of the URL, or an empty string if the path is an empty string.
     public var lastPathComponent: String {
-        return _url.lastPathComponent() ?? ""
+        return _url.lastPathComponent ?? ""
     }
 
     /// Returns the path extension of the URL, or an empty string if the path is an empty string.
     public var pathExtension: String {
-        return _url.pathExtension() ?? ""
+        return _url.pathExtension ?? ""
     }
 
     /// Returns a URL constructed by appending the given path component to self.
@@ -354,7 +354,7 @@ public struct URL : ReferenceConvertible, Equatable {
     /// If the URL has an empty path (e.g., `http://www.example.com`), then this function will return the URL unchanged.
     public func deletingLastPathComponent() -> URL {
         // This is a slight behavior change from NSURL, but better than returning "http://www.example.com../".
-        guard !path.isEmpty, let result = _url.deletingLastPathComponent() else { return self }
+        guard !path.isEmpty, let result = _url.deletingLastPathComponent else { return self }
         return result
     }
 
@@ -370,7 +370,7 @@ public struct URL : ReferenceConvertible, Equatable {
     ///
     /// If the URL has an empty path (e.g., `http://www.example.com`), then this function will return the URL unchanged.
     public func deletingPathExtension() -> URL {
-        guard !path.isEmpty, let result = _url.deletingPathExtension() else { return self }
+        guard !path.isEmpty, let result = _url.deletingPathExtension else { return self }
         return result
     }
 
@@ -412,7 +412,7 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// Returns a `URL` with any instances of ".." or "." removed from its path.
     public var standardized : URL {
-        guard let result = _url.standardized() else { return self }
+        guard let result = _url.standardized else { return self }
         return result
     }
 
@@ -425,7 +425,7 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// Standardizes the path of a file URL. Non-file URLs are unchanged.
     public var standardizedFileURL: URL {
-        guard isFileURL, var result = _url.standardizingPath() else { return self }
+        guard isFileURL, var result = _url.standardizingPath else { return self }
         if storage is FilePathReference {
             result.storage = URL.filePathStorage(for: result._url)
         }
@@ -434,7 +434,7 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// Resolves symbolic links in the path of a file URL. Non-file URLs are unchanged.
     public func resolvingSymlinksInPath() -> URL {
-        guard isFileURL, let result = _url.resolvingSymlinksInPath() else { return self }
+        guard isFileURL, let result = _url.resolvingSymlinksInPath else { return self }
         return result
     }
 

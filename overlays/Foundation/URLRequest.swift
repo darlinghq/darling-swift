@@ -56,20 +56,20 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     /// The URL of the receiver.
     public var url: URL? {
         get {
-            return _handle.map { $0.url() }
+            return _handle.map { $0.url }
         }
         set {
-            _applyMutation { $0.setURL(newValue) }
+            _applyMutation { $0.url = newValue }
         }
     }
 
     /// The cache policy of the receiver.
     public var cachePolicy: CachePolicy {
         get {
-            return _handle.map { $0.cachePolicy() }
+            return _handle.map { $0.cachePolicy }
         }
         set {
-            _applyMutation { $0.setCachePolicy(newValue) }
+            _applyMutation { $0.cachePolicy = newValue }
         }
     }
 
@@ -86,10 +86,10 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     /// in seconds.
     public var timeoutInterval: TimeInterval {
         get {
-            return _handle.map { $0.timeoutInterval() }
+            return _handle.map { $0.timeoutInterval }
         }
         set {
-            _applyMutation { $0.setTimeoutInterval(newValue) }
+            _applyMutation { $0.timeoutInterval = newValue }
         }
     }
 
@@ -98,10 +98,10 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     /// document" policy.
     public var mainDocumentURL: URL? {
         get {
-            return _handle.map { $0.mainDocumentURL() }
+            return _handle.map { $0.mainDocumentURL }
         }
         set {
-            _applyMutation { $0.setMainDocumentURL(newValue) }
+            _applyMutation { $0.mainDocumentURL = newValue }
         }
     }
 
@@ -111,10 +111,10 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     @available(macOS 10.7, iOS 4.0, *)
     public var networkServiceType: NetworkServiceType {
         get {
-            return _handle.map { $0.networkServiceType() }
+            return _handle.map { $0.networkServiceType }
         }
         set {
-            _applyMutation { $0.setNetworkServiceType(newValue) }
+            _applyMutation { $0.networkServiceType = newValue }
         }
     }
 
@@ -153,14 +153,14 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     /// The HTTP request method of the receiver.
     public var httpMethod: String? {
         get {
-            return _handle.map { $0.httpMethod() }
+            return _handle.map { $0.httpMethod }
         }
         set {
             _applyMutation {
                 if let value = newValue {
-                    $0.setHTTPMethod(value)
+                    $0.httpMethod = value
                 } else {
-                    $0.setHTTPMethod("GET")
+                    $0.httpMethod = "GET"
                 }
             }
         }
@@ -170,10 +170,10 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     /// receiver.
     public var allHTTPHeaderFields: [String : String]? {
         get {
-            return _handle.map { $0.allHTTPHeaderFields() as? [String : String] }
+            return _handle.map { $0.allHTTPHeaderFields as? [String : String] }
         }
         set {
-            _applyMutation { $0.setAllHTTPHeaderFields(newValue) }
+            _applyMutation { $0.allHTTPHeaderFields = newValue }
         }
     }
 
@@ -212,10 +212,10 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     /// in done in an HTTP POST request.
     public var httpBody: Data? {
         get {
-            return _handle.map { $0.httpBody() }
+            return _handle.map { $0.httpBody }
         }
         set {
-            _applyMutation { $0.setHTTPBody(newValue) }
+            _applyMutation { $0.httpBody = newValue }
         }
     }
 
@@ -227,20 +227,20 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     /// NSCoding protocol
     public var httpBodyStream: InputStream? {
         get {
-            return _handle.map { $0.httpBodyStream() }
+            return _handle.map { $0.httpBodyStream }
         }
         set {
-            _applyMutation { $0.setHTTPBodyStream(newValue) }
+            _applyMutation { $0.httpBodyStream = newValue }
         }
     }
 
     /// `true` if cookies will be sent with and set for this request; otherwise `false`.
     public var httpShouldHandleCookies: Bool {
         get {
-            return _handle.map { $0.httpShouldHandleCookies() }
+            return _handle.map { $0.httpShouldHandleCookies }
         }
         set {
-            _applyMutation { $0.setHTTPShouldHandleCookies(newValue) }
+            _applyMutation { $0.httpShouldHandleCookies = newValue }
         }
     }
 
@@ -250,10 +250,10 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
     @available(macOS 10.7, iOS 4.0, *)
     public var httpShouldUsePipelining: Bool {
         get {
-            return _handle.map { $0.httpShouldUsePipelining() }
+            return _handle.map { $0.httpShouldUsePipelining }
         }
         set {
-            _applyMutation { $0.setHTTPShouldUsePipelining(newValue) }
+            _applyMutation { $0.httpShouldUsePipelining = newValue }
         }
     }
 

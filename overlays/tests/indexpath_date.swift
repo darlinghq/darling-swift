@@ -18,7 +18,7 @@ check(pair < deep && !(deep < pair) && deep > pair, "Comparable depth-first orde
 check(pair.description == "[1, 2]", "description (\(pair.description))")
 for path in [IndexPath(), single, pair, deep] {
     let ns = path as NSIndexPath
-    check(ns.length() == path.count, "IndexPath \(path) bridges to NSIndexPath")
+    check(ns.length == path.count, "IndexPath \(path) bridges to NSIndexPath")
     check((ns as IndexPath) == path, "NSIndexPath \(path) bridges back")
 }
 check(Set([pair, deep, pair]).count == 2, "IndexPath is Hashable")

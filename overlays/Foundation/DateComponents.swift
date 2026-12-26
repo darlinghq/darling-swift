@@ -291,23 +291,23 @@ extension DateComponents : _ObjectiveCBridgeable {
     @_semantics("convertToObjectiveC")
     public func _bridgeToObjectiveC() -> NSDateComponents {
         let result = NSDateComponents()
-        if let calendar = calendar { result.setCalendar(calendar) }
-        if let timeZone = timeZone { result.setTimeZone(timeZone) }
-        if let era = era { result.setEra(era) }
-        if let year = year { result.setYear(year) }
-        if let month = month { result.setMonth(month) }
-        if let day = day { result.setDay(day) }
-        if let hour = hour { result.setHour(hour) }
-        if let minute = minute { result.setMinute(minute) }
-        if let second = second { result.setSecond(second) }
+        if let calendar = calendar { result.calendar = calendar }
+        if let timeZone = timeZone { result.timeZone = timeZone }
+        if let era = era { result.era = era }
+        if let year = year { result.year = year }
+        if let month = month { result.month = month }
+        if let day = day { result.day = day }
+        if let hour = hour { result.hour = hour }
+        if let minute = minute { result.minute = minute }
+        if let second = second { result.second = second }
         // -nanosecond/-setNanosecond: exist in Darling's implementation but not its header.
         if let nanosecond = nanosecond { result.setValue(nanosecond as NSNumber, forKey: "nanosecond") }
-        if let weekday = weekday { result.setWeekday(weekday) }
-        if let weekdayOrdinal = weekdayOrdinal { result.setWeekdayOrdinal(weekdayOrdinal) }
-        if let quarter = quarter { result.setQuarter(quarter) }
-        if let weekOfMonth = weekOfMonth { result.setWeekOfMonth(weekOfMonth) }
-        if let weekOfYear = weekOfYear { result.setWeekOfYear(weekOfYear) }
-        if let yearForWeekOfYear = yearForWeekOfYear { result.setYearForWeekOfYear(yearForWeekOfYear) }
+        if let weekday = weekday { result.weekday = weekday }
+        if let weekdayOrdinal = weekdayOrdinal { result.weekdayOrdinal = weekdayOrdinal }
+        if let quarter = quarter { result.quarter = quarter }
+        if let weekOfMonth = weekOfMonth { result.weekOfMonth = weekOfMonth }
+        if let weekOfYear = weekOfYear { result.weekOfYear = weekOfYear }
+        if let yearForWeekOfYear = yearForWeekOfYear { result.yearForWeekOfYear = yearForWeekOfYear }
         return result
     }
 
@@ -319,22 +319,22 @@ extension DateComponents : _ObjectiveCBridgeable {
 
     public static func _conditionallyBridgeFromObjectiveC(_ dateComponents: NSDateComponents, result: inout DateComponents?) -> Bool {
         var components = DateComponents()
-        components.calendar = dateComponents.calendar()
-        components.timeZone = dateComponents.timeZone()
-        components.era = _fromReference(dateComponents.era())
-        components.year = _fromReference(dateComponents.year())
-        components.month = _fromReference(dateComponents.month())
-        components.day = _fromReference(dateComponents.day())
-        components.hour = _fromReference(dateComponents.hour())
-        components.minute = _fromReference(dateComponents.minute())
-        components.second = _fromReference(dateComponents.second())
+        components.calendar = dateComponents.calendar
+        components.timeZone = dateComponents.timeZone
+        components.era = _fromReference(dateComponents.era)
+        components.year = _fromReference(dateComponents.year)
+        components.month = _fromReference(dateComponents.month)
+        components.day = _fromReference(dateComponents.day)
+        components.hour = _fromReference(dateComponents.hour)
+        components.minute = _fromReference(dateComponents.minute)
+        components.second = _fromReference(dateComponents.second)
         components.nanosecond = (dateComponents.value(forKey: "nanosecond") as? NSNumber).flatMap { _fromReference($0.intValue) }
-        components.weekday = _fromReference(dateComponents.weekday())
-        components.weekdayOrdinal = _fromReference(dateComponents.weekdayOrdinal())
-        components.quarter = _fromReference(dateComponents.quarter())
-        components.weekOfMonth = _fromReference(dateComponents.weekOfMonth())
-        components.weekOfYear = _fromReference(dateComponents.weekOfYear())
-        components.yearForWeekOfYear = _fromReference(dateComponents.yearForWeekOfYear())
+        components.weekday = _fromReference(dateComponents.weekday)
+        components.weekdayOrdinal = _fromReference(dateComponents.weekdayOrdinal)
+        components.quarter = _fromReference(dateComponents.quarter)
+        components.weekOfMonth = _fromReference(dateComponents.weekOfMonth)
+        components.weekOfYear = _fromReference(dateComponents.weekOfYear)
+        components.yearForWeekOfYear = _fromReference(dateComponents.yearForWeekOfYear)
         result = components
         return true
     }

@@ -151,7 +151,7 @@ check(gregorian.date(summer, matchesComponents: DateComponents(month: 7, day: 15
 let formatter = DateFormatter()
 formatter.calendar = gregorian
 formatter.locale = Locale(identifier: "")
-let objcWeekdays = (formatter.weekdaySymbols() ?? []).compactMap { $0 as? String }
+let objcWeekdays = (formatter.weekdaySymbols ?? []).compactMap { $0 as? String }
 check(gregorian.weekdaySymbols == objcWeekdays, "weekdaySymbols matches NSDateFormatter (\(gregorian.weekdaySymbols))")
 check(gregorian.weekdaySymbols == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "weekdaySymbols of the root locale")
 var english = gregorian
