@@ -1,0 +1,167 @@
+From 3deeeb4050d1ff92b2dc22e276b51b44cf812b2c Mon Sep 17 00:00:00 2001
+From: Cristian Magherusan-Stanciu <95209+cristim@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 22:35:55 +0100
+Subject: [PATCH 1/2] perf(runtime): index conformance records by protocol per
+ section
+
+swift_conformsToProtocol scanned every record of every __swift5_proto
+section on each cache miss. Build a sorted (protocol, position) index
+for a section the first time it is queried (not in the image-add
+callback) and visit only the records for the queried protocol, in the
+same section order, forward or backward.
+
+Sources: open-source Swift 6.3.3 runtime (stdlib/public/runtime). No Apple
+binary or private source was read.
+---
+ stdlib/public/runtime/ProtocolConformance.cpp | 98 +++++++++++++++++--
+ 1 file changed, 90 insertions(+), 8 deletions(-)
+
+diff --git a/stdlib/public/runtime/ProtocolConformance.cpp b/stdlib/public/runtime/ProtocolConformance.cpp
+index aeaa383b165..170f0b91095 100644
+--- a/stdlib/public/runtime/ProtocolConformance.cpp
++++ b/stdlib/public/runtime/ProtocolConformance.cpp
+@@ -33,6 +33,7 @@
+ #include "Private.h"
+ #include "Tracing.h"
+ 
++#include <algorithm>
+ #include <new>
+ #include <vector>
+ 
+@@ -530,6 +531,62 @@ namespace {
+     }
+   };
+ 
++  /// The records of one section grouped by protocol, each group in section
++  /// order. Immutable once published.
++  struct SectionIndex {
++    struct Item {
++      const ProtocolDescriptor *Proto;
++      uint32_t Position;
++    };
++    std::vector<Item> Items; // sorted by (Proto, Position)
++
++    explicit SectionIndex(const ConformanceSection &section) {
++      assert(section.End - section.Begin <= UINT32_MAX);
++      Items.reserve(section.End - section.Begin);
++      uint32_t position = 0;
++      for (const auto &record : section) {
++        if (auto proto = record.get()->getProtocol())
++          Items.push_back({proto, position});
++        ++position;
++      }
++      std::sort(Items.begin(), Items.end(), [](const Item &a, const Item &b) {
++        if (a.Proto != b.Proto)
++          return std::less<const ProtocolDescriptor *>()(a.Proto, b.Proto);
++        return a.Position < b.Position;
++      });
++    }
++
++    /// The items for `proto`, in section order.
++    std::pair<const Item *, const Item *>
++    find(const ProtocolDescriptor *proto) const {
++      std::less<const ProtocolDescriptor *> less;
++      auto first = std::lower_bound(
++          Items.data(), Items.data() + Items.size(), proto,
++          [&](const Item &item, const ProtocolDescriptor *p) {
++            return less(item.Proto, p);
++          });
++      auto last = std::upper_bound(
++          first, Items.data() + Items.size(), proto,
++          [&](const ProtocolDescriptor *p, const Item &item) {
++            return less(p, item.Proto);
++          });
++      return {first, last};
++    }
++  };
++
++  struct SectionIndexEntry {
++    const ProtocolConformanceRecord *Begin;
++    const SectionIndex *Index;
++
++    bool matchesKey(const ProtocolConformanceRecord *key) const {
++      return Begin == key;
++    }
++
++    friend llvm::hash_code hash_value(const SectionIndexEntry &entry) {
++      return llvm::hash_value(entry.Begin);
++    }
++  };
++
+   struct ConformanceCacheKey {
+     llvm::PointerUnion<const Metadata *, const TypeContextDescriptor *>
+         TypeOrDescriptor;
+@@ -683,6 +740,10 @@ struct ConformanceState {
+   CacheType Cache;
+   ConcurrentReadableArray<ConformanceSection> SectionsToScan;
+ 
++  /// Indexes of the sections in SectionsToScan, built on first lookup rather
++  /// than when the section is added, since that runs under the ObjC lock.
++  ConcurrentReadableHashMap<SectionIndexEntry> SectionIndexes;
++
+   /// The head of an intrusive linked list that keeps track of all of the
+   /// conformance cache entries that require extended storage.
+   std::atomic<ConformanceCacheEntry::ExtendedStorage *> ExtendedStorageHead{nullptr};
+@@ -749,6 +810,29 @@ struct ConformanceState {
+     initializeProtocolConformanceLookup();
+   }
+ 
++  const SectionIndex &getSectionIndex(const ConformanceSection &section) {
++    {
++      auto snapshot = SectionIndexes.snapshot();
++      if (auto entry = snapshot.find(section.Begin))
++        return *entry->Index;
++    }
++
++    auto *built = new SectionIndex(section);
++    const SectionIndex *result = built;
++    SectionIndexes.getOrInsert(
++        section.Begin, [&](SectionIndexEntry *entry, bool created) {
++          if (!created) {
++            result = entry->Index;
++            return false;
++          }
++          ::new (entry) SectionIndexEntry{section.Begin, built};
++          return true;
++        });
++    if (result != built)
++      delete built;
++    return *result;
++  }
++
+   void cacheResult(const Metadata *type, const ProtocolDescriptor *proto,
+                    ConformanceLookupResult result, size_t sectionsCount,
+                    bool allowSaveDescriptor) {
+@@ -1464,10 +1548,6 @@ swift_conformsToProtocolMaybeInstantiateSuperclasses(
+   auto processSection = [&](const ConformanceSection &section) {
+     // Eagerly pull records for nondependent witnesses into our cache.
+     auto processDescriptor = [&](const ProtocolConformanceDescriptor &descriptor) {
+-      // We only care about conformances for this protocol.
+-      if (descriptor.getProtocol() != protocol)
+-        return;
+-
+       // If there's a matching type, record the positive result and return it.
+       // The matching type is exact, so they can't go stale, and we should
+       // always cache them.
+@@ -1486,12 +1566,14 @@ swift_conformsToProtocolMaybeInstantiateSuperclasses(
+       }
+     };
+ 
++    // Only records for this protocol matter.
++    auto range = C.getSectionIndex(section).find(protocol);
+     if (C.scanSectionsBackwards) {
+-      for (const auto &record : llvm::reverse(section))
+-        processDescriptor(*record.get());
++      for (auto item = range.second; item != range.first;)
++        processDescriptor(*section.Begin[(--item)->Position].get());
+     } else {
+-      for (const auto &record : section)
+-        processDescriptor(*record.get());
++      for (auto item = range.first; item != range.second; ++item)
++        processDescriptor(*section.Begin[item->Position].get());
+     }
+   };
+ 
+-- 
+2.56.1
+

@@ -1,0 +1,72 @@
+From 0797771329612f0c85e07700a9815ef9effbf3e4 Mon Sep 17 00:00:00 2001
+From: Cristian Magherusan-Stanciu <95209+cristim@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 22:41:19 +0100
+Subject: [PATCH 2/2] fix(runtime): key section index on (begin, end)
+
+A section re-registered with a different extent must not reuse a stale index.
+
+Sources: open-source Swift 6.3.3 runtime. No Apple binary or private source read.
+---
+ stdlib/public/runtime/ProtocolConformance.cpp | 23 +++++++++++++------
+ 1 file changed, 16 insertions(+), 7 deletions(-)
+
+diff --git a/stdlib/public/runtime/ProtocolConformance.cpp b/stdlib/public/runtime/ProtocolConformance.cpp
+index 170f0b91095..c977f70e471 100644
+--- a/stdlib/public/runtime/ProtocolConformance.cpp
++++ b/stdlib/public/runtime/ProtocolConformance.cpp
+@@ -574,16 +574,24 @@ namespace {
+     }
+   };
+ 
++  struct SectionIndexKey {
++    const ProtocolConformanceRecord *Begin, *End;
++
++    friend llvm::hash_code hash_value(const SectionIndexKey &key) {
++      return llvm::hash_combine(key.Begin, key.End);
++    }
++  };
++
+   struct SectionIndexEntry {
+-    const ProtocolConformanceRecord *Begin;
++    SectionIndexKey Key;
+     const SectionIndex *Index;
+ 
+-    bool matchesKey(const ProtocolConformanceRecord *key) const {
+-      return Begin == key;
++    bool matchesKey(const SectionIndexKey &key) const {
++      return Key.Begin == key.Begin && Key.End == key.End;
+     }
+ 
+     friend llvm::hash_code hash_value(const SectionIndexEntry &entry) {
+-      return llvm::hash_value(entry.Begin);
++      return hash_value(entry.Key);
+     }
+   };
+ 
+@@ -813,19 +821,20 @@ struct ConformanceState {
+   const SectionIndex &getSectionIndex(const ConformanceSection &section) {
+     {
+       auto snapshot = SectionIndexes.snapshot();
+-      if (auto entry = snapshot.find(section.Begin))
++      if (auto entry = snapshot.find(SectionIndexKey{section.Begin, section.End}))
+         return *entry->Index;
+     }
+ 
+     auto *built = new SectionIndex(section);
+     const SectionIndex *result = built;
+     SectionIndexes.getOrInsert(
+-        section.Begin, [&](SectionIndexEntry *entry, bool created) {
++        SectionIndexKey{section.Begin, section.End},
++        [&](SectionIndexEntry *entry, bool created) {
+           if (!created) {
+             result = entry->Index;
+             return false;
+           }
+-          ::new (entry) SectionIndexEntry{section.Begin, built};
++          ::new (entry) SectionIndexEntry{{section.Begin, section.End}, built};
+           return true;
+         });
+     if (result != built)
+-- 
+2.56.1
+
