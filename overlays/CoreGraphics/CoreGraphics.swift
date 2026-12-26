@@ -289,6 +289,18 @@ extension CGPath {
       CGPathContainsPoint(self, $0, point, rule == .evenOdd)
     }
   }
+
+  // Apple's signature returns a non-optional path; the C function returns nil only for a non-finite phase or length.
+  public func copy(dashingWithPhase phase: CGFloat, lengths: [CGFloat],
+                   transform: CGAffineTransform = .identity) -> CGPath {
+    let dashed = withUnsafePointer(to: transform) {
+      CGPathCreateCopyByDashingPath(self, $0, phase, lengths, lengths.count)
+    }
+    guard let result = dashed else {
+      fatalError("CGPath.copy(dashingWithPhase:lengths:transform:): the phase and lengths must be finite")
+    }
+    return result
+  }
 }
 
 extension CGMutablePath {
