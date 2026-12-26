@@ -64,10 +64,11 @@ agrees(hasTagA, "contains(where:)")
 let selected = people.filter { NSPredicate(olderThan30)!.evaluate(with: $0) }.map(\.name)
 check(selected == ["carol"], "filter by converted predicate \(selected)")
 
-// The @count side is a key path expression (NSKeyPathExpression) on a subquery, not a FUNCTION expression.
+// The @count side is an NSKeyPathExpression on a subquery. As on macOS 27.3, its expression type is the function type,
+// the operand being other than SELF.
 if let cmp = NSPredicate(hasTagA) as? NSComparisonPredicate {
     let count = cmp.leftExpression
-    check(count.expressionType == .keyPath && cmp.description.contains(".@count"), "contains(where:) @count is a key path expression")
+    check(count.expressionType == .function && cmp.description.contains(".@count"), "contains(where:) @count has the type macOS reports")
     check(count.operand.expressionType == .subquery, "contains(where:) @count operand is a subquery")
 } else {
     check(false, "contains(where:) converts to a comparison predicate")
