@@ -88,9 +88,9 @@ extension URL {
 extension URLResourceValues {
     private func _number(_ name: String) -> NSNumber? { _values[URLResourceKey(rawValue: name)] as? NSNumber }
 
-    public var documentIdentifier: Int? { _number("NSURLDocumentIdentifierKey")?.integerValue }
-    public var fileContentIdentifier: Int64? { _number("NSURLFileContentIdentifierKey")?.longLongValue }
-    public var fileIdentifier: UInt64? { _number("NSURLFileIdentifierKey")?.unsignedLongLongValue }
+    public var documentIdentifier: Int? { _number("NSURLDocumentIdentifierKey")?.intValue }
+    public var fileContentIdentifier: Int64? { _number("NSURLFileContentIdentifierKey")?.int64Value }
+    public var fileIdentifier: UInt64? { _number("NSURLFileIdentifierKey")?.uint64Value }
     public var generationIdentifier: (NSCopying & NSSecureCoding & NSObjectProtocol)? {
         _values[URLResourceKey(rawValue: "NSURLGenerationIdentifierKey")] as? (NSCopying & NSSecureCoding & NSObjectProtocol)
     }
@@ -100,7 +100,7 @@ extension URLResourceValues {
         _values[URLResourceKey(rawValue: "NSURLUbiquitousItemDownloadingStatusKey")] as? URLUbiquitousItemDownloadingStatus
     }
     public var volumeAvailableCapacityForOpportunisticUsage: Int64? {
-        _number("NSURLVolumeAvailableCapacityForOpportunisticUsageKey")?.longLongValue
+        _number("NSURLVolumeAvailableCapacityForOpportunisticUsageKey")?.int64Value
     }
 }
 

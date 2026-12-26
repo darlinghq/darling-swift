@@ -102,7 +102,7 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// Returns the absolute string for the URL.
     public var absoluteString: String {
-        if let string = _url.absoluteString() {
+        if let string = _url.absoluteString {
             return string
         } else {
             // This should never fail for non-file reference URLs
@@ -178,7 +178,7 @@ public struct URL : ReferenceConvertible, Equatable {
 
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the port component of the URL; otherwise it returns nil.
     public var port: Int? {
-        return _url.port()?.integerValue
+        return _url.port()?.intValue
     }
 
     /// If the URL conforms to RFC 1808 (the most common form of URL), returns the user component of the URL; otherwise it returns nil.

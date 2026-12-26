@@ -30,8 +30,7 @@ extension AVCaptureVideoDataOutput {
   @available(iOS, introduced: 5.0)
   @nonobjc
   public var availableVideoPixelFormatTypes: [OSType] {
-    // Darling: unsignedIntValue for uint32Value, which its NSNumber API notes do not provide.
-    return __availableVideoCVPixelFormatTypes.map { $0.unsignedIntValue } as [OSType]
+    return __availableVideoCVPixelFormatTypes.map { $0.uint32Value } as [OSType]
   }
 }
   
