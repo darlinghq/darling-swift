@@ -59,7 +59,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.url }
         }
         set {
-            _applyMutation { $0.setURL(newValue) }
+            _applyMutation { $0.url = newValue }
         }
     }
 
@@ -69,7 +69,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.cachePolicy }
         }
         set {
-            _applyMutation { $0.setCachePolicy(newValue) }
+            _applyMutation { $0.cachePolicy = newValue }
         }
     }
 
@@ -89,7 +89,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.timeoutInterval }
         }
         set {
-            _applyMutation { $0.setTimeoutInterval(newValue) }
+            _applyMutation { $0.timeoutInterval = newValue }
         }
     }
 
@@ -101,7 +101,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.mainDocumentURL }
         }
         set {
-            _applyMutation { $0.setMainDocumentURL(newValue) }
+            _applyMutation { $0.mainDocumentURL = newValue }
         }
     }
 
@@ -114,7 +114,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.networkServiceType }
         }
         set {
-            _applyMutation { $0.setNetworkServiceType(newValue) }
+            _applyMutation { $0.networkServiceType = newValue }
         }
     }
 
@@ -158,9 +158,9 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
         set {
             _applyMutation {
                 if let value = newValue {
-                    $0.setHTTPMethod(value)
+                    $0.httpMethod = value
                 } else {
-                    $0.setHTTPMethod("GET")
+                    $0.httpMethod = "GET"
                 }
             }
         }
@@ -173,7 +173,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.allHTTPHeaderFields as? [String : String] }
         }
         set {
-            _applyMutation { $0.setAllHTTPHeaderFields(newValue) }
+            _applyMutation { $0.allHTTPHeaderFields = newValue }
         }
     }
 
@@ -215,7 +215,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.httpBody }
         }
         set {
-            _applyMutation { $0.setHTTPBody(newValue) }
+            _applyMutation { $0.httpBody = newValue }
         }
     }
 
@@ -230,7 +230,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.httpBodyStream }
         }
         set {
-            _applyMutation { $0.setHTTPBodyStream(newValue) }
+            _applyMutation { $0.httpBodyStream = newValue }
         }
     }
 
@@ -240,7 +240,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.httpShouldHandleCookies }
         }
         set {
-            _applyMutation { $0.setHTTPShouldHandleCookies(newValue) }
+            _applyMutation { $0.httpShouldHandleCookies = newValue }
         }
     }
 
@@ -253,7 +253,7 @@ public struct URLRequest : ReferenceConvertible, Equatable, Hashable {
             return _handle.map { $0.httpShouldUsePipelining }
         }
         set {
-            _applyMutation { $0.setHTTPShouldUsePipelining(newValue) }
+            _applyMutation { $0.httpShouldUsePipelining = newValue }
         }
     }
 

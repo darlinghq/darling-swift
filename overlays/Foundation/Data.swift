@@ -615,7 +615,7 @@ internal class __NSSwiftData : NSData {
     }
 
     @objc override func mutableCopy(with zone: NSZone? = nil) -> Any {
-        return NSMutableData(bytes: bytes, length: length())!
+        return NSMutableData(bytes: bytes, length: length)!
     }
 
 
