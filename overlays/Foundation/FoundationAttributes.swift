@@ -852,10 +852,11 @@ extension AttributeScopes.FoundationAttributes.LocalizedNumberFormatAttribute : 
 @available(*, unavailable)
 extension AttributeScopes.FoundationAttributes.InflectionAlternativeAttribute : Sendable {}
 
+#endif // FOUNDATION_FRAMEWORK
+
+// Darling: enabled, because AttributedString is Codable here too.
 @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
 extension AttributeScopes.FoundationAttributes.InflectionAlternativeAttribute : CodableAttributedStringKey {}
-
-#endif // FOUNDATION_FRAMEWORK
 
 @available(macOS, unavailable, introduced: 12.0)
 @available(iOS, unavailable, introduced: 15.0)
