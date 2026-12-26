@@ -67,11 +67,12 @@ extension AttributedString {
     }
 
     public init(markdown: String, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-        try self.init(markdown: markdown, including: AttributeScopes.FoundationAttributes.self, options: options, baseURL: baseURL)
+        var translator = _MarkdownTranslator(scope: AttributeScopes.FoundationAttributes.self, options: options, baseURL: baseURL)
+        self = try translator.translate(Array(markdown.utf8))
     }
 
     public init<S : AttributeScope>(markdown: String, including scope: S.Type, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-        var translator = _MarkdownTranslator(scope: scope, options: options, baseURL: baseURL)
+        var translator = _MarkdownTranslator(scope: scope, options: options._allowingExtendedAttributes, baseURL: baseURL)
         self = try translator.translate(Array(markdown.utf8))
     }
 
@@ -80,17 +81,13 @@ extension AttributedString {
     }
 
     public init(markdown: Data, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-        try self.init(markdown: markdown, including: AttributeScopes.FoundationAttributes.self, options: options, baseURL: baseURL)
+        var translator = _MarkdownTranslator(scope: AttributeScopes.FoundationAttributes.self, options: options, baseURL: baseURL)
+        self = try translator.translate(validating: markdown)
     }
 
-    /// Invalid UTF-8 is an error, unless the failure policy allows a partial result, in which case cmark replaces
-    /// each invalid sequence with U+FFFD.
     public init<S : AttributeScope>(markdown: Data, including scope: S.Type, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-        if options.failurePolicy == .throwError && String(data: markdown, encoding: .utf8) == nil {
-            throw _MarkdownTranslator.error("The Markdown data is not valid UTF-8")
-        }
-        var translator = _MarkdownTranslator(scope: scope, options: options, baseURL: baseURL)
-        self = try translator.translate([UInt8](markdown))
+        var translator = _MarkdownTranslator(scope: scope, options: options._allowingExtendedAttributes, baseURL: baseURL)
+        self = try translator.translate(validating: markdown)
     }
 
     public init<S : AttributeScope>(contentsOf url: URL, including scope: KeyPath<AttributeScopes, S.Type>, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
@@ -101,20 +98,36 @@ extension AttributedString {
         try self.init(contentsOf: url, including: AttributeScopes.FoundationAttributes.self, options: options, baseURL: baseURL)
     }
 
-    /// Links resolve against `baseURL`, or against `url` itself when `baseURL` is nil.
+    /// Links resolve against `baseURL` only: without one they stay relative, as observed on macOS 26.7.3.
     public init<S : AttributeScope>(contentsOf url: URL, including scope: S.Type, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-        try self.init(markdown: try Data(contentsOf: url), including: scope, options: options, baseURL: baseURL ?? url)
+        try self.init(markdown: try Data(contentsOf: url), including: scope, options: options, baseURL: baseURL)
+    }
+}
+
+@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+extension AttributedString.MarkdownParsingOptions {
+    // QUIRK: The initializers that take a scope or a file decode ^[text](key: value) whatever allowsExtendedAttributes
+    // is, even an explicit false. A string or data without a scope, and NSAttributedString, follow the option. Observed
+    // with the public API on macOS 26.7.3 (x86_64); tests/attributed_string_markdown.swift.
+    fileprivate var _allowingExtendedAttributes: Self {
+        var options = self
+        options.allowsExtendedAttributes = true
+        return options
     }
 }
 
 @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
 extension NSAttributedString {
     public convenience init(markdown: String, options: AttributedString.MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-        self.init(try AttributedString(markdown: markdown, options: options, baseURL: baseURL))
+        var translator = _MarkdownTranslator(scope: AttributeScopes.FoundationAttributes.self, options: options, baseURL: baseURL)
+        translator.isObjectiveC = true
+        self.init(try translator.translate(Array(markdown.utf8)))
     }
 
     public convenience init(markdown: Data, options: AttributedString.MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-        self.init(try AttributedString(markdown: markdown, options: options, baseURL: baseURL))
+        var translator = _MarkdownTranslator(scope: AttributeScopes.FoundationAttributes.self, options: options, baseURL: baseURL)
+        translator.isObjectiveC = true
+        self.init(try translator.translate(validating: markdown))
     }
 
     public convenience init(contentsOf url: URL, options: AttributedString.MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
@@ -185,6 +198,11 @@ private struct _MarkdownTranslator {
     let options: AttributedString.MarkdownParsingOptions
     let baseURL: URL?
     let markdownKeys: [String : any MarkdownDecodableAttributedStringKey.Type]
+    // QUIRK: For NSAttributedString a list of extended attributes that can't be parsed is an NSFileReadCorruptFileError,
+    // and a value that its key can't decode is dropped without an error. Observed with the public API on macOS 26.7.3
+    // (x86_64); tests/attributed_string_markdown.swift. macOS also keeps the keys that no scope has, with their JSON
+    // values; this overlay drops them.
+    var isObjectiveC = false
     var result = AttributedString()
     var stack: [Frame] = []
     var nextIdentity = 1
@@ -199,6 +217,15 @@ private struct _MarkdownTranslator {
 
     static func error(_ description: String) -> CocoaError {
         CocoaError(CocoaError.Code(rawValue: NSFormattingError), userInfo: [NSDebugDescriptionErrorKey: description])
+    }
+
+    /// Invalid UTF-8 is an error, unless the failure policy allows a partial result, in which case cmark replaces
+    /// each invalid sequence with U+FFFD.
+    mutating func translate(validating markdown: Data) throws -> AttributedString {
+        if options.failurePolicy == .throwError && String(data: markdown, encoding: .utf8) == nil {
+            throw Self.error("The Markdown data is not valid UTF-8")
+        }
+        return try translate([UInt8](markdown))
     }
 
     mutating func translate(_ source: [UInt8]) throws -> AttributedString {
@@ -390,19 +417,23 @@ private struct _MarkdownTranslator {
         return try recover(Self.error("Invalid link destination '\(destination)'"))
     }
 
+    /// Under `.throwError` the error of the decoder or of the attribute's key is thrown as it is, like on macOS 26.7.3.
     func extendedAttributes(_ list: String) throws -> AttributeContainer {
         do {
             let decoder = JSONDecoder()
             decoder.userInfo[_markdownKeysUserInfoKey] = markdownKeys
+            if isObjectiveC { decoder.userInfo[_dropsInvalidValuesUserInfoKey] = true }
+            // JSON5's Infinity and NaN, which _jsonObject writes as strings
+            decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "Infinity", negativeInfinity: "-Infinity", nan: "NaN")
             let json = try _jsonObject(fromExtendedAttributes: list)
             return try decoder.decode(_ExtendedAttributes.self, from: Data(json.utf8)).container
         } catch {
-            return try recover(Self.error("Invalid extended attributes '\(list)': \(error)")) ?? AttributeContainer()
+            return try recover(isObjectiveC ? CocoaError(.fileReadCorruptFile, userInfo: [NSUnderlyingErrorKey: error]) : error) ?? AttributeContainer()
         }
     }
 
     /// Throws under `.throwError`; otherwise drops what failed and parsing goes on.
-    func recover<T>(_ error: CocoaError) throws -> T? {
+    func recover<T>(_ error: any Error) throws -> T? {
         if options.failurePolicy == .throwError { throw error }
         return nil
     }
@@ -420,6 +451,8 @@ private struct _MarkdownTranslator {
 
 private let _markdownKeysUserInfoKey = CodingUserInfoKey(rawValue: "Foundation.MarkdownDecodableAttributedStringKeys")!
 
+private let _dropsInvalidValuesUserInfoKey = CodingUserInfoKey(rawValue: "Foundation.MarkdownDropsInvalidAttributeValues")!
+
 private struct _ExtendedAttributes : Decodable {
     struct Key : CodingKey {
         var stringValue: String
@@ -435,7 +468,11 @@ private struct _ExtendedAttributes : Decodable {
         let values = try decoder.container(keyedBy: Key.self)
         for key in values.allKeys {
             guard let type = keys[key.stringValue] else { continue }
-            try Self.decode(type, from: values.superDecoder(forKey: key), into: &container)
+            do {
+                try Self.decode(type, from: values.superDecoder(forKey: key), into: &container)
+            } catch where decoder.userInfo[_dropsInvalidValuesUserInfoKey] != nil {
+                // see _MarkdownTranslator.isObjectiveC
+            }
         }
     }
 
@@ -444,53 +481,128 @@ private struct _ExtendedAttributes : Decodable {
     }
 }
 
-/// Rewrites an extended-attribute list (`key: 'value', other: 2`, JSON5 without braces) as strict JSON for
-/// JSONDecoder, which rejects any other JSON5 extension.
+/// Rewrites an extended-attribute list (`key: 'value', other: 2`, JSON5 that may leave out the braces) as strict JSON, because the
+/// overlay's JSONDecoder does not take JSON5. Infinity and NaN become strings, see `extendedAttributes(_:)`.
 private func _jsonObject(fromExtendedAttributes list: String) throws -> String {
     let scalars = Array(list.unicodeScalars)
-    var json = String.UnicodeScalarView()
-    json.append("{")
-    func isIdentifierStart(_ c: Unicode.Scalar) -> Bool { c == "_" || c == "$" || c.properties.isAlphabetic }
-    func nextNonWhitespace(after index: Int) -> Unicode.Scalar? {
-        scalars[(index + 1)...].first { !$0.properties.isWhitespace }
-    }
+    var json = ""
+    /// The last thing written, white space aside: a comma may only be dropped after a value.
+    var last: Unicode.Scalar = "{"
     var i = 0
-    while i < scalars.count {
-        let c = scalars[i]
-        if c == "\"" || c == "'" {
-            json.append("\"")
-            i += 1
-            while i < scalars.count && scalars[i] != c {
-                if scalars[i] == "\\" && i + 1 < scalars.count {
-                    if scalars[i + 1] != "'" { json.append("\\") }
-                    json.append(scalars[i + 1])
-                    i += 2
-                    continue
-                }
-                if scalars[i] == "\"" { json.append("\\") }
-                json.append(scalars[i])
+    func corrupted(_ what: String) -> DecodingError {
+        DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "\(what) in extended attributes '\(list)'"))
+    }
+    func isIdentifierPart(_ c: Unicode.Scalar) -> Bool {
+        c == "_" || c == "$" || c.properties.isAlphabetic || c.properties.numericType != nil
+    }
+    func hexadecimal(_ range: Range<Int>) -> UInt32? {
+        guard range.upperBound <= scalars.count, scalars[range].allSatisfy(\.properties.isASCIIHexDigit) else { return nil }
+        return UInt32(String(String.UnicodeScalarView(scalars[range])), radix: 16)
+    }
+    /// The index after white space and comments.
+    func skipSpace(from start: Int) throws -> Int {
+        var i = start
+        while i < scalars.count {
+            if scalars[i].properties.isWhitespace {
                 i += 1
+            } else if scalars[i] == "/", i + 1 < scalars.count, scalars[i + 1] == "/" {
+                while i < scalars.count && scalars[i] != "\n" && scalars[i] != "\r" { i += 1 }
+            } else if scalars[i] == "/", i + 1 < scalars.count, scalars[i + 1] == "*" {
+                i += 2
+                while i + 1 < scalars.count && !(scalars[i] == "*" && scalars[i + 1] == "/") { i += 1 }
+                guard i + 1 < scalars.count else { throw corrupted("Unterminated comment") }
+                i += 2
+            } else {
+                break
             }
-            guard i < scalars.count else { throw _MarkdownTranslator.error("Unterminated string in extended attributes '\(list)'") }
-            json.append("\"")
-            i += 1
-        } else if isIdentifierStart(c) {
-            var end = i
-            while end < scalars.count && (isIdentifierStart(scalars[end]) || scalars[end].properties.numericType != nil) { end += 1 }
-            let isKey = nextNonWhitespace(after: end - 1) == ":"
-            if isKey { json.append("\"") }
-            json.append(contentsOf: scalars[i..<end])
-            if isKey { json.append("\"") }
-            i = end
-        } else if c == "," {
-            let next = nextNonWhitespace(after: i)
-            if next != nil && next != "}" && next != "]" { json.append(",") }
-            i += 1
-        } else {
-            json.append(c)
+        }
+        return i
+    }
+    func string() throws -> String {
+        let quote = scalars[i]
+        var result = "\""
+        i += 1
+        while i < scalars.count && scalars[i] != quote {
+            if scalars[i] == "\\" && i + 1 < scalars.count {
+                let escaped = scalars[i + 1]
+                i += 2
+                switch escaped {
+                case "\"", "\\", "/", "b", "f", "n", "r", "t": result += "\\\(escaped)"
+                case "u":
+                    guard hexadecimal(i..<(i + 4)) != nil else { throw corrupted("Invalid escape") }
+                    result += "\\u"
+                case "'": result += "'"
+                case "\n": result += "\\n"
+                case "x":
+                    guard let value = hexadecimal(i..<(i + 2)) else { throw corrupted("Invalid escape") }
+                    result += value < 16 ? "\\u000\(String(value, radix: 16))" : "\\u00\(String(value, radix: 16))"
+                    i += 2
+                default: throw corrupted("Invalid escape") // the escapes that macOS 26.7.3 rejects too, such as \0 and \v
+                }
+                continue
+            }
+            if scalars[i] == "\"" { result += "\\" }
+            result.unicodeScalars.append(scalars[i])
             i += 1
         }
+        guard i < scalars.count else { throw corrupted("Unterminated string") }
+        i += 1
+        return result + "\""
     }
-    json.append("}")
-    return String(json)
+    func number() throws -> String {
+        var sign = ""
+        if scalars[i] == "+" || scalars[i] == "-" {
+            if scalars[i] == "-" { sign = "-" }
+            i += 1
+        }
+        let start = i
+        while i < scalars.count, isIdentifierPart(scalars[i]) || scalars[i] == "."
+                || ((scalars[i] == "+" || scalars[i] == "-") && i > start && (scalars[i - 1] == "e" || scalars[i - 1] == "E")) {
+            i += 1
+        }
+        var text = String(String.UnicodeScalarView(scalars[start..<i]))
+        if text == "Infinity" { return "\"\(sign)Infinity\"" }
+        if text == "NaN" { return "\"NaN\"" }
+        if text.hasPrefix("0x") || text.hasPrefix("0X") {
+            guard let value = UInt64(text.dropFirst(2), radix: 16) else { throw corrupted("Invalid number") }
+            return sign + String(value)
+        }
+        guard text.unicodeScalars.contains(where: { ("0"..."9").contains($0) }) else { throw corrupted("Invalid number") }
+        if text.hasPrefix(".") { text = "0" + text }
+        if let point = text.firstIndex(of: ".") {
+            let next = text.index(after: point)
+            if next == text.endIndex || !("0"..."9").contains(text[next]) { text.insert("0", at: next) }
+        }
+        return sign + text
+    }
+    i = try skipSpace(from: i)
+    let hasBraces = i < scalars.count && scalars[i] == "{"
+    while true {
+        i = try skipSpace(from: i)
+        guard i < scalars.count else { break }
+        let c = scalars[i]
+        if c == "\"" || c == "'" {
+            json += try string()
+        } else if c == "+" || c == "-" || c == "." || ("0"..."9").contains(c) {
+            json += try number()
+        } else if isIdentifierPart(c) {
+            let start = i
+            while i < scalars.count && isIdentifierPart(scalars[i]) { i += 1 }
+            let word = String(String.UnicodeScalarView(scalars[start..<i]))
+            let next = try skipSpace(from: i)
+            let isKey = next < scalars.count && scalars[next] == ":"
+            json += isKey || word == "Infinity" || word == "NaN" ? "\"\(word)\"" : word
+        } else {
+            i += 1
+            if c == "," && last != "{" && last != "[" && last != "," {
+                let next = try skipSpace(from: i)
+                if next < scalars.count && scalars[next] != "}" && scalars[next] != "]" { json += "," }
+            } else {
+                json.unicodeScalars.append(c)
+            }
+        }
+        json += " "
+        last = c
+    }
+    return hasBraces ? json : "{\(json)}"
 }
