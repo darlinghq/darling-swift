@@ -520,12 +520,33 @@ add_darling_swift_object(SwiftUI
 		-define-availability "SwiftStdlib 5.7:macOS 13.0")
 list(SUBLIST SwiftUI_OBJECT 0 ${openswiftuicore_swift_count} osui_core_objects)
 list(SUBLIST SwiftUI_OBJECT ${openswiftuicore_swift_count} -1 osui_ui_objects)
+# One module in two libraries: the names it hides that SwiftUI's objects use are made global in copies of SwiftUICore's.
+set(osui_exported_dir "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-objects/SwiftUICoreExported")
+set(osui_exported_objects)
+set(index 0)
+foreach(object IN LISTS osui_core_objects)
+	list(APPEND osui_exported_objects "${osui_exported_dir}/${index}.o")
+	math(EXPR index "${index} + 1")
+endforeach()
+set(osui_core_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-core-objects.txt")
+set(osui_ui_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-ui-objects.txt")
+list(JOIN osui_core_objects "\n" lines)
+_darling_swift_write_if_different("${osui_core_list}" "${lines}\n")
+list(JOIN osui_ui_objects "\n" lines)
+_darling_swift_write_if_different("${osui_ui_list}" "${lines}\n")
+file(MAKE_DIRECTORY "${osui_exported_dir}")
+add_custom_command(
+	OUTPUT ${osui_exported_objects}
+	COMMAND "${OPENSWIFTUI_PYTHON}" "${OPENSWIFTUI_DIR}/export-for-swiftui.py" "${osui_exported_dir}" "${osui_core_list}" "${osui_ui_list}"
+	DEPENDS ${osui_core_objects} ${osui_ui_objects} "${osui_core_list}" "${osui_ui_list}" "${OPENSWIFTUI_DIR}/export-for-swiftui.py"
+	COMMENT "Exporting from SwiftUICore the names that SwiftUI uses"
+	VERBATIM)
 set(osui_link_flags -Wl,-flat_namespace -Wl,-undefined,suppress -Wl,-ignore_auto_link -Wl,-weak_library,${osui_combine})
 
 add_darling_swift_library(SwiftUICore
 	FRAMEWORK
 	MODULES ${osui_modules}
-	OBJECTS ${osui_core_objects} ${osui_core_shim_objects} ${OpenAttributeGraphShims_OBJECT}
+	OBJECTS ${osui_exported_objects} ${osui_core_shim_objects} ${OpenAttributeGraphShims_OBJECT}
 	LINK_FLAGS ${osui_link_flags}
 	LIBRARIES ${osui_link_libraries})
 add_darling_swift_library(SwiftUI
