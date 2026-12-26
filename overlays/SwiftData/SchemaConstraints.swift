@@ -35,17 +35,26 @@ extension Schema {
 			case rtree([PartialKeyPath<P>])
 		}
 
-		final public var name: String = ""
-		final public var originalName: String = ""
-		final public var valueType: any Any.Type = Any.self
+		// probe: P67 (fixed values, setters without effect; the object stores only its key paths)
+		final public var name: String {
+			get { return "Schema.Index" }
+			set {}
+		}
+		final public var originalName: String {
+			get { return "Schema.Index" }
+			set {}
+		}
+		final public var valueType: any Any.Type {
+			get { return [Schema.Index<T>.Types<T>].self }
+			set {}
+		}
 		final public var isUnique: Bool { return false }
 
 		public static func == (lhs: Schema.Index<T>, rhs: Schema.Index<T>) -> Bool {
-			return lhs.name == rhs.name && lhs.constraintNames == rhs.constraintNames && lhs.kinds == rhs.kinds
+			return lhs.constraintNames == rhs.constraintNames && lhs.kinds == rhs.kinds
 		}
 
 		final public func hash(into hasher: inout Hasher) {
-			hasher.combine(name)
 			hasher.combine(constraintNames)
 			hasher.combine(kinds)
 		}
@@ -112,17 +121,26 @@ extension Schema {
 	@available(swift 5.9)
 	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, *)
 	final public class Unique<T>: SchemaProperty, CustomDebugStringConvertible, Hashable, Codable, NamedConstraint where T: PersistentModel {
-		final public var name: String = ""
-		final public var originalName: String = ""
-		final public var valueType: any Any.Type = Any.self
+		// probe: P67 (fixed values, setters without effect; the object stores only its key paths)
+		final public var name: String {
+			get { return "Schema.Unique" }
+			set {}
+		}
+		final public var originalName: String {
+			get { return "Schema.Unique" }
+			set {}
+		}
+		final public var valueType: any Any.Type {
+			get { return [[PartialKeyPath<T>]].self }
+			set {}
+		}
 		final public var isUnique: Bool { return true }
 
 		public static func == (lhs: Schema.Unique<T>, rhs: Schema.Unique<T>) -> Bool {
-			return lhs.name == rhs.name && lhs.constraintNames == rhs.constraintNames
+			return lhs.constraintNames == rhs.constraintNames
 		}
 
 		final public func hash(into hasher: inout Hasher) {
-			hasher.combine(name)
 			hasher.combine(constraintNames)
 		}
 
