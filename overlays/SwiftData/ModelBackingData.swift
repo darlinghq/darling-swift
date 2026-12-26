@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: Apache-2.0
+// Written for Darling from the declarations in the macOS 26 SDK's SwiftData.swiftinterface and Apple's public
+// documentation (BackingData). No Apple binary or private source was read.
+
+import Foundation
+
+/// What a backing data asks of the context that holds it (DESIGN-phase3.md section 6.2).
+protocol BackingHost: AnyObject {
+	/// The model for an identifier, when this host holds or can fetch it.
+	func model(for identifier: PersistentIdentifier) -> (any PersistentModel)?
+	/// A property of `source` was set.
+	func registerChange(of source: any SnapshotSource, key: String)
+}
+
+/// A backing data that can report its values for a store.
+protocol SnapshotSource: AnyObject {
+	var modelID: PersistentIdentifier? { get }
+	var entityName: String { get }
+	/// Every persisted property: the values set since the baseline, else the baseline, else the declared default.
+	func snapshotValues() throws -> [String: StoredValue]
+}
+
+/// A backing data attached to a host.
+protocol HostedBackingData {
+	var host: (any BackingHost)? { get }
+}
+
+private struct ClearedReference {}
+
+/// The backing data of every model: values the model set or read, over the last snapshot the store gave it. A model nobody
+/// attached holds real objects for its relationships; one a context holds resolves identifiers through the host.
+final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSource, HostedBackingData {
+	var persistentModelID: PersistentIdentifier?
+	var metadata: Any { return Model.schemaMetadata }
+	weak var host: (any BackingHost)?
+	var baseline: [String: StoredValue]
+	private(set) var changed: Set<String> = []
+	/// Non-zero while the framework assigns a value through the model's setter: that store is not a user change.
+	var isApplying = 0
+	private var typed: [String: Any] = [:]
+	private lazy var names: [AnyKeyPath: String] = {
+		Dictionary(Model.schemaMetadata.map { ($0.keypath, $0.name) }, uniquingKeysWith: { first, _ in first })
+	}()
+	private lazy var entity = Schema.entity(describing: Model.self)
+
+	var entityName: String { return entity.name }
+	var modelID: PersistentIdentifier? { return persistentModelID }
+
+	convenience init(for modelType: Model.Type) {
+		self.init(baseline: [:], modelID: nil, host: nil)
+	}
+
+	init(baseline: [String: StoredValue], modelID: PersistentIdentifier?, host: (any BackingHost)?) {
+		self.baseline = baseline
+		self.persistentModelID = modelID
+		self.host = host
+	}
+
+	private func name<Value>(_ keyPath: KeyPath<Model, Value>) -> String {
+		guard let name = names[keyPath] else {
+			preconditionFailure("SwiftData: \(keyPath) is not in the schemaMetadata of \(Model.self)")
+		}
+		return name
+	}
+
+	private func isRelationship(_ name: String) -> Bool {
+		return entity.relationshipsByName[name] != nil
+	}
+
+	// MARK: Reading
+
+	private func declaredDefault<Value>(_ name: String, _ keyPath: KeyPath<Model, Value>) -> Value {
+		let declared = Model.schemaMetadata.first { $0.name == name }?.defaultValue
+		if let value = declared as? Value { return value }
+		if let nilable = Value.self as? ExpressibleByNilLiteral.Type, let value = nilable.init(nilLiteral: ()) as? Value {
+			return value
+		}
+		if let empty = Value.self as? any RelationshipCollection.Type, let value = emptyCollection(empty) as? Value {
+			return value
+		}
+		// probe: P7 (what macOS does when a property with no default is read before it is set)
+		preconditionFailure("SwiftData: no value for \(keyPath) of \(Model.self)")
+	}
+
+	private func emptyCollection<C: RelationshipCollection>(_ type: C.Type) -> Any? {
+		return [C.PersistentElement]()
+	}
+
+	// `typed[name] as? Value` would succeed with nil for a name never set when Value is Optional.
+	private func assigned<Value>(_ name: String, as type: Value.Type) -> Value? {
+		guard let set = typed[name] else { return nil }
+		return set as? Value
+	}
+
+	/// The value set, else the baseline's, else the declared default.
+	private func value<Value>(_ keyPath: KeyPath<Model, Value>) -> Value {
+		let name = name(keyPath)
+		if let value = assigned(name, as: Value.self) { return value }
+		if let stored = baseline[name] { return decoded(stored, name) }
+		return declaredDefault(name, keyPath)
+	}
+
+	private func decoded<Value>(_ stored: StoredValue, _ name: String) -> Value {
+		// A nil Optional, unset or assigned, is stored as null whatever it wraps, so this comes before the Decodable check.
+		if case .null = stored, let nilable = Value.self as? ExpressibleByNilLiteral.Type,
+			let value = nilable.init(nilLiteral: ()) as? Value { return value }
+		// A transformable type that is not Decodable has no stored form yet.
+		guard let type = Value.self as? any Decodable.Type else {
+			preconditionFailure("SwiftData: \(name) of \(Model.self) has a stored value, but \(Value.self) is not Decodable")
+		}
+		do {
+			let decoded: Any = try stored.decoded(type)
+			if let value = decoded as? Value { return value }
+		} catch {
+			preconditionFailure("SwiftData: \(name) of \(Model.self) is stored as \(stored), not \(Value.self): \(error)")
+		}
+		preconditionFailure("SwiftData: \(name) of \(Model.self) does not decode to \(Value.self)")
+	}
+
+	/// The models for stored identifiers. With a live host every one must resolve: dropping one would lose the link on the next
+	/// assignment. With no host (unattached, or its context died) nothing can resolve and the result is empty (probe: P58).
+	func resolve(_ identifiers: [PersistentIdentifier]) throws -> [any PersistentModel] {
+		guard let host else { return [] }
+		return try identifiers.map { identifier in
+			guard let model = host.model(for: identifier) else { throw StoredValueError.unresolved(identifier) }
+			return model
+		}
+	}
+
+	private func resolved(_ identifiers: [PersistentIdentifier]) -> [any PersistentModel] {
+		do { return try resolve(identifiers) } catch {
+			preconditionFailure("SwiftData: a relationship of \(Model.self) refers to a model its context cannot find: \(error)")
+		}
+	}
+
+	private func toOne<Value>(_ keyPath: KeyPath<Model, Value>) -> Value? {
+		let name = name(keyPath)
+		if let set = typed[name] { return set is ClearedReference ? nil : set as? Value }
+		if case .ref(let identifier?)? = baseline[name] { return resolved([identifier]).first as? Value }
+		return nil
+	}
+
+	private func toMany<Value, OtherModel>(_ keyPath: KeyPath<Model, Value>, _ other: OtherModel.Type) -> Value
+	where Value: RelationshipCollection, OtherModel == Value.PersistentElement {
+		let name = name(keyPath)
+		if let value = assigned(name, as: Value.self) { return value }
+		switch baseline[name] {
+		case .refs(let identifiers)?:
+			if let value = resolved(identifiers).compactMap({ $0 as? OtherModel }) as? Value { return value }
+		case .ref(nil)?:
+			// nil is .ref(nil) and empty is .refs([]), so an Optional collection keeps the difference.
+			if let nilable = Value.self as? ExpressibleByNilLiteral.Type, let value = nilable.init(nilLiteral: ()) as? Value { return value }
+			if let value = emptyCollection(Value.self) as? Value { return value }
+		default:
+			break
+		}
+		return declaredDefault(name, keyPath)
+	}
+
+	func getValue<Value>(forKey: KeyPath<Model, Value>) -> Value where Value: Decodable { return value(forKey) }
+	func getValue<Value>(forKey: KeyPath<Model, Value>) -> Value where Value: PersistentModel {
+		return toOne(forKey) ?? declaredDefault(name(forKey), forKey)
+	}
+	func getValue<Value>(forKey: KeyPath<Model, Value?>) -> Value? where Value: PersistentModel { return toOne(forKey) ?? nil }
+	func getValue<Value, OtherModel>(forKey: KeyPath<Model, Value>) -> Value
+	where Value: RelationshipCollection, OtherModel == Value.PersistentElement { return toMany(forKey, OtherModel.self) }
+	func getValue<Value, OtherModel>(forKey: KeyPath<Model, Value>) -> Value
+	where Value: Decodable, Value: RelationshipCollection, OtherModel == Value.PersistentElement { return toMany(forKey, OtherModel.self) }
+	func getTransformableValue<Value>(forKey: KeyPath<Model, Value>) -> Value { return value(forKey) }
+
+	// MARK: Writing
+
+	private func store<Value>(_ keyPath: KeyPath<Model, Value>, _ value: Any) {
+		let name = name(keyPath)
+		typed[name] = value
+		if isApplying > 0 { return }
+		changed.insert(name)
+		host?.registerChange(of: self, key: name)
+	}
+
+	func setValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) where Value: Encodable { store(forKey, newValue) }
+	func setValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) where Value: PersistentModel { store(forKey, newValue) }
+	func setValue<Value>(forKey: KeyPath<Model, Value?>, to newValue: Value?) where Value: PersistentModel {
+		store(forKey, newValue.map { $0 as Any } ?? ClearedReference())
+	}
+	func setValue<Value, OtherModel>(forKey: KeyPath<Model, Value>, to newValue: Value)
+	where Value: RelationshipCollection, OtherModel == Value.PersistentElement { store(forKey, newValue) }
+	func setValue<Value, OtherModel>(forKey: KeyPath<Model, Value>, to newValue: Value)
+	where Value: Encodable, Value: RelationshipCollection, OtherModel == Value.PersistentElement { store(forKey, newValue) }
+	func setTransformableValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) { store(forKey, newValue) }
+
+	// MARK: Snapshot
+
+	func snapshotValues() throws -> [String: StoredValue] {
+		var values: [String: StoredValue] = [:]
+		for metadata in Model.schemaMetadata where entity.attributesByName[metadata.name] != nil || entity.relationshipsByName[metadata.name] != nil {
+			let name = metadata.name
+			if changed.contains(name), let value = typed[name] {
+				values[name] = try encode(value, relationship: isRelationship(name))
+			} else if let stored = baseline[name] {
+				values[name] = stored
+			} else if let declared = metadata.defaultValue {
+				values[name] = try encode(declared, relationship: isRelationship(name))
+			} else if let relationship = entity.relationshipsByName[name] {
+				values[name] = !relationship.isToOneRelationship && !isOptionalType(relationship.valueType) ? .refs([]) : .ref(nil)
+			} else if entity.attributesByName[name]?.isOptional == true {
+				values[name] = .null
+			} else {
+				throw StoredValueError.noValue(property: name, entity: entity.name)
+			}
+		}
+		return values
+	}
+
+	private func encode(_ value: Any, relationship: Bool) throws -> StoredValue {
+		guard relationship else { return try StoredValue.encoded(value) }
+		if value is ClearedReference { return .ref(nil) }
+		var inner = value
+		if Mirror(reflecting: value).displayStyle == .optional {
+			guard let wrapped = Mirror(reflecting: value).children.first?.value else { return .ref(nil) }
+			inner = wrapped
+		}
+		if let model = inner as? any PersistentModel { return .ref(model.persistentModelID) }
+		if let models = inner as? [any PersistentModel] { return .refs(models.map { $0.persistentModelID }) }
+		throw StoredValueError.mismatch(stored: String(describing: Swift.type(of: value)), requested: "a model or models")
+	}
+}

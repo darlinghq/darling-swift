@@ -229,6 +229,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	include(overlays/sdk-frameworks.cmake)
 	include(overlays/CoreMediaIO/coremediaio.cmake)
+	include(overlays/SwiftData/swiftdata.cmake)
 	include(overlays/RelevanceKit/relevancekit.cmake)
 	# links the VideoToolbox, CoreVideo and Metal frameworks
 	if (COMPONENT_dev_gui_common AND COMPONENT_dev_gui_stubs_common)
