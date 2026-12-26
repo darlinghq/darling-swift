@@ -563,26 +563,50 @@ add_custom_command(
 	DEPENDS ${osui_core_objects} ${osui_ui_objects} "${osui_core_list}" "${osui_ui_list}" "${OPENSWIFTUI_DIR}/export-for-swiftui.py"
 	COMMENT "Exporting from SwiftUICore the names that SwiftUI uses"
 	VERBATIM)
+set(osui_core_alias_objects ${osui_exported_objects} ${osui_core_shim_objects} ${OpenAttributeGraphShims_OBJECT})
+set(osui_ui_alias_objects ${osui_ui_objects} ${osui_ui_shim_objects})
+set(osui_core_alias_objects_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-core-alias-objects.txt")
+set(osui_ui_alias_objects_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-ui-alias-objects.txt")
+list(JOIN osui_core_alias_objects "\n" lines)
+_darling_swift_write_if_different("${osui_core_alias_objects_list}" "${lines}\n")
+list(JOIN osui_ui_alias_objects "\n" lines)
+_darling_swift_write_if_different("${osui_ui_alias_objects_list}" "${lines}\n")
+set(osui_core_alias_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-core-aliases.txt")
+set(osui_ui_alias_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-ui-aliases.txt")
+add_custom_command(
+	OUTPUT "${osui_core_alias_list}" "${osui_ui_alias_list}"
+	COMMAND "${OPENSWIFTUI_PYTHON}" "${OPENSWIFTUI_DIR}/filter-alias-list.py"
+		"${OPENSWIFTUI_DIR}/aae-aliases.txt"
+		"${osui_core_alias_objects_list}" "${osui_ui_alias_objects_list}"
+		"${osui_core_alias_list}" "${osui_ui_alias_list}"
+	DEPENDS ${osui_core_alias_objects} ${osui_ui_alias_objects}
+		"${osui_core_alias_objects_list}" "${osui_ui_alias_objects_list}"
+		"${OPENSWIFTUI_DIR}/aae-aliases.txt" "${OPENSWIFTUI_DIR}/filter-alias-list.py"
+	COMMENT "Filtering SwiftUI AAE symbol alias lists"
+	VERBATIM)
+add_custom_target(OpenSwiftUIAliasLists DEPENDS "${osui_core_alias_list}" "${osui_ui_alias_list}")
 set(osui_link_flags -Wl,-flat_namespace -Wl,-undefined,suppress -Wl,-ignore_auto_link -Wl,-weak_library,${osui_combine})
 
 add_darling_swift_library(SwiftUICore
 	FRAMEWORK
 	MODULES ${osui_modules}
 	OBJECTS ${osui_exported_objects} ${osui_core_shim_objects} ${OpenAttributeGraphShims_OBJECT}
-	LINK_FLAGS ${osui_link_flags}
+	LINK_FLAGS ${osui_link_flags} "-Wl,-alias_list,\"${osui_core_alias_list}\""
 	LIBRARIES ${osui_link_libraries})
 add_darling_swift_library(SwiftUI
 	FRAMEWORK
 	MODULES ${osui_modules}
 	OBJECTS ${osui_ui_objects} ${osui_ui_shim_objects}
-	LINK_FLAGS ${osui_link_flags}
+	LINK_FLAGS ${osui_link_flags} "-Wl,-alias_list,\"${osui_ui_alias_list}\""
 	LIBRARIES ${osui_link_libraries})
+set_property(TARGET swiftSwiftUICore APPEND PROPERTY LINK_DEPENDS "${osui_core_alias_list}")
+set_property(TARGET swiftSwiftUI APPEND PROPERTY LINK_DEPENDS "${osui_ui_alias_list}")
 # swiftCoreTransferable: OpenSwiftUI asks canImport(CoreTransferable), so without the order the exports of SwiftUI depend on
 # which of the two is built first.
 set(osui_library_dependencies ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
 	AttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
-add_dependencies(swiftSwiftUICore ${osui_library_dependencies})
-add_dependencies(swiftSwiftUI swiftSwiftUICore ${osui_library_dependencies})
+add_dependencies(swiftSwiftUICore OpenSwiftUIAliasLists ${osui_library_dependencies})
+add_dependencies(swiftSwiftUI swiftSwiftUICore OpenSwiftUIAliasLists ${osui_library_dependencies})
 foreach(library IN ITEMS swiftSwiftUICore swiftSwiftUI)
 	reexport(${library} OpenSwiftUIStubCoreTransferable
 		"${CMAKE_CURRENT_BINARY_DIR}/libopenswiftui-stub-CoreTransferable.dylib")
@@ -648,6 +672,24 @@ if (COMPONENT_gui)
 			-define-availability "SwiftStdlib 5.7:macOS 13.0")
 
 	osui_stub(UIKit A)
+	set(osui_ui_ios_alias_objects ${osui_ui_alias_objects} ${SwiftUIUIKit_OBJECT})
+	set(osui_ui_ios_alias_objects_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-ui-ios-alias-objects.txt")
+	list(JOIN osui_ui_ios_alias_objects "\n" lines)
+	_darling_swift_write_if_different("${osui_ui_ios_alias_objects_list}" "${lines}\n")
+	set(osui_core_ios_alias_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-core-ios-aliases.txt")
+	set(osui_ui_ios_alias_list "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-ui-ios-aliases.txt")
+	add_custom_command(
+		OUTPUT "${osui_core_ios_alias_list}" "${osui_ui_ios_alias_list}"
+		COMMAND "${OPENSWIFTUI_PYTHON}" "${OPENSWIFTUI_DIR}/filter-alias-list.py"
+			"${OPENSWIFTUI_DIR}/aae-aliases.txt"
+			"${osui_core_alias_objects_list}" "${osui_ui_ios_alias_objects_list}"
+			"${osui_core_ios_alias_list}" "${osui_ui_ios_alias_list}"
+		DEPENDS ${osui_core_alias_objects} ${osui_ui_ios_alias_objects}
+			"${osui_core_alias_objects_list}" "${osui_ui_ios_alias_objects_list}"
+			"${OPENSWIFTUI_DIR}/aae-aliases.txt" "${OPENSWIFTUI_DIR}/filter-alias-list.py"
+		COMMENT "Filtering SwiftUI iOSSupport AAE symbol alias lists"
+		VERBATIM)
+	add_custom_target(OpenSwiftUIiOSAliasLists DEPENDS "${osui_ui_ios_alias_list}")
 	get_target_property(swiftui_objects swiftSwiftUI SOURCES)
 	get_target_property(swiftui_link_flags swiftSwiftUI LINK_FLAGS)
 	get_target_property(swiftui_libraries swiftSwiftUI LINK_LIBRARIES)
@@ -660,12 +702,15 @@ if (COMPONENT_gui)
 	# re-export SwiftUICore and CoreTransferable.
 	string(REPLACE "-dylib_install_name,/System/Library/" "-dylib_install_name,/System/iOSSupport/System/Library/"
 		swiftui_link_flags "${swiftui_link_flags}")
+	string(REPLACE "${osui_ui_alias_list}" "${osui_ui_ios_alias_list}"
+		swiftui_link_flags "${swiftui_link_flags}")
 	set_target_properties(swiftSwiftUI_iOSSupport PROPERTIES
 		LINKER_LANGUAGE C OUTPUT_NAME "SwiftUI" PREFIX "" SUFFIX ""
 		LINK_FLAGS "${swiftui_link_flags}"
 		LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/iOSSupport")
 	target_link_libraries(swiftSwiftUI_iOSSupport ${swiftui_libraries} OpenSwiftUIStubUIKit)
-	add_dependencies(swiftSwiftUI_iOSSupport swiftSwiftUI swiftSwiftUICore ${osui_link_dependencies} OpenSwiftUIStubUIKit)
+	set_property(TARGET swiftSwiftUI_iOSSupport APPEND PROPERTY LINK_DEPENDS "${osui_ui_ios_alias_list}")
+	add_dependencies(swiftSwiftUI_iOSSupport swiftSwiftUI swiftSwiftUICore OpenSwiftUIiOSAliasLists ${osui_link_dependencies} OpenSwiftUIStubUIKit)
 	add_dependencies(openswiftui swiftSwiftUI_iOSSupport)
 	# An earlier install may have put a link to the macOS framework here.
 	install(CODE "
