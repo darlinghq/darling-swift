@@ -158,7 +158,7 @@ check(person.relationshipsByName["pets"]?.destination == "Pet" && person.relatio
 check(schema.entitiesByName["Pet"]!.relationshipsByName["owner"]?.destination == "Person" && schema.entitiesByName["Pet"]!.relationshipsByName["owner"]?.isToOneRelationship == true, "an optional to-one relationship finds its destination")
 check(person.relationshipsByName["pets"]?.deleteRule == .cascade, "relationship options are kept")
 let constrained = Schema.Entity("Thing", properties: Schema.Attribute(name: "a", valueType: Int.self), Schema.Unique<Person>([\Person.name]), Schema.Index<Person>([\Person.name], [\Person.nickname]))
-check(constrained.uniquenessConstraints == [["name"]] && constrained.indices == [["name"], ["nickname"]] && constrained.attributes.count == 1, "unique and index properties become name lists")
+check(constrained.uniquenessConstraints == [["name"]] && constrained.indices == [["binary", "name"], ["binary", "nickname"]] && constrained.attributes.count == 1, "unique and index properties become name lists")
 let child = Schema.Entity("Child"), parent = Schema.Entity("Parent", subentities: child)
 check(child.superentityName == "Parent" && child.superentity === parent && parent.subentities.contains(child), "subentities know their superentity")
 let schemaBack = try JSONDecoder().decode(Schema.self, from: JSONEncoder().encode(schema))
@@ -233,7 +233,7 @@ check(shopEntity.relationshipsByName["owner"]?.destination == "Person" && shopEn
 check(shopEntity.relationshipsByName["maybeItems"]?.destination == "Item" && shopEntity.relationshipsByName["maybeItems"]?.isToOneRelationship == false, "an unannotated [Item]? is a to-many relationship")
 check(shopEntity.attributesByName["size"]?.defaultValue as? Int == 3 && shopEntity.attributesByName["size"]?.isOptional == false, "an unannotated Int is an attribute with its default")
 check(shopEntity.attributesByName["title"]?.originalName == "oldTitle" && shopEntity.attributesByName["title"]?.defaultValue as? String == "untitled", "originalName and defaultValue come from the metadata")
-check(shopEntity.uniquenessConstraints == [["title"], ["size"]] && shopEntity.indices == [["title"]], "constraints in the metadata become name lists")
+check(shopEntity.uniquenessConstraints == [["title"], ["size"]] && shopEntity.indices == [["binary", "title"]], "constraints in the metadata become name lists")
 check(shopEntity.storedProperties.count == 5, "constraints are not stored properties")
 check(Shop.titleAttribute.name == "" && Shop.titleAttribute.valueType == Any.self && Shop.titleAttribute.defaultValue == nil, "building a schema leaves the model's metadata alone")
 
@@ -258,6 +258,14 @@ let unique = Schema.Unique<Shop>([\Shop.title], [\Shop.size, \Shop.title])
 let uniqueBack = try JSONDecoder().decode(Schema.Unique<Shop>.self, from: JSONEncoder().encode(unique))
 check(uniqueBack == unique && uniqueBack.constraints.count == 2 && uniqueBack.constraints[1].count == 2, "a uniqueness constraint survives a JSON round trip")
 check(unique != Schema.Unique<Shop>([\Shop.title]), "uniqueness constraints with other key paths differ")
+// probe: P67
+index.name = "changed"; index.originalName = "changed"; index.valueType = Int.self
+unique.name = "changed"; unique.originalName = "changed"; unique.valueType = Int.self
+check(index.name == "Schema.Index" && index.originalName == "Schema.Index" && index.valueType == [Schema.Index<Shop>.Types<Shop>].self, "the names and value type of an index are fixed")
+check(unique.name == "Schema.Unique" && unique.originalName == "Schema.Unique" && unique.valueType == [[PartialKeyPath<Shop>]].self, "the names and value type of a uniqueness constraint are fixed")
+let titleIndex = Schema.Index<Shop>([\Shop.title]).debugDescription
+check(titleIndex.hasPrefix("Index - indices: [SwiftData.Schema.Index<") && titleIndex.hasSuffix(".binary([\\Shop.title])]"), "an index describes its kind and key paths: \(titleIndex)")
+check(Schema.Unique<Shop>([\Shop.title]).debugDescription == "Unique - constraints: [[\\Shop.title]]", "a uniqueness constraint describes its key paths")
 let part1 = Schema.Attribute(name: "x", valueType: Double.self), part2 = Schema.Attribute(name: "y", valueType: Double.self)
 let point = Schema.CompositeAttribute(name: "point", valueType: CGPoint.self)
 point.properties = [part1, part2]
@@ -389,5 +397,29 @@ if case .custom(let from, let to, let will, let did) = Plan.stages[1] {
 } else {
     check(false, "the second stage is custom")
 }
+
+// Options as macOS codes and describes them. // probe: P11, P12
+func sortedJSON<T: Encodable>(_ value: T) -> String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    return (try? encoder.encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+}
+let measured: [(Schema.Attribute.Option, String?, String)] = [
+    (.unique, "_isUnique", "unique"), (.externalStorage, "_storeExternally", "externalStorage"),
+    (.allowsCloudEncryption, "_allowsCloudEncryption", "allowsCloudEncryption"),
+    (.preserveValueOnDeletion, "_tombstone", "preserveValueOnDeletion"), (.spotlight, "_spotlight", "spotlight"),
+    (.ephemeral, nil, "ephemeral"), (.transformable(by: "ProbeUpper"), "_isTransformable", "transformable with Optional(\"ProbeUpper\")"),
+]
+for (option, key, text) in measured {
+    let flags = ["_allowsCloudEncryption", "_isTransformable", "_isUnique", "_spotlight", "_storeExternally", "_tombstone"].map { "\"\($0)\":\($0 == key)" }
+    let name = key == "_isTransformable" ? "\"ProbeUpper\"" : "null"
+    let json = "{" + flags.joined(separator: ",") + ",\"_tranformableName\":" + name + "}"
+    let back = try? JSONDecoder().decode(Schema.Attribute.Option.self, from: Data(json.utf8))
+    check(sortedJSON(option) == json && option.debugDescription == text, "option \(text) is coded and described as on macOS: \(sortedJSON(option))")
+    check(back == option && back?.hashValue == option.hashValue && back.map { sortedJSON($0) } == json, "option \(text) survives a JSON round trip")
+}
+let relationshipJSON = "{\"_isUnique\":true}"
+let relationshipOption = try? JSONDecoder().decode(Schema.Relationship.Option.self, from: Data(relationshipJSON.utf8))
+check(sortedJSON(Schema.Relationship.Option.unique) == relationshipJSON && relationshipOption == .unique && Schema.Relationship.Option.unique.debugDescription == "unique", "the relationship option is coded and described as on macOS")
 
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }

@@ -22,7 +22,7 @@ extension Schema {
 		final public var maximumModelCount: Int?
 		final public var hashModifier: String?
 
-		final public var isToOneRelationship: Bool {
+		final public var isToOneRelationship: Bool { // probe: P70
 			return !(valueType is any RelationshipCollection.Type)
 		}
 
@@ -38,43 +38,29 @@ extension Schema {
 		@available(swift 5.9)
 		@available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 		public struct Option: Codable, Hashable, CustomDebugStringConvertible {
-			private let name: String
-
-			public static var unique: Schema.Relationship.Option { return Option(name: "unique") }
-
-			// probe: P11
-			public var debugDescription: String { return name }
-
-			public static func == (a: Schema.Relationship.Option, b: Schema.Relationship.Option) -> Bool {
-				return a.name == b.name
+			private let isUnique: Bool
+			// probe: P12
+			private enum CodingKeys: String, CodingKey {
+				case isUnique = "_isUnique"
 			}
 
-			// probe: P12
-			public func encode(to encoder: any Encoder) throws {
-				var container = encoder.singleValueContainer()
-				try container.encode(name)
+			public static var unique: Schema.Relationship.Option { return Option(isUnique: true) }
+
+			// probe: P11
+			public var debugDescription: String { return isUnique ? "unique" : "" }
+
+			public static func == (a: Schema.Relationship.Option, b: Schema.Relationship.Option) -> Bool {
+				return a.isUnique == b.isUnique
 			}
 
 			public func hash(into hasher: inout Hasher) {
-				hasher.combine(name)
+				hasher.combine(isUnique)
 			}
 
 			public var hashValue: Int {
 				var hasher = Hasher()
 				hash(into: &hasher)
 				return hasher.finalize()
-			}
-
-			public init(from decoder: any Decoder) throws {
-				let name = try decoder.singleValueContainer().decode(String.self)
-				guard name == "unique" else {
-					throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown option \(name)"))
-				}
-				self.name = name
-			}
-
-			private init(name: String) {
-				self.name = name
 			}
 		}
 

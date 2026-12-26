@@ -23,11 +23,16 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
   (Darling: true for a relationship).
 - **P9: transformer type versus name.** Whether `transformable(by: SomeTransformer.self)` equals `transformable(by: "SomeTransformer")`
   (not implemented for the type: Darling's Foundation has no `ValueTransformer`).
-- **P10: encoded schema.** The JSON keys and shapes of `Schema`, `Schema.Entity`, `.Attribute`, `.Relationship`, `.Index` and `.Unique`
-  as written by `Schema.save(to:)` and `JSONEncoder`.
-- **P11: descriptions.** `debugDescription` of `Schema`, `Entity`, `Attribute`, `Relationship`, their options, `Index`, `Unique`
-  and `ModelConfiguration`.
-- **P12: encoded options.** How `Schema.Attribute.Option` (including `transformable`) and `Schema.Relationship.Option` encode.
+- **P10: encoded schema (open).** The JSON keys and shapes of `Schema`, `Schema.Entity`, `.Attribute` and `.Relationship`
+  as written by `Schema.save(to:)` and `JSONEncoder`. Answered: the options (P12), and in run 51932707094
+  `{"indices":[["binary","count"]]}` for an `Index` and `{"constraints":[["name"]]}` for a `Unique`; an rtree index is open.
+- **P11: descriptions (partly answered).** `debugDescription` of `Schema`, `Entity`, `Attribute`, `Relationship` and
+  `ModelConfiguration` is open. Run 51956343820: an attribute option prints its case name, a transformable one
+  `transformable with Optional("name")`, the relationship option `unique`; `Index` and `Unique` are in P67.
+- **P12: encoded options (answered, run 51956343820).** `Schema.Attribute.Option` is an object with `_isUnique`,
+  `_storeExternally`, `_allowsCloudEncryption`, `_tombstone`, `_spotlight`, `_isTransformable` and `_tranformableName`
+  (null without a name). `ephemeral` is not encoded, and the decoded option still equals the original.
+  `Schema.Relationship.Option.unique` is `{"_isUnique":true}`.
 - **P13: unnamed key paths.** What `Index` and `Unique` do with a key path that is not a stored property of the model
   (Darling traps).
 - **P14: setting `superentity`.** Whether it fills `inheritedProperties`, the superentity's `subentities` and `superentityName`
@@ -48,3 +53,12 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
 Closed without a probe: `CloudKitDatabase.automatic` and `GroupContainer.automatic` mean the entitlement's container and
 give no identifier without one (documented in the `ModelConfiguration` initializer reference), which is what Darling does.
 - **P65: equality of contexts and containers.** Whether `ModelContext ==` and `ModelContainer ==` compare identity, as Darling does.
+- **P67: `Index` and `Unique` objects (answered, macOS 26.7.3).** `name` and `originalName` are "Schema.Index" or
+  "Schema.Unique", `valueType` is the type of the stored list, and assigning them has no effect. `Entity.indices` starts a
+  binary index's list with "binary" (an rtree index in `Entity.indices` was not measured; Darling writes "rtree"),
+  `uniquenessConstraints` does not, and `debugDescription` prints the stored list.
+  A hand-made `Entity(_:properties:)` with two `Index`es and a `Unique` as properties ends in a fatal error on macOS (run
+  51956343820); Darling accepts it.
+- **P70: `isToOneRelationship` (answered, run 51956343820; Darling differs).** True for an optional model property of a model,
+  false for an array, and still false after assigning `valueType` on a bare relationship. Darling derives it from
+  `valueType`, so it answers true there for a type that is not a collection.

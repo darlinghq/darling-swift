@@ -4,7 +4,8 @@
 
 import Foundation
 
-/// A constraint over property names, which an entity reads back as `[[String]]` (`#Unique`, `#Index`).
+/// A constraint over property names, which an entity reads back as `[[String]]` (`#Unique`, `#Index`). An index starts
+/// each list with its kind.
 protocol NamedConstraint {
 	var constraintNames: [[String]] { get }
 	var isIndex: Bool { get }
@@ -51,12 +52,11 @@ extension Schema {
 		final public var isUnique: Bool { return false }
 
 		public static func == (lhs: Schema.Index<T>, rhs: Schema.Index<T>) -> Bool {
-			return lhs.constraintNames == rhs.constraintNames && lhs.kinds == rhs.kinds
+			return lhs.constraintNames == rhs.constraintNames
 		}
 
 		final public func hash(into hasher: inout Hasher) {
 			hasher.combine(constraintNames)
-			hasher.combine(kinds)
 		}
 
 		final public let indices: [Schema.Index<T>.Types<T>]
@@ -69,22 +69,20 @@ extension Schema {
 			self.indices = binaryIndices.map { .binary($0) }
 		}
 
-		var kinds: [String] {
-			return indices.map { if case .rtree = $0 { return "rtree" } else { return "binary" } }
-		}
-
 		var isIndex: Bool { return true }
 		var constraintNames: [[String]] {
+			// probe: P67
 			return indices.map { index in
 				switch index {
-				case .binary(let paths), .rtree(let paths): return paths.map { propertyName(of: $0, in: T.self) }
+				case .binary(let paths): return ["binary"] + paths.map { propertyName(of: $0, in: T.self) }
+				case .rtree(let paths): return ["rtree"] + paths.map { propertyName(of: $0, in: T.self) }
 				}
 			}
 		}
 
-		// probe: P11
+		// probe: P67
 		final public var debugDescription: String {
-			return "Index(\(constraintNames))"
+			return "Index - indices: \(indices)"
 		}
 
 		public enum CodingKeys: CodingKey {
@@ -94,7 +92,7 @@ extension Schema {
 		// probe: P10
 		final public func encode(to encoder: any Encoder) throws {
 			var container = encoder.container(keyedBy: CodingKeys.self)
-			try container.encode(zip(kinds, constraintNames).map { [$0] + $1 }, forKey: .indices)
+			try container.encode(constraintNames, forKey: .indices)
 		}
 
 		public init(from decoder: any Decoder) throws {
@@ -155,9 +153,9 @@ extension Schema {
 			return constraints.map { $0.map { propertyName(of: $0, in: T.self) } }
 		}
 
-		// probe: P11
+		// probe: P67
 		final public var debugDescription: String {
-			return "Unique(\(constraintNames))"
+			return "Unique - constraints: \(constraints)"
 		}
 
 		public enum CodingKeys: CodingKey {

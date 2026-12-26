@@ -239,39 +239,35 @@ extension Schema {
 @available(swift 5.9)
 @available(macOS 14, iOS 17, tvOS 17, watchOS 10, *)
 extension Schema.Attribute.Option: Codable {
+	// The keys of macOS's encoded data. It has none for ephemeral, so an option with nothing set is that one;
+	// with several set, which macOS never writes, the first counts. // probe: P12
 	private enum CodingKeys: String, CodingKey {
-		case kind, transformer
+		case transformable = "_isTransformable", transformer = "_tranformableName"
+		case unique = "_isUnique", externalStorage = "_storeExternally", cloudEncryption = "_allowsCloudEncryption"
+		case preserveValue = "_tombstone", spotlight = "_spotlight"
 	}
 
-	// probe: P12 (the keys and values macOS encodes an attribute option with)
+	private static var flags: [(CodingKeys, Kind)] {
+		return [(.unique, .unique), (.externalStorage, .externalStorage), (.cloudEncryption, .allowsCloudEncryption),
+			(.preserveValue, .preserveValueOnDeletion), (.spotlight, .spotlight)]
+	}
+
 	public init(from decoder: any Decoder) throws {
 		let container = try decoder.container(keyedBy: CodingKeys.self)
-		switch try container.decode(String.self, forKey: .kind) {
-		case "unique": self.kind = .unique
-		case "transformable": self.kind = .transformable(try container.decode(String.self, forKey: .transformer))
-		case "externalStorage": self.kind = .externalStorage
-		case "allowsCloudEncryption": self.kind = .allowsCloudEncryption
-		case "preserveValueOnDeletion": self.kind = .preserveValueOnDeletion
-		case "ephemeral": self.kind = .ephemeral
-		case "spotlight": self.kind = .spotlight
-		case let other:
-			throw DecodingError.dataCorruptedError(forKey: .kind, in: container, debugDescription: "Unknown option \(other)")
+		if try container.decode(Bool.self, forKey: .transformable) {
+			self.kind = .transformable(try container.decode(String.self, forKey: .transformer))
+		} else {
+			self.kind = try Self.flags.first { try container.decode(Bool.self, forKey: $0.0) }?.1 ?? .ephemeral
 		}
 	}
 
 	public func encode(to encoder: any Encoder) throws {
 		var container = encoder.container(keyedBy: CodingKeys.self)
-		switch kind {
-		case .unique: try container.encode("unique", forKey: .kind)
-		case .transformable(let name):
-			try container.encode("transformable", forKey: .kind)
-			try container.encode(name, forKey: .transformer)
-		case .externalStorage: try container.encode("externalStorage", forKey: .kind)
-		case .allowsCloudEncryption: try container.encode("allowsCloudEncryption", forKey: .kind)
-		case .preserveValueOnDeletion: try container.encode("preserveValueOnDeletion", forKey: .kind)
-		case .ephemeral: try container.encode("ephemeral", forKey: .kind)
-		case .spotlight: try container.encode("spotlight", forKey: .kind)
-		}
+		var transformer: String?
+		if case .transformable(let name) = kind { transformer = name }
+		try container.encode(transformer != nil, forKey: .transformable)
+		try container.encode(transformer, forKey: .transformer) // macOS writes null, so not encodeIfPresent
+		for (key, flag) in Self.flags { try container.encode(kind == flag, forKey: key) }
 	}
 }
 
@@ -298,6 +294,7 @@ extension Schema.Attribute.Option: Hashable {
 extension Schema.Attribute.Option: CustomDebugStringConvertible {
 	// probe: P11
 	public var debugDescription: String {
+		if case .transformable(let name) = kind { return "transformable with \(String(describing: Optional(name)))" }
 		return "\(kind)"
 	}
 }
