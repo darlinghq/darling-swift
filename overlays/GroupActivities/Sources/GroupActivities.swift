@@ -26,8 +26,9 @@ public struct GroupActivityMetadata {
     }
 }
 
-public struct Participant: Hashable {
-    private init() {}
+public struct Participant: Hashable, Identifiable {
+    public let id: UUID
+    public let handle: String
 }
 
 public enum Participants {
@@ -88,12 +89,18 @@ public final class GroupSession<A: GroupActivity> {
         public func makeAsyncIterator() -> Iterator { Iterator() }
     }
 
+    public let id: UUID
+    public let localParticipant: Participant
+    @Published public var activity: A
     @Published public var state: State
     @Published public var activeParticipants: Set<Participant>
 
     // No session can be created, so this exists only to give the properties valid values: a session that has
     // already been invalidated and has no participants.
-    private init() {
+    private init(activity: A, localParticipant: Participant) {
+        id = UUID()
+        self.localParticipant = localParticipant
+        self.activity = activity
         state = .invalidated(reason: notAvailable)
         activeParticipants = []
     }
@@ -109,7 +116,9 @@ public final class GroupStateObserver {
 }
 
 public final class GroupSessionMessenger {
-    public struct MessageContext {}
+    public struct MessageContext {
+        public let source: Participant
+    }
 
     public struct Messages<M: Codable>: AsyncSequence {
         public typealias Element = (M, MessageContext)
@@ -131,4 +140,43 @@ public final class GroupSessionMessenger {
     }
 
     public func messages<M: Codable>(of type: M.Type) -> Messages<M> { Messages<M>() }
+}
+
+// Providers hand out sessions from a CloudKit share or a personal group. With no SharePlay service a provider
+// waits for good: joining fails, leaving does nothing and no session is delivered.
+public enum GroupSessionProviderState {
+    case waiting
+    case joined
+    // The backticked label is how to get Apple's mangling, a one-element tuple (`Error_p_t`).
+    case invalidated(`_`: Error)
+}
+
+public protocol GroupSessionProvider {
+    associatedtype ActivityType: GroupActivity
+
+    var state: CurrentValueSubject<GroupSessionProviderState, Never> { get }
+    var activity: ActivityType { get }
+}
+
+public extension GroupSessionProvider {
+    var sessions: GroupSession<ActivityType>.Sessions { GroupSession<ActivityType>.Sessions() }
+
+    func join() async throws { throw notAvailable }
+    // Nothing was joined, so there is nothing to leave.
+    func leave() async throws {}
+}
+
+// The initializers are internal: apps bind only the types and their conformances, so no public one is declared.
+public final class CKShareGroupSessionProvider<ActivityType: GroupActivity>: GroupSessionProvider {
+    public let state = CurrentValueSubject<GroupSessionProviderState, Never>(.waiting)
+    public let activity: ActivityType
+
+    init(activity: ActivityType) { self.activity = activity }
+}
+
+public final class PersonalGroupSessionProvider<ActivityType: GroupActivity>: GroupSessionProvider {
+    public let state = CurrentValueSubject<GroupSessionProviderState, Never>(.waiting)
+    public let activity: ActivityType
+
+    init(activity: ActivityType) { self.activity = activity }
 }
