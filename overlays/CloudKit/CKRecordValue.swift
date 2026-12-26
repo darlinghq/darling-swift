@@ -169,53 +169,53 @@ extension Double : CKRecordValueProtocol, CKObjCRecordValueConvertible {
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension Int : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int { return (objcRecordValue as! NSNumber).integerValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int { return (objcRecordValue as! NSNumber).intValue }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension UInt :CKRecordValueProtocol,  CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt { return (objcRecordValue as! NSNumber).unsignedIntegerValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt { return (objcRecordValue as! NSNumber).uintValue }
 }
 
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension Int8 : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int8 { return (objcRecordValue as! NSNumber).charValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int8 { return (objcRecordValue as! NSNumber).int8Value }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension UInt8 : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt8 { return (objcRecordValue as! NSNumber).unsignedCharValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt8 { return (objcRecordValue as! NSNumber).uint8Value }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension Int16 : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int16 { return (objcRecordValue as! NSNumber).shortValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int16 { return (objcRecordValue as! NSNumber).int16Value }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension UInt16 : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt16 { return (objcRecordValue as! NSNumber).unsignedShortValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt16 { return (objcRecordValue as! NSNumber).uint16Value }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension Int32 : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int32 { return (objcRecordValue as! NSNumber).intValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int32 { return (objcRecordValue as! NSNumber).int32Value }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension UInt32 : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt32 { return (objcRecordValue as! NSNumber).unsignedIntValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt32 { return (objcRecordValue as! NSNumber).uint32Value }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension Int64 : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int64 { return (objcRecordValue as! NSNumber).longLongValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> Int64 { return (objcRecordValue as! NSNumber).int64Value }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension UInt64 : CKRecordValueProtocol, CKObjCRecordValueConvertible {
     fileprivate func objcRecordValue() -> __CKRecordObjCValue { return NSNumber(value: self) }
-    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt64 { return (objcRecordValue as! NSNumber).unsignedLongLongValue } // Darling: NSNumber accessor names
+    fileprivate static func fromObjcRecordValue(_ objcRecordValue: __CKRecordObjCValue) -> UInt64 { return (objcRecordValue as! NSNumber).uint64Value }
 }
 @available(macOS 10.10, iOS 8.0, watchOS 3.0, *)
 extension Float : CKRecordValueProtocol, CKObjCRecordValueConvertible {
@@ -257,7 +257,7 @@ extension NSNumber: CKRecordValueProtocol, CKRecordValueConvertible {
         if CFNumberIsFloatType(self) {
             return self.doubleValue
         } else {
-            return self.longLongValue // Darling: NSNumber accessor names
+            return self.int64Value
         }
     }
 }

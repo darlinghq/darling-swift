@@ -40,7 +40,7 @@ public struct URLResourceValues {
         return (_values[key] as? NSNumber)?.boolValue
     }
     private func _get(_ key: URLResourceKey) -> Int? {
-        return (_values[key] as? NSNumber)?.integerValue
+        return (_values[key] as? NSNumber)?.intValue
     }
     
     private mutating func _set(_ key : URLResourceKey, newValue : __owned Any?) {
@@ -271,7 +271,7 @@ public struct URLResourceValues {
     @available(tvOS, unavailable)
     @available(watchOS, unavailable)
     public var volumeAvailableCapacityForImportantUsage: Int64? {
-        (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.longLongValue
+        (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.int64Value
     }
     
 #if os(macOS) || os(iOS)

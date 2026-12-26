@@ -228,6 +228,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		LIBRARIES Foundation)
 
 	include(overlays/sdk-frameworks.cmake)
+	include(overlays/CoreMediaIO/coremediaio.cmake)
 	include(overlays/RelevanceKit/relevancekit.cmake)
 	# links the VideoToolbox, CoreVideo and Metal frameworks
 	if (COMPONENT_dev_gui_common AND COMPONENT_dev_gui_stubs_common)
@@ -239,6 +240,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		include(overlays/OSLog/oslog.cmake)
 	endif()
 	include(overlays/MLCompute/mlcompute.cmake)
+	include(overlays/XCTest/xctest.cmake)
 
 	add_darling_swift_library(Feedback
 		PRIVATE_FRAMEWORK
@@ -350,15 +352,18 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			-Xcc -I${DARLING_TOP_DIRECTORY}/src/frameworks/CoreServices/include
 		LIBRARIES Foundation)
 
-	# Symbols.framework (macOS 14+): the public API shape that the symbols apps bind imply, as an opaque shim (see
-	# overlays/README.md). Library evolution, which every overlay is built with, is what makes swiftc emit those names.
+	include(overlays/TabularData/tabulardata.cmake)
+
+	# Symbols.framework (macOS 14+): the public Swift interface (see overlays/README.md). Library evolution, which every
+	# overlay is built with, is what makes swiftc emit Apple's names.
 	add_darling_swift_library(Symbols
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/Symbols/Symbols.swift"
-		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolEffect.m"
-		LIBRARIES Foundation objc
 		FLAGS ${overlay_shims}
-		LINK_FLAGS -Wl,-current_version,190.4.0)
+		NATIVE_SOURCES "${OVERLAYS}/Symbols/NSSymbolContentTransition.m" "${OVERLAYS}/Symbols/NSSymbolEffect.m" "${OVERLAYS}/Symbols/NSSymbolEffectOptions.m"
+		NATIVE_FLAGS -I${OVERLAYS}/Symbols/include
+		LINK_FLAGS -Wl,-current_version,190.4.0
+		LIBRARIES Foundation objc)
 
 	if (DARLING_OPENSWIFTUI_ENABLED)
 		include(overlays/OpenSwiftUI/openswiftui.cmake)
@@ -470,6 +475,8 @@ endif()
 install(TARGETS swift_errno DESTINATION libexec/darling/usr/lib/swift)
 
 # Code-free re-exporters; they need no Swift toolchain, so they are built without one.
+# add_darling_swift_library drops a MODULES entry whose target does not exist yet: move this include above any overlay
+# that imports ExtensionFoundation.
 include(overlays/ExtensionFoundation/extensionfoundation.cmake)
 
 set(DYLIB_INSTALL_NAME "/usr/lib/swift/libswiftWebKit.dylib")
