@@ -106,7 +106,7 @@ do {
 
 struct Person: Identifiable { let id: Int; let name: String }
 do {
-    let (window, _) = host(Table(of: Person.self) {
+    let (window, _) = host(Table(selection: .constant(Set<Int>()), sortOrder: .constant([KeyPathComparator(\Person.name)])) {
         TableColumn("Name", value: \Person.name)
     } rows: {
         TableRow(Person(id: 1, name: "a")).onHover { _ in }
