@@ -72,7 +72,7 @@ extension CMIOExtensionDeviceProperties {
     }
 
     @nonobjc public var transportType: Int? {
-        get { __transportType?.integerValue }
+        get { __transportType?.intValue }
         set { __transportType = newValue.map { NSNumber(value: $0) } }
     }
 }
@@ -80,7 +80,7 @@ extension CMIOExtensionDeviceProperties {
 @available(macOS 12.3, *)
 extension CMIOExtensionStreamProperties {
     @nonobjc public var activeFormatIndex: Int? {
-        get { __activeFormatIndex?.integerValue }
+        get { __activeFormatIndex?.intValue }
         set { __activeFormatIndex = newValue.map { NSNumber(value: $0) } }
     }
 
@@ -95,22 +95,22 @@ extension CMIOExtensionStreamProperties {
     }
 
     @nonobjc public var sinkBufferQueueSize: Int? {
-        get { __sinkBufferQueueSize?.integerValue }
+        get { __sinkBufferQueueSize?.intValue }
         set { __sinkBufferQueueSize = newValue.map { NSNumber(value: $0) } }
     }
 
     @nonobjc public var sinkBuffersRequiredForStartup: Int? {
-        get { __sinkBuffersRequiredForStartup?.integerValue }
+        get { __sinkBuffersRequiredForStartup?.intValue }
         set { __sinkBuffersRequiredForStartup = newValue.map { NSNumber(value: $0) } }
     }
 
     @nonobjc public var sinkBufferUnderrunCount: Int? {
-        get { __sinkBufferUnderrunCount?.integerValue }
+        get { __sinkBufferUnderrunCount?.intValue }
         set { __sinkBufferUnderrunCount = newValue.map { NSNumber(value: $0) } }
     }
 
     @nonobjc public var sinkEndOfData: Int? {
-        get { __sinkEndOfData?.integerValue }
+        get { __sinkEndOfData?.intValue }
         set { __sinkEndOfData = newValue.map { NSNumber(value: $0) } }
     }
 }
