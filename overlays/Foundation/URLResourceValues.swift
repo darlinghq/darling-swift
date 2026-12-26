@@ -273,6 +273,14 @@ public struct URLResourceValues {
     public var volumeAvailableCapacityForImportantUsage: Int64? {
         (_values[.volumeAvailableCapacityForImportantUsageKey] as? NSNumber)?.int64Value
     }
+
+    /// Space available for opportunistic resources, in bytes.
+    @available(macOS 10.13, iOS 11.0, *)
+    @available(tvOS, unavailable)
+    @available(watchOS, unavailable)
+    public var volumeAvailableCapacityForOpportunisticUsage: Int64? {
+        (_values[.volumeAvailableCapacityForOpportunisticUsageKey] as? NSNumber)?.longLongValue
+    }
     
 #if os(macOS) || os(iOS)
     
