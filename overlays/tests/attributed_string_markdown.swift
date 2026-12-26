@@ -160,8 +160,9 @@ do {
     let file = URL(fileURLWithPath: directory.appendingPathComponent("attributed-string-markdown-test.md"))
     try Data("See [notes](notes.md)".utf8).write(to: file)
     let fromFile = try AttributedString(contentsOf: file)
-    let notes = URL(fileURLWithPath: directory.appendingPathComponent("notes.md"))
-    check(fromFile.runs[\.link].contains { $0.0?.absoluteURL == notes }, "contentsOf resolves links against the file")
+    check(fromFile.runs[\.link].contains { $0.0?.absoluteString == "notes.md" }, "contentsOf leaves a link relative without a base URL")
+    let based = try AttributedString(contentsOf: file, baseURL: URL(string: "https://example.com/docs/"))
+    check(based.runs[\.link].contains { $0.0?.absoluteString == "https://example.com/docs/notes.md" }, "contentsOf resolves links against the base URL")
     try? FileManager.default.removeItem(at: file)
 
     let intent = PresentationIntent(.listItem(ordinal: 1), identity: 2, parent: PresentationIntent(.orderedList, identity: 1))

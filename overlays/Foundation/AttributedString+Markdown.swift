@@ -98,9 +98,9 @@ extension AttributedString {
         try self.init(contentsOf: url, including: AttributeScopes.FoundationAttributes.self, options: options, baseURL: baseURL)
     }
 
-    /// Links resolve against `baseURL`, or against `url` itself when `baseURL` is nil.
+    /// Links resolve against `baseURL` only: without one they stay relative, as observed on macOS 26.7.3.
     public init<S : AttributeScope>(contentsOf url: URL, including scope: S.Type, options: MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-        try self.init(markdown: try Data(contentsOf: url), including: scope, options: options, baseURL: baseURL ?? url)
+        try self.init(markdown: try Data(contentsOf: url), including: scope, options: options, baseURL: baseURL)
     }
 }
 
