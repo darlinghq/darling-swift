@@ -179,6 +179,7 @@ _TaskValueModifier
 _TextBaselineRelativeSpacer
 _TraitWritingModifier
 _TransactionModifier
+_TransformEffect
 _TrimmedShape
 _UnaryViewAdaptor
 _VAlignment
