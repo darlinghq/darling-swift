@@ -715,7 +715,7 @@ endif()
 
 set(TIPKIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit")
 set(TIPKIT_SHARED_SOURCES Tips.swift Store.swift Events.swift EventPredicate.swift DonationTimeRange.swift Options.swift
-    Parameters.swift TipGroup.swift TipContent.swift
+    Parameters.swift TipGroup.swift TipTracking.swift TipContent.swift TipShape.swift TipModifiers.swift TipView.swift
     TipViewStyle.swift PopoverTip.swift)
 set(tipkit_sources)
 foreach(source IN LISTS TIPKIT_SHARED_SOURCES ITEMS TipNSView.swift TipNSPopover.swift)

@@ -12,8 +12,19 @@ public final class TipNSPopover: NSPopover {
     public var imageSize: CGSize = .zero {
         didSet {
             content?.imageSize = imageSize
-            if let content { (contentViewController as? NSHostingController<TipContent>)?.rootView = content }
+            showContent()
         }
+    }
+
+    public var imageStyle: (any ShapeStyle)? {
+        didSet {
+            content?.imageStyle = imageStyle.map { AnyShapeStyle($0) }
+            showContent()
+        }
+    }
+
+    private func showContent() {
+        if let content { (contentViewController as? NSHostingController<TipContent>)?.rootView = content }
     }
 
     public override var contentSize: NSSize {
@@ -32,9 +43,9 @@ public final class TipNSPopover: NSPopover {
             NotificationCenter.default.addObserver(self, selector: #selector(visibilityChanged),
                                                    name: name, object: self)
         }
-        let content = TipContent(tip: AnyTip(erasing: tip), action: actionHandler) { [weak self] in
+        let content = TipContent(tip: AnyTip(erasing: tip), action: actionHandler, close: { [weak self] in
             self?.performClose(nil)
-        }
+        })
         self.content = content
         contentViewController = NSHostingController(rootView: content)
         contentSize = NSSize(width: 300, height: 160)

@@ -17,17 +17,32 @@ final class Presentation {
     deinit { show(nil) }
 }
 
-/// The body of a tip popover.
+/// A tip in the view style, image size and image style that the view modifiers set.
 struct TipContent: View {
     let tip: AnyTip
     let action: @MainActor @Sendable (Tips.Action) -> Void
     let close: @MainActor @Sendable () -> Void
     var imageSize: CGSize = .zero
+    var imageStyle: AnyShapeStyle?
+    @Environment(\.tipAppearance) private var appearance
+
+    init(tip: AnyTip, action: @escaping @MainActor @Sendable (Tips.Action) -> Void,
+         close: @escaping @MainActor @Sendable () -> Void, imageSize: CGSize = .zero) {
+        self.tip = tip
+        self.action = action
+        self.close = close
+        self.imageSize = imageSize
+    }
 
     var body: some View {
-        let action = action
-        let close = close
-        return MiniTipViewStyle().makeBody(configuration: TipViewStyleConfiguration(
-            tip: tip, imageSize: imageSize, action: { action($0) }, close: { close() }))
+        (appearance.viewStyle ?? MiniTipViewStyle()).erasedBody(TipViewStyleConfiguration(
+            tip: tip, imageSize: appearance.imageSize ?? imageSize, imageStyle: appearance.imageStyle ?? imageStyle,
+            action: action, close: close))
+    }
+}
+
+extension TipViewStyle {
+    func erasedBody(_ configuration: TipViewStyleConfiguration) -> AnyView {
+        AnyView(makeBody(configuration: configuration))
     }
 }
