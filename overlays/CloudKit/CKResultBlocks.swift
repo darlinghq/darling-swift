@@ -17,6 +17,10 @@ private var databaseChangesResultKey: UInt8 = 0
 private var zoneChangesResultKey: UInt8 = 0
 private var zoneFetchResultKey: UInt8 = 0
 private var recordChangedKey: UInt8 = 0
+private var perShareMetadataKey: UInt8 = 0
+private var shareMetadataResultKey: UInt8 = 0
+private var didSaveShareKey: UInt8 = 0
+private var didStopSharingKey: UInt8 = 0
 
 private final class Box<T> {
     let value: T
@@ -155,6 +159,51 @@ extension CKFetchRecordZoneChangesOperation {
             store(self, &recordChangedKey, newValue)
             recordChangedBlock = newValue.map { block in
                 { record in block(record.recordID, .success(record)) }
+            }
+        }
+    }
+}
+
+extension CKFetchShareMetadataOperation {
+    public var perShareMetadataResultBlock: ((URL, Result<CKShare.Metadata, Error>) -> Void)? {
+        get { stored(self, &perShareMetadataKey) }
+        set {
+            store(self, &perShareMetadataKey, newValue)
+            perShareMetadataBlock = newValue.map { block in
+                { url, metadata, error in block(url, result(metadata, error)) }
+            }
+        }
+    }
+
+    public var fetchShareMetadataResultBlock: ((Result<Void, Error>) -> Void)? {
+        get { stored(self, &shareMetadataResultKey) }
+        set {
+            store(self, &shareMetadataResultKey, newValue)
+            fetchShareMetadataCompletionBlock = newValue.map { block in
+                { error in block(result((), error)) }
+            }
+        }
+    }
+}
+
+@available(macOS 13.0, *)
+extension CKSystemSharingUIObserver {
+    public var systemSharingUIDidSaveShareBlock: ((CKRecord.ID, Result<CKShare, Error>) -> Void)? {
+        get { stored(self, &didSaveShareKey) }
+        set {
+            store(self, &didSaveShareKey, newValue)
+            __systemSharingUIDidSaveShareBlock = newValue.map { block in
+                { recordID, share, error in block(recordID, result(share, error)) }
+            }
+        }
+    }
+
+    public var systemSharingUIDidStopSharingBlock: ((CKRecord.ID, Result<Void, Error>) -> Void)? {
+        get { stored(self, &didStopSharingKey) }
+        set {
+            store(self, &didStopSharingKey, newValue)
+            __systemSharingUIDidStopSharingBlock = newValue.map { block in
+                { recordID, error in block(recordID, result((), error)) }
             }
         }
     }
