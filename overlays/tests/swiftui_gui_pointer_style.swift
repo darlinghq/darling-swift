@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Darling contributors
 //
 // pointerStyle(_:) changes the cursor while the pointer is over the view, follows changes of the style and leaves clicks to the
-// view. Moves the real pointer. Needs a window server (X11); run by run_swiftui_gui.sh.
+// view. Moves the real pointer. Needs a window server (X11; skipped on Wayland); run by run_swiftui_gui.sh.
 import AppKit
 import SwiftUI
 
@@ -11,6 +11,12 @@ func check(_ condition: Bool, _ label: String) {
     if !condition { failures += 1 }
 }
 setvbuf(stdout, nil, _IONBF, 0)
+// Wayland does not let a program move the pointer.
+if ProcessInfo.processInfo.environment["DARLING_APPKIT_BACKEND"] == "wayland" {
+    print("ok: skipped on Wayland, where the pointer cannot be moved")
+    print("PASS: swiftui_gui_pointer_style")
+    exit(0)
+}
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 
