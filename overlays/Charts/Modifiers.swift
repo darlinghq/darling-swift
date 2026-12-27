@@ -27,6 +27,9 @@ struct ChartConfiguration {
     var x = AxisConfiguration()
     var y = AxisConfiguration()
     var styles = StyleScale()
+    var scrollableAxes: Axis.Set = []
+    var visibleX: Double?
+    var scrollX: ScrollBinding?
     var legendHidden = false
     var legendContent: AnyView?
     var plotStyle: (@MainActor (ChartPlotContent) -> AnyView)?

@@ -13,10 +13,13 @@ struct PathShape: Shape {
 struct ChartRenderer: View {
     let marks: [Mark]
     let configuration: ChartConfiguration
+    @State private var position: Datum?
+    @State private var dragOrigin: Double?
 
     var body: some View {
         GeometryReader { geometry in
-            ChartDrawing(marks: marks, configuration: configuration, size: geometry.size).view
+            ChartDrawing(marks: marks, configuration: configuration, size: geometry.size,
+                         scroll: ScrollState(position: $position, dragOrigin: $dragOrigin)).view
         }
         .frame(minWidth: 0, idealWidth: 200, minHeight: 0, idealHeight: 200)
     }
@@ -135,13 +138,15 @@ private struct Span {
     var marks: [Mark]
     let configuration: ChartConfiguration
     let size: CGSize
+    let scroll: ScrollState
 
     private var spans: [Int: Span] = [:]
     private var horizontal = false
     private var halfSlotX = 0.0
     private var halfSlotY = 0.0
 
-    init(marks: [Mark], configuration: ChartConfiguration, size: CGSize) {
+    init(marks: [Mark], configuration: ChartConfiguration, size: CGSize, scroll: ScrollState) {
+        self.scroll = scroll
         self.marks = marks
         self.configuration = configuration
         self.size = size
@@ -628,6 +633,9 @@ private struct Span {
         }
         layout.plot = CGRect(x: left, y: top, width: max(0, size.width - left - right), height: plotHeight)
         x?.length = layout.plot.width
+        if configuration.scrollableAxes.contains(.horizontal), let visible = configuration.visibleX {
+            x?.show(visible, from: configuration.scrollX?.read() ?? scroll.position.wrappedValue)
+        }
         layout.x = x
         layout.y = y
 
@@ -660,6 +668,7 @@ private struct Span {
 
         let annotations = draw(layout, into: &plotCanvas)
         var plotView = AnyView(Layers(elements: plotCanvas.elements, size: plot.size))
+        if let scale = layout.x, scale.window != nil { plotView = AnyView(scrolling(plotView, scale)) }
         if let style = configuration.plotStyle { plotView = style(ChartPlotContent(view: plotView)) }
         chart.add(plotView.frame(width: plot.width, height: plot.height).position(x: plot.midX, y: plot.midY)
             .frame(width: size.width, height: size.height))
@@ -667,6 +676,7 @@ private struct Span {
         for element in labels.elements { chart.add(element.view) }
 
         for (annotation, bounds) in annotations {
+            if layout.x?.window != nil && (bounds.midX < 0 || bounds.midX > plot.width) { continue }
             let rect = bounds.offsetBy(dx: plot.minX, dy: plot.minY)
             let gap = annotation.spacing ?? 3
             var center = CGPoint(x: rect.midX, y: rect.midY)
@@ -714,6 +724,21 @@ private struct Span {
             chart.add(content(proxy).frame(width: size.width, height: size.height, alignment: alignment))
         }
         return AnyView(Layers(elements: chart.elements, size: size))
+    }
+
+    /// Marks outside the window are cut off, and a drag moves the window.
+    private func scrolling(_ plot: AnyView, _ scale: PositionScale) -> some View {
+        let scroll = scroll
+        let binding = configuration.scrollX
+        return plot.clipped().contentShape(Rectangle()).gesture(DragGesture()
+            .onChanged { drag in
+                let origin = scroll.dragOrigin.wrappedValue ?? scale.window!.leading
+                scroll.dragOrigin.wrappedValue = origin
+                guard let start = scale.dragged(from: origin, by: drag.translation.width) else { return }
+                scroll.position.wrappedValue = start
+                binding?.write(start)
+            }
+            .onEnded { _ in scroll.dragOrigin.wrappedValue = nil })
     }
 
     /// The ticks and labels of an axis fill `band`; a style of the axis sees just that part of the chart.

@@ -44,6 +44,18 @@ public struct ChartProxy {
     public var plotAreaSize: CGSize { layout.plot.size }
     public var plotSize: CGSize { layout.plot.size }
 
+    public func yDomain<P>(dataType: P.Type) -> [P] where P: Plottable {
+        guard let scale = layout.y else { return [] }
+        switch scale.kind {
+        case .band(let values):
+            return values.compactMap { plottable($0, as: P.self) }
+        case .continuous(let lower, let upper, _):
+            return [lower, upper].compactMap {
+                plottable(scale.isDate ? .date(Date(timeIntervalSinceReferenceDate: $0)) : .number($0), as: P.self)
+            }
+        }
+    }
+
     public func position<P>(forX value: P) -> CGFloat? where P: Plottable {
         layout.x?.position(datum(value))
     }
