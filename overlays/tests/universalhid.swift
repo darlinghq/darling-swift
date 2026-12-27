@@ -36,6 +36,8 @@ check("HIDDeviceType round trips", (try? JSONDecoder().decode([HIDDeviceType].se
 
 check("HIDReport keeps its data", HIDReport(data: Data([1, 2, 3])).data == Data([1, 2, 3]))
 
+check("EventReportSenderID has metadata", String(reflecting: EventReportSenderID.self) == "UniversalHID.EventReportSenderID")
+
 // The filters pass an event through and ask for nothing: no device exists, so there is nothing to report.
 let logger = Logger(subsystem: "universalhid-test", category: "filter")
 let filters: [EventFilterProtocol] = [

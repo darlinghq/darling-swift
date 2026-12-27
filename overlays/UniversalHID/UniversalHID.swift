@@ -42,6 +42,9 @@ public enum HIDDeviceType: Int, Codable, Sendable {
     case gameController
 }
 
+// Its values are not established: Darling has no sender to name.
+public struct EventReportSenderID {}
+
 public struct HIDReport: Sendable {
     public let data: Data
     public init(data: Data) { self.data = data }
