@@ -159,7 +159,9 @@ private final class _URLSessionByteSource: NSObject, _AsyncByteSource, NSURLSess
         continuation?.resume()
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    // Foundation here does not import NSError as Error, so a method that takes an Error would not be the delegate's.
+    @objc(URLSession:task:didCompleteWithError:)
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: NSError?) {
         lock.lock()
         finished = true
         failure = error
