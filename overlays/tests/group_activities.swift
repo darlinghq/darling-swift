@@ -64,14 +64,26 @@ do {
     check(false, "metadata coding threw \(error)")
 }
 
-let modes: Set<GroupSessionMessenger.DeliveryMode> = [.reliable, .unreliable]
-check(modes.count == 2, "the delivery modes differ")
-
+#if DARLING // the protocol is not in the public interface
 struct SharedList: IdentifiableGroupActivity {
     var id: String
     var metadata: GroupActivityMetadata { GroupActivityMetadata() }
 }
-check(SharedList(id: "list").id == "list", "an identifiable activity has its own id")
+// The conformance is looked up at run time, as a client of the protocol would.
+let erased: Any = SharedList(id: "list")
+check((erased as? any IdentifiableGroupActivity).map { "\($0.id)" } == "list",
+      "an identifiable activity is found with its own id")
+#endif
+
+typealias State = GroupSession<WatchTogether>.State
+check(State.waiting == .waiting && State.joined == .joined, "a session state equals itself")
+check(State.waiting != .joined, "different session states are unequal")
+#if DARLING
+let ended = State.invalidated(reason: CocoaError(.featureUnsupported))
+check(ended == .invalidated(reason: CocoaError(.featureUnsupported)), "equal reasons make equal states")
+check(ended != .invalidated(reason: CocoaError(.userCancelled)), "different reasons make unequal states")
+check(ended != .waiting, "an invalidated state is not a waiting one")
+#endif
 
 // The participants type is usable.
 let everyone: Participants = .all

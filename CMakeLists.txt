@@ -357,10 +357,16 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	# GroupActivities.framework: the public API shape of SharePlay's framework, answering as a device that is not
 	# in a FaceTime call (see overlays/README.md).
+	# The provider types take CloudKit classes, so when the CloudKit overlay is built the objects autolink it and the
+	# CoreLocation overlay: declared, so that the result does not depend on the build order.
+	set(groupactivities_cloudkit)
+	if (TARGET swiftCloudKit)
+		set(groupactivities_cloudkit CloudKit CoreLocation)
+	endif()
 	add_darling_swift_library(GroupActivities
 		FRAMEWORK
 		SOURCES "${OVERLAYS}/GroupActivities/Sources/GroupActivities.swift"
-		MODULES Combine Foundation Dispatch CoreFoundation ObjectiveC Darwin
+		MODULES Combine ${groupactivities_cloudkit} Foundation Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 			-Xcc -I${DARLING_TOP_DIRECTORY}/src/frameworks/CoreServices/include
 		LIBRARIES Foundation CloudKit)

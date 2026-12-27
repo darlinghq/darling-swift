@@ -21,7 +21,7 @@ public struct GroupActivityMetadata: Codable {
     public var type: ActivityType = .generic
     public var title: String?
 
-    // There is only one activity type, so the coded form is the title, under a key of Darling's own.
+    // GUESS: there is only one activity type, so the coded form is the title, under a key of Darling's own.
     private enum CodingKeys: CodingKey { case title }
 
     public init() {
