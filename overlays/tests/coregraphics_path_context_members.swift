@@ -127,7 +127,7 @@ do {
     check(alpha(p, 1, 16) == 0 && alpha(p, 5, 16) == 255, "the phase shifts the dash pattern")
 }
 
-// CGContext.addCurve(to:control1:control2:) and addLines(between:)
+// CGContext.addCurve(to:control1:control2:), addQuadCurve(to:control:) and addLines(between:)
 do {
     let c = makeContext()
     moveTo(c, CGPoint(x: 0, y: 0))
@@ -137,6 +137,15 @@ do {
     expected.move(to: CGPoint(x: 0, y: 0))
     expected.addCurve(to: CGPoint(x: 30, y: 0), control1: CGPoint(x: 0, y: 30), control2: CGPoint(x: 30, y: 30))
     check(samePath(pathOf(c), expected), "addCurve(to:control1:control2:) adds the same curve as CGMutablePath")
+
+    let q = makeContext()
+    moveTo(q, CGPoint(x: 0, y: 0))
+    q.addQuadCurve(to: CGPoint(x: 30, y: 0), control: CGPoint(x: 10, y: 20))
+    check(currentPoint(q) == CGPoint(x: 30, y: 0), "addQuadCurve(to:control:) ends at the end point")
+    let expectedQuad = CGMutablePath()
+    expectedQuad.move(to: CGPoint(x: 0, y: 0))
+    expectedQuad.addQuadCurve(to: CGPoint(x: 30, y: 0), control: CGPoint(x: 10, y: 20))
+    check(samePath(pathOf(q), expectedQuad), "addQuadCurve(to:control:) adds the same curve as CGMutablePath")
 
     let l = makeContext()
     l.addLines(between: [CGPoint(x: 1, y: 2), CGPoint(x: 5, y: 2), CGPoint(x: 5, y: 9)])
