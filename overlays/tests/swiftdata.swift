@@ -264,8 +264,8 @@ unique.name = "changed"; unique.originalName = "changed"; unique.valueType = Int
 check(index.name == "Schema.Index" && index.originalName == "Schema.Index" && index.valueType == [Schema.Index<Shop>.Types<Shop>].self, "the names and value type of an index are fixed")
 check(unique.name == "Schema.Unique" && unique.originalName == "Schema.Unique" && unique.valueType == [[PartialKeyPath<Shop>]].self, "the names and value type of a uniqueness constraint are fixed")
 let titleIndex = Schema.Index<Shop>([\Shop.title]).debugDescription
-check(titleIndex.hasPrefix("Index - indices: [SwiftData.Schema.Index<") && titleIndex.hasSuffix(".binary([\\Shop.title])]"), "an index describes its kind and key paths: \(titleIndex)")
-check(Schema.Unique<Shop>([\Shop.title]).debugDescription == "Unique - constraints: [[\\Shop.title]]", "a uniqueness constraint describes its key paths")
+check(titleIndex.hasPrefix("Index([SwiftData.Schema.Index<") && titleIndex.hasSuffix(".binary([\\Shop.title])])"), "an index describes its kind and key paths: \(titleIndex)")
+check(Schema.Unique<Shop>([\Shop.title]).debugDescription == "Unique([[\\Shop.title]])", "a uniqueness constraint describes its key paths")
 let part1 = Schema.Attribute(name: "x", valueType: Double.self), part2 = Schema.Attribute(name: "y", valueType: Double.self)
 let point = Schema.CompositeAttribute(name: "point", valueType: CGPoint.self)
 point.properties = [part1, part2]
@@ -398,7 +398,7 @@ if case .custom(let from, let to, let will, let did) = Plan.stages[1] {
     check(false, "the second stage is custom")
 }
 
-// Options as macOS codes and describes them. // probe: P11, P12
+// Options as macOS codes them, with descriptions of our own. // probe: P11, P12
 func sortedJSON<T: Encodable>(_ value: T) -> String {
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
@@ -408,18 +408,18 @@ let measured: [(Schema.Attribute.Option, String?, String)] = [
     (.unique, "_isUnique", "unique"), (.externalStorage, "_storeExternally", "externalStorage"),
     (.allowsCloudEncryption, "_allowsCloudEncryption", "allowsCloudEncryption"),
     (.preserveValueOnDeletion, "_tombstone", "preserveValueOnDeletion"), (.spotlight, "_spotlight", "spotlight"),
-    (.ephemeral, nil, "ephemeral"), (.transformable(by: "ProbeUpper"), "_isTransformable", "transformable with Optional(\"ProbeUpper\")"),
+    (.ephemeral, nil, "ephemeral"), (.transformable(by: "ProbeUpper"), "_isTransformable", "transformable(by: ProbeUpper)"),
 ]
 for (option, key, text) in measured {
     let flags = ["_allowsCloudEncryption", "_isTransformable", "_isUnique", "_spotlight", "_storeExternally", "_tombstone"].map { "\"\($0)\":\($0 == key)" }
     let name = key == "_isTransformable" ? "\"ProbeUpper\"" : "null"
     let json = "{" + flags.joined(separator: ",") + ",\"_tranformableName\":" + name + "}"
     let back = try? JSONDecoder().decode(Schema.Attribute.Option.self, from: Data(json.utf8))
-    check(sortedJSON(option) == json && option.debugDescription == text, "option \(text) is coded and described as on macOS: \(sortedJSON(option))")
+    check(sortedJSON(option) == json && option.debugDescription == text, "option \(text) is coded as on macOS and describes itself: \(sortedJSON(option))")
     check(back == option && back?.hashValue == option.hashValue && back.map { sortedJSON($0) } == json, "option \(text) survives a JSON round trip")
 }
 let relationshipJSON = "{\"_isUnique\":true}"
 let relationshipOption = try? JSONDecoder().decode(Schema.Relationship.Option.self, from: Data(relationshipJSON.utf8))
-check(sortedJSON(Schema.Relationship.Option.unique) == relationshipJSON && relationshipOption == .unique && Schema.Relationship.Option.unique.debugDescription == "unique", "the relationship option is coded and described as on macOS")
+check(sortedJSON(Schema.Relationship.Option.unique) == relationshipJSON && relationshipOption == .unique && Schema.Relationship.Option.unique.debugDescription == "unique", "the relationship option is coded as on macOS and describes itself")
 
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }

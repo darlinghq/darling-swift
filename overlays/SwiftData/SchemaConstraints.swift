@@ -82,7 +82,7 @@ extension Schema {
 
 		// probe: P67
 		final public var debugDescription: String {
-			return "Index - indices: \(indices)"
+			return "Index(\(indices))"
 		}
 
 		public enum CodingKeys: CodingKey {
@@ -155,7 +155,7 @@ extension Schema {
 
 		// probe: P67
 		final public var debugDescription: String {
-			return "Unique - constraints: \(constraints)"
+			return "Unique(\(constraints))"
 		}
 
 		public enum CodingKeys: CodingKey {

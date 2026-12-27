@@ -166,7 +166,7 @@ extension Schema {
 			return options.contains { if case .transformable = $0.kind { return true } else { return false } }
 		}
 
-		// probe: P11 (the text macOS prints for an attribute)
+		// probe: P11 (our own text; macOS was not measured)
 		public var debugDescription: String {
 			return "Attribute(name: \(name), valueType: \(valueType), options: \(options))"
 		}
@@ -294,7 +294,7 @@ extension Schema.Attribute.Option: Hashable {
 extension Schema.Attribute.Option: CustomDebugStringConvertible {
 	// probe: P11
 	public var debugDescription: String {
-		if case .transformable(let name) = kind { return "transformable with \(String(describing: Optional(name)))" }
+		if case .transformable(let name) = kind { return "transformable(by: \(name))" }
 		return "\(kind)"
 	}
 }

@@ -28,7 +28,7 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
   `{"indices":[["binary","count"]]}` for an `Index` and `{"constraints":[["name"]]}` for a `Unique`; an rtree index is open.
 - **P11: descriptions (partly answered).** `debugDescription` of `Schema`, `Entity`, `Attribute`, `Relationship` and
   `ModelConfiguration` is open. Run 51956343820: an attribute option prints its case name, a transformable one
-  `transformable with Optional("name")`, the relationship option `unique`; `Index` and `Unique` are in P67.
+  names its transformer as well (Darling uses its own words), the relationship option its case name; `Index` and `Unique` are in P67.
 - **P12: encoded options (answered, run 51956343820).** `Schema.Attribute.Option` is an object with `_isUnique`,
   `_storeExternally`, `_allowsCloudEncryption`, `_tombstone`, `_spotlight`, `_isTransformable` and `_tranformableName`
   (null without a name). `ephemeral` is not encoded, and the decoded option still equals the original.
