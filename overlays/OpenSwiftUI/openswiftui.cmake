@@ -670,6 +670,9 @@ if (COMPONENT_gui)
 	target_link_libraries(swiftSwiftUI_iOSSupport ${swiftui_libraries} OpenSwiftUIStubUIKit)
 	add_dependencies(swiftSwiftUI_iOSSupport swiftSwiftUI swiftSwiftUICore ${osui_link_dependencies} OpenSwiftUIStubUIKit)
 	add_dependencies(openswiftui swiftSwiftUI_iOSSupport)
+	# As for swiftSwiftUI: what links this framework has to find the libraries that it re-exports.
+	get_target_property(swiftui_interface_options swiftSwiftUI INTERFACE_LINK_OPTIONS)
+	target_link_options(swiftSwiftUI_iOSSupport INTERFACE ${swiftui_interface_options})
 	# An earlier install may have put a link to the macOS framework here.
 	install(CODE "
 		set(_ios_framework \"\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/libexec/darling${swiftui_ios_root}\")
@@ -728,5 +731,8 @@ add_darling_swift_library(TipKit
     FLAGS ${osui_swiftui_test_flags}
     LIBRARIES AppKit Foundation)
 add_dependencies(openswiftui swiftTipKit)
+if (COMPONENT_gui)
+    add_subdirectory("${TIPKIT_DIR}/iOSSupport" TipKit-iOSSupport)
+endif()
 
 include("${OPENSWIFTUI_DIR}/../Charts/charts.cmake")
