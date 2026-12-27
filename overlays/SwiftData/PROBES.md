@@ -138,3 +138,24 @@ give no identifier without one (documented in the `ModelConfiguration` initializ
   CloudKit identifiers without entitlements and an https URL all pass. A container takes two configurations with disjoint
   schemas that have the same name (two unnamed URL ones too) or the same URL without an error, and crashes by the end of the first save;
   with different names and URLs it saves. Open: two in-memory configurations, overlapping schemas, an empty list, the default configuration.
+
+## Store files (answered in part, macOS 26.7.3, runs 52132577051 and 52133500875; P38, P57)
+
+Through `ModelContainer` and `ModelContext` with a configuration that has a URL.
+
+| Case | macOS |
+|---|---|
+| Missing parent directories | made, the file is there when the container is; with `allowsSave: false` `loadIssueModelContainer`, nothing made |
+| A parent that is a file; a file of 7 or 8192 junk bytes; a new file in a read-only directory | `loadIssueModelContainer`; junk bytes unchanged |
+| An existing empty file | opens as a new store |
+| A read-only file | opens; save throws code 513 |
+| A writable file in a read-only directory | opens and saves |
+| `allowsSave: false` | a missing file: `loadIssueModelContainer`, nothing made; an existing one: reads, save throws code 513 |
+| When the file appears | when the container is made |
+| The store file removed while open, then save | save returns, a new open shows one row |
+| Every file of the directory removed, then save | save throws code 134030, no file made |
+| Two containers on one file, saving in turn | every save returns, each sees all rows |
+| Identifiers | equal between contexts of one container; after a second open in the same process they did not compare equal (encoded forms differ) and `model(for:)` with an old one ended the process. Across processes not measured |
+
+Darling keeps identifiers across opens, and differs where DESIGN-phase3.md section 9.1 says so. A save, erase or batch delete of a
+store that does not allow saving throws code 513, also in memory (macOS was measured on a file, through a context).

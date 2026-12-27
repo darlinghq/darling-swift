@@ -535,7 +535,7 @@ History (`fetchHistory`, `deleteHistory`, `DefaultStore: HistoryProviding`) is p
    a nil configuration schema gets the container's.
 6. Create a store per configuration: `DefaultStore(config, migrationPlan:)` for `ModelConfiguration`; for other `DataStoreConfiguration`s,
    open the existential (`C.Store(c, migrationPlan:)`), the associated-type constraint `Self == Configuration.Store` makes that legal.
-7. A store failing to open throws `loadIssueModelContainer` (with the underlying error in the description) (P38).
+7. A store failing to open throws `loadIssueModelContainer` (P38). The case carries no payload, so the underlying error is lost.
 8. Routing: entity name to the first store whose configuration schema contains it; entities in two configurations throw
    `duplicateConfiguration` (P51).
 
@@ -553,8 +553,8 @@ database by the container, not the URL.
 
 `MigrationStage` and `SchemaMigrationPlan` are declarations (already specified by the interface). Behaviour, in `DefaultStore.init`:
 
-1. A new file: write `StoredSchema` and version; done.
-2. An existing file: compare the stored `StoredSchema` with the requested one.
+1. A new or empty file: write `StoredSchema` and version; done.
+2. An existing file (until S22 only the reading-shape comparison of section 9.1 is made, and a difference fails the open): compare the stored `StoredSchema` with the requested one.
    - Equal: open.
    - Different without a plan: attempt lightweight inference: adding an optional or defaulted attribute, removing an attribute,
      adding or removing an entity or relationship, renaming an attribute through `originalName`; anything else
@@ -577,7 +577,7 @@ per entity from a counter kept in the file; identifier made with `PersistentIden
 (key type text is that function's `String(reflecting:)`; P32 asks Apple's key type).
 
 **save(request).**
-1. Reject when `configuration.allowsSave == false` (P38).
+1. Reject when `configuration.allowsSave == false` with `CocoaError` 513, as macOS through a context (P38).
 2. Assign permanent identifiers to inserted snapshots; build `remappedIdentifiers` and rewrite every reference in inserted and updated snapshots
    through `DataStoreSnapshot.copy(persistentIdentifier:remappedIdentifiers:)`.
 3. Updates of rows that no longer exist are skipped. Unique constraints (measured, P37 in `PROBES.md`): an updated row that
@@ -587,16 +587,18 @@ per entity from a counter kept in the file; identifier made with `PersistentIden
    `inserted` throws `modelValidationFailure`. nil never matches.
 4. Apply deletes; remove references to deleted identifiers from other snapshots (referential cleanup only, and references to rows of this store that do not exist are dropped; the context already applied delete rules and
    sent the neighbours as updates).
-5. If a file is configured: build the new table, write the whole file atomically (9.1), then swap the in-memory table. On failure keep the old table.
+5. If a file is configured: under the file's lock, reload the file when another store replaced it, apply the request to a copy
+   of the table, write the whole file atomically (9.1), then swap the in-memory table. On failure keep the old table. An empty
+   request writes nothing; any other may write although no row differs (an update of a row another store deleted, say).
 6. Return `DataStoreSaveChangesResult(for: identifier, remappedIdentifiers:, snapshotsToReregister:)`.
 
 **Other members.** `cachedSnapshots(for:editingState:)` returns committed snapshots for the identifiers that exist. `initializeState` and `invalidateState`
 do nothing (the table is shared and holds no per-state data; the defaults from the protocol extension would also do, but `DefaultStore` exports its own
-names, so they are empty methods, and P49 asks what Apple keeps there). `erase()` clears the table and rewrites an empty file (P52: whether Apple
+names, so they are empty methods, and P49 asks what Apple keeps there). `erase()` clears the table and rewrites the file without rows, keeping its identifier and counters (P52: whether Apple
 removes the file). `delete(_:)` (batch) selects rows as a fetch does, on a copy and so outside the lock, adds what their cascade
 rules lead to, refuses (`modelValidationFailure`) when a deny rule leads to any row or a row that stays would lose a required
 to-one that has an inverse (P40), and removes all of them as a `save` of deletes does. A save made meanwhile changes the table's
-generation, and the rows are selected again, 100 times at most; then it throws `unsupportedFeature`. An empty save changes
+generation, and the rows are selected again, 100 times at most; the 100th failed selection throws `unsupportedFeature`. An empty save changes
 nothing. Delete rules follow each deleted row's own values: a store driven without the other side of a
 relationship set keeps those rows. `fetch...`: section 5.1.
 
@@ -606,19 +608,62 @@ All committed rows are in memory either way, so the file is only a durability co
 
 | | Atomic whole-file write | SQLite (libsqlite3) |
 |---|---|---|
-| Code | one `StoreFile` of about 120 lines: encode table to JSON, write temp file, `fsync`, rename | shim module and header, a dozen C calls, schema, transactions, plus R3 header risk |
+| Code | one `StoreFile` of about 260 lines: encode table to JSON, write temp file, `fsync`, rename | shim module and header, a dozen C calls, schema, transactions, plus R3 header risk |
 | Per-save cost | O(store size) | O(changed rows) |
 | Crash safety | rename is atomic: old or new file, never partial | transaction rollback, equal |
-| Multi-process | last writer wins | locking, but no live sync is implemented either way |
+| Multi-process | `flock` and reload | locking, but no live sync is implemented either way |
 | Queries | none (memory) | none used (memory) |
 | Future pushdown | would need a new format | already there |
 
 **Decision: atomic whole-file write.** It is a third of the code, removes the header and linking risk, and every SQLite benefit (partial writes,
 queries) is unused in phase 3. The cost is per-save work proportional to the store, which is fine for guest-sized stores and recorded in R5; the file
 carries a format version so a later SQLite or pushdown format can migrate it. File: `{format: "DarlingSwiftData", version: 1, storeID, schema
-(StoredSchema), schemaVersion, counters, objects: [entity: [snapshot JSON]]}`. Open verifies the format and decodes every object (a bad one throws
-`loadIssueModelContainer`, nothing is skipped); the `.store` extension is kept. No two-process generation check: two processes on one file is
-unsupported (last writer wins, P57).
+(StoredSchema), counters, objects: {entity: [snapshot JSON]}}`, rows in key order; the `.store` extension is kept.
+
+**Opening** (`StoreFile`). Missing parent directories are made. A missing or empty file is a new store, written at once (as on
+macOS, where the file appears when the container is made). With `allowsSave == false` nothing is ever created or written: a
+missing or empty file fails the open (the empty one is a guess). A symbolic link that leads nowhere is refused, at open and
+at a save. Anything that is not a regular file, not this format and version (a SQLite store of a Mac
+included), or does not decode is refused and left as it was. Every object is decoded, and checked: each identifier is of this
+store, of the entity it is filed under, with a positive key not above the counter, and none twice; each property is in the
+schema and holds its kind of value; each reference into this store leads to a row of the destination entity; no two rows share
+a unique value. All of these fail the open with `loadIssueModelContainer`. The class of an attribute's value is not checked.
+A row may lack a property of the schema and is loaded: a context's snapshots hold every property, but `save` does not
+check that of the rows it is given, and refusing one at open would lose a store that saved without error. Of an entity or property
+name the schema repeats, the first counts.
+
+**Schema comparison**, until migration (S22): entity and property names, attribute or relationship, value class (`typeKey`),
+optionality, relationship destination and arity, and uniqueness constraints must be equal. The version, default texts (a date
+or UUID default differs at each launch), original names, delete rules, inverse names, count limits and indices are not compared.
+A value class is coarse, so a change within one passes unnoticed until S22: every type without a class of its own (enums,
+Codable structs, collections, `UInt64`) is `json`, and the integers up to `Int64` and `UInt32` are all `int`.
+
+**Sharing.** Several stores, in one process or several, may use one file, as on macOS. A store remembers the file it last read
+or wrote (device, inode, size, modification time with nanoseconds, mode, owner, group) and keeps it open so that its inode number is not
+given to a later file. Before each fetch, `cachedSnapshots`, save, delete and erase it compares, and reads the file again when
+it differs; a reload is checked as an open is, must have the same store identifier, and throws `loadIssueModelContainer`
+writing nothing when it fails. A writer holds `flock` on the file's directory across compare, reload, apply, write and rename,
+so no extra file is needed (a lock on the store file would not survive the rename). The order of locks is the store's own, then
+the directory's; no model code runs under either lock of the file. The comparison is made before the file is encoded and again
+just before the rename. A program that takes no lock can still write between that second comparison and the rename, and its
+write is then replaced. Not tested on its own: the second comparison, the explicit unlock before closing, and keeping another
+owner (it needs a second user).
+
+A save replaces whole rows. An update made from a stale snapshot, by a store or context that did not fetch again, therefore
+puts back every value that another store changed in that row meanwhile. A reload says only that the file changed, not which
+rows did (there is no generation per identifier), so the context steps (S13, S15, S16) must handle this.
+
+**Writing.** A temporary file `.swiftdata-<UUID>` in the same directory, `fsync`, `rename`, then `fsync` of the directory. The
+mode, owner and group of an existing file are kept; a save that cannot give the owner or group back fails. Until the data is
+written the temporary file of a rewrite has mode 0600. On failure it is removed and the old table and file stay. A crash can
+leave it behind, a full copy of the store, which nothing removes. A rename also separates hard links: the other names keep
+the file of before the first save. A file that
+vanished is not made again: the save throws (`CocoaError` 134030, as macOS; other causes of that code are a guess), and reads
+go on with the rows last seen. A read-only file refuses a save (`CocoaError` 513, as macOS).
+
+**Differences from macOS.** A writable file in a read-only directory is saved by macOS; here the save throws, since the rename
+needs the directory. The rename also drops access control lists and extended attributes. A group member cannot save a store
+that another user owns, since the file could not keep its owner (what macOS does there was not measured). An empty save writes nothing. The `flock` also serialises the saves of other stores in the same directory.
 
 ## 10. Task list
 
@@ -652,7 +697,7 @@ fixture and, if it fails, to fall back to the public path with S12 and S13 pulle
 | S9a | `DefaultStore.fetch`: throwaway-model evaluation, sort chain, base order, offset then limit | `DefaultStoreFetch.swift` | 300 | about 3 | predicates written through the `PredicateExpressions.build_*` builders (as `tests/predicate.swift` does): equality, comparison, and/or/not, optional, string `contains`, to-one traversal; mutation probe: swap offset and limit order |
 | S9b | `fetchCount`, `fetchIdentifiers`, prefetch `relatedSnapshots`, nil-key-path sort rejection, `includePendingChanges` store semantics | `DefaultStoreFetch.swift` | 150 | about 3 | counts and identifiers agree with `fetch`; prefetch fills `relatedSnapshots` |
 | S10 | `DefaultStore.delete(_:)` (batch), `ModelConfiguration: DataStoreConfiguration` conformance and `validate()` | `DefaultStore.swift`, `ModelConfiguration.swift` | 200 | about 8 | batch delete by predicate and none, with delete rules (P40); `validate` limits (P51) |
-| S11 | `StoreFile`: atomic write, open, verify, decode; `invalidate`; schema check on open | `StoreFile.swift`, `DefaultStore.swift` | 260 | 0 | save, reopen: same rows and identifiers; corrupt object throws; a stray temp file is ignored; kill-before-rename leaves the old state |
+| S11 | `StoreFile`: atomic write, open, verify, decode, reload under `flock`; reading-shape check on open (`invalidate` is the container's, S12) | `StoreFile.swift`, `DefaultStore.swift` | 520 (3 commits) | 0 | save, reopen: same rows and identifiers; a bad object throws; a stray temp file is ignored; a failed write leaves the old state; two stores and two processes lose no row |
 | S12 | `ModelContainer` initialisers (6), validation, store creation and routing, `datastoresByIdentifier`, `mainContext`, `erase`, `deleteAllData`, `invalidate`, `remoteChange` | `ModelContainer.swift` | 320 | about 40 | each init form, each configuration error, in-memory and file containers, a custom `DataStore`, `erase` |
 | S13 | `ModelContext` state: identity map, `insert` (graph), `delete`, `model(for:)`, `registeredModel(for:)`, model arrays, `hasChanges`, `rollback`, `reset` (with applying), `editingState`/`author` | `ModelContext.swift`, `ModelContextState.swift` | 360 | about 24 | insert/delete/rollback/reset on the fixtures; same-instance identity; unattached related model inserted; clean model released (weak reference observed); two registered objects whose identifiers a save remaps to one row become one (the store rejects one identifier twice) |
 | S14 | `processPendingChanges`: inverse maintenance through applying, delete rules (noAction, nullify, cascade, deny), min/max counts | `ModelContextRules.swift` | 340 | 2 | expectations ported from `tests/coredata-delete-rules.m`; both sides of an inverse update and observation fires on the inverse side |
@@ -687,6 +732,7 @@ needs S13, S15 needs S14, S16 and S17 need S15, S18 to S20 follow S15, S22b foll
 - **R5: performance.** All committed rows live in memory, every save rewrites the whole file, every fetch evaluates predicates in Swift on throwaway models, and a context
   hydrates results again. Fine for guest workloads; a large store is slow and large. SQL pushdown and a snapshot-value (not model)
   evaluator are the planned follow-ups, behind the same store surface.
+  A shared file is read whole again after each change by another store.
 - **R6: unknown Apple semantics.** Fetch errors and defaults, autosave timing, delete(model:where:) semantics, identifier shapes,
   conflict policy and notification payloads are only partly documented. They are isolated behind constants and listed as probes; each
   has a stated default in this document so work does not wait.

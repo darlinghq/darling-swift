@@ -13,6 +13,8 @@ documentation. No Apple binary or private source was read, and the interface is 
   `Schema` (with `Version`, `PropertyMetadata`, JSON `save`/`load`), `VersionedSchema`, `Schema.Entity`, `.Attribute`
   (with `Option`), `.CompositeAttribute`, `.Relationship`, `.Index` and `.Unique`.
 - `ModelConfiguration.swift`: the configuration and its `GroupContainer` and `CloudKitDatabase`.
+- `DefaultStore.swift`, `DefaultStoreFetch.swift`, `SnapshotTable.swift`, `StoreFile.swift`: the default store, in memory
+  or in one JSON file (not a Core Data or SQLite store) that several stores and processes may share.
 - `swiftdata.cmake`: builds the framework, installed as `/System/Library/Frameworks/SwiftData.framework/Versions/A/SwiftData`.
 - `check-exports.py`: compares a built library with the SDK's `SwiftData.tbd`.
 
