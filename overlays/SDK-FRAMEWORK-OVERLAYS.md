@@ -19,7 +19,7 @@ change the repository. It does not build Accelerate or simd; modules that import
 built: Xcode ships `XCTest.framework` without a `.tbd`, so linking it would read an Apple binary. The script builds
 25 overlays for both architectures. Seven of them
 are also built by `sdk-frameworks.cmake`; do not install the script's copies of those over the source-built ones, which
-would lose: CoreAudio, `AudioChannelLayout`; CoreMedia, the `CMTimebase` initializers and the `Boolean` handling in
+would lose: CoreAudio, `AudioChannelLayout` and the `AudioHardware` classes; CoreMedia, the `CMTimebase` initializers and the `Boolean` handling in
 `CMTimeRange`; Network, the connection and data transfer reports and the `NWPath` and `NWParameters` changes;
 NaturalLanguage, `NLContextualEmbedding`, `StringRanges`, the `NLTagger` and `NLTokenizer` range fixes and the install names; CoreData, Darling's
 `NSManagedObjectContext.swift`. For Compression and IOKit nothing is lost. `overlays/sdk-arm64/PROVENANCE.md` has the licence notice.
@@ -119,3 +119,10 @@ headers, which import the refined members unrefined.
 `tests/videotoolbox_overlay.swift` covers the value types, the frame processor refinements (through test classes,
 since Darling's frame processor configurations report unsupported), the multi-image encode status and the failing
 session paths. `VTDecompressionSessionDecodeFrame(_:sampleBuffer:...)` is not exercised: it needs encoded sample data.
+
+The `AudioHardware` classes of CoreAudio (`CoreAudio/AudioHardware.swift`) are written for Darling from the public API
+documentation, on top of the C HAL. Not there yet: `AudioHardwareControl`, `AudioHardwareTap`, `AudioHardwareProcess`,
+`AudioHardwareBox` and `AudioHardwarePlugin` with the members that use them, the sub-devices, active sub-devices,
+sub-taps, composition and clock source of an aggregate device, `clock` and `setClock` of a device (Darling's devices
+do not have the property), `powerHint` and `workgroup`. `makeAggregateDevice` throws the HAL's error, as Darling's HAL
+has no aggregate devices.

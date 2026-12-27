@@ -19,6 +19,7 @@ add_darling_swift_library(IOKit
 # after both
 add_darling_swift_library(CoreAudio
 	SOURCES "${OVERLAYS}/CoreAudio/CoreAudio.swift" "${OVERLAYS}/CoreAudio/AudioChannelLayout.swift"
+		"${OVERLAYS}/CoreAudio/AudioHardware.swift"
 	MODULES Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims}
 	LIBRARIES CoreAudio)
