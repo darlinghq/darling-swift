@@ -4,8 +4,8 @@
 // attached to Darling's CoreDevice, so nothing here produces events: the filters pass an event through unchanged,
 // the event types carry no data, and the HID event service protocol has no conformer in this framework.
 //
-// ReportID's one-byte frozen layout and values are those macOS's getters return (x86_64 measured, arm64 inferred from the
-// type declaration).
+// The frozen layouts of HIDEventType and ReportID, and their values, are those macOS's getters return (measured on x86_64;
+// arm64 is inferred from the type declaration).
 //
 // Stub: the public shape (the types, protocols and members) follows the names that the importing frameworks bind.
 // Their meaning and the cases of the enums are not established; the values below are placeholders.
@@ -19,12 +19,14 @@ public struct HIDEventMask: OptionSet, Sendable {
     public init(rawValue: UInt) { self.rawValue = rawValue }
 }
 
-public struct HIDEventType: Hashable, Sendable {
-    public let maskValue: UInt
-    public init(maskValue: UInt) { self.maskValue = maskValue }
-    public static let keyboard = HIDEventType(maskValue: 1 << 0)
-    public static let pointer = HIDEventType(maskValue: 1 << 1)
-    public static let gameController = HIDEventType(maskValue: 1 << 2)
+@frozen public struct HIDEventType: Hashable, Sendable {
+    let type: UInt32
+    public var maskValue: UInt { 1 << UInt(type) }
+    public static var keyboard: HIDEventType { HIDEventType(type: 3) }
+    public static var scroll: HIDEventType { HIDEventType(type: 6) }
+    public static var digitizer: HIDEventType { HIDEventType(type: 11) }
+    public static var pointer: HIDEventType { HIDEventType(type: 17) }
+    public static var gameController: HIDEventType { HIDEventType(type: 35) }
 }
 
 public struct HIDEventFlags: OptionSet, Sendable {

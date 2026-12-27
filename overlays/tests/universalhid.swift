@@ -39,6 +39,8 @@ check("HIDReport keeps its data", HIDReport(data: Data([1, 2, 3])).data == Data(
 check("EventReportSenderID has metadata", String(reflecting: EventReportSenderID.self) == "UniversalHID.EventReportSenderID")
 
 let reportIDs: [ReportID] = [.keyboard, .consumer, .appleVendorKeyboard, .appleVendorTopCase, .pointer, .scroll, .absolutePointer]
+let eventTypes: [HIDEventType] = [.keyboard, .scroll, .digitizer, .pointer, .gameController]
+check("HIDEventType values", eventTypes.map { unsafeBitCast($0, to: UInt32.self) } == [3, 6, 11, 17, 35])
 check("ReportID values", reportIDs.map { unsafeBitCast($0, to: UInt8.self) } == [1, 2, 3, 4, 5, 7, 19])
 
 // The filters pass an event through and ask for nothing: no device exists, so there is nothing to report.
