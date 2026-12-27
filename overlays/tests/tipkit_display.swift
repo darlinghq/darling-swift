@@ -1,0 +1,160 @@
+// TipKit with tips on screen (macOS): a dismissed tip that comes back for testing, the display time limit and the shape of
+// an image. Needs a window server. Passes with the TipKit of macOS 26.7.3. Takes 75 seconds: a tip is displayed for at least
+// a minute before its limit applies. Each case runs in a process of its own, because configure() works once per process.
+import AppKit
+import Darwin
+import Foundation
+import SwiftUI
+import TipKit
+
+func red(_ size: NSSize) -> NSImage {
+    NSImage(size: size, flipped: false) { rect in
+        NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1).setFill()
+        rect.fill()
+        return true
+    }
+}
+
+struct Plain: Tip {
+    var title: Text { Text("Title") }
+}
+
+struct Limited: Tip {
+    var title: Text { Text("Title") }
+    var options: [any TipOption] { Tips.MaxDisplayDuration(1) }
+}
+
+struct Wide: Tip {
+    var title: Text { Text("Title") }
+    var image: Image? { Image(nsImage: red(NSSize(width: 100, height: 20))) }
+}
+
+@MainActor var failures = 0
+
+@MainActor func check(_ ok: Bool, _ name: String, _ got: Any) {
+    print(ok ? "ok: \(name)" : "FAILED: \(name): \(got)")
+    if !ok { failures += 1 }
+}
+
+func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
+
+/// Whether the condition becomes true in the given time.
+@MainActor func soon(_ seconds: Double, _ condition: () -> Bool) async -> Bool {
+    let end = Date() + seconds
+    while !condition() {
+        if Date() > end { return false }
+        await sleep(0.1)
+    }
+    return true
+}
+
+@MainActor func window(_ view: NSView) -> NSWindow {
+    let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 420, height: 260), styleMask: [.titled],
+                          backing: .buffered, defer: false)
+    window.contentView = view
+    window.makeKeyAndOrderFront(nil)
+    return window
+}
+
+/// The size of the red part of what the view draws.
+@MainActor func redSize(_ view: NSView) -> CGSize {
+    view.layoutSubtreeIfNeeded()
+    guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return .zero }
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+    var columns = Set<Int>(), rows = Set<Int>()
+    for y in 0..<bitmap.pixelsHigh {
+        for x in 0..<bitmap.pixelsWide {
+            guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.5,
+                  color.redComponent > 0.8, color.greenComponent < 0.3, color.blueComponent < 0.3 else { continue }
+            columns.insert(x)
+            rows.insert(y)
+        }
+    }
+    return CGSize(width: columns.count, height: rows.count)
+}
+
+@MainActor func again() async {
+    let view = NSHostingView(rootView: TipView(Plain())), window = window(view)
+    check(await soon(10) { view.fittingSize.height > 20 }, "a tip on screen", view.fittingSize)
+    for round in 1...2 {
+        Plain().invalidate(reason: .tipClosed)
+        let dismissed = Date()
+        check(await soon(1.5) { Plain().status == .pending && view.fittingSize.height < 1 }, "\(round): dismissed",
+              "\(Plain().status) \(view.fittingSize)")
+        check(await soon(8) { Plain().status == .available && view.fittingSize.height > 20 }, "\(round): on screen again",
+              "\(Plain().status) \(view.fittingSize)")
+        check(Date().timeIntervalSince(dismissed) > 2, "\(round): not at once", Date().timeIntervalSince(dismissed))
+    }
+    window.close()
+}
+
+@MainActor func time() async {
+    let view = NSHostingView(rootView: TipView(Limited())), window = window(view)
+    check(await soon(10) { view.fittingSize.height > 20 }, "a tip with a limit on screen", view.fittingSize)
+    let start = Date()
+    let ended = await soon(75) { view.fittingSize.height < 1 }
+    let time = Date().timeIntervalSince(start)
+    check(ended && time > 50, "displayed for a minute, not for its limit of a second", time)
+    check(Limited().status == .invalidated(.displayDurationExceeded), "invalidated by the time on screen", Limited().status)
+    window.close()
+}
+
+@MainActor func image() async {
+    let view = NSHostingView(rootView: TipView(Wide()).tipImageSize(CGSize(width: 60, height: 60))), window = window(view)
+    check(await soon(10) { redSize(view).width > 0 }, "an image on screen", view.fittingSize)
+    let size = redSize(view)
+    check(size.height > 0 && abs(size.width / size.height - 5) < 1, "a wide image keeps its shape", size)
+    window.close()
+}
+
+@MainActor func run(_ name: String, _ directory: URL) async {
+    if name == "again" { Tips.showTipsForTesting([Plain.self]) }
+    do {
+        try Tips.configure([.datastoreLocation(.url(directory)), .displayFrequency(.immediate)])
+    } catch {
+        check(false, "configure", type(of: error))
+    }
+    switch name {
+    case "again": await again()
+    case "time": await time()
+    default: await image()
+    }
+    fflush(stdout)
+    exit(failures == 0 ? 0 : 1)
+}
+
+/// Runs this program once for each case, at the same time.
+func runCases() -> Never {
+    let names = ["again", "time", "image"]
+    let variables: [String] = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" }
+    var environment: [UnsafeMutablePointer<CChar>?] = variables.map { strdup($0) } + [nil]
+    var running: [pid_t: String] = [:], failed: [String] = []
+    for name in names {
+        let strings: [String] = [CommandLine.arguments[0], name]
+        var arguments: [UnsafeMutablePointer<CChar>?] = strings.map { strdup($0) } + [nil]
+        var pid: pid_t = 0
+        if posix_spawn(&pid, arguments[0]!, nil, nil, &arguments, &environment) == 0 { running[pid] = name } else { failed.append(name) }
+    }
+    while !running.isEmpty {
+        var status: Int32 = 0
+        let pid = waitpid(-1, &status, 0)
+        guard pid > 0 else { break }
+        if let name = running.removeValue(forKey: pid), status != 0 { failed.append(name) }
+    }
+    print(failed.isEmpty ? "PASS: \(names.count) cases" : "FAIL: \(failed.joined(separator: " "))")
+    exit(failed.isEmpty ? 0 : 1)
+}
+
+@main struct Main {
+    @MainActor static func main() {
+        guard CommandLine.arguments.count == 2 else { runCases() }
+        let name = CommandLine.arguments[1]
+        alarm(110)
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tipkit-display-\(getpid())", isDirectory: true)
+        let application = NSApplication.shared
+        application.setActivationPolicy(.regular)
+        Task { @MainActor in await run(name, directory) }
+        application.run()
+    }
+}
