@@ -4,11 +4,13 @@
 @_exported import CoreMedia // Clang module
 import Foundation
 
-// GUESS: Apple's thrown error type is unknown; an NSError in NSOSStatusErrorDomain carries the OSStatus.
-private func check(_ status: OSStatus) throws {
-  if status != noErr {
-    throw NSError(domain: NSOSStatusErrorDomain, code: Int(status), userInfo: nil)
-  }
+// macOS throws an NSError in NSOSStatusErrorDomain that carries the OSStatus (black-box, macOS 26.7.3).
+func statusError(_ status: Int) -> Error {
+  return NSError(domain: NSOSStatusErrorDomain, code: status, userInfo: nil)
+}
+
+func check(_ status: OSStatus) throws {
+  if status != noErr { throw statusError(Int(status)) }
 }
 
 extension CMTime : Hashable {
