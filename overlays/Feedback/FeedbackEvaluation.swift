@@ -39,6 +39,7 @@ open class FBKEvaluationController {
 
     open func reset() {}
 
+    // The two SF Symbol names are INFERRED, not measured on macOS.
     public static func systemImageName(for action: FBKSEvaluation.Action, hasResponse: Bool) -> String {
         hasResponse ? "exclamationmark.bubble.fill" : "exclamationmark.bubble"
     }

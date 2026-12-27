@@ -1,5 +1,6 @@
 // Darling sends no feedback, so there is never an evaluation: these are the types that Photos, Reminders and the
 // Feedback overlay name.
+// The application names are from the main programs' import tables; neither imports a Subject name.
 public final class FBKSEvaluation {
     public struct FormResponse: Equatable {}
 
