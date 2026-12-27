@@ -3,9 +3,7 @@
 # InternalSwiftProtobuf.framework (private): apple/swift-protobuf (Apache-2.0) at the release of the
 # src/external/swift-protobuf submodule, compiled under the module name InternalSwiftProtobuf. Xcode's tools bind the
 # library's API from there. Included from the parent CMakeLists.txt when the Swift toolchain was found; PROVENANCE.md
-# says what is compiled and what is changed.
-#
-# Every file is compiled from the checkout, unchanged.
+# says what is compiled. Every file is compiled from the checkout, unchanged.
 
 set(SWIFT_PROTOBUF_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../swift-protobuf" CACHE PATH
 	"Checkout of apple/swift-protobuf (1.33.3, see overlays/InternalSwiftProtobuf/PROVENANCE.md)")

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Lubos Dolezel
 //
 // InternalSwiftProtobuf.framework is swift-protobuf built under that module name: the wire format, JSON, unknown and
-// broken input, Any, and the length-delimited streams, whose source is rewritten for the Darling Foundation.
+// broken input, Any, and the length-delimited streams.
 import Foundation
 import InternalSwiftProtobuf
 
