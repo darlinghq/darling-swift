@@ -44,6 +44,8 @@ deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTim
 `CMBlockBuffer.swift` is written for Darling from the public documentation: `CMBlockBufferProtocol`, `Slice`, `Flags` and
 the initializers of `_CMBlockBufferInitTrampoline`. Unlike macOS, `replaceDataBytes(with:)` does not read past the end of
 a source that is shorter than the data. `tests/coremedia_block_buffer.swift` covers it.
+`CMFormatDescription.swift`, also written for Darling, has `MediaType`, the stream description, channel layout and magic
+cookie of audio, and the initializer from an image buffer. `tests/coremedia_format_description.swift` covers it.
 The prebuilt library remains the fallback for installations built without Swift.
 
 ## MLCompute
