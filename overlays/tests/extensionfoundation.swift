@@ -62,5 +62,13 @@ for (name, coding) in [("_EXExtensionIdentity", true), ("_EXQuery", true), ("_EX
 let domain = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "EXExtensionKitErrorDomain")?.assumingMemoryBound(to: NSString.self).pointee
 check(domain == "com.apple.extensionKit.errorDomain", "EXExtensionKitErrorDomain")
 
+// The private query that Freeform imports answers at once, with no extension.
+var answer: Int?
+for await identities in _AppExtensionQuery(extensionPointIdentifier: "org.darling.test.none").results {
+    answer = identities.count
+    break
+}
+check(answer == 0, "_AppExtensionQuery gives an empty set")
+
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures)")
 exit(failures == 0 ? 0 : 1)
