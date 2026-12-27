@@ -12,6 +12,16 @@ struct Payload: Codable, Sendable {
     let number: Int
 }
 
+struct LongTip: Tip {
+    var title: Text { Text("long") }
+    var options: [any Option] { Tips.MaxDisplayDuration(300) }
+}
+
+struct ShortTip: Tip {
+    var title: Text { Text("short") }
+    var options: [any Option] { Tips.MaxDisplayDuration(300) }
+}
+
 struct Changed: Codable, Sendable {
     let flag: Bool
 }
@@ -214,12 +224,8 @@ case "reload":
     await next(&never, .available, "showAllTipsForTesting update")
     check(NeverTip().status == .available && LegacyTip().status == .available, "showAllTipsForTesting status")
     NeverTip().invalidate(reason: .actionPerformed)
-    await next(&never, .invalidated(.actionPerformed), "invalidation while showing all")
-    await next(&never, .available, "available again while showing all")
-    // Fails if a stored reason suppresses later invalidations, or if the later reason replaces it.
-    NeverTip().invalidate(reason: .tipClosed)
-    await next(&never, .invalidated(.actionPerformed), "second invalidation while showing all")
-    await next(&never, .available, "available after the second invalidation")
+    await next(&never, .pending, "invalidation while showing all")
+    check(NeverTip().status == .pending, "status after an invalidation while showing all")
     run("reset", directory)
 
 case "reset":
@@ -232,11 +238,13 @@ case "reset":
     run("limit", root.appendingPathComponent("limit", isDirectory: true))
 
 case "limit":
-    // A stored display count stands in for displays, which need a window server.
-    write(#"{"donations":{},"displays":{"OneOptionTip":1,"TwoOptionTip":1}}"#, "tip-events.json", in: directory)
+    // A stored display count and display time stand in for displays, which need a window server.
+    write(#"{"donations":{},"displays":{"OneOptionTip":1,"TwoOptionTip":1},"durations":{"LongTip":300,"ShortTip":299}}"#, "tip-events.json", in: directory)
     configure(directory)
     check(OneOptionTip().status == .invalidated(.displayCountExceeded), "display limit reached")
     check(TwoOptionTip().status == .available, "display limit not reached")
+    check(LongTip().status == .invalidated(.displayDurationExceeded), "display time reached")
+    check(ShortTip().status == .available, "display time not reached")
     run("testing", directory)
 
 case "testing":

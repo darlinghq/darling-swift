@@ -80,6 +80,13 @@ import SwiftUI
             self.handler = handler
         }
 
+        // Programs that were built without strict concurrency checking link to this one.
+        @_disfavoredOverload
+        public init(id: String? = nil, perform handler: @escaping () -> Void, _ label: @escaping @Sendable () -> Text) {
+            nonisolated(unsafe) let handler = handler
+            self.init(id: id, perform: { @MainActor @Sendable in handler() }, label)
+        }
+
         @preconcurrency public init(id: String? = nil, title: some StringProtocol,
                                     perform handler: @escaping @MainActor @Sendable () -> Void = {}) {
             let title = String(title)
@@ -99,10 +106,11 @@ import SwiftUI
         }
     }
 
-    @resultBuilder public enum ActionBuilder {
+    @resultBuilder public struct ActionBuilder {
         public static func buildExpression(_ value: Action) -> [Action] { [value] }
         public static func buildExpression(_ values: [Action]) -> [Action] { values }
         public static func buildBlock(_ components: [Action]...) -> [Action] { components.flatMap { $0 } }
+        public static func buildFinalResult(_ component: [Action]) -> [Action] { component }
     }
 
     @resultBuilder public struct RuleBuilder {
@@ -149,6 +157,19 @@ import SwiftUI
             fileprivate var directory: URL?
             public static var applicationDefault: Self { Self(directory: nil) }
             public static func url(_ url: URL) -> Self { Self(directory: url) }
+
+            /// The shared directory of an application group of the program.
+            public static func groupContainer(identifier: String) throws -> Self {
+                guard !identifier.isEmpty, let directory = FileManager.default
+                    .containerURL(forSecurityApplicationGroupIdentifier: identifier) else {
+                    throw TipKitError.noGroupContainer
+                }
+                return Self(directory: directory)
+            }
+
+            /// Not a public name of macOS.
+            // GUESS: which application group this is on macOS is not known, so it is the application's own directory.
+            @_spi(TipKitPrivate) public static var tipsGroupContainer: Self { applicationDefault }
         }
 
         public static func datastoreLocation(_ storeLocation: DatastoreLocation) -> ConfigurationOption {
@@ -162,7 +183,24 @@ import SwiftUI
     }
 
     public static func showAllTipsForTesting() {
-        Store.shared.showAll()
+        Store.shared.force { $0.showsAll = true }
+    }
+
+    // Of these four functions, the ones for single tips win over the ones for all tips, and showing wins over hiding,
+    // whichever is called first.
+    // QUIRK: Tier 2 (black-box), macOS 26.7.3, overlays/tests/tipkit_groups.swift.
+    // On macOS a call after configure() applies to a tip only once something else changes its status (measured with a
+    // separate probe). Here it applies at once.
+    public static func hideAllTipsForTesting() {
+        Store.shared.force { $0.hidesAll = true }
+    }
+
+    public static func showTipsForTesting(_ tips: [any Tip.Type]) {
+        Store.shared.force { $0.shown.formUnion(tips.map { ObjectIdentifier($0) }) }
+    }
+
+    public static func hideTipsForTesting(_ tips: [any Tip.Type]) {
+        Store.shared.force { $0.hidden.formUnion(tips.map { ObjectIdentifier($0) }) }
     }
 
     public static func configure(_ configuration: [ConfigurationOption] = []) throws {
@@ -199,6 +237,9 @@ extension Tip {
     public typealias Parameter = Tips.Parameter
 
     public var id: String { String(describing: Self.self) }
+    /// Not a public name of macOS, where a tip without a title does not compile.
+    // GUESS: the value.
+    @_spi(TipKitPrivate) public var title: Text { Text(verbatim: "") }
     public var message: Text? { nil }
     public var image: Image? { nil }
     public var actions: [Action] { [] }
@@ -225,9 +266,10 @@ extension Tip {
 }
 
 public struct AnyTip: Tip {
-    private let tip: any Tip
+    let tip: any Tip
 
-    public init(erasing tip: some Tip) { self.tip = tip }
+    public init(_ tip: some Tip) { self.init(erasing: tip) }
+    public init(erasing tip: some Tip) { self.tip = (tip as? AnyTip)?.tip ?? tip }
 
     public var id: String { tip.id }
     public var title: Text { tip.title }
@@ -242,6 +284,7 @@ public struct TipKitError: Error, LocalizedError, Hashable {
     private let message: String
     public var description: String { message }
     public var errorDescription: String? { message }
+    static let noGroupContainer = TipKitError(message: "The application group has no container.")
     public static let tipsDatastoreAlreadyConfigured = TipKitError(message: "The tips datastore is already configured.")
 
     public static func ~= (lhs: TipKitError, rhs: any Error) -> Bool {
