@@ -723,6 +723,9 @@ if (COMPONENT_gui)
 	set_property(TARGET swiftSwiftUI_iOSSupport APPEND PROPERTY LINK_DEPENDS "${osui_ui_ios_alias_list}")
 	add_dependencies(swiftSwiftUI_iOSSupport swiftSwiftUI swiftSwiftUICore OpenSwiftUIiOSAliasLists ${osui_link_dependencies} OpenSwiftUIStubUIKit)
 	add_dependencies(openswiftui swiftSwiftUI_iOSSupport)
+	# As for swiftSwiftUI: what links this framework has to find the libraries that it re-exports.
+	get_target_property(swiftui_interface_options swiftSwiftUI INTERFACE_LINK_OPTIONS)
+	target_link_options(swiftSwiftUI_iOSSupport INTERFACE ${swiftui_interface_options})
 	# An earlier install may have put a link to the macOS framework here.
 	install(CODE "
 		set(_ios_framework \"\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/libexec/darling${swiftui_ios_root}\")
@@ -766,22 +769,23 @@ if (COMPONENT_gui)
         "${CMAKE_INSTALL_PREFIX}/libexec/darling/System/iOSSupport/System/Library/Frameworks/_Translation_SwiftUI.framework")
 endif()
 
+set(TIPKIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit")
+set(TIPKIT_SHARED_SOURCES Tips.swift Store.swift Events.swift EventPredicate.swift DonationTimeRange.swift Options.swift
+    Parameters.swift TipGroup.swift TipTracking.swift TipContent.swift TipShape.swift TipModifiers.swift TipView.swift
+    TipViewStyle.swift PopoverTip.swift)
+set(tipkit_sources)
+foreach(source IN LISTS TIPKIT_SHARED_SOURCES ITEMS TipNSView.swift TipNSPopover.swift)
+    list(APPEND tipkit_sources "${TIPKIT_DIR}/${source}")
+endforeach()
 add_darling_swift_library(TipKit
     FRAMEWORK
-    SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Tips.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Store.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipNSPopover.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Events.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/EventPredicate.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Options.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipContent.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/PopoverTip.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/Parameters.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipViewStyle.swift"
-        "${CMAKE_CURRENT_SOURCE_DIR}/overlays/TipKit/TipNSView.swift"
+    SOURCES ${tipkit_sources}
     MODULES SwiftUI AppKit Foundation Combine
     FLAGS ${osui_swiftui_test_flags}
     LIBRARIES AppKit Foundation)
 add_dependencies(openswiftui swiftTipKit)
+if (COMPONENT_gui)
+    add_subdirectory("${TIPKIT_DIR}/iOSSupport" TipKit-iOSSupport)
+endif()
 
 include("${OPENSWIFTUI_DIR}/../Charts/charts.cmake")

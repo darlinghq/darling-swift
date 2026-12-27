@@ -77,7 +77,7 @@ public final class TipNSView: NSView {
             return
         }
         let configuration = TipViewStyleConfiguration(tip: tip, imageSize: imageSize, action: action, close: {})
-        let content = Self.body(of: viewStyle, configuration)
+        let content = viewStyle.erasedBody(configuration)
         if let hosting {
             hosting.rootView = content
         } else {
@@ -87,9 +87,5 @@ public final class TipNSView: NSView {
             hosting = view
         }
         invalidateIntrinsicContentSize()
-    }
-
-    private static func body(of style: some TipViewStyle, _ configuration: TipViewStyleConfiguration) -> AnyView {
-        AnyView(style.makeBody(configuration: configuration))
     }
 }

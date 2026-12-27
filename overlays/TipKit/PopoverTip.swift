@@ -19,27 +19,18 @@ private struct PopoverTip: ViewModifier {
     let anchor: PopoverAttachmentAnchor
     let arrowEdge: Edge?
     let action: @MainActor @Sendable (Tips.Action) -> Void
-    @State private var eligibleID: String?
-    // Closed by the user or invalidated, for this view only.
-    @State private var dismissedID: String?
-    @State private var presentation = Presentation()
-
-    private var shownID: String? {
-        guard let id = tip?.id, eligibleID == id, dismissedID != id, isPresented?.wrappedValue != false else {
-            return nil
-        }
-        return id
-    }
+    @State private var tracking = TipTracking()
 
     private var presented: Binding<Bool> {
         Binding {
-            shownID != nil
+            tracking.shownID(tip, isPresented) != nil
         } set: { show in
-            guard !show else { return }
+            // Closing it because of the status is not closing it by hand.
+            guard !show, tracking.shownID(tip, isPresented) != nil else { return }
             if let isPresented {
                 isPresented.wrappedValue = false
             } else {
-                dismissedID = tip?.id
+                tracking.dismissedID = tip?.id
             }
         }
     }
@@ -48,25 +39,9 @@ private struct PopoverTip: ViewModifier {
         content
             .popover(isPresented: presented, attachmentAnchor: anchor, arrowEdge: arrowEdge) {
                 if let tip {
-                    TipContent(tip: AnyTip(erasing: tip), action: action) { presented.wrappedValue = false }
+                    TipContent(tip: AnyTip(erasing: tip), action: action, close: { presented.wrappedValue = false })
                 }
             }
-            .onAppear { presentation.show(shownID) }
-            .onChange(of: shownID) { presentation.show(shownID) }
-            .onDisappear {
-                presentation.show(nil)
-                eligibleID = nil
-            }
-            .task(id: tip?.id) {
-                guard let tip else { return }
-                let id = tip.id
-                for await status in tip.statusUpdates {
-                    // A cancelled stream still delivers what it has buffered.
-                    guard !Task.isCancelled else { return }
-                    if case .invalidated = status, eligibleID == id { dismissedID = id }
-                    if status == .available, eligibleID != id, dismissedID != id { isPresented?.wrappedValue = true }
-                    eligibleID = status == .available ? id : nil
-                }
-            }
+            .modifier(TrackTip(tip: tip, isPresented: isPresented, tracking: $tracking))
     }
 }

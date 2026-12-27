@@ -14,13 +14,16 @@ public protocol TipViewStyle {
 public struct TipViewStyleConfiguration {
     public let tip: any Tip
     let imageSize: CGSize
+    let imageStyle: AnyShapeStyle?
     let action: @MainActor @Sendable (Tips.Action) -> Void
     let close: @MainActor @Sendable () -> Void
 
-    init(tip: any Tip, imageSize: CGSize, action: @escaping @MainActor @Sendable (Tips.Action) -> Void,
+    init(tip: any Tip, imageSize: CGSize, imageStyle: AnyShapeStyle? = nil,
+         action: @escaping @MainActor @Sendable (Tips.Action) -> Void,
          close: @escaping @MainActor @Sendable () -> Void) {
         self.tip = tip
         self.imageSize = imageSize
+        self.imageStyle = imageStyle
         self.action = action
         self.close = close
     }
@@ -49,13 +52,10 @@ public struct MiniTipViewStyle: TipViewStyle {
     @preconcurrency public func makeBody(configuration: Configuration) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                if let image = configuration.image {
-                    if configuration.imageSize == .zero {
-                        image
-                    } else {
-                        image.resizable()
-                            .frame(width: configuration.imageSize.width, height: configuration.imageSize.height)
-                    }
+                if let imageStyle = configuration.imageStyle {
+                    TipImage(configuration: configuration).foregroundStyle(imageStyle)
+                } else {
+                    TipImage(configuration: configuration)
                 }
                 if let title = configuration.title { title }
                 Spacer()
@@ -76,6 +76,24 @@ public struct MiniTipViewStyle: TipViewStyle {
             }
         }
         .padding()
+    }
+}
+
+struct TipImage: View {
+    let configuration: TipViewStyleConfiguration
+
+    var body: some View {
+        if let image = configuration.image {
+            if configuration.imageSize == .zero {
+                image
+            } else {
+                // The image keeps its shape. Tier 2 (black-box), macOS 26.7.3, overlays/tests/tipkit_display.swift.
+                // GUESS: how large it is then.
+                image.resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: configuration.imageSize.width, height: configuration.imageSize.height)
+            }
+        }
     }
 }
 
