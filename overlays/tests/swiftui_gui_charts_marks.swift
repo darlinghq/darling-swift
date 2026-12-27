@@ -301,6 +301,11 @@ do {
     expect(p, 150, 90, isRed, "offset(x:yStart:yEnd:): the upper edge moved up")
     expect(p, 150, 185, isWhite, "offset(x:yStart:yEnd:): the lower edge moved up")
     expect(p, 150, 70, isWhite, "offset(x:yStart:yEnd:): above the moved edge")
+    let reversed = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), yStart: .value("y", 5), yEnd: .value("y", 0)).foregroundStyle(red).offset(x: 0, yStart: -20, yEnd: -30)
+    }.chartYScale(domain: 0...10)))
+    expect(reversed, 150, 90, isRed, "offset of a reversed range: yStart still moves the upper edge")
+    expect(reversed, 150, 185, isWhite, "offset of a reversed range: yEnd the lower one")
     let masked = picture(bare(Chart {
         Plot { bar.foregroundStyle(red) }.mask { RectangleMark(yStart: .value("y", 0), yEnd: .value("y", 2)) }
     }.chartYScale(domain: 0...10)))
@@ -312,6 +317,7 @@ do {
     }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
     expect(clipped, 150, 150, isRed, "clipShape: inside the shape, which fills the mark")
     expect(clipped, 30, 110, isWhite, "clipShape: outside it")
+    expect(clipped, 70, 150, isWhite, "clipShape: beside the circle")
     let layered = picture(bare(Chart {
         ForEach([0, 3], id: \.self) { x in
             RectangleMark(xStart: .value("x", x), xEnd: .value("x", x + 7), yStart: .value("y", 0), yEnd: .value("y", 5)).foregroundStyle(red)
@@ -335,6 +341,9 @@ do {
             .foregroundStyle(red)
     }).chartXScale(domain: 0...10).chartYScale(domain: 0...10))
     expect(ring, 150, 100, isWhite, "strokeBorder: the middle is empty")
+    var border = 0
+    for x in 150..<200 where isRed(ring.color(x, 100)) { border += 1 }
+    check(border >= 4, "strokeBorder: the border is drawn (\(border) pixels)")
 }
 
 // A scrollable chart shows the window of the domain that starts at the bound position.
@@ -349,6 +358,12 @@ do {
     var left = 0
     for x in 0..<width where isRed(p.color(x, 100)) { left += 1 }
     check(left == 0, "a value left of the window is not drawn (\(left) pixels)")
+    let points = bare(Chart {
+        ForEach([1, 7], id: \.self) { x in PointMark(x: .value("x", x), y: .value("y", 5)).symbolSize(100).foregroundStyle(x < 5 ? red : blue) }
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+    expect(picture(points.chartXVisibleDomain(length: 5)), 210, 100, isBlue, "a chart that does not scroll shows the whole domain")
+    expect(picture(points.chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 5).chartScrollPosition(x: .constant(9))),
+           120, 100, isBlue, "a position past the end shows the last window")
 }
 
 // The domain of the y scale, and an annotation kept inside the plot.
@@ -363,6 +378,11 @@ do {
             .annotation(position: .top, overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) { blue.frame(width: 20, height: 20) }
     }.chartYScale(domain: 0...10)))
     expect(p, 150, 10, isBlue, "overflowResolution fit: the annotation stays inside")
+    let free = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 10)).foregroundStyle(red)
+            .annotation(position: .top, overflowResolution: .automatic) { blue.frame(width: 20, height: 20) }
+    }.chartYScale(domain: 0...10)).frame(width: 200, height: 100))
+    expect(free, 150, 40, isBlue, "automatic overflow resolution leaves the annotation above the chart")
 }
 
 // An axis style wraps the whole axis.
@@ -372,6 +392,45 @@ do {
     var ink = 0
     for y in height - 12..<height { for x in 0..<width where !isWhite(p.color(x, y)) && !isRed(p.color(x, y)) { ink += 1 } }
     check(ink == 0, "chartXAxisStyle: the labels are faded out (\(ink) pixels)")
+    let chart = Chart { BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red) }
+    let x = picture(chart.chartYAxis(.hidden).chartXAxisStyle { $0.background(blue) })
+    var styled = 0
+    for y in height - 12..<height { for column in 0..<width where isBlue(x.color(column, y)) { styled += 1 } }
+    check(styled > 100, "chartXAxisStyle: the style is around the axis (\(styled) pixels)")
+    let y = picture(chart.chartXAxis(.hidden).chartYAxisStyle { $0.background(blue) })
+    styled = 0
+    for row in 0..<height { for column in width - 10..<width where isBlue(y.color(column, row)) { styled += 1 } }
+    check(styled > 100, "chartYAxisStyle: the style is around the axis (\(styled) pixels)")
+}
+
+// What a mark's styles span, and fills at fractional or non-finite places.
+do {
+    let gradient = LinearGradient(gradient: Gradient(colors: [red, blue]), startPoint: .top, endPoint: .bottom)
+    var half: RectangleMark {
+        RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 10), yStart: .value("y", 0), yEnd: .value("y", 5))
+    }
+    func drawn<C: ChartContent>(_ content: C) -> Picture {
+        picture(bare(Chart { content }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+    }
+    let own = drawn(half.foregroundStyle(gradient)).color(150, 110)
+    check(own.r > 190 && own.b < 100, "a gradient spans the mark \(own)")
+    let plot = drawn(half.foregroundStyle(gradient).alignsMarkStylesWithPlotArea()).color(150, 110)
+    check(plot.r > 90 && plot.r < 170 && plot.b > 130 && plot.b < 210, "alignsMarkStylesWithPlotArea: it spans the plot \(plot)")
+    let shadow = drawn(RectangleMark(xStart: .value("x", 2), xEnd: .value("x", 5), yStart: .value("y", 0), yEnd: .value("y", 5))
+        .foregroundStyle(red).shadow(color: blue, radius: 0, x: 60))
+    expect(shadow, 180, 150, isBlue, "shadow: beside the mark")
+
+    // 3 of 0...7 is at 128.57 points.
+    let joined = picture(bare(Chart {
+        RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 3), yStart: .value("y", 0), yEnd: .value("y", 10)).foregroundStyle(red)
+        RectangleMark(xStart: .value("x", 3), xEnd: .value("x", 7), yStart: .value("y", 0), yEnd: .value("y", 10)).foregroundStyle(red)
+    }.chartXScale(domain: 0...7).chartYScale(domain: 0...10)))
+    for x in 127...130 { expect(joined, x, 100, isRed, "adjacent rectangles: no seam") }
+    let missing = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red)
+        BarMark(x: .value("n", "B"), y: .value("y", Double.nan)).foregroundStyle(red)
+    }.chartYScale(domain: 0...10)))
+    expect(missing, 75, 150, isRed, "a NaN value elsewhere leaves a bar as it is")
 }
 
 print(failures == 0 ? "PASS: swiftui_gui_charts_marks" : "FAIL: swiftui_gui_charts_marks (\(failures))")
