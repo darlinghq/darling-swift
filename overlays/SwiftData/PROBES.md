@@ -52,6 +52,29 @@ Each item is marked `// probe: Pn` in the sources where it applies. A probe call
 
 Closed without a probe: `CloudKitDatabase.automatic` and `GroupContainer.automatic` mean the entitlement's container and
 give no identifier without one (documented in the `ModelConfiguration` initializer reference), which is what Darling does.
+- **P37: uniqueness (answered, macOS 26; runs 52063370562, 52063488564, 52065867052, 52066022016, 52066156899, 52066709466,
+  52066897070, 52067034743, 52070963074 and 52071419343).** An insert that matches a stored row keeps that row and its identifier, overwrites plain
+  values and to-ones (nil included) and adds its to-many members, each once. Two inserts with one value in a save make one
+  row with the later values. An update that makes a duplicate does not throw: the row that had the value stays (of two
+  rows moving to one new value, the smaller primary key) and takes from the other the plain values the update set, its nil
+  values, its to-ones (nil included, set or not) and its to-many members; references move to it. A value the
+  holder's own update set stays, whatever the merged row set (run 52071419343). Single-attribute constraints apply in name
+  order, then compound ones (runs 52070963074, cases A and F; the order among compound ones is guessed), so a merge can
+  cascade into a further row: an update matching two rows, or two rows taking each other's values, leaves one (case B). A
+  row that moves onto the value of an already merged row hands its to-many members to where that row went (case C). The
+  inverses of overwritten to-ones follow, one-to-one partners included. Rows may swap values of one constraint. An insert
+  with the value of a row deleted in the same save is a new row. A single nil never matches.
+  Darling differs on purpose: (1) macOS gives the inserted object another identifier than the stored row and loses its
+  later changes; Darling remaps it to the stored row. (2) An insert matching two rows leaves one row on macOS; Darling
+  throws. (3) macOS merges two inserts of one save whose compound constraint holds a nil, but not across saves; Darling
+  keeps both rows. Guessed: to-many values of two inserts merge, a nil to-many adds nothing, and a merge that still leaves
+  two rows with one value throws.
+- **P57: conflicts (partly answered, run 52066022016).** A save that updates a row deleted since skips it, and a
+  reference to a deleted row is saved as empty (macOS crashed when the relationship had no inverse). The refresh of
+  registered models is open.
+- **P35: inverses (partly answered, run 52070963074, case D).** With a to-one on one entity, a to-many on the other and no
+  `inverse:`, macOS infers the pair and keeps it up to date. Darling does the same; with several candidates, or within one
+  entity, it infers nothing (guess).
 - **P65: equality of contexts and containers.** Whether `ModelContext ==` and `ModelContainer ==` compare identity, as Darling does.
 - **P67: `Index` and `Unique` objects (answered, macOS 26.7.3).** `name` and `originalName` are "Schema.Index" or
   "Schema.Unique", `valueType` is the type of the stored list, and assigning them has no effect. `Entity.indices` starts a
