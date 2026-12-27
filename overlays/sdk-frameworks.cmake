@@ -196,6 +196,7 @@ if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 			"${OVERLAYS}/AVFoundation/AVError.swift"
 			"${OVERLAYS}/AVFoundation/AVMetadataObject.swift"
 			"${OVERLAYS}/AVFoundation/AVAsyncProperty.swift"
+			"${OVERLAYS}/AVFoundation/AVAssetExportSession.swift"
 			"${OVERLAYS}/AVFoundation/NSValue.swift"
 		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText QuartzCore UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
 		WEAK_MODULES Combine
