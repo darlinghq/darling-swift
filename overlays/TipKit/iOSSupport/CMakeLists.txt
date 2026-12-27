@@ -14,6 +14,7 @@ add_darling_swift_object(TipKit
 	SOURCES ${tipkit_sources}
 		"${TIPKIT_DIR}/TipUIContent.swift"
 		"${TIPKIT_DIR}/TipUIView.swift"
+		"${TIPKIT_DIR}/TipUIPopoverViewController.swift"
 	MODULES SwiftUI Foundation Combine
 	MODULE_SUBDIR iOSSupport
 	SUBDIR_MODULES iOSSupport/SwiftUIUIKit
