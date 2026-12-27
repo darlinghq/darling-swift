@@ -56,6 +56,7 @@ func expect(_ transform: CGAffineTransform, in direction: LayoutDirection = .lef
     let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: width, height: height), styleMask: [.titled], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentView = hosting
+    for old in windows { old.contentView = nil; old.orderOut(nil) }
     window.makeKeyAndOrderFront(nil)
     windows.append(window)
     let end = Date(timeIntervalSinceNow: 3)
