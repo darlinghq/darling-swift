@@ -18,6 +18,8 @@ protocol SnapshotSource: AnyObject {
 	var entityName: String { get }
 	/// Every persisted property: the values set since the baseline, else the baseline, else the declared default.
 	func snapshotValues() throws -> [String: StoredValue]
+	/// The model objects held by the relationships set since the baseline.
+	func relatedModels() throws -> [any PersistentModel]
 }
 
 /// A backing data attached to a host.
@@ -212,16 +214,26 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		return values
 	}
 
+	func relatedModels() throws -> [any PersistentModel] {
+		return try changed.filter(isRelationship).flatMap { name in try typed[name].map { try targets($0).models } ?? [] }
+	}
+
 	private func encode(_ value: Any, relationship: Bool) throws -> StoredValue {
 		guard relationship else { return try StoredValue.encoded(value) }
-		if value is ClearedReference { return .ref(nil) }
+		let (models, isToMany) = try targets(value)
+		return isToMany ? .refs(models.map { $0.persistentModelID }) : .ref(models.first?.persistentModelID)
+	}
+
+	/// The models in a relationship's value: a to-one or a nil collection has no more than one.
+	private func targets(_ value: Any) throws -> (models: [any PersistentModel], isToMany: Bool) {
+		if value is ClearedReference { return ([], false) }
 		var inner = value
 		if Mirror(reflecting: value).displayStyle == .optional {
-			guard let wrapped = Mirror(reflecting: value).children.first?.value else { return .ref(nil) }
+			guard let wrapped = Mirror(reflecting: value).children.first?.value else { return ([], false) }
 			inner = wrapped
 		}
-		if let model = inner as? any PersistentModel { return .ref(model.persistentModelID) }
-		if let models = inner as? [any PersistentModel] { return .refs(models.map { $0.persistentModelID }) }
+		if let model = inner as? any PersistentModel { return ([model], false) }
+		if let models = inner as? [any PersistentModel] { return (models, true) }
 		throw StoredValueError.mismatch(stored: String(describing: Swift.type(of: value)), requested: "a model or models")
 	}
 }
