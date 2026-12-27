@@ -5,35 +5,30 @@
 import Foundation
 import SwiftUI
 
+/// Only what apps need to run is here: fitting to the plot, and leaving the annotation where it is.
 public struct AnnotationOverflowResolution: Sendable {
     public struct Boundary: Sendable {
-        let isPlot: Bool?
-
-        public static let automatic = Boundary(isPlot: nil)
-        public static let chart = Boundary(isPlot: false)
-        public static let plot = Boundary(isPlot: true)
+        public static var plot: Boundary { Boundary() }
     }
 
     public struct Strategy: Sendable {
         /// nil leaves the annotation where its position puts it.
-        let fitted: Boundary?
+        let boundary: Boundary?
 
-        public static let automatic = Strategy(fitted: nil)
-        public static let disabled = Strategy(fitted: nil)
-        public static let fit = Strategy(fitted: .automatic)
-
-        public static func fit(to boundary: Boundary) -> Strategy { Strategy(fitted: boundary) }
+        public static func fit(to boundary: Boundary) -> Strategy { Strategy(boundary: boundary) }
     }
 
     let x: Strategy
     let y: Strategy
 
-    public init(x: Strategy = .automatic, y: Strategy = .automatic) {
+    public init(x: Strategy, y: Strategy) {
         self.x = x
         self.y = y
     }
 
-    public static let automatic = AnnotationOverflowResolution()
+    /// QUIRK: an annotation above its bar is not moved by default (black-box observation on macOS 26.7.3 (tier 2),
+    /// swiftui_gui_charts_marks).
+    public static var automatic: AnnotationOverflowResolution { .init(x: Strategy(boundary: nil), y: Strategy(boundary: nil)) }
 }
 
 extension ChartContent {
@@ -57,14 +52,9 @@ struct PlacedAnnotation: View {
     let plot: CGRect
     let size: CGSize
 
-    private func bounds(_ strategy: AnnotationOverflowResolution.Strategy) -> CGRect? {
-        guard let boundary = strategy.fitted else { return nil }
-        return boundary.isPlot == true ? plot : CGRect(origin: .zero, size: size)
-    }
-
     var body: some View {
-        let horizontal = bounds(annotation.overflow.x).map { $0.minX...$0.maxX }
-        let vertical = bounds(annotation.overflow.y).map { $0.minY...$0.maxY }
+        let horizontal = annotation.overflow.x.boundary.map { _ in plot.minX...plot.maxX }
+        let vertical = annotation.overflow.y.boundary.map { _ in plot.minY...plot.maxY }
         annotation.view.fixedSize()
             .alignmentGuide(.leading) { -edge(center.x, $0.width, within: horizontal) }
             .alignmentGuide(.top) { -edge(center.y, $0.height, within: vertical) }
