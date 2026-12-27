@@ -392,15 +392,21 @@ do {
     var ink = 0
     for y in height - 12..<height { for x in 0..<width where !isWhite(p.color(x, y)) && !isRed(p.color(x, y)) { ink += 1 } }
     check(ink == 0, "chartXAxisStyle: the labels are faded out (\(ink) pixels)")
+    // macOS draws nothing behind the axis content, so the visible case is a style that leaves it as it is.
     let chart = Chart { BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red) }
-    let x = picture(chart.chartYAxis(.hidden).chartXAxisStyle { $0.background(blue) })
-    var styled = 0
-    for y in height - 12..<height { for column in 0..<width where isBlue(x.color(column, y)) { styled += 1 } }
-    check(styled > 100, "chartXAxisStyle: the style is around the axis (\(styled) pixels)")
-    let y = picture(chart.chartXAxis(.hidden).chartYAxisStyle { $0.background(blue) })
-    styled = 0
-    for row in 0..<height { for column in width - 10..<width where isBlue(y.color(column, row)) { styled += 1 } }
-    check(styled > 100, "chartYAxisStyle: the style is around the axis (\(styled) pixels)")
+    let x = picture(chart.chartYAxis(.hidden).chartXAxisStyle { $0.opacity(1) })
+    var labels = 0
+    for y in height - 12..<height { for column in 0..<width where !isWhite(x.color(column, y)) && !isRed(x.color(column, y)) { labels += 1 } }
+    check(labels > 10, "chartXAxisStyle: the styled axis is drawn (\(labels) pixels)")
+    func beside(_ p: Picture) -> Int {
+        var count = 0
+        for row in 0..<height { for column in width - 10..<width where !isWhite(p.color(column, row)) && !isRed(p.color(column, row)) { count += 1 } }
+        return count
+    }
+    let y = beside(picture(chart.chartXAxis(.hidden).chartYAxisStyle { $0.opacity(1) }))
+    check(y > 10, "chartYAxisStyle: the styled axis is drawn (\(y) pixels)")
+    let faded = beside(picture(chart.chartXAxis(.hidden).chartYAxisStyle { $0.opacity(0) }))
+    check(faded == 0, "chartYAxisStyle: the labels are faded out (\(faded) pixels)")
 }
 
 // What a mark's styles span, and fills at fractional or non-finite places.
