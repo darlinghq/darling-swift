@@ -11,6 +11,11 @@ Mac Catalyst only. Darling's dyld prefers a file on disk over a macOS shared cac
 where a cache has the real one. A zero-export stand-in with the framework install name is built only so that ld64 can record
 the re-export.
 
+## Private names
+
+`QueryClasses.m` adds `_EXExtensionIdentity`, `_EXQuery`, `_EXQueryController` and `EXExtensionKitErrorDomain`, which System
+Settings links. The classes are placeholders: they find no extensions, and log each message they do not know.
+
 ## ExtensionFoundation protocols
 
 `Protocols.swift`, the framework's second source, declares `AppExtension` (`Configuration`, `configuration`, `init()`) and

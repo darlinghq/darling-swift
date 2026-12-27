@@ -43,6 +43,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	add_darling_swift_library(ExtensionFoundation
 		FRAMEWORK
 		SOURCES "${CMAKE_CURRENT_LIST_DIR}/AppExtensionPoint.swift" "${CMAKE_CURRENT_LIST_DIR}/Protocols.swift"
+		NATIVE_SOURCES "${CMAKE_CURRENT_LIST_DIR}/QueryClasses.m"
+		NATIVE_FLAGS -fobjc-arc
 		MODULES Foundation Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
