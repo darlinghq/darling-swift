@@ -11,6 +11,7 @@ protocol conformance descriptor for __C.CLLocationCoordinate2D : Swift._Objectiv
 async function pointer to CoreLocation.CLLocationUpdate.Updates.Iterator.next() async throws -> CoreLocation.CLLocationUpdate?
 async function pointer to CoreLocation.CLServiceSession.Diagnostics.Iterator.next() async throws -> CoreLocation.CLServiceSession.Diagnostic?
 class metadata base offset for CoreLocation.CLServiceSession
+class metadata base offset for CoreLocation.CLServiceSession.Diagnostics
 CoreLocation.CLHistoricalPlaceContext._mapItemHandle.getter : Foundation.Data?
 CoreLocation.CLHistoricalPlaceContext._mapItemIdentifier.getter : Swift.String?
 CoreLocation.CLHistoricalPlaceContext.accuracyLimited.getter : Swift.Bool
@@ -44,10 +45,12 @@ CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLSe
 CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement) -> CoreLocation.CLServiceSession
 CoreLocation.CLServiceSession.__allocating_init(requirement: CoreLocation.CLServiceSession.Requirement) -> CoreLocation.CLServiceSession
 CoreLocation.CLServiceSession.__deallocating_deinit
+CoreLocation.CLServiceSession.Diagnostics.__deallocating_deinit
 CoreLocation.CLServiceSession._locationIntelligenceDiagnostics.getter : (any Swift.AsyncSequence<Self.Swift.AsyncSequence.Element == CoreLocation.CLServiceSession.Diagnostic, Self.Swift.AsyncSequence.Failure == Swift.Never>)?
 CoreLocation.CLServiceSession.AuthorizationRequirement.hash(into: inout Swift.Hasher) -> ()
 CoreLocation.CLServiceSession.AuthorizationRequirement.hashValue.getter : Swift.Int
 CoreLocation.CLServiceSession.deinit
+CoreLocation.CLServiceSession.Diagnostics.deinit
 CoreLocation.CLServiceSession.Diagnostic.accuracyLimited.getter : Swift.Bool
 CoreLocation.CLServiceSession.Diagnostic.alwaysAuthorizationDenied.getter : Swift.Bool
 CoreLocation.CLServiceSession.Diagnostic.authorizationDenied.getter : Swift.Bool
@@ -91,10 +94,12 @@ enum case for CoreLocation.CLServiceSession.Requirement.visitHistory(CoreLocatio
 enum case for CoreLocation.CLServiceSession.VisitHistoryRequirement.basic(CoreLocation.CLServiceSession.VisitHistoryRequirement.Type) -> CoreLocation.CLServiceSession.VisitHistoryRequirement
 enum case for CoreLocation.CLServiceSession.VisitHistoryRequirement.none(CoreLocation.CLServiceSession.VisitHistoryRequirement.Type) -> CoreLocation.CLServiceSession.VisitHistoryRequirement
 metaclass for CoreLocation.CLServiceSession
+metaclass for CoreLocation.CLServiceSession.Diagnostics
 method descriptor for CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement, fullAccuracyPurposeKey: Swift.String) -> CoreLocation.CLServiceSession
 method descriptor for CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement) -> CoreLocation.CLServiceSession
 method descriptor for CoreLocation.CLServiceSession.__allocating_init(requirement: CoreLocation.CLServiceSession.Requirement) -> CoreLocation.CLServiceSession
 method lookup function for CoreLocation.CLServiceSession
+method lookup function for CoreLocation.CLServiceSession.Diagnostics
 nominal type descriptor for CoreLocation.CLHistoricalPlaceContext
 nominal type descriptor for CoreLocation.CLLocationUpdate
 nominal type descriptor for CoreLocation.CLLocationUpdate.LiveConfiguration

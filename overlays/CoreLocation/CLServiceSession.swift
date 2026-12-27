@@ -53,7 +53,7 @@ public final class CLServiceSession: Sendable {
         public var learnedRoutesDeniedGlobally: Bool { false }
     }
 
-    public struct Diagnostics: AsyncSequence, Sendable {
+    public final class Diagnostics: AsyncSequence {
         public typealias Element = Diagnostic
 
         public struct Iterator: AsyncIteratorProtocol {
