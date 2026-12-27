@@ -504,7 +504,7 @@ endforeach()
 add_custom_target(OpenSwiftUIModules DEPENDS ${osui_reexport_modules})
 # The Makefile generator copies the rules of the overlay modules that these two import into this target. Without this order,
 # make compiles an overlay twice at the same time, and one of the two loses its dependency files.
-foreach(overlay IN LISTS osui_overlay_modules)
+foreach(overlay IN LISTS osui_overlay_modules ITEMS QuartzCore)
 	add_dependencies(OpenSwiftUIModules swift${overlay})
 endforeach()
 # MODULES names the modules of this build that SwiftUI imports and that have no target named swift<module>: the compile
@@ -613,6 +613,12 @@ set_property(TARGET swiftSwiftUI APPEND PROPERTY LINK_DEPENDS "${osui_ui_alias_l
 # which of the two is built first.
 set(osui_library_dependencies ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
 	AttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
+if (TARGET swiftObservation)
+	list(APPEND osui_library_dependencies swiftObservation)
+endif()
+# The objects the lists read are compiled against modules that these targets build. Without this order, make can run one
+# compile rule in two targets at the same time, and one of the two loses its dependency files.
+add_dependencies(OpenSwiftUIAliasLists ${osui_library_dependencies})
 add_dependencies(swiftSwiftUICore OpenSwiftUIAliasLists ${osui_library_dependencies})
 add_dependencies(swiftSwiftUI swiftSwiftUICore OpenSwiftUIAliasLists ${osui_library_dependencies})
 foreach(library IN ITEMS swiftSwiftUICore swiftSwiftUI)
@@ -701,6 +707,7 @@ if (COMPONENT_gui)
 		COMMENT "Filtering SwiftUI iOSSupport AAE symbol alias lists"
 		VERBATIM)
 	add_custom_target(OpenSwiftUIiOSAliasLists DEPENDS "${osui_ui_ios_alias_list}")
+	add_dependencies(OpenSwiftUIiOSAliasLists swiftSwiftUI)
 	get_target_property(swiftui_objects swiftSwiftUI SOURCES)
 	get_target_property(swiftui_link_flags swiftSwiftUI LINK_FLAGS)
 	get_target_property(swiftui_libraries swiftSwiftUI LINK_LIBRARIES)
