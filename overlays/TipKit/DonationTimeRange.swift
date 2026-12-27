@@ -20,6 +20,9 @@ extension Tips {
         public static func days(_ count: Int) -> DonationTimeRange { DonationTimeRange(count, 86400) }
         public static func weeks(_ count: Int) -> DonationTimeRange { DonationTimeRange(count, 7 * 86400) }
 
+        // QUIRK: on macOS the status of a tip does not change when a donation leaves the range, but at the next change of
+        // the datastore. Here a status that is read then is right, and the updates wait for that change, too.
+        // Tier 2 (black-box), macOS 26.7.3.
         // QUIRK: a range of zero or less contains no donation. Tier 2 (black-box), macOS 26.7.3, overlays/tests/tipkit_groups.swift.
         func contains(_ date: Date) -> Bool { seconds > 0 && -date.timeIntervalSinceNow <= seconds }
     }

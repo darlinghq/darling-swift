@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Darwin
 import Foundation
 
 final class Store: @unchecked Sendable {
@@ -11,8 +12,9 @@ final class Store: @unchecked Sendable {
     private var history = History()
     private var generation = 0
     private var testing = Testing()
-    // Invalidated since the process started.
-    private var dismissed: Set<String> = []
+    // When a tip that was dismissed can be shown for testing again.
+    private var dismissedUntil: [String: Date] = [:]
+    private static let timeUntilShownAgain: TimeInterval = 3
     private var pendingReset = false
     private var onScreen: [String: Int] = [:]
     private var onScreenSince: [String: (start: Date, counted: Date)] = [:]
@@ -68,6 +70,9 @@ final class Store: @unchecked Sendable {
         guard directory.isFileURL else { throw CocoaError(.fileWriteUnsupportedScheme) }
         let storeDirectory = directory.appendingPathComponent(".tipkit", isDirectory: true)
         try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
+        // A program and its extensions can share a datastore.
+        let fileLock = FileLock(in: storeDirectory)
+        defer { fileLock.unlock() }
         let file = storeDirectory.appendingPathComponent("tip-status.json")
         let historyFile = storeDirectory.appendingPathComponent("tip-events.json")
         if pendingReset {
@@ -94,7 +99,7 @@ final class Store: @unchecked Sendable {
         history = loaded
         invalidations = stored
         location = file
-        saveHistory()
+        write(history, to: historyFile)
         pendingReset = false
         generation += 1
         return true
@@ -126,8 +131,9 @@ final class Store: @unchecked Sendable {
 
     func donate(_ event: String, _ donation: Data) {
         lock.lock()
-        history.donations[event] = Array((history.donations[event, default: []] + [donation]).suffix(Self.donationLimit))
-        saveHistory()
+        changeHistory {
+            $0.donations[event] = Array(($0.donations[event, default: []] + [donation]).suffix(Self.donationLimit))
+        }
         generation += 1
         lock.unlock()
         refresh()
@@ -146,10 +152,7 @@ final class Store: @unchecked Sendable {
         if transient {
             transientValues[id] = value
         } else {
-            var parameters = history.parameters ?? [:]
-            parameters[id] = value
-            history.parameters = parameters
-            saveHistory()
+            changeHistory { $0.parameters = ($0.parameters ?? [:]).merging([id: value]) { $1 } }
         }
         generation += 1
         lock.unlock()
@@ -170,14 +173,40 @@ final class Store: @unchecked Sendable {
         }
     }
 
-    private func saveHistory() {
-        guard let location else { return }
+    /// Changes the stored history, or the one in memory before configure(). Another process may have changed the files
+    /// since they were read, so they are read again. Its changes are not noticed before that.
+    private func changeHistory(_ change: (inout History) -> Void) {
+        guard let location else { return change(&history) }
+        let directory = location.deletingLastPathComponent(), file = directory.appendingPathComponent("tip-events.json")
+        let fileLock = FileLock(in: directory)
+        defer { fileLock.unlock() }
+        if let stored = read(History.self, from: file) { history = stored }
+        change(&history)
+        write(history, to: file)
+    }
+
+    private func read<Value: Decodable>(_ type: Value.Type, from file: URL) -> Value? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    private func write(_ value: some Encodable, to file: URL) {
         do {
-            let file = location.deletingLastPathComponent().appendingPathComponent("tip-events.json")
-            try JSONEncoder().encode(history).write(to: file, options: .atomic)
+            try JSONEncoder().encode(value).write(to: file, options: .atomic)
         } catch {
             NSLog("TipKit: cannot save the datastore: %@", String(describing: error))
         }
+    }
+
+    /// Keeps other processes from changing the files of a datastore. Without the lock file, nothing is locked.
+    private struct FileLock {
+        private let descriptor: Int32
+
+        init(in directory: URL) {
+            descriptor = open(directory.appendingPathComponent("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+            while descriptor >= 0, flock(descriptor, LOCK_EX) != 0, errno == EINTR {}
+        }
+
+        func unlock() { if descriptor >= 0 { close(descriptor) } }
     }
 
     func appeared(_ id: String) {
@@ -188,10 +217,12 @@ final class Store: @unchecked Sendable {
             onScreenSince[id] = (now, now)
             if limitedIDs.contains(id) { checkDisplayTime(id, after: Tips.MaxDisplayDuration.shortestDisplay) }
         }
-        let isFirst = history.displays[id, default: 0] == 0
-        if isFirst { history.lastFirstDisplay = Date() }
-        history.displays[id, default: 0] += 1
-        saveHistory()
+        var isFirst = false
+        changeHistory {
+            isFirst = $0.displays[id, default: 0] == 0
+            if isFirst { $0.lastFirstDisplay = Date() }
+            $0.displays[id, default: 0] += 1
+        }
         generation += 1
         lock.unlock()
         refresh()
@@ -231,18 +262,30 @@ final class Store: @unchecked Sendable {
     func invalidate(_ id: String, reason: Tips.InvalidationReason) {
         lock.lock()
         // A tip that was invalidated before can be shown again for testing, and is then dismissed again.
-        guard let location, invalidations[id] == nil || !dismissed.contains(id) else { return lock.unlock() }
-        dismissed.insert(id)
+        guard let location, invalidations[id] == nil || !isDismissed(id) else { return lock.unlock() }
+        dismissedUntil[id] = Date() + Self.timeUntilShownAgain
+        let isTesting = testing.showsAll || !testing.shown.isEmpty
         if invalidations[id] == nil {
-            invalidations[id] = reason
-            if let data = try? JSONEncoder().encode(invalidations) {
-                try? data.write(to: location, options: .atomic)
-            }
+            let fileLock = FileLock(in: location.deletingLastPathComponent())
+            // Another process may have dismissed other tips, or this one.
+            let stored = read([String: Tips.InvalidationReason].self, from: location) ?? [:]
+            invalidations = invalidations.merging(stored) { $1 }.merging([id: reason]) { old, _ in old }
+            write(invalidations, to: location)
+            fileLock.unlock()
         }
         generation += 1
         lock.unlock()
         refresh()
+        guard isTesting else { return }
+        DispatchQueue.global().asyncAfter(wallDeadline: .now() + Self.timeUntilShownAgain) { [self] in
+            lock.lock()
+            generation += 1
+            lock.unlock()
+            refresh()
+        }
     }
+
+    private func isDismissed(_ id: String) -> Bool { dismissedUntil[id].map { Date() < $0 } ?? false }
 
     /// Calls `body` with the lock held, on a status computed from unchanged state.
     /// Rules read the store, so they are evaluated without the lock.
@@ -283,10 +326,11 @@ final class Store: @unchecked Sendable {
 
     private func currentStatus(_ id: String, _ type: any Tip.Type, eligible: Bool, limit: Int?,
                                duration: TimeInterval?, ignoresFrequency: Bool) -> Tips.Status {
-        // QUIRK: a tip that is shown for testing is pending, and not invalidated, once it is dismissed.
-        // Tier 2 (black-box), macOS 26.7.3, overlays/tests/tipkit_groups.swift.
+        // QUIRK: a tip that is shown for testing is pending, and not invalidated, once it is dismissed. It is available
+        // again after about 3 seconds, on screen or not. Tier 2 (black-box), macOS 26.7.3, overlays/tests/tipkit_groups.swift
+        // and tipkit_display.swift.
         if location != nil, let shows = testing.shows(type) {
-            return shows && !dismissed.contains(id) ? .available : .pending
+            return shows && !isDismissed(id) ? .available : .pending
         }
         if let reason = invalidations[id] {
             return .invalidated(reason)
@@ -310,11 +354,9 @@ final class Store: @unchecked Sendable {
     private func countDisplayTime(_ id: String) {
         guard let display = onScreenSince[id] else { return }
         let now = Date()
-        var durations = history.durations ?? [:]
-        durations[id, default: 0] += max(0, now.timeIntervalSince(display.counted))
-        history.durations = durations
+        let time = max(0, now.timeIntervalSince(display.counted))
+        changeHistory { $0.durations = ($0.durations ?? [:]).merging([id: time], uniquingKeysWith: +) }
         onScreenSince[id]?.counted = now
-        saveHistory()
     }
 
     /// The time until the tip has been displayed for too long.

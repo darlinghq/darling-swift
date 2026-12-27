@@ -115,6 +115,17 @@ func run(_ phase: String, _ directory: URL) -> Never {
     exit(1)
 }
 
+/// Runs a phase in another process and waits for it.
+func runBeside(_ phase: String, _ directory: URL) {
+    let strings: [String] = [CommandLine.arguments[0], phase, directory.path, root.path]
+    var arguments: [UnsafeMutablePointer<CChar>?] = strings.map { strdup($0) } + [nil]
+    let variables: [String] = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" }
+    var environment: [UnsafeMutablePointer<CChar>?] = variables.map { strdup($0) } + [nil]
+    var pid: pid_t = 0, status: Int32 = -1
+    check(posix_spawn(&pid, arguments[0]!, nil, nil, &arguments, &environment) == 0, "spawn \(phase)")
+    check(waitpid(pid, &status, 0) == pid && status == 0, "exit of \(phase)")
+}
+
 func configure(_ directory: URL) {
     do { try Tips.configure([.datastoreLocation(.url(directory))]) } catch { check(false, "configure: \(error)") }
 }
@@ -226,6 +237,7 @@ case "reload":
     NeverTip().invalidate(reason: .actionPerformed)
     await next(&never, .pending, "invalidation while showing all")
     check(NeverTip().status == .pending, "status after an invalidation while showing all")
+    await next(&never, .available, "shown again after an invalidation")
     run("reset", directory)
 
 case "reset":
@@ -245,7 +257,44 @@ case "limit":
     check(TwoOptionTip().status == .available, "display limit not reached")
     check(LongTip().status == .invalidated(.displayDurationExceeded), "display time reached")
     check(ShortTip().status == .available, "display time not reached")
-    run("testing", directory)
+    run("ranges", root.appendingPathComponent("ranges", isDirectory: true))
+
+case "ranges":
+    // One donation just inside and one just outside a minute, an hour, a day and a week.
+    let ages: [TimeInterval] = [604860, 604740, 86460, 86340, 3630, 3570, 70, 50]
+    let stored: [String] = ages.map {
+        let date = Date().addingTimeInterval(-$0).timeIntervalSinceReferenceDate
+        return "\"" + Data(#"{"date":\#(date),"info":{}}"#.utf8).base64EncodedString() + "\""
+    }
+    write(#"{"donations":{"aged":[\#(stored.joined(separator: ","))]},"displays":{}}"#, "tip-events.json", in: directory)
+    configure(directory)
+    let aged = Tips.Event(id: "aged").donations
+    check(aged.count == 8, "stored donations")
+    let ranges: [(Tips.DonationTimeRange, Int)] = [(.minute, 1), (.minutes(2), 2), (.hour, 3), (.hours(2), 4), (.day, 5),
+                                                   (.days(2), 6), (.week, 7), (.weeks(2), 8)]
+    for (range, count) in ranges {
+        check(aged.donatedWithin(range).count == count, "\(count) donations: got \(aged.donatedWithin(range).count)")
+    }
+
+    // Another process changes the same datastore, which this one has read already.
+    runBeside("beside", directory)
+    await bounded("donate after another process") { await opened.donate() }
+    check(opened.donations.count == 2, "donations of both processes")
+    NoOptionTip().invalidate(reason: .tipClosed)
+    check(LegacyTip().status == .invalidated(.actionPerformed), "invalidation by another process")
+    run("both", directory)
+
+case "beside":
+    configure(directory)
+    await bounded("donate beside") { await opened.donate() }
+    LegacyTip().invalidate(reason: .actionPerformed)
+
+case "both":
+    configure(directory)
+    check(opened.donations.count == 2, "stored donations of both processes")
+    check(LegacyTip().status == .invalidated(.actionPerformed) && NoOptionTip().status == .invalidated(.tipClosed),
+          "stored invalidations of both processes")
+    run("testing", root.appendingPathComponent("limit", isDirectory: true))
 
 case "testing":
     Tips.showAllTipsForTesting()

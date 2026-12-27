@@ -23,8 +23,7 @@ extension Tips {
 // the datastore is already configured, and it changes shortly after a tip is invalidated. With firstAvailable, a tip
 // stays the current one as long as it is available, also when an earlier tip becomes available.
 // Tier 2 (black-box), macOS 26.7.3, overlays/tests/tipkit_groups.swift.
-@MainActor
-public final class TipGroup: Observable {
+public final class TipGroup: Observable, @unchecked Sendable {
     public enum Priority: Hashable, Sendable {
         /// The first tip that is available.
         case firstAvailable
@@ -34,10 +33,12 @@ public final class TipGroup: Observable {
 
     private let priority: Priority
     private let tips: [any Tip]
-    private var current: (any Tip)?
     private var observations: [Task<Void, Never>] = []
-    private var listeners: [UUID: AsyncStream<any Tip>.Continuation] = [:]
     private let registrar = ObservationRegistrar()
+    // Protects the next two. Only the main actor changes the current tip.
+    private let lock = NSLock()
+    private var current: (any Tip)?
+    private var listeners: [UUID: AsyncStream<any Tip>.Continuation] = [:]
 
     public init(_ priority: Priority = .firstAvailable, @Tips.GroupBuilder _ tips: () -> [any Tip]) {
         self.priority = priority
@@ -58,9 +59,10 @@ public final class TipGroup: Observable {
         listeners.values.forEach { $0.finish() }
     }
 
+    @MainActor
     public var currentTip: (any Tip)? {
         registrar.access(self, keyPath: \.currentTip)
-        return current
+        return lock.withLock { current }
     }
 
     /// Each tip that becomes the current one, starting with the current one if there is any.
@@ -70,22 +72,31 @@ public final class TipGroup: Observable {
         let key = UUID()
         let (stream, continuation) = AsyncStream<any Tip>.makeStream()
         continuation.onTermination = { [weak self] _ in
-            Task { @MainActor in self?.listeners.removeValue(forKey: key) }
+            guard let self else { return }
+            _ = self.lock.withLock { self.listeners.removeValue(forKey: key) }
         }
-        listeners[key] = continuation
-        if let current { continuation.yield(current) }
+        lock.withLock {
+            listeners[key] = continuation
+            if let current { continuation.yield(current) }
+        }
         return stream
     }
 
+    @MainActor
     private func update() {
         // Every status is read again: the updates of tips that change together arrive one by one, in any order.
-        let next = nextTip(tips.map { $0.status })
-        guard next?.id != current?.id else { return }
-        registrar.withMutation(of: self, keyPath: \.currentTip) { current = next }
-        if let next { listeners.values.forEach { $0.yield(next) } }
+        let previous = lock.withLock { current }
+        let next = nextTip(tips.map { $0.status }, after: previous)
+        guard next?.id != previous?.id else { return }
+        registrar.withMutation(of: self, keyPath: \.currentTip) {
+            lock.withLock {
+                current = next
+                if let next { listeners.values.forEach { $0.yield(next) } }
+            }
+        }
     }
 
-    private func nextTip(_ statuses: [Tips.Status]) -> (any Tip)? {
+    private func nextTip(_ statuses: [Tips.Status], after current: (any Tip)?) -> (any Tip)? {
         if priority == .firstAvailable, let current,
            zip(tips, statuses).contains(where: { $0.id == current.id && $1 == .available }) {
             return current

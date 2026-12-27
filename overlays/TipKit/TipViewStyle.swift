@@ -87,7 +87,10 @@ struct TipImage: View {
             if configuration.imageSize == .zero {
                 image
             } else {
+                // The image keeps its shape. Tier 2 (black-box), macOS 26.7.3, overlays/tests/tipkit_display.swift.
+                // GUESS: how large it is then.
                 image.resizable()
+                    .aspectRatio(contentMode: .fit)
                     .frame(width: configuration.imageSize.width, height: configuration.imageSize.height)
             }
         }

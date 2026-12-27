@@ -51,7 +51,7 @@ func report(_ ok: Bool, _ name: String, _ got: String) {
 
 /// macOS works out the status of a tip in the background.
 @MainActor func expect(_ value: @autoclosure () -> String, _ expected: String, _ name: String) async {
-    for _ in 0..<40 where value() != expected { try? await Task.sleep(nanoseconds: 50_000_000) }
+    for _ in 0..<120 where value() != expected { try? await Task.sleep(nanoseconds: 50_000_000) }
     // Long enough for a wrong late change to show.
     try? await Task.sleep(nanoseconds: 300_000_000)
     let got = value()
@@ -96,6 +96,13 @@ func configure(_ directory: URL) {
     await expect("\(pairs.filter { id($0) == "A" }.count)", "20", "the first of two tips that become available together")
     let created = TipGroup { B() }
     report(id(created) == "none", "no current tip at once in a configured datastore", id(created))
+    // Only the current tip belongs to the main actor.
+    let read: Bool = await Task.detached {
+        let group = TipGroup { B() }
+        for await tip in group.currentTipUpdates { return tip.id == B().id }
+        return false
+    }.value
+    report(read, "a group that is made and read outside the main actor", "\(read)")
     await expect(id(created), "B", "a group in a configured datastore")
     await expect(id(ordered), "A", "ordered starts with the first tip")
     await expect(id(byDefault), "B", "firstAvailable is the default")
@@ -153,6 +160,10 @@ let cases: [(name: String, prepare: () -> Void, A: String, B: String, waiting: S
     await expect(status(Waiting()), item.waiting, "\(name): a tip that is not eligible")
     A().invalidate(reason: .tipClosed)
     await expect(status(A()), item.dismissedA, "\(name): the tip after it is dismissed")
+    if item.A == "available", item.dismissedA == "pending" {
+        // It comes back after about 3 seconds.
+        await expect(status(A()), "available", "\(name): the tip some time after it was dismissed")
+    }
 }
 
 /// The tip A was dismissed by an earlier process.
