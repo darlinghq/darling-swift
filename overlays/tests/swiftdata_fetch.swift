@@ -179,7 +179,7 @@ do {
 
 // A model's own code may use the store while a fetch evaluates it: that must not deadlock.
 extension Person {
-    var rowCount: Int { (try? fetch(FetchDescriptor<Person>()).count) ?? -1 }
+    var rowCount: Int { (try? store.fetchCount(DataStoreFetchRequest(editingState: state, descriptor: FetchDescriptor<Person>()))) ?? -1 }
 }
 signal(SIGALRM) { _ in
     puts("FAIL: a fetch from inside a predicate deadlocked")
@@ -198,6 +198,92 @@ expect(matching(Predicate<Person> { E.build_contains(E.build_KeyPath(root: $0, k
 _ = try store.save(DataStoreSaveChangesRequest(inserted: [], updated: [], deleted: try fetch(FetchDescriptor<Person>()).filter { $0.persistentIdentifier == bobID }, editingState: state))
 try insert([person("eve")])
 check(names(FetchDescriptor<Person>()).hasPrefix("amy,cal,dot,p5,") && names(FetchDescriptor<Person>()).hasSuffix(",p14,eve"), "a new row comes after the old ones")
+
+// Counts and identifiers follow the same predicate, sort, offset and limit.
+func identifiers(_ descriptor: FetchDescriptor<Person>) throws -> [PersistentIdentifier] {
+    try store.fetchIdentifiers(DataStoreFetchRequest(editingState: state, descriptor: descriptor))
+}
+func count(_ descriptor: FetchDescriptor<Person>) throws -> Int {
+    try store.fetchCount(DataStoreFetchRequest(editingState: state, descriptor: descriptor))
+}
+var page = FetchDescriptor<Person>(predicate: Predicate<Person> { E.build_contains(E.build_KeyPath(root: $0, keyPath: \.name), E.build_Arg("p")) },
+    sortBy: [SortDescriptor(\Person.name, order: .reverse)])
+check(try count(page) == 10 && identifiers(page) == fetch(page).map { $0.persistentIdentifier }, "count and identifiers agree with fetch")
+page.fetchOffset = 8
+page.fetchLimit = 5
+check(try count(page) == 2 && identifiers(page) == fetch(page).map { $0.persistentIdentifier }, "count and identifiers apply the offset and limit")
+page.fetchLimit = nil
+check(try count(page) == 2, "a count with an offset and no limit")
+
+// Prefetching.
+func related(_ paths: [PartialKeyPath<Person>]) throws -> [PersistentIdentifier: DefaultSnapshot] {
+    var descriptor = FetchDescriptor<Person>(predicate: Predicate<Person> { E.build_Equal(lhs: E.build_KeyPath(root: $0, keyPath: \.name), rhs: E.build_Arg("cal")) })
+    descriptor.relationshipKeyPathsForPrefetching = paths
+    return try store.fetch(DataStoreFetchRequest(editingState: state, descriptor: descriptor)).relatedSnapshots
+}
+let fay = person("fay")
+fay.friend = Person(backingData: ModelBackingData<Person>(baseline: [:], modelID: amyID, host: nil))
+try insert([fay])
+let cals = try fetch(FetchDescriptor<Person>()).filter { $0.values["name"] == .string("cal") }
+let dotID = try fetch(FetchDescriptor<Person>()).first { $0.values["name"] == .string("dot") }!.persistentIdentifier
+var linked = cals[0].values
+linked["friend"] = .ref(dotID)
+_ = try store.save(DataStoreSaveChangesRequest(inserted: [], updated: [DefaultSnapshot(persistentIdentifier: cals[0].persistentIdentifier, values: linked)], deleted: [], editingState: state))
+check(try related([]).isEmpty, "nothing is related unless prefetched")
+check(try Set(related([\Person.friend]).keys) == [dotID], "a prefetched to-one")
+check(try Set(related([\Person.others]).keys) == [amyID], "a prefetched to-many")
+check(try Set(related([\Person.others, \Person.friend]).keys) == [amyID, dotID], "both prefetched")
+check(try related([\Person.friend])[dotID]?.values["name"] == .string("dot"), "related snapshots are the rows")
+do { _ = try related([\Person.name]); check(false, "an attribute cannot be prefetched") }
+catch { check(error as? SwiftDataError == .unsupportedKeyPath, "an attribute cannot be prefetched") }
+
+// A row can be its own prefetch target.
+let calID = cals[0].persistentIdentifier
+linked["friend"] = .ref(calID)
+_ = try store.save(DataStoreSaveChangesRequest(inserted: [], updated: [DefaultSnapshot(persistentIdentifier: calID, values: linked)], deleted: [], editingState: state))
+check(try Set(related([\Person.friend]).keys) == [calID], "a fetched row is its own prefetch target")
+
+// A negative offset fails a count and an identifier fetch too.
+var negative = FetchDescriptor<Person>()
+negative.fetchOffset = -1
+do { _ = try count(negative); check(false, "a negative offset fails a count") }
+catch { check(error as? DataStoreError == .unsupportedFeature, "a negative offset fails a count") }
+do { _ = try identifiers(negative); check(false, "a negative offset fails an identifier fetch") }
+catch { check(error as? DataStoreError == .unsupportedFeature, "a negative offset fails an identifier fetch") }
+
+// A count evaluates outside the lock too.
+alarm(10)
+check(try count(FetchDescriptor<Person>(predicate: Predicate<Person> { E.build_Comparison(lhs: E.build_KeyPath(root: $0, keyPath: \.rowCount), rhs: E.build_Arg(0), op: .greaterThan) })) > 0, "a predicate may fetch during a count")
+alarm(0)
+
+// An unsaved edit of a model is not seen, with or without pending changes.
+let draft = person("committed")
+try insert([draft])
+draft.name = "edited"
+func matches(_ name: String, pending: Bool) throws -> Int {
+    var descriptor = FetchDescriptor<Person>(predicate: Predicate<Person> { E.build_Equal(lhs: E.build_KeyPath(root: $0, keyPath: \.name), rhs: E.build_Arg(name)) })
+    descriptor.includePendingChanges = pending
+    return try fetch(descriptor).count
+}
+for pending in [true, false] {
+    check(try matches("committed", pending: pending) == 1 && matches("edited", pending: pending) == 0, "only the committed value is fetched, includePendingChanges \(pending)")
+}
+
+// A descriptor without a key path.
+final class Legacy: NSObject, PersistentModel {
+    var persistentBackingData: any BackingData<Legacy> = Legacy.createBackingData()
+    override init() { super.init() }
+    required init(backingData: any BackingData<Legacy>) { super.init(); persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] { [] }
+    @objc var name = ""
+}
+let legacyStore = try DefaultStore(ModelConfiguration("legacy", schema: Schema([Legacy.self]), isStoredInMemoryOnly: true))
+let selector = NSSortDescriptor(key: "name", ascending: true)
+do {
+    _ = try legacyStore.fetchCount(DataStoreFetchRequest(editingState: state,
+        descriptor: FetchDescriptor<Legacy>(sortBy: [SortDescriptor(selector, comparing: Legacy.self)!])))
+    check(false, "a sort descriptor without a key path fails")
+} catch { check(error as? SwiftDataError == .unsupportedSortDescriptor, "a sort descriptor without a key path fails") }
 
 // A store can be opened before any model of a type was made, as with a schema read from a file.
 final class Fresh: PersistentModel {
@@ -265,5 +351,42 @@ func mates(_ sort: SortDescriptor<Mate>) -> String {
 }
 expect(mates(SortDescriptor(\Mate.persistentModelID)), "m", "an identifier sort of another type works")
 expect(mates(SortDescriptor(\Mate.name.count)), "m", "a longer sort of a type that cannot reach the empty relationship works")
+
+extension Mate: Comparable {
+    static func < (lhs: Mate, rhs: Mate) -> Bool { lhs.name < rhs.name }
+}
+expect(held(nil, [SortDescriptor(\Holder.mate)]), "refused", "a sort by the emptied relationship itself fails the fetch")
+
+// The empty relationship may be more than one step away.
+final class Keeper: PersistentModel {
+    var persistentBackingData: any BackingData<Keeper>
+    init(backingData: any BackingData<Keeper>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] {
+        [
+            .init(name: "name", keypath: \Keeper.name, defaultValue: ""),
+            .init(name: "holder", keypath: \Keeper.holder, defaultValue: nil, metadata: Schema.Relationship()),
+        ]
+    }
+    var name: String { get { getValue(forKey: \.name) } set { setValue(forKey: \.name, to: newValue) } }
+    var holder: Holder? { get { getValue(forKey: \.holder) } set { setValue(forKey: \.holder, to: newValue) } }
+}
+let keepers = try DefaultStore(ModelConfiguration("keepers", schema: Schema([Keeper.self, Holder.self, Mate.self]), isStoredInMemoryOnly: true))
+let far = Mate(backingData: Mate.createBackingData())
+let middle = Holder(backingData: Holder.createBackingData())
+middle.mate = far
+let keeper = Keeper(backingData: Keeper.createBackingData())
+keeper.name = "keeper"
+keeper.holder = middle
+_ = try keepers.save(DataStoreSaveChangesRequest(inserted: [stored(keeper), stored(middle), stored(far)], updated: [], deleted: [], editingState: state))
+func kept() -> String {
+    do {
+        return names(try keepers.fetch(DataStoreFetchRequest(editingState: state,
+            descriptor: FetchDescriptor<Keeper>(sortBy: [SortDescriptor(\Keeper.holder?.mate.name)]))).fetchedSnapshots)
+    } catch { return error as? SwiftDataError == .modelValidationFailure ? "refused" : "threw \(error)" }
+}
+expect(kept(), "keeper", "a sort through two relationships")
+_ = try keepers.save(DataStoreSaveChangesRequest(inserted: [], updated: [],
+    deleted: try keepers.fetch(DataStoreFetchRequest(editingState: state, descriptor: FetchDescriptor<Mate>())).fetchedSnapshots, editingState: state))
+expect(kept(), "refused", "a sort through another entity to an emptied relationship fails the fetch")
 
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }

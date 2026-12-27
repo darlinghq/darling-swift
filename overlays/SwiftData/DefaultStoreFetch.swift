@@ -40,11 +40,38 @@ private final class EvaluationModels: BackingHost {
 @available(swift 5.9)
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
 extension DefaultStore {
+	// A store holds committed rows only, so includePendingChanges changes nothing here (P68).
 	// Every value of a row is in memory already, so propertiesToFetch has nothing to do.
 	final public func fetch<T>(_ request: DataStoreFetchRequest<T>) throws -> DataStoreFetchResult<T, DefaultSnapshot> where T: PersistentModel {
 		// A copy: predicates run the model's own code, which must not happen under the lock.
 		let table = table.withLock { $0 }
-		return DataStoreFetchResult(descriptor: request.descriptor, fetchedSnapshots: try rows(request.descriptor, in: table))
+		let fetched = try rows(request.descriptor, in: table)
+		return DataStoreFetchResult(descriptor: request.descriptor, fetchedSnapshots: fetched,
+			relatedSnapshots: try related(request.descriptor.relationshipKeyPathsForPrefetching, of: fetched, in: table))
+	}
+
+	// macOS applies the offset and the limit to the count too (P68).
+	final public func fetchCount<T>(_ request: DataStoreFetchRequest<T>) throws -> Int where T: PersistentModel {
+		return try rows(request.descriptor, in: table.withLock { $0 }).count
+	}
+
+	final public func fetchIdentifiers<T>(_ request: DataStoreFetchRequest<T>) throws -> [PersistentIdentifier] where T: PersistentModel {
+		return try rows(request.descriptor, in: table.withLock { $0 }).map { $0.persistentIdentifier }
+	}
+
+	/// The rows the prefetched relationships of the fetched rows lead to.
+	private func related<T: PersistentModel>(_ paths: [PartialKeyPath<T>], of fetched: [DefaultSnapshot],
+		in table: SnapshotTable) throws -> [PersistentIdentifier: DefaultSnapshot] {
+		var related: [PersistentIdentifier: DefaultSnapshot] = [:]
+		for path in paths {
+			// guess: P48 (what macOS does with a path that is not a relationship of the model)
+			guard let name = T.schemaMetadata.first(where: { $0.keypath == path })?.name,
+				schema.entitiesByName[Schema.entityName(for: T.self)]?.relationshipsByName[name] != nil else { throw SwiftDataError.unsupportedKeyPath }
+			for row in fetched {
+				_ = row.values[name]?.mappingReferences { related[$0] = table[$0]; return $0 }
+			}
+		}
+		return related
 	}
 
 	/// A model's getter cannot throw, so evaluating across an emptied required to-one would end the process. The fetch fails
@@ -87,6 +114,8 @@ extension DefaultStore {
 		let offset = descriptor.fetchOffset ?? 0
 		// macOS fails too, with an error that is not public (P68).
 		guard offset >= 0 else { throw DataStoreError.unsupportedFeature }
+		// Without a key path a descriptor compares through Objective-C, which models do not support. // probe: P43
+		guard descriptor.sortBy.allSatisfy({ $0.keyPath != nil }) else { throw SwiftDataError.unsupportedSortDescriptor }
 		var rows = table.orderedRows(of: entity)
 		if descriptor.predicate != nil || !descriptor.sortBy.isEmpty {
 			try requireWhole(for: descriptor, in: table)
