@@ -68,8 +68,7 @@ do {
 let unscoped = AttributeContainer(dict)
 check(unscoped.font === regular && unscoped.paragraphStyle === style, "default table converts NSFont and NSParagraphStyle")
 
-// The keys' own encode and decode (Darling's Foundation has no AttributedString: Codable), through a property list and a
-// JSON round trip. Observed on a real Mac: the value is an
+// The keys' own encode and decode, through a property list and a JSON round trip. Observed on a real Mac: the value is an
 // NSKeyedArchiver archive (secure coding is inferred, not observed), written as Data by a property list encoder and as its base64 string by JSON; the archive is
 // version 100000 with the single top-level key "root", and an NSFont archive lists the classes NSFont and NSObject.
 struct FontBox: Codable {

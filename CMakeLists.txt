@@ -169,7 +169,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	foreach(file IN LISTS SWIFT_FOUNDATION_ESSENTIALS_FILES SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES)
 		list(APPEND FOUNDATION_UPSTREAM_SOURCES "${SWIFT_FOUNDATION_SOURCE_DIR}/Sources/${file}")
 	endforeach()
-	# The files that need FOUNDATION_FRAMEWORK: the copies differ from upstream in that condition only.
+	# The files that need FOUNDATION_FRAMEWORK: the copies differ from upstream in that condition and in the edits below.
 	foreach(file IN LISTS SWIFT_FOUNDATION_FRAMEWORK_FILES)
 		set(upstream "${SWIFT_FOUNDATION_SOURCE_DIR}/Sources/${file}")
 		set(copy "${CMAKE_CURRENT_BINARY_DIR}/foundation-framework/${file}")
@@ -180,6 +180,10 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		if (file MATCHES "/NotificationCenter/")
 			# The Apple-internal modules these import carry no API the overlay uses (NSNotificationCenter is Darling's).
 			string(REGEX REPLACE "internal import (_ForSwiftFoundation|Foundation_Private[A-Za-z.]*)\n" "" text "${text}")
+		endif()
+		if (file MATCHES "/AttributedStringCodable\\.swift$")
+			# The rope comes from the overlay's own module, not from the one inside Apple's framework.
+			string(REPLACE "@_spi(Unstable) internal import CollectionsInternal" "internal import _RopeModule" text "${text}")
 		endif()
 		if (file MATCHES "/NSPredicateConversion\\.swift$")
 			# The file imports Apple-private modules; a shim header declares the Darling methods it calls (DARLING-CHANGES.md).

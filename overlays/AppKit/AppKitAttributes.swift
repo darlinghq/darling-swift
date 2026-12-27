@@ -19,8 +19,8 @@
 // string by JSON ; a single NSFont through the key's own encode is one such string . An NSFont
 // archive lists the classes NSFont and NSObject; an NSMutableParagraphStyle archive lists NSMutableParagraphStyle,
 // NSObject and NSParagraphStyle. The keys below do the same with NSKeyedArchiver. Darling's NSFont archive has the
-// same shape (tests/appkit_attributes.swift pins it). Darling's Foundation has no AttributedString: Codable (it is
-// FOUNDATION_FRAMEWORK-only upstream), so only the keys' encode and decode are reachable here.
+// same shape (tests/appkit_attributes.swift pins it). Foundation's AttributedString: Codable calls
+// the keys' encode and decode.
 //
 // What differs: Darling's NSParagraphStyle and NSFont write and read their own keyed-archive keys, not the ones of
 // macOS (observed on macOS 26.7.3 by archiving a bold system font and a centred mutable style with the keys below on both
