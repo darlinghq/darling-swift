@@ -54,6 +54,13 @@ compare(a, s, false, 0, "c2 left operand decides: plain,sub")
 compare(s, s, true, 1, "c2 same object still asks")
 check(R.deviceLocation(a) != .deviceLocation(location(9)), "altitude differs")
 check(R.coordinate(.init(latitude: 0, longitude: 0)) == .coordinate(.init(latitude: -0.0, longitude: 0)), "zero sign")
+func near(_ latitude: Double, _ longitude: Double) -> Bool {
+    R.coordinate(.init(latitude: 0, longitude: 0)) == .coordinate(.init(latitude: latitude, longitude: longitude))
+}
+check(near(9e-7, -9e-7), "less than a millionth apart")
+check(!near(1e-6, 0) && !near(0, -1e-6), "a millionth apart")
+let infinite = CLLocationCoordinate2D(latitude: .infinity, longitude: 0)
+check(R.coordinate(infinite) != .coordinate(infinite), "infinity")
 let nan = CLLocationCoordinate2D(latitude: .nan, longitude: 0)
 check(R.coordinate(nan) != .coordinate(nan), "nan")
 check(R.coordinate(.init(latitude: 0, longitude: 180)) != .coordinate(.init(latitude: 0, longitude: -180)), "180/-180")

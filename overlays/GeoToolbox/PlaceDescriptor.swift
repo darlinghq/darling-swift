@@ -18,7 +18,10 @@ public struct PlaceDescriptor: Sendable, Equatable, Codable {
 			case (.address(let a), .address(let b)):
 				return a == b
 			case (.coordinate(let a), .coordinate(let b)):
-				return a.latitude == b.latitude && a.longitude == b.longitude
+				// QUIRK: coordinates are equal if each number differs by less than a millionth of a degree. Not
+				// documented. Evidence: black-box observation on macOS 26.7.3 (tier 2). Test: tests/geotoolbox.swift,
+				// the equality checks.
+				return abs(a.latitude - b.latitude) < 1e-6 && abs(a.longitude - b.longitude) < 1e-6
 			case (.deviceLocation(let a), .deviceLocation(let b)):
 				// QUIRK: the left operand's isEqual: decides whether two device locations are equal. Not
 				// documented. Evidence: black-box observation of Apple's library, loaded from the macOS shared
