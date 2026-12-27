@@ -43,7 +43,8 @@ The logs of runs 51932707094 and 51956343820 were removed because they printed t
 - **P17: entity names.** `Schema.entityName(for:)` for nested, generic and module-qualified types (Darling: `String(describing:)`).
 - **P18: `Schema.createSchema(versionedSchema:)`.** What it throws (Darling never throws).
 - **P19: `Schema.Entity.cachedEntityNamesChain(for:)`.** The chain for a model with a superclass.
-- **P23: name from a URL.** The `name` of `ModelConfiguration(url:)` (Darling: the file name without its extension).
+- **P23: name from a URL (answered, macOS 26.7.3, run 52116917828).** The `name` of `ModelConfiguration(url:)` is `default`,
+  not anything taken from the file name. Darling does the same.
 - **P24: configuration equality.** Which fields `==` and `hash(into:)` use.
 - **P25: `_isDocumentSource`.** What the flag changes; Darling stores it.
 - **P26: group container store directory.** The directory macOS gives a `.identifier(group)` store (Darling:
@@ -75,7 +76,8 @@ give no identifier without one (documented in the `ModelConfiguration` initializ
   registered models is open.
 - **P35: inverses (partly answered, run 52070963074, case D).** With a to-one on one entity, a to-many on the other and no
   `inverse:`, macOS infers the pair and keeps it up to date. Darling does the same; with several candidates, or within one
-  entity, it infers nothing (guess).
+  entity, it infers nothing (guess). That case had an optional to-one; the batch deletes of P40 suggest that macOS infers
+  nothing for a required one. Open.
 - **P65: equality of contexts and containers.** Whether `ModelContext ==` and `ModelContainer ==` compare identity, as Darling does.
 - **P67: `Index` and `Unique` objects (answered, macOS 26.7.3).** `name` and `originalName` are "Schema.Index" or
   "Schema.Unique", `valueType` is the type of the stored list, and assigning them has no effect. `Entity.indices` starts a
@@ -116,3 +118,23 @@ give no identifier without one (documented in the `ModelConfiguration` initializ
   the target of a required to-one saves. A predicate through the emptied relationship then matches nothing, a sort through it
   returns the row, and reading the relationship ends the process. Darling traps on the read too; a predicate or sort that names
   the relationship, or a longer sort path of a type that leads to its entity, fails with `modelValidationFailure`.
+- **P40: batch delete on a context (answered in part, macOS 26.7.3, in memory and mostly on disk too, runs 52116132562 and
+  52128681770).** `delete(model:where:)` deletes at once: a second context sees it and `hasChanges` stays false. Cascade takes
+  the related rows and nullify empties an optional to-one. Refused, with nothing deleted, by an error that is not a
+  `SwiftDataError`: a deny rule that leads to a row, also a row of the same delete; and a nullify that would empty a required
+  to-one with a declared inverse. Without an inverse that delete goes ahead and reading the relationship ends the process.
+  `DefaultStore.delete` does the same and throws `modelValidationFailure` (guess). Two differences on purpose. Darling
+  refuses as well when it only infers the inverse of a required to-one (P35), where macOS deletes and leaves a row that ends
+  the process when read. And macOS refuses to delete the members of a to-many (the to-one side) that is not optional, with a
+  nullify or cascade rule on it, except when its owner cascades to them, or when the to-one is required and no inverse is
+  declared; Darling deletes them. Open: an optional to-many, deny reached through cascade (Darling:
+  refused), `noAction` onto a required to-one (Darling: refused), rules when the other side was never set, `includeSubclasses`,
+  registered instances, and what Apple's store does when asked directly.
+- **P51: validate() and container configurations (answered in part, macOS 26.7.3, runs 52116132562, 52116449187 and
+  52128681770).** `validate()` looks only at the name, also for an in-memory configuration: over 255 is
+  `configurationFileNameTooLong` (checked first), counted in Characters (255 of five scalars each pass), and any of
+  `" * / : < > ? \ |` is `configurationFileNameContainsInvalidCharacters`; empty, `.`, `..`, NUL and control characters pass.
+  The URL is not looked at: a missing or unwritable directory, a directory, a junk file, a missing read-only file, group or
+  CloudKit identifiers without entitlements and an https URL all pass. A container takes two configurations with disjoint
+  schemas that have the same name (two unnamed URL ones too) or the same URL without an error, and crashes by the end of the first save;
+  with different names and URLs it saves. Open: two in-memory configurations, overlapping schemas, an empty list, the default configuration.

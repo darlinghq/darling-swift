@@ -468,9 +468,9 @@ Hydration and the macro's `init` accessor do not apply anything. Cost: one `Any`
 - **model(for:)**: registered instance, else hydrate from `store.cachedSnapshots(for:editingState:)`, else a faulted model whose first read
   traps; **registeredModel(for:)**: registered instance or nil (P33).
 - **insertedModelsArray / changedModelsArray / deletedModelsArray**: from the pending sets.
-- **fetch family, enumerate, delete(model:where:includeSubclasses:)**: section 5.1. `delete(model:where:)` is implemented as fetch (including
-  pending changes) then `delete` of each then `save()`, which honours delete rules whichever way Apple does it; `DefaultStore.delete(_:)`
-  (batch) is implemented for the protocol and tested directly, but no context path calls it until P40 shows Apple does.
+- **fetch family, enumerate, delete(model:where:includeSubclasses:)**: section 5.1. `delete(model:where:)` hands a `DataStoreBatching`
+  store the batch request: it takes effect at once, without the pending changes, and `DefaultStore` applies the delete rules, as
+  macOS does (P40). Any other store gets a fetch, `delete` of each model, then `save()`.
   `enumerate` fetches identifiers, then hydrates `batchSize` at a time with `cachedSnapshots`; models are released between batches unless
   `allowEscapingMutations` (P41).
 - **Cross-context refresh** (pull, never push, because contexts are single-threaded): each store reports a generation (DefaultStore: an
@@ -527,9 +527,10 @@ History (`fetchHistory`, `deleteHistory`, `DefaultStore: HistoryProviding`) is p
 
 1. Build the schema (types, `Schema`, or the plan's last schema).
 2. No configuration given: one default `ModelConfiguration(schema:)` (P51).
-3. `validate()` every configuration (`ModelConfiguration.validate`: name length and characters, mapped to
-   `configurationFileNameTooLong`/`ConfigurationFileNameContainsInvalidCharacters`; P51 for the limits).
-4. Two configurations with equal name or URL: `duplicateConfiguration` (P51).
+3. `validate()` every configuration (`ModelConfiguration.validate`: a name over 255 characters is `configurationFileNameTooLong`,
+   then one with `" * / : < > ? \ |` is `configurationFileNameContainsInvalidCharacters`; measured, P51).
+4. Two configurations with equal name, or two with files and equal URL (in memory it is always `/dev/null`): `duplicateConfiguration`. macOS accepts them (equal names, also two unnamed URL
+   configurations, or one URL; measured with disjoint schemas) and crashes by the end of the first save (P51); Darling refuses at once.
 5. A configuration schema must be a subset (by entity name) of the container schema, else `configurationSchemaNotFoundInContainerSchema`;
    a nil configuration schema gets the container's.
 6. Create a store per configuration: `DefaultStore(config, migrationPlan:)` for `ModelConfiguration`; for other `DataStoreConfiguration`s,
@@ -592,7 +593,12 @@ per entity from a counter kept in the file; identifier made with `PersistentIden
 **Other members.** `cachedSnapshots(for:editingState:)` returns committed snapshots for the identifiers that exist. `initializeState` and `invalidateState`
 do nothing (the table is shared and holds no per-state data; the defaults from the protocol extension would also do, but `DefaultStore` exports its own
 names, so they are empty methods, and P49 asks what Apple keeps there). `erase()` clears the table and rewrites an empty file (P52: whether Apple
-removes the file). `delete(_:)` (batch) removes matching rows with referential cleanup only (P40). `fetch...`: section 5.1.
+removes the file). `delete(_:)` (batch) selects rows as a fetch does, on a copy and so outside the lock, adds what their cascade
+rules lead to, refuses (`modelValidationFailure`) when a deny rule leads to any row or a row that stays would lose a required
+to-one that has an inverse (P40), and removes all of them as a `save` of deletes does. A save made meanwhile changes the table's
+generation, and the rows are selected again, 100 times at most; then it throws `unsupportedFeature`. An empty save changes
+nothing. Delete rules follow each deleted row's own values: a store driven without the other side of a
+relationship set keeps those rows. `fetch...`: section 5.1.
 
 ### 9.1 Persistence: atomic whole-file write versus SQLite
 
@@ -645,14 +651,14 @@ fixture and, if it fails, to fall back to the public path with S12 and S13 pulle
 | S8 | `DefaultStore` core (in-memory): init (throws `DataStoreError.unsupportedFeature` for an entity with a superentity or subentities), identifier/name/schema/configuration, snapshot table, `save` (ids, remap, unique upsert, deletes, cleanup), `cachedSnapshots`, empty state methods, `erase` | `DefaultStore.swift`, `SnapshotTable.swift` | 380 | about 14 | store driven directly through internal request initialisers; a configuration with a subentity throws; insert, update, delete, remap, skipped and repeated updates, dropped references, upsert, merge, inverses, erase; `allowsSave == false` throws |
 | S9a | `DefaultStore.fetch`: throwaway-model evaluation, sort chain, base order, offset then limit | `DefaultStoreFetch.swift` | 300 | about 3 | predicates written through the `PredicateExpressions.build_*` builders (as `tests/predicate.swift` does): equality, comparison, and/or/not, optional, string `contains`, to-one traversal; mutation probe: swap offset and limit order |
 | S9b | `fetchCount`, `fetchIdentifiers`, prefetch `relatedSnapshots`, nil-key-path sort rejection, `includePendingChanges` store semantics | `DefaultStoreFetch.swift` | 150 | about 3 | counts and identifiers agree with `fetch`; prefetch fills `relatedSnapshots` |
-| S10 | `DefaultStore.delete(_:)` (batch), `ModelConfiguration: DataStoreConfiguration` conformance and `validate()` | `DefaultStore.swift`, `ModelConfiguration.swift` | 200 | about 8 | batch delete by predicate and none; `validate` limits in one place flagged P51 |
+| S10 | `DefaultStore.delete(_:)` (batch), `ModelConfiguration: DataStoreConfiguration` conformance and `validate()` | `DefaultStore.swift`, `ModelConfiguration.swift` | 200 | about 8 | batch delete by predicate and none, with delete rules (P40); `validate` limits (P51) |
 | S11 | `StoreFile`: atomic write, open, verify, decode; `invalidate`; schema check on open | `StoreFile.swift`, `DefaultStore.swift` | 260 | 0 | save, reopen: same rows and identifiers; corrupt object throws; a stray temp file is ignored; kill-before-rename leaves the old state |
 | S12 | `ModelContainer` initialisers (6), validation, store creation and routing, `datastoresByIdentifier`, `mainContext`, `erase`, `deleteAllData`, `invalidate`, `remoteChange` | `ModelContainer.swift` | 320 | about 40 | each init form, each configuration error, in-memory and file containers, a custom `DataStore`, `erase` |
 | S13 | `ModelContext` state: identity map, `insert` (graph), `delete`, `model(for:)`, `registeredModel(for:)`, model arrays, `hasChanges`, `rollback`, `reset` (with applying), `editingState`/`author` | `ModelContext.swift`, `ModelContextState.swift` | 360 | about 24 | insert/delete/rollback/reset on the fixtures; same-instance identity; unattached related model inserted; clean model released (weak reference observed); two registered objects whose identifiers a save remaps to one row become one (the store rejects one identifier twice) |
 | S14 | `processPendingChanges`: inverse maintenance through applying, delete rules (noAction, nullify, cascade, deny), min/max counts | `ModelContextRules.swift` | 340 | 2 | expectations ported from `tests/coredata-delete-rules.m`; both sides of an inverse update and observation fires on the inverse side |
 | S15 | `save`, `transaction`, `willSave`/`didSave`, remapping, upsert result handling, related-backing loop | `ModelContextSave.swift` | 330 | about 20 | notification keys; unique upsert re-registers; a failed save leaves pending state; transaction rollback on throw; after an upsert or merge remaps an identifier, unify the two objects before the next save; inverses are maintained when declared or when each side has one candidate (P35); a skipped update and a reference dropped from an updated row are not in the save result |
 | S16 | Cross-context pull refresh: store generation, changed-identifier query (internal protocol), refresh of clean models by applying | `ModelContextRefresh.swift`, `DefaultStore.swift` | 250 | 2 | two contexts on one container: A's save visible in B at the next fetch; B's dirty object keeps local values; observation fires on refresh; a skipped update and a reference dropped from an updated row are not in the save result |
-| S17 | Context fetch path: `fetch`, `fetchCount`, `fetchIdentifiers`, batched forms, `enumerate`, `delete(model:where:includeSubclasses:)`, pending overlay with the 5.1.1 order, `preferInMemory...` fallback | `ModelContextFetch.swift` | 380 | about 14 | pending inserts, deletes, edits change results (also through a cross-relationship predicate); offset/limit with pending changes; total order; custom store throwing `preferInMemoryFilter` |
+| S17 | Context fetch path: `fetch`, `fetchCount`, `fetchIdentifiers`, batched forms, `enumerate`, `delete(model:where:includeSubclasses:)`, `delete(model:)` as a batch request to a `DataStoreBatching` store (fetch, delete, save for others), pending overlay with the 5.1.1 order, `preferInMemory...` fallback | `ModelContextFetch.swift` | 380 | about 14 | pending inserts, deletes, edits change results (also through a cross-relationship predicate); offset/limit with pending changes; total order; custom store throwing `preferInMemoryFilter` |
 | S18 | `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; `_readAttributePathsFor`, `_readRelationshipPathsFor`, `_trackAccessors` | `ModelContextMembers.swift`, `Model.swift` | 150 | 18 | matrix: unattached, inserted, saved, deleted, after context deinit; `markDirty` adds to `changedModelsArray` |
 | S19 | Autosave: run-loop coalesced save, application notifications by name, failure logging | `ModelContextAutosave.swift` | 140 | about 8 | one run-loop pass saves without `save()`; disabled flag; two changes, one store save |
 | S20 | Undo: edits, inserts, deletes, undo and redo through applying | `ModelContextUndo.swift` | 340 | about 6 | `NSUndoManager` with `groupsByEvent` off: undo and redo of edit, insert, delete, inverse edit in one group; undo never registers itself |

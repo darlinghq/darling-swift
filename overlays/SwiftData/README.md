@@ -18,20 +18,20 @@ documentation. No Apple binary or private source was read, and the interface is 
 
 ## Exports
 
-1116 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
+1124 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
 
-- `DataStoreConfiguration`, `ModelConfiguration.validate()` and its witness table: come with `DefaultStore`'s conformance to `DataStore`.
+- `DefaultStore`'s conformance to `HistoryProviding`, with `historyType`, `fetchHistory` and `deleteHistory`: no history yet.
 - `MigrationStage`, `SchemaMigrationPlan`: need `ModelContext`.
 - `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; the `Schema._coreData...` methods: need the context
   and CoreData.
 - `Schema.Attribute.Option.transformable(by: ValueTransformer.Type)`: Darling's Foundation has no `NSValueTransformer`.
 - `BackingData._superClassBackingData` and `_generateCurrentClassBackingData`: model inheritance (macOS 26), no data to build on.
 - `SwiftDataError._explanation`: probe P1.
-- Five names that Swift 6.3.3 (the toolchain used here) does not emit from the source that gives every other name in
-  these groups: the initializing entry points (`init`) of the two convenience initializers of `Schema`, the protocol witness
-  tables of `Schema.Index<T>` and `Schema.Unique<T>` for `SchemaProperty`, and those of `[A]` and `A?` for
+- Six names that Swift 6.3.3 (the toolchain used here) does not emit from the source that gives every other name in
+  these groups: the initializing entry points (`init`) of the two convenience initializers of
+  `Schema` and the one of `DefaultStore`, the protocol witness tables of `Schema.Index<T>` and `Schema.Unique<T>` for `SchemaProperty`, and those of `[A]` and `A?` for
   `RelationshipCollection`. The `.tbd` is from Apple's own compiler (swiftlang 6.2); that the difference comes from the compiler
-  version is a guess. Making the two initializers designated adds four vtable names the `.tbd` lacks, so they stay missing.
+  version is a guess. Making `Schema`'s two initializers designated adds four vtable names the `.tbd` lacks, so they stay missing.
 
 Run `check-exports.py <SwiftData.tbd> <built SwiftData> llvm-nm --list` for the current numbers.
 
