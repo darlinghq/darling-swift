@@ -62,13 +62,26 @@ for (name, coding) in [("_EXExtensionIdentity", true), ("_EXQuery", true), ("_EX
 let domain = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "EXExtensionKitErrorDomain")?.assumingMemoryBound(to: NSString.self).pointee
 check(domain == "com.apple.extensionKit.errorDomain", "EXExtensionKitErrorDomain")
 
-// The private query that Freeform imports answers at once, with no extension.
-var answer: Int?
-for await identities in _AppExtensionQuery(extensionPointIdentifier: "org.darling.test.none").results {
-    answer = identities.count
-    break
+// Freeform's private query gives an empty set, then nothing until its task is cancelled.
+actor Answers {
+    private(set) var counts: [Int?] = []
+    func add(_ count: Int?) { counts.append(count) }
 }
-check(answer == 0, "_AppExtensionQuery gives an empty set")
+let answers = Answers()
+let waiting = Task {
+    var iterator = _AppExtensionQuery(extensionPointIdentifier: "org.darling.test.none").results.makeAsyncIterator()
+    await answers.add(await iterator.next()?.count)
+    await answers.add(await iterator.next()?.count)
+}
+DispatchQueue.global().asyncAfter(deadline: .now() + 20) {
+    print("FAILED: \(marker): _AppExtensionQuery hung")
+    exit(1)
+}
+try? await Task.sleep(nanoseconds: 1_000_000_000)
+check(await answers.counts == [0], "_AppExtensionQuery gives an empty set, then waits")
+waiting.cancel()
+await waiting.value
+check(await answers.counts == [0, nil], "cancellation ends _AppExtensionQuery")
 
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures)")
 exit(failures == 0 ? 0 : 1)
