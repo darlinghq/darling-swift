@@ -21,8 +21,9 @@ public struct GroupActivityMetadata: Codable {
     public var type: ActivityType = .generic
     public var title: String?
 
-    // GUESS: there is only one activity type, so the coded form is the title, under a key of Darling's own.
-    private enum CodingKeys: CodingKey { case title }
+    // QUIRK: the title is not coded, so a decoded copy has none. Evidence: black-box observation on macOS 26.7.3
+    // (tier 2). Test: overlays/tests/group_activities.swift
+    private enum CodingKeys: CodingKey {}
 
     public init() {
         self.title = nil
@@ -47,6 +48,7 @@ public protocol GroupActivity: Encodable, Decodable {
 }
 
 public extension GroupActivity {
+    // macOS stops a program outside an application bundle here (black-box observation on macOS 26.7.3 (tier 2)).
     static var activityIdentifier: String { String(reflecting: Self.self) }
 
     static func _identifiable(by identifier: String) -> Bool {

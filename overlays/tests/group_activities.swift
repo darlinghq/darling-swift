@@ -16,6 +16,8 @@ func check(_ condition: Bool, _ label: String) {
 }
 
 struct WatchTogether: GroupActivity {
+    // Set here because macOS has no default for a program outside an application bundle.
+    static let activityIdentifier = "org.darlinghq.watch-together"
     var metadata: GroupActivityMetadata {
         var metadata = GroupActivityMetadata()
         metadata.title = "Watch together"
@@ -26,7 +28,7 @@ struct WatchTogether: GroupActivity {
 check(!GroupStateObserver().isEligibleForGroupSession, "a device outside a FaceTime call is not eligible")
 check(GroupActivityMetadata().title == nil, "metadata starts without a title")
 check(WatchTogether().metadata.title == "Watch together", "a conforming activity supplies its metadata")
-check(!WatchTogether.activityIdentifier.isEmpty, "activityIdentifier has a default value")
+check(WatchTogether.activityIdentifier == "org.darlinghq.watch-together", "an activity has its own identifier")
 check(WatchTogether._identifiable(by: WatchTogether.activityIdentifier), "an activity is identifiable by its identifier")
 check(!WatchTogether._identifiable(by: "another.activity"), "an activity is not identifiable by another identifier")
 
@@ -54,12 +56,12 @@ consumer.cancel()
 check(loopEnded.wait(timeout: .now() + 5) == .success, "the sessions() loop ends when its task is cancelled")
 check(sessionsDelivered == 0, "no session is delivered after cancellation")
 
-// Metadata survives coding.
+// Metadata can be coded, without its title.
 var described = GroupActivityMetadata()
 described.title = "Listen"
 do {
     let copy = try JSONDecoder().decode(GroupActivityMetadata.self, from: JSONEncoder().encode(described))
-    check(copy.title == "Listen", "metadata survives coding")
+    check(copy.title == nil && described.title == "Listen", "the title is not coded")
 } catch {
     check(false, "metadata coding threw \(error)")
 }
