@@ -51,17 +51,18 @@ private struct Canvasful {
     }
 
     /// Styles such as gradients span the whole canvas; otherwise they span the path that is filled.
-    /// QUIRK: a mark's styles span the mark, not the plot, unless it asks (black-box observation on macOS 26.7.3 (tier 2),
-    /// swiftui_gui_charts_marks).
+    /// QUIRK: a rectangle mark's styles span the mark, not the plot, unless it asks (black-box observation on macOS
+    /// 26.7.3 (tier 2), swiftui_gui_charts_marks). GUESS: the other mark types do the same.
     var stylesSpanCanvas = true
 
     mutating func fill(_ path: Path, _ style: AnyShapeStyle, opacity: Double = 1) {
         guard !path.isEmpty else { return }
-        if stylesSpanCanvas {
+        // Whole points, so that the path keeps its place; a path with no finite box keeps the canvas.
+        let box = path.boundingRect.integral
+        if stylesSpanCanvas || !(box.minX.isFinite && box.minY.isFinite && box.width.isFinite && box.height.isFinite) {
             add(PathShape(shape: path).fill(style).frame(width: size.width, height: size.height).opacity(opacity))
             return
         }
-        let box = path.boundingRect
         add(PathShape(shape: path.offsetBy(dx: -box.minX, dy: -box.minY)).fill(style).frame(width: box.width, height: box.height)
             .position(x: box.midX, y: box.midY).frame(width: size.width, height: size.height).opacity(opacity))
     }
@@ -93,6 +94,7 @@ private struct Canvasful {
     }
 
     /// Puts the marks on top in order; neighbours of one group become one view.
+    /// A group whose marks `zIndex` separates becomes several layers.
     mutating func add(_ drawn: [(Canvasful, ArraySlice<MarkGroup>)]) {
         var i = 0
         while i < drawn.count {
@@ -759,6 +761,7 @@ private struct Span {
         for spec in specs(axis) {
             var grid = Canvasful(size: allGrid.size)
             var labels = Canvasful(size: allLabels.size)
+            // The gridlines and the labels of a layered axis are styled as two views.
             defer {
                 allGrid.add(grid, applying: spec.layers)
                 allLabels.add(labels, applying: spec.layers)

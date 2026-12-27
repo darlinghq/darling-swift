@@ -1,11 +1,12 @@
 // Copyright (C) 2026 Lubos Dolezel
 //
-// Scrolling: a scrollable chart shows a window of the x domain, which a drag moves.
+// Scrolling: a scrollable chart shows a window of the x domain. Only a click-drag scrolls it, not a wheel or trackpad.
 
 import Foundation
 import SwiftUI
 
 /// The `chartScrollPosition` binding: the value at the leading edge of the window.
+/// GUESS: a binding that does not take the new value, such as `.constant`, holds the window where it says.
 struct ScrollBinding {
     let read: @MainActor () -> Datum
     let write: @MainActor (Datum) -> Void
@@ -43,7 +44,8 @@ extension PositionScale {
         guard length > 0 else { return }
         switch kind {
         case .band(let values):
-            let count = max(1, min(Int(length), values.count))
+            // Not Int(length) first: that traps for infinite and huge lengths.
+            let count = length < Double(values.count) ? max(1, Int(length)) : values.count
             let index = start.flatMap { values.firstIndex(of: $0) } ?? 0
             let first = min(index, values.count - count)
             firstShown = CGFloat(first)
