@@ -103,12 +103,11 @@ public enum TransferableError: Error, Hashable, CustomStringConvertible, Sendabl
 
 	public var description: String {
 		switch self {
-		case .exportFailed: return "[CoreTransferble] Exporting the item failed for an unknown reason."
-		// The misspelled prefix is what macOS returns.
-		case .importFailed: return "[CoreTransferble] Importing the item failed for an unknown reason."
+		case .exportFailed: return "the export failed"
+		case .importFailed: return "the import failed"
 		case .noConformingContentTypes(let type): return "no representation imports \(type.identifier)"
 		case .coordinatedFileReadingFailed(let url): return "coordinated reading of \(url.path) failed"
-		case .noConformingContentTypesForExport(let type): return "[CoreTransferable] No content types conforming to \(type.identifier) found."
+		case .noConformingContentTypesForExport(let type): return "no representation exports \(type.identifier)"
 		}
 	}
 }
