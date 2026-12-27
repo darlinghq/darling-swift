@@ -106,7 +106,7 @@ extension DefaultStore {
 	}
 
 	/// The rows a descriptor selects: the predicate, then the sort, then the offset, then the limit.
-	private func rows<T: PersistentModel>(_ descriptor: FetchDescriptor<T>, in table: SnapshotTable) throws -> [DefaultSnapshot] {
+	func rows<T: PersistentModel>(_ descriptor: FetchDescriptor<T>, in table: SnapshotTable) throws -> [DefaultSnapshot] {
 		let entity = Schema.entityName(for: T.self)
 		// guess: the error macOS gives for a type the store's schema lacks
 		// Another type with the same name is not this entity.

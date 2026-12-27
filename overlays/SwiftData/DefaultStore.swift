@@ -4,7 +4,7 @@
 
 import Foundation
 
-/// SwiftData's own store (DESIGN-phase3.md section 9). Its DataStore conformance comes with S10.
+/// SwiftData's own store (DESIGN-phase3.md section 9). Its DataStore conformance comes next.
 @available(swift 5.9)
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
 final public class DefaultStore {
@@ -55,6 +55,31 @@ final public class DefaultStore {
 			table = next
 			return result
 		}
+	}
+
+	// includeSubclasses changes nothing: the store takes no entity that has subclasses.
+	// Delete rules apply, as to a context's batch delete on macOS (P40).
+	final public func delete<T>(_ request: DataStoreBatchDeleteRequest<T>) throws where T: PersistentModel {
+		try requireSaving()
+		// Bounded: a predicate that saves, or a thread that saves faster than one selection, would keep it going for ever.
+		for _ in 0..<100 {
+			// Selected on a copy, since predicates run the model's own code; selected again when the rows changed meanwhile.
+			let seen = table.withLock { $0 }
+			let selected = try rows(FetchDescriptor<T>(predicate: request.predicate), in: seen)
+			let done = try table.withLock { table in
+				guard table.generation == seen.generation else { return false }
+				// A save of deletes alone, so references to these rows are dropped as there.
+				var next = table
+				let deleted = try table.applyingDeleteRules(to: selected)
+				_ = try next.save(DataStoreSaveChangesRequest(inserted: [], updated: [], deleted: deleted, editingState: request.editingState),
+					storeIdentifier: storeIdentifier)
+				table = next
+				return true
+			}
+			if done { return }
+		}
+		// guess: macOS has no such limit that was measured
+		throw DataStoreError.unsupportedFeature
 	}
 
 	final public func cachedSnapshots(for persistentIdentifiers: [PersistentIdentifier], editingState: EditingState) throws -> [PersistentIdentifier: DefaultSnapshot] {

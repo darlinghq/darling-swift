@@ -21,13 +21,21 @@ struct SnapshotTable {
 		let isToMany: Bool
 	}
 
-	private var rows: [String: [PersistentIdentifier: DefaultSnapshot]] = [:]
+	private var rows: [String: [PersistentIdentifier: DefaultSnapshot]] = [:] {
+		didSet { generation &+= 1 }
+	}
+	/// Differs after any change of the rows, so work done on a copy can tell whether it is still current.
+	private(set) var generation = 0
 	/// The last primary key given out per entity. It outlives `removeAll`, so no identifier is used twice.
 	private var lastKeys: [String: Int64] = [:]
 	/// The uniqueness constraints of every entity of the schema, in the order they apply.
 	private let constraints: [String: [[String]]]
 	/// Per entity and to-one relationship, the other side where the schema declares or implies one.
 	private let inverses: [String: [String: Inverse]]
+	/// Per entity, the relationships whose delete rule cascades or denies.
+	private let deleteRules: [String: [String: Schema.Relationship.DeleteRule]]
+	/// Per entity, the to-ones that are not optional and have an inverse.
+	private let requiredToOnes: [String: [String]]
 
 	init(_ schema: Schema) throws {
 		var constraints: [String: [[String]]] = [:]
@@ -58,6 +66,16 @@ struct SnapshotTable {
 			}
 		}
 		self.inverses = inverses
+		var deleteRules: [String: [String: Schema.Relationship.DeleteRule]] = [:]
+		var requiredToOnes: [String: [String]] = [:]
+		for entity in schema.entities {
+			for relationship in entity.relationships where relationship.deleteRule == .cascade || relationship.deleteRule == .deny {
+				deleteRules[entity.name, default: [:]][relationship.name] = relationship.deleteRule
+			}
+			requiredToOnes[entity.name] = entity.relationships.filter { inverses[entity.name]?[$0.name] != nil && !isOptionalType($0.valueType) }.map { $0.name }
+		}
+		self.deleteRules = deleteRules
+		self.requiredToOnes = requiredToOnes
 	}
 
 	private static func inverseName(of relationship: Schema.Relationship, from entity: Schema.Entity, to destination: Schema.Entity) -> String? {
@@ -164,8 +182,43 @@ struct SnapshotTable {
 		return Dictionary(uniqueKeysWithValues: merged.keys.map { ($0, survivor($0)) })
 	}
 
+	/// The rows a batch delete takes: the selected ones and, transitively, those their cascade relationships lead to (P40).
+	/// As macOS, throws when a deny relationship of one of them leads to a row, also one of the same delete, and when a row
+	/// that stays would lose a required to-one that has an inverse. // guess: the error, and deny reached by cascade, P40
+	func applyingDeleteRules(to selected: [DefaultSnapshot]) throws -> [DefaultSnapshot] {
+		var doomed = Dictionary(uniqueKeysWithValues: selected.map { ($0.persistentIdentifier, $0) })
+		var pending = selected
+		var denied = false
+		while let row = pending.popLast() {
+			for (name, rule) in deleteRules[row.persistentIdentifier.entityName] ?? [:] {
+				_ = row.values[name]?.mappingReferences { identifier in
+					if let target = self[identifier] {
+						if rule == .deny {
+							denied = true
+						} else if doomed.updateValue(target, forKey: identifier) == nil {
+							pending.append(target)
+						}
+					}
+					return identifier
+				}
+			}
+		}
+		let emptied = requiredToOnes.contains { entity, names in
+			unorderedRows(of: entity).contains { row in
+				doomed[row.persistentIdentifier] == nil && names.contains { name in
+					guard case .ref(let target?)? = row.values[name] else { return false }
+					return doomed[target] != nil
+				}
+			}
+		}
+		guard !denied, !emptied else { throw SwiftDataError.modelValidationFailure }
+		return Array(doomed.values)
+	}
+
 	/// Applies deletes, then updates, then inserts. A row that would duplicate another under a uniqueness constraint merges into it.
 	mutating func save(_ request: DataStoreSaveChangesRequest<DefaultSnapshot>, storeIdentifier: String) throws -> DataStoreSaveChangesResult<DefaultSnapshot> {
+		// Nothing asked, so the rows are left as they are: a batch delete must not select again for it.
+		if request.inserted.isEmpty && request.updated.isEmpty && request.deleted.isEmpty { return DataStoreSaveChangesResult(for: storeIdentifier) }
 		// Two objects with one identifier: taking the last would silently lose the other's changes.
 		for snapshots in [request.updated, request.inserted] {
 			guard Set(snapshots.map { $0.persistentIdentifier }).count == snapshots.count else { throw SwiftDataError.modelValidationFailure }
