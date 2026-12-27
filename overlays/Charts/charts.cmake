@@ -12,6 +12,7 @@ add_darling_swift_library(Charts
 		"${charts_dir}/ContentEffects.swift"
 		"${charts_dir}/Overflow.swift"
 		"${charts_dir}/Scrolling.swift"
+		"${charts_dir}/Plots.swift"
 		"${charts_dir}/Marks.swift"
 		"${charts_dir}/Axes.swift"
 		"${charts_dir}/AxisStyle.swift"

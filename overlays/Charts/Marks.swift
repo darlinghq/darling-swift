@@ -483,6 +483,23 @@ public struct BasicChartSymbolShape: ChartSymbolShape {
     public typealias AnimatableData = EmptyAnimatableData
 }
 
+/// The outline of a symbol, drawn inside the symbol's frame.
+struct SymbolBorder: ChartSymbolShape {
+    let symbol: BasicChartSymbolShape
+    let lineWidth: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        symbol.path(in: rect.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)).strokedPath(StrokeStyle(lineWidth: lineWidth))
+    }
+
+    var perceptualUnitRect: CGRect { symbol.perceptualUnitRect }
+    typealias AnimatableData = EmptyAnimatableData
+}
+
+extension BasicChartSymbolShape {
+    public func strokeBorder(lineWidth: CGFloat) -> some ChartSymbolShape { SymbolBorder(symbol: self, lineWidth: lineWidth) }
+}
+
 extension ChartSymbolShape where Self == BasicChartSymbolShape {
     public static var circle: BasicChartSymbolShape { .init(kind: 0) }
     public static var square: BasicChartSymbolShape { .init(kind: 1) }

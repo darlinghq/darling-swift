@@ -37,6 +37,11 @@ struct ChartConfiguration {
     var backgrounds: [(Alignment, @MainActor (ChartProxy) -> AnyView)] = []
 }
 
+/// A type by which an app chooses between chart implementations; there is one here.
+public protocol AGChartsDecider {
+    static var isEnabled: Bool { get }
+}
+
 private struct ChartConfigurationKey: EnvironmentKey {
     static var defaultValue: ChartConfiguration { ChartConfiguration() }
 }
@@ -51,6 +56,10 @@ extension EnvironmentValues {
 extension View {
     func chart(_ change: @escaping (inout ChartConfiguration) -> Void) -> some View {
         transformEnvironment(\.chartConfiguration, transform: change)
+    }
+
+    public func attributeGraphBasedChart<Decider>(_ decider: Decider.Type) -> some View where Decider: AGChartsDecider {
+        self
     }
 
     public func chartXAxis(_ visibility: Visibility) -> some View {
