@@ -44,10 +44,14 @@ final class Two: PersistentModel {
     static var schemaMetadata: [Schema.PropertyMetadata] {
         [.init(name: "p", keypath: \Two.p, defaultValue: 0, metadata: Schema.Attribute(.unique)),
          .init(name: "k", keypath: \Two.k, defaultValue: 0, metadata: Schema.Attribute(.unique)),
+         .init(name: "one", keypath: \Two.one, defaultValue: nil, metadata: Schema.Relationship()),
+         .init(name: "many", keypath: \Two.many, defaultValue: [Two](), metadata: Schema.Relationship()),
          .init(name: "v", keypath: \Two.v, defaultValue: 0)]
     }
     var k: Int { get { getValue(forKey: \.k) } set { setValue(forKey: \.k, to: newValue) } }
     var p: Int { get { getValue(forKey: \.p) } set { setValue(forKey: \.p, to: newValue) } }
+    var one: Two? { get { getValue(forKey: \.one) } set { setValue(forKey: \.one, to: newValue) } }
+    var many: [Two] { get { getValue(forKey: \.many) } set { setValue(forKey: \.many, to: newValue) } }
     var v: Int { get { getValue(forKey: \.v) } set { setValue(forKey: \.v, to: newValue) } }
 }
 
@@ -180,6 +184,25 @@ check(try chain([[9, 9, 9], [1, 1, 1], [2, 2, 2]], [2: ["p": 1], 1: ["k": 9]]) =
 check(try chain([[1, 1, 1], [2, 2, 2]], [0: ["p": 3], 1: ["p": 1]]) == [[1, 3, 1], [2, 1, 2]], "guess: a value given up is free")
 check(try chain([[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4]], [0: ["p": 2], 2: ["k": 1, "p": 8], 3: ["p": 2]]) == [[2, 2, 2]], "what the holder's update set stays, and it moves on with it")
 check(try chain([[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4], [5, 5, 5]], [2: ["k": 1, "p": 2], 3: ["k": 1, "p": 9], 4: ["p": 2]]) == [[1, 9, 1], [2, 2, 2]], "guess: a value the holder passes through stays its owner's")
+// A row that moves onto a merged row's value hands its members on to where that row went.
+let linked = try twoStore()
+func send(_ inserted: [DefaultSnapshot], _ updated: [DefaultSnapshot] = []) throws -> [PersistentIdentifier: PersistentIdentifier] {
+    try linked.save(DataStoreSaveChangesRequest(inserted: inserted, updated: updated, deleted: [], editingState: state)).remappedIdentifiers
+}
+func current(_ id: PersistentIdentifier) -> DefaultSnapshot { try! linked.cachedSnapshots(for: [id], editingState: state)[id]! }
+func two(_ n: Int64, one: PersistentIdentifier? = nil) -> DefaultSnapshot {
+    DefaultSnapshot(persistentIdentifier: .temporary(entityName: "Two"), values: ["k": .int(n), "p": .int(n), "v": .int(n), "one": .ref(one), "many": .refs([])])
+}
+func changed(_ id: PersistentIdentifier, _ values: [String: StoredValue]) -> DefaultSnapshot {
+    DefaultSnapshot(persistentIdentifier: id, values: current(id).values.merging(values) { $1 })
+}
+let trio = [two(9), two(1), two(2)]
+let made = try send(trio), ids = trio.map { made[$0.persistentIdentifier]! }
+let dot = two(4, one: ids[1])
+let pointer = try send([dot])[dot.persistentIdentifier]!
+_ = try send([], [changed(ids[1], ["many": .refs([pointer])])])
+_ = try send([], [changed(ids[1], ["p": .int(2)]), changed(ids[2], ["k": .int(9)])])
+check(current(pointer).values["one"] == .ref(ids[0]) && current(ids[0]).values["many"] == .refs([pointer]), "both sides follow")
 // Both rows updated: the holder's own change wins, plain and to-one.
 let own = try save([item("own", note: 1)]).ids[0], other = try save([item("other")]).ids[0]
 _ = try save(updated: [edited(own, ["note": .int(11), "to": .ref(a)]), edited(other, ["key": key("own"), "note": .int(99), "to": .ref(b)])])

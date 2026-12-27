@@ -15,11 +15,19 @@ struct SnapshotTable {
 		let values: [StoredValue]
 	}
 
+	/// The other side of a to-one relationship.
+	private struct Inverse {
+		let name: String
+		let isToMany: Bool
+	}
+
 	private var rows: [String: [PersistentIdentifier: DefaultSnapshot]] = [:]
 	/// The last primary key given out per entity. It outlives `removeAll`, so no identifier is used twice.
 	private var lastKeys: [String: Int64] = [:]
 	/// The uniqueness constraints of every entity of the schema, in the order they apply.
 	private let constraints: [String: [[String]]]
+	/// Per entity and to-one relationship, the other side where the schema declares or implies one.
+	private let inverses: [String: [String: Inverse]]
 
 	init(_ schema: Schema) throws {
 		var constraints: [String: [[String]]] = [:]
@@ -35,6 +43,35 @@ struct SnapshotTable {
 			constraints[entity.name] = unique.filter { $0.count == 1 }.sorted { $0[0] < $1[0] } + unique.filter { $0.count > 1 }
 		}
 		self.constraints = constraints
+		var inverses: [String: [String: Inverse]] = [:]
+		for entity in schema.entities {
+			for relationship in entity.relationships {
+				guard let destination = schema.entitiesByName[relationship.destination],
+					let name = SnapshotTable.inverseName(of: relationship, from: entity, to: destination),
+					let other = destination.relationshipsByName[name] else { continue }
+				if relationship.isToOneRelationship {
+					inverses[entity.name, default: [:]][relationship.name] = Inverse(name: name, isToMany: !other.isToOneRelationship)
+				}
+				if other.isToOneRelationship {
+					inverses[destination.name, default: [:]][name] = Inverse(name: relationship.name, isToMany: !relationship.isToOneRelationship)
+				}
+			}
+		}
+		self.inverses = inverses
+	}
+
+	private static func inverseName(of relationship: Schema.Relationship, from entity: Schema.Entity, to destination: Schema.Entity) -> String? {
+		if let name = relationship.inverseName { return name }
+		func name<M: PersistentModel>(in type: M.Type) -> String? {
+			return M.schemaMetadata.first { $0.keypath == relationship.inverseKeyPath }?.name
+		}
+		if relationship.inverseKeyPath != nil { return Schema.modelType(named: destination.name).flatMap { name(in: $0) } }
+		// Undeclared, it is the only relationship back when this is the only one there (P35).
+		// guess: nothing is inferred within one entity, or between ambiguous pairs
+		let back = destination.relationships.filter { $0.destination == entity.name }
+		guard entity.name != destination.name, back.count == 1,
+			entity.relationships.filter({ $0.destination == destination.name }).count == 1 else { return nil }
+		return back.first?.name
 	}
 
 	subscript(identifier: PersistentIdentifier) -> DefaultSnapshot? {
@@ -71,7 +108,8 @@ struct SnapshotTable {
 
 	/// Merges each updated row that took a value another row keeps into that row, constraint by constraint (P37).
 	/// Returns where each merged row went.
-	private mutating func mergeDuplicates(previous: inout [PersistentIdentifier: DefaultSnapshot]) throws -> [PersistentIdentifier: PersistentIdentifier] {
+	private mutating func mergeDuplicates(previous: inout [PersistentIdentifier: DefaultSnapshot],
+		mergedFrom: inout [PersistentIdentifier: [DefaultSnapshot]]) throws -> [PersistentIdentifier: PersistentIdentifier] {
 		// What each row had before the request. A claim outlives its row's merge, so what moves onto it goes with it.
 		var index: [UniqueKey: PersistentIdentifier] = [:]
 		for row in rows.values.flatMap({ $0.values }) {
@@ -96,11 +134,13 @@ struct SnapshotTable {
 				for identifier in previous.keys.filter({ $0.entityName == entity }).sorted(by: { $0.integerKey! < $1.integerKey! }) {
 					guard let row = self[identifier], let key = uniqueKey(names, of: row) else { continue }
 					guard let owner = index[key], survivor(owner) != identifier else { index[key] = identifier; continue }
+					mergedFrom[survivor(owner), default: []].append(row)
 					if let holder = self[owner] {
 						let result = holder.absorbing(row, before: previous[identifier], keeping: own[owner] ?? [])
 						for stale in try uniqueKeys(of: holder) where uniqueKey(stale.names, of: result) != stale && index[stale] == owner { index[stale] = nil }
 						// What the holder took on may make it a duplicate under a later constraint.
 						if previous[owner] == nil { previous[owner] = holder }
+						mergedFrom[owner, default: []].append(holder)
 						self[owner] = result
 					} else if let holder = self[survivor(owner)] {
 						// The owner was merged away itself: the to-many members still follow it. guess: the to-ones do not
@@ -130,7 +170,9 @@ struct SnapshotTable {
 			self[snapshot.persistentIdentifier] = snapshot
 		}
 
-		var remapped = try mergeDuplicates(previous: &previous)
+		// The rows each merged row was made from, whose to-ones may have to leave an inverse.
+		var mergedFrom: [PersistentIdentifier: [DefaultSnapshot]] = [:]
+		var remapped = try mergeDuplicates(previous: &previous, mergedFrom: &mergedFrom)
 		var holders = Set(remapped.values)
 		var index = try uniqueIndex()
 		for snapshot in request.inserted {
@@ -144,6 +186,7 @@ struct SnapshotTable {
 			if let match = matches.first, let old = self[match] {
 				identifier = match
 				holders.insert(match)
+				mergedFrom[match, default: []] += [old, snapshot]
 				for key in try uniqueKeys(of: old) { index[key] = nil }
 				self[identifier] = old.absorbing(snapshot, before: nil, keeping: [])
 			} else {
@@ -157,9 +200,49 @@ struct SnapshotTable {
 		}
 
 		try rewriteReferences(remapped, storeIdentifier: storeIdentifier)
+		holders.formUnion(relink(mergedFrom, remapped: remapped))
 		var reregister: [PersistentIdentifier: DefaultSnapshot] = [:]
 		for identifier in holders { reregister[identifier] = self[identifier] }
 		return DataStoreSaveChangesResult(for: storeIdentifier, remappedIdentifiers: remapped, snapshotsToReregister: reregister)
+	}
+
+	/// Changes one value of a row; false when the row is gone or already so.
+	private mutating func change(_ identifier: PersistentIdentifier, _ name: String, _ transform: (StoredValue) -> StoredValue) -> Bool {
+		guard let row = self[identifier], let old = row.values[name], transform(old) != old else { return false }
+		var values = row.values
+		values[name] = transform(old)
+		self[identifier] = DefaultSnapshot(persistentIdentifier: identifier, values: values)
+		return true
+	}
+
+	/// The inverse sides follow the to-ones of merged rows. Returns the other rows it changed.
+	private mutating func relink(_ mergedFrom: [PersistentIdentifier: [DefaultSnapshot]],
+		remapped: [PersistentIdentifier: PersistentIdentifier]) -> Set<PersistentIdentifier> {
+		var changed: Set<PersistentIdentifier> = []
+		// In a fixed order: it decides where rows land in an inverse to-many.
+		for (merged, sources) in mergedFrom.sorted(by: { ($0.key.entityName, $0.key.integerKey!) < ($1.key.entityName, $1.key.integerKey!) }) {
+			let row = remapped[merged] ?? merged
+			for (name, inverse) in (inverses[row.entityName] ?? [:]).sorted(by: { $0.key < $1.key }) {
+				guard case .ref(let target)? = self[row]?.values[name] else { continue }
+				for case .ref(let old?)? in sources.map({ $0.values[name] }) {
+					let former = remapped[old] ?? old
+					if former != target, change(former, inverse.name, { $0.mappingReferences { $0 == row ? nil : $0 } }) { changed.insert(former) }
+				}
+				guard let target else { continue }
+				// A to-one inverse drops its former partner, which then no longer points here.
+				if case .ref(let partner?)? = self[target]?.values[inverse.name], !inverse.isToMany, partner != row,
+					change(partner, name, { $0 == .ref(target) ? .ref(nil) : $0 }) {
+					changed.insert(partner)
+				}
+				let linked = change(target, inverse.name) { value in
+					guard inverse.isToMany else { return .ref(row) }
+					guard case .refs(let members) = value else { return .refs([row]) }
+					return members.contains(row) ? value : .refs(members + [row])
+				}
+				if linked { changed.insert(target) }
+			}
+		}
+		return changed
 	}
 
 	/// Replaces remapped identifiers in every row, and drops references to rows of this store that do not exist.
