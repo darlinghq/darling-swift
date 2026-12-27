@@ -312,9 +312,24 @@ Store side (`DefaultStore.fetch`):
 `includePendingChanges == false`: results come from the store only, so unsaved inserts are absent and unsaved edits do not move rows in or out
 (the store compares committed values). Probe P26.
 
+Rows whose references lead nowhere (`PROBES.md` P69). macOS ends the process when saving a reference to another store; here a
+fetch that follows one traps, and the save path (S13, S15) must refuse it first. A required to-one whose target was deleted
+is saved by both. A model's getter cannot throw, and a stand-in model with made-up values could wrongly match, so the store
+fails the fetch with `modelValidationFailure` before evaluating, when some row has the relationship empty and the predicate
+names it, or a sort path that is neither a stored property nor `persistentModelID` belongs to a type that leads to that row's
+entity (`id` counts as such a path: generic code cannot recognise it). A predicate inside another one is searched too; the test
+programs leave that out, because it needs `Predicate: Codable`, which Darling's Foundation lacks. The refusal covers the whole fetch, also when another part of the predicate already decides the row. macOS instead
+matches nothing and sorts the row. A computed property that reads the relationship still traps, and a path formed through a
+protocol in generic code may be missed and then ends the process in the same way. A context that strips the offset because of pending changes (S17)
+must itself refuse a negative one.
+
+Measured on macOS for S9 (`PROBES.md` P43 to P45 and P68), after this section was written: a limit of zero or less is no limit;
+a negative offset fails; the identifier-sort error needs no pending change. Evaluation keeps Swift's nil semantics where macOS
+keeps SQL's. The nil key path check is the store's; the two pending-change errors belong to the context (S17).
+
 Errors: `unsupportedSortDescriptor` (nil key path), `includePendingChangesWithBatchSize` (batch size with `includePendingChanges`, P26),
-`sortingPendingChangesWithIdentifiers` (identifier fetch with sort while pending, P26). `unsupportedPredicate` and `unsupportedKeyPath` are not
-thrown in phase 3; a predicate that Swift cannot evaluate surfaces its own error. P43 decides what to reject.
+`sortingPendingChangesWithIdentifiers` (identifier fetch with sort while pending, P26). `unsupportedKeyPath` is
+thrown only for a prefetched key path that is not a relationship, `unsupportedPredicate` not at all in phase 3; a predicate that Swift cannot evaluate surfaces its own error. P43 decides what to reject.
 `DataStoreError.preferInMemoryFilter`/`preferInMemorySort` are handled by the context for **custom** stores: on either error it repeats the
 request without predicate or without sort and does that step itself (probe P46 asks whether Apple does this). DefaultStore never throws them.
 

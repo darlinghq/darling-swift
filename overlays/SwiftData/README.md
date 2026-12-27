@@ -18,10 +18,10 @@ documentation. No Apple binary or private source was read, and the interface is 
 
 ## Exports
 
-840 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
+1116 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
 
-- `DataStoreConfiguration`, `ModelConfiguration.validate()` and its witness table, `MigrationStage`, `SchemaMigrationPlan`: they
-  name `DataStore`, `ModelContext` or `DefaultStore`, which come with the container and context.
+- `DataStoreConfiguration`, `ModelConfiguration.validate()` and its witness table: come with `DefaultStore`'s conformance to `DataStore`.
+- `MigrationStage`, `SchemaMigrationPlan`: need `ModelContext`.
 - `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; the `Schema._coreData...` methods: need the context
   and CoreData.
 - `Schema.Attribute.Option.transformable(by: ValueTransformer.Type)`: Darling's Foundation has no `NSValueTransformer`.

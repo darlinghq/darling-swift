@@ -1,6 +1,7 @@
 # SwiftData probes
 
 Each item is marked `// probe: Pn` in the sources where it applies. A probe calls the public API on macOS 26 and records results.
+The logs of runs 51932707094 and 51956343820 were removed because they printed text made by macOS; the answers below stand.
 
 - **P1: `SwiftDataError` as an `NSError`.** The domain, code and `userInfo` of each of the 16 constants when cast with
   `as NSError`, their `localizedDescription` and `debugDescription`, and the text of `_explanation` (the `.tbd` exports
@@ -85,3 +86,33 @@ give no identifier without one (documented in the `ModelConfiguration` initializ
 - **P70: `isToOneRelationship` (answered, run 51956343820; Darling differs).** True for an optional model property of a model,
   false for an array, and still false after assigning `valueType` on a bare relationship. Darling derives it from
   `valueType`, so it answers true there for a type that is not a collection.
+- **P43: predicate and sort support (answered in part, macOS 26.7.3, run 52077254699).** `persistentModelID` works in a predicate
+  and as a sort key. A predicate or sort over a `@Transient` or a computed property ends the process, as does a sort by
+  `name.count`; a predicate on `name.count` answers no row. A force unwrap fails the fetch with `unsupportedPredicate`
+  (also with no nil row present, P69). The `#Predicate` macro itself rejects `lowercased()`. Darling evaluates all of these, and a force unwrap fails only on
+  nil, with Foundation's error. Open: which forms give `unsupportedKeyPath` or `unsupportedSortDescriptor`.
+- **P44: predicate semantics (answered, run 52077254699).** macOS gives nil no answer, as SQL does: `!=` a value, `!(x == a)`,
+  a chained `!=` and `flatMap(...) != true` leave nil rows out; `== nil`, `!= nil` and `??` work. Darling differs on purpose and
+  follows Swift, which keeps those rows. `==`, `<`, `contains` and `starts(with:)` are case sensitive; macOS compares `==` by
+  bytes, so of two canonically equal strings one matches (Darling: both). `localizedStandardContains` ignores case and accents,
+  and an empty argument matches nothing in either `contains` (Darling: Swift's `contains("")` matches every row). `contains(where:)`, `allSatisfy`, `isEmpty` and `count` work over a
+  to-many; counting a to-many through a to-one inside `flatMap` ends the process on macOS.
+- **P45: sort semantics (answered, run 52077254699).** nil is first forward and last in reverse, also through a to-one. The
+  default string comparator orders as `localizedStandard`. Ties, and a fetch without a sort, keep the order of the saves, in
+  reverse sorts too; rows of one save come in no fixed order (Darling: the order of the request).
+- **P68: fetch window and errors (answered, runs 52077254699 and 52077624580).** The offset applies before the limit, to
+  `fetch`, `fetchCount` and `fetchIdentifiers` alike. A limit of zero or less is no limit. A negative offset fails with an error
+  that is neither `SwiftDataError` nor `DataStoreError` (Darling: `unsupportedFeature`). `fetchCount` with a positive offset and
+  no limit, or with a negative offset, ends the process on macOS (Darling counts, or fails). On a context:
+  `fetchIdentifiers` with a sort throws `sortingPendingChangesWithIdentifiers` while `includePendingChanges` is true, pending
+  changes or not; a batched fetch with it true throws `includePendingChangesWithBatchSize`. With it false, unsaved inserts are
+  absent, deleted rows are present and edits move nothing; the objects returned showed the committed value of an edited
+  property (not understood; measure again before the context fetch).
+- **P48: prefetching (open).** `DefaultStore` could not be asked on macOS: making one from a store of our own ends the process
+  (run 52077778282). Guesses: `relatedSnapshots` holds the direct targets of the listed relationships, and a key path that is
+  not a relationship throws `unsupportedKeyPath`.
+- **P69: references that lead nowhere (answered, macOS 26.7.3, the same in memory and on disk, run 52112563311).** A reference to
+  an object of another store ends the process before the save returns (Darling: a fetch that follows one traps). Deleting
+  the target of a required to-one saves. A predicate through the emptied relationship then matches nothing, a sort through it
+  returns the row, and reading the relationship ends the process. Darling traps on the read too; a predicate or sort that names
+  the relationship, or a longer sort path of a type that leads to its entity, fails with `modelValidationFailure`.
