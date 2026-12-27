@@ -42,12 +42,13 @@ var appended = DataFrame()
 appended.append(column: Column(name: "a", contents: [1]))
 appended.append(column: Column(name: "a", contents: [2]))
 check(appended.columns.map(\.name) == ["a", "a.1"], "appending a taken name: \(appended.columns.map(\.name))")
-for (text, message) in [("a,b,c\n1,2\n4,5,6\n", "Wrong number of columns at row 1. Expected 3 but found 2."), ("a,b\n1,2,3\n4,5\n", "Wrong number of columns at row 1. Expected 2 but found 3.")] {
+for (text, found, wanted) in [("a,b,c\n1,2\n4,5,6\n", 2, 3), ("a,b\n1,2,3\n4,5\n", 3, 2)] {
 	do {
 		_ = try csv(text)
 		check(false, "ragged rows throw")
 	} catch {
-		check("\(error)" == message && error.localizedDescription == message, "ragged row text: \(error)")
+		if case .wrongNumberOfColumns(let row, let columns, let expected)? = error as? CSVReadingError { check(row == 1 && columns == found && expected == wanted, "ragged row: \(error)") } else { check(false, "ragged row: \(error)") }
+		check(error.localizedDescription == "\(error)", "ragged row text: \(error.localizedDescription)")
 	}
 }
 
@@ -103,7 +104,7 @@ check(inside["a"][0] as? Int == 2, "a range that starts inside")
 let none = try csv("a\n1\n", rows: 1 ..< 1)
 check(none.shape.rows == 0, "an empty range at the end")
 let beyond = error("a\n1\n", rows: 3 ..< 5)
-check(beyond?.description == "The requested row 4 is beyond the number of rows in the file 2.", "start past the end: \(beyond?.description ?? "no error")")
+if case .outOfBounds(let requested, let actual)? = beyond { check(requested == 4 && actual == 2, "start past the end: \(requested) \(actual)") } else { check(false, "start past the end") }
 check(error("a\n\u{0}\n") == nil, "a control character is data")
 // Line breaks, delimiters and quotes before a combining accent, measured on macOS 26
 var accents = DataFrame()
@@ -134,7 +135,7 @@ do {
 	_ = try DataFrame(csvData: Data([0xFF, 0x0A, 0x31, 0x0A]))
 	check(false, "bad header")
 } catch {
-	check("\(error)" == "Bad UTF8 encoding at row 0 column 0: [255].", "bad header text: \(error)")
+	if case .badEncoding(let row, let column, let contents)? = error as? CSVReadingError { check(row == 0 && column == 0 && contents == Data([0xFF]), "bad header: \(error)") } else { check(false, "bad header: \(error)") }
 }
 check(error("a,b\n1,2\n")?.description == nil, "no error")
 

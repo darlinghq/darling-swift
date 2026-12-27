@@ -37,13 +37,13 @@ extension JSONReadingError: CustomStringConvertible {
 	public var description: String {
 		switch self {
 		case .unsupportedStructure:
-			return "Usupported JSON structure. Top-level object must be a sequence."  // sic, as measured (X142)
+			return "The JSON must be an array of objects, one for each row."
 		case let .wrongType(row, column, expectedType, value):
-			return "Wrong type for value '\(value)' at row \(row), column '\(column)'. Expected a value of type \(expectedType)."
+			return "Row \(row), column '\(column)': '\(value)' is not of the type \(expectedType)."
 		case let .incompatibleValues(column):
-			return "Incompatible values in column '\(column)'. All values in a given column must have the same type."
+			return "Column '\(column)' mixes values of different types."
 		case let .failedToParse(row, column, type, contents):
-			return "Failed to parse value at row \(row) column '\(column)' as \(type). Cell contents are '\(contents)'."
+			return "Row \(row), column '\(column)': '\(contents)' cannot be read as \(type)."
 		}
 	}
 }

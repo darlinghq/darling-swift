@@ -46,16 +46,15 @@ if case .unsupportedStructure? = failure(#"{"a":1}"#) {} else { check(false, "to
 if case .unsupportedStructure? = failure("[1]") {} else { check(false, "array of scalars") }
 if case .incompatibleValues(let column)? = failure(#"[{"a":1},{"a":"x"}]"#) { check(column == "a", "incompatible column") } else { check(false, "incompatible") }
 if case .wrongType(let row, let column, let expected, _)? = failure(#"[{"a":1},{"a":"x"}]"#, types: ["a": .integer]) { check(row == 1 && column == "a" && expected == .boolean, "wrongType") } else { check(false, "wrongType") }
-for (text, type, message) in [
-	(#"[{"a":1.5}]"#, JSONType.integer, "Wrong type for value '1.5' at row 0, column 'a'. Expected a value of type boolean."),
-	(#"[{"a":1}]"#, .string, "Wrong type for value '1' at row 0, column 'a'. Expected a value of type string."),
-	(#"[{"a":1}]"#, .date, "Wrong type for value '1' at row 0, column 'a'. Expected a value of type date."),
-	(#"[{"a":"nope"}]"#, .date, "Failed to parse value at row 0 column 'a' as date. Cell contents are 'nope'."),
+for (text, type, wanted, cell) in [
+	(#"[{"a":1.5}]"#, JSONType.integer, JSONType.boolean, "1.5"),
+	(#"[{"a":1}]"#, .string, .string, "1"),
+	(#"[{"a":1}]"#, .date, .date, "1"),
 ] {
-	let found = failure(text, types: ["a": type])?.description
-	check(found == message, "typed error text: \(found ?? "no error")")
+	let found = failure(text, types: ["a": type])
+	if case .wrongType(let row, let column, let expected, let value)? = found { check(row == 0 && column == "a" && expected == wanted && "\(value)" == cell, "typed error: \(value) \(expected)") } else { check(false, "typed error: \(text)") }
 }
-if case .failedToParse(_, _, let type, let contents)? = failure(#"[{"a":"nope"}]"#, types: ["a": .date]) { check(type == .date && contents == "nope", "failedToParse") } else { check(false, "failedToParse") }
+if case .failedToParse(let row, let column, let type, let contents)? = failure(#"[{"a":"nope"}]"#, types: ["a": .date]) { check(row == 0 && column == "a" && type == .date && contents == "nope", "failedToParse") } else { check(false, "failedToParse") }
 
 var out = DataFrame()
 out.append(column: Column(name: "n", contents: [1, nil]))
@@ -146,10 +145,8 @@ func message(_ text: String) -> String {
 	do { _ = try DataFrame(jsonData: Data(text.utf8)) } catch { return "\(error)" }
 	return "no error"
 }
-let mixed = message(#"[{"a":"hello"},{"a":42}]"#)
-check(mixed == "Incompatible values in column 'a'. All values in a given column must have the same type.", "incompatible text: \(mixed)")
-let object = message(#"{"z":[1,2,3]}"#)
-check(object == "Usupported JSON structure. Top-level object must be a sequence.", "object of arrays text: \(object)")
+if case .incompatibleValues(let column)? = failure(#"[{"a":"hello"},{"a":42}]"#) { check(column == "a", "text and a number") } else { check(false, "text and a number") }
+if case .unsupportedStructure? = failure(#"{"z":[1,2,3]}"#) {} else { check(false, "object of arrays") }
 for text in ["{bad json", "123"] {
 	do {
 		_ = try DataFrame(jsonData: Data(text.utf8))

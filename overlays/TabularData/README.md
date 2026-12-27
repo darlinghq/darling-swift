@@ -53,7 +53,7 @@ keeps the row numbers of its table. Still unmeasured, where the previous or the 
 - `randomSplit` uses its own generator, so a seed picks other rows than on macOS.
 - A range subscript of a `DataFrame.Slice` with rows 1, 3 and 4 traps on macOS for `1..<4`, `1..<3` and `0..<2`;
   ours accepts the first two, which lie between its start and end index, and traps for the third.
-- The wording of trap messages differs.
+- The wording of errors, trap messages and summary descriptions is our own.
 - macOS finds two frames with array or object columns equal whatever the cells hold; ours compares the cells.
 - The range setter of `DataFrame.Rows` changes nothing on macOS; ours writes the rows.
 - macOS reads as a JSON date also: text after the zone (ignored), a zone of `+25:00`, `20210304T050607` without a
