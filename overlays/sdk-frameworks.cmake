@@ -113,10 +113,15 @@ if (Contacts IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		LIBRARIES Contacts Foundation)
 endif()
 
-# CoreLocation: CLLocationCoordinate2D bridging to NSValue. NSValue.swift is expanded from the gyb source.
+# CoreLocation: CLLocationCoordinate2D bridging to NSValue. NSValue.swift is expanded from the gyb source. The other files are
+# written for Darling (CoreLocation/README.md).
 if (CoreLocation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 	add_darling_swift_library(CoreLocation
 		SOURCES "${OVERLAYS}/CoreLocation/CLError.swift" "${OVERLAYS}/CoreLocation/NSValue.swift"
+			"${OVERLAYS}/CoreLocation/LocationFeed.swift"
+			"${OVERLAYS}/CoreLocation/CLLocationUpdate.swift"
+			"${OVERLAYS}/CoreLocation/CLServiceSession.swift"
+			"${OVERLAYS}/CoreLocation/CLHistoricalPlaceContext.swift"
 		MODULES Foundation CoreGraphics XPC Dispatch CoreFoundation ObjectiveC Darwin
 		WEAK_MODULES Combine
 		FLAGS ${overlay_shims}
