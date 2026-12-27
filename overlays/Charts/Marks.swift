@@ -8,6 +8,7 @@ import SwiftUI
 struct Annotation {
     var position: AnnotationPosition
     var spacing: CGFloat?
+    var overflow = AnnotationOverflowResolution.automatic
     var view: AnyView
 }
 

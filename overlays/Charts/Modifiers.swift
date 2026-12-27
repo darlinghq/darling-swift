@@ -14,6 +14,7 @@ struct AxisConfiguration {
     var type: ScaleType?
     var startPadding: CGFloat = 0
     var endPadding: CGFloat = 0
+    var style: (@MainActor (ChartAxisContent) -> AnyView)?
 }
 
 struct StyleScale {
@@ -45,7 +46,7 @@ extension EnvironmentValues {
 }
 
 extension View {
-    fileprivate func chart(_ change: @escaping (inout ChartConfiguration) -> Void) -> some View {
+    func chart(_ change: @escaping (inout ChartConfiguration) -> Void) -> some View {
         transformEnvironment(\.chartConfiguration, transform: change)
     }
 

@@ -80,6 +80,15 @@ private struct Canvasful {
         return result
     }
 
+    /// Puts another canvas on top, as one view when there is something to apply to it.
+    mutating func add(_ other: Canvasful, applying modifiers: [(AnyView) -> AnyView]) {
+        if modifiers.isEmpty {
+            for element in other.elements { add(element.view) }
+        } else if !other.elements.isEmpty {
+            add(modifiers.reduce(AnyView(Layers(elements: other.elements, size: other.size).compositingGroup())) { $1($0) })
+        }
+    }
+
     /// Puts the marks on top in order; neighbours of one group become one view.
     mutating func add(_ drawn: [(Canvasful, ArraySlice<MarkGroup>)]) {
         var i = 0
@@ -254,8 +263,8 @@ private struct Span {
         return width
     }
 
-    private func leading(_ axis: AxisConfiguration) -> Bool {
-        specs(axis).contains { $0.position.name == "leading" }
+    private func leading(_ axis: AxisConfiguration, _ side: String = "leading") -> Bool {
+        specs(axis).contains { $0.position.name == side }
     }
 
     // MARK: Geometry
@@ -629,8 +638,19 @@ private struct Span {
 
         let sectorsOnly = marks.allSatisfy { $0.kind == .sector }
         if !sectorsOnly {
-            if showX, let scale = layout.x { axis(scale, configuration.x, horizontalAxis: true, plot: plot, grid: &plotCanvas, labels: &labels) }
-            if showY, let scale = layout.y { axis(scale, configuration.y, horizontalAxis: false, plot: plot, grid: &plotCanvas, labels: &labels) }
+            if showX, let scale = layout.x {
+                var axisLabels = Canvasful(size: size)
+                axis(scale, configuration.x, horizontalAxis: true, plot: plot, grid: &plotCanvas, labels: &axisLabels)
+                let band = CGRect(x: 0, y: leading(configuration.x, "top") ? 0 : plot.maxY, width: size.width,
+                                  height: leading(configuration.x, "top") ? plot.minY : labelHeight + 6)
+                add(axisLabels, of: configuration.x, in: band, to: &labels)
+            }
+            if showY, let scale = layout.y {
+                var axisLabels = Canvasful(size: size)
+                axis(scale, configuration.y, horizontalAxis: false, plot: plot, grid: &plotCanvas, labels: &axisLabels)
+                let band = CGRect(x: left > 0 ? 0 : plot.maxX, y: 0, width: left > 0 ? left : right, height: size.height)
+                add(axisLabels, of: configuration.y, in: band, to: &labels)
+            }
         }
 
         let proxy = ChartProxy(layout: layout)
@@ -661,8 +681,7 @@ private struct Span {
             case .bottomTrailing: center = CGPoint(x: rect.maxX, y: rect.maxY + gap + labelHeight / 2)
             default: center.y = rect.minY - gap - labelHeight / 2
             }
-            chart.add(annotation.view.font(labelFont).fixedSize().position(x: center.x, y: center.y)
-                .frame(width: size.width, height: size.height))
+            chart.add(PlacedAnnotation(annotation: annotation, center: center, plot: plot, size: size).font(labelFont))
         }
 
         if let title = configuration.y.title {
@@ -697,10 +716,28 @@ private struct Span {
         return AnyView(Layers(elements: chart.elements, size: size))
     }
 
+    /// The ticks and labels of an axis fill `band`; a style of the axis sees just that part of the chart.
+    private func add(_ axisLabels: Canvasful, of axis: AxisConfiguration, in band: CGRect, to labels: inout Canvasful) {
+        guard let style = axis.style else {
+            for element in axisLabels.elements { labels.add(element.view) }
+            return
+        }
+        let part = Layers(elements: axisLabels.elements, size: size).offset(x: -band.minX, y: -band.minY)
+            .frame(width: band.width, height: band.height, alignment: .topLeading)
+        labels.add(style(ChartAxisContent(view: AnyView(part))).position(x: band.midX, y: band.midY)
+            .frame(width: size.width, height: size.height))
+    }
+
     /// Gridlines go into the plot canvas, ticks and labels around it.
     private func axis(_ scale: PositionScale, _ axis: AxisConfiguration, horizontalAxis: Bool, plot: CGRect,
-                      grid: inout Canvasful, labels: inout Canvasful) {
+                      grid allGrid: inout Canvasful, labels allLabels: inout Canvasful) {
         for spec in specs(axis) {
+            var grid = Canvasful(size: allGrid.size)
+            var labels = Canvasful(size: allLabels.size)
+            defer {
+                allGrid.add(grid, applying: spec.layers)
+                allLabels.add(labels, applying: spec.layers)
+            }
             let atStart = horizontalAxis ? spec.position.name == "top" : spec.position.name == "leading"
             var nextFree: CGFloat = -.infinity
             for (tick, items) in marked(scale, spec) {
