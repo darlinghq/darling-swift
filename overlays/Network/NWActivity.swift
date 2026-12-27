@@ -1,13 +1,13 @@
 // Copyright (C) 2026 Darling developers
 //
 // NWActivity: a label for a piece of network work, with its start and outcome. It is not in the public SDK; the names
-// come from the imports of Weather, which creates none itself. macOS uses it for reporting, which Darling does not have,
-// so starting and completing an activity have no effect.
+// come from the imports of Weather, which has no initializer among them. macOS uses it for reporting, which Darling does
+// not have, so nothing here creates one: the class lets such an application bind its imports.
 
 import Foundation
 
-public final class NWActivity: @unchecked Sendable {
-    public enum CompletionReason: Sendable {
+public final class NWActivity {
+    public enum CompletionReason {
         case success
         case failure
         case cancelled
@@ -16,25 +16,7 @@ public final class NWActivity: @unchecked Sendable {
     public let domain: Int
     public let label: Int
     public let token = UUID()
-
-    private let lock = NSLock()
-    private var parent: NWActivity?
-
-    public var parentActivity: NWActivity? {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return parent
-        }
-        set {
-            lock.lock()
-            let old = parent
-            parent = newValue
-            lock.unlock()
-            // Released after the lock is.
-            withExtendedLifetime(old) {}
-        }
-    }
+    public var parentActivity: NWActivity?
 
     init(domain: Int, label: Int) {
         self.domain = domain
