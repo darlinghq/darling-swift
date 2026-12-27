@@ -76,14 +76,15 @@ public struct ModelConfiguration: Identifiable, Hashable {
 	}
 
 	public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic) {
-		// probe: P23 (the name macOS gives a configuration made from a URL alone)
-		self.init(name ?? url.deletingPathExtension().lastPathComponent, schema: schema, url: url, isStoredInMemoryOnly: false,
+		// macOS names it as it names any unnamed one, not after the file (P23).
+		self.init(name ?? "default", schema: schema, url: url, isStoredInMemoryOnly: false,
 			allowsSave: allowsSave, groupContainer: .none, cloudKitDatabase: cloudKitDatabase)
 	}
 
 	@_spi(SwiftDataPrivate)
 	public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic, isDocument: Bool) {
-		self.init(name ?? url.deletingPathExtension().lastPathComponent, schema: schema, url: url, isStoredInMemoryOnly: false,
+		// guess: an unnamed document configuration is named as the public one is
+		self.init(name ?? "default", schema: schema, url: url, isStoredInMemoryOnly: false,
 			allowsSave: allowsSave, groupContainer: .none, cloudKitDatabase: cloudKitDatabase, isDocument: isDocument)
 	}
 
@@ -142,6 +143,20 @@ public struct ModelConfiguration: Identifiable, Hashable {
 		var hasher = Hasher()
 		hash(into: &hasher)
 		return hasher.finalize()
+	}
+}
+
+@available(swift 5.9)
+@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
+extension ModelConfiguration: DataStoreConfiguration {
+	public typealias Store = DefaultStore
+
+	// As macOS (P51): only the name is checked, its length first, also for a store that has no file.
+	public func validate() throws {
+		// What counts as one of the 255 is a Character, however many scalars it has.
+		guard name.count <= 255 else { throw SwiftDataError.configurationFileNameTooLong }
+		let forbidden: Set<Unicode.Scalar> = ["\"", "*", "/", ":", "<", ">", "?", "\\", "|"]
+		guard !name.unicodeScalars.contains(where: forbidden.contains) else { throw SwiftDataError.configurationFileNameContainsInvalidCharacters }
 	}
 }
 

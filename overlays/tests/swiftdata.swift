@@ -185,7 +185,7 @@ check(onDisk.name == "shop" && onDisk.url.lastPathComponent == "shop.store" && !
 check(onDisk.groupAppContainerIdentifier == "group.x" && onDisk.cloudKitContainerIdentifier == "icloud.x", "container identifiers come from the group and database")
 check(memory.groupAppContainerIdentifier == nil && memory.cloudKitContainerIdentifier == nil, "no identifiers without a group or private database")
 let explicit = ModelConfiguration(url: URL(fileURLWithPath: "/tmp/x.sqlite"))
-check(explicit.url.path == "/tmp/x.sqlite" && explicit.name == "x" && !explicit.isStoredInMemoryOnly, "a configuration from a URL keeps it")
+check(explicit.url.path == "/tmp/x.sqlite" && explicit.name == "default" && !explicit.isStoredInMemoryOnly, "a configuration from a URL keeps it")
 let forTypes = ModelConfiguration(for: Person.self, Pet.self, isStoredInMemoryOnly: true)
 check(forTypes.schema?.entities.count == 2, "a configuration for model types has their schema")
 check(memory == ModelConfiguration(isStoredInMemoryOnly: true) && memory.hashValue == ModelConfiguration(isStoredInMemoryOnly: true).hashValue, "equal configurations compare and hash alike")

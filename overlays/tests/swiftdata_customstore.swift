@@ -69,6 +69,32 @@ check(MemoryConfiguration(name: "a", schema: nil) == MemoryConfiguration(name: "
 check((try? configuration.validate()) != nil, "the default validate accepts a configuration")
 do { try store.erase(); check(false, "the default erase throws") } catch { check(error as? DataStoreError == .unsupportedFeature, "the default erase throws unsupportedFeature") }
 
+// SwiftData's own store and configuration, through the public protocols.
+func opened<Configuration: DataStoreConfiguration>(_ configuration: Configuration) throws -> Configuration.Store {
+    try Configuration.Store(configuration, migrationPlan: nil)
+}
+let own = ModelConfiguration("own", schema: Schema([Person.self]), isStoredInMemoryOnly: true)
+let ownStore = try opened(own)
+func batches<Store: DataStoreBatching>(_ store: Store) -> String { store.identifier }
+check(batches(ownStore) == ownStore.identifier && ownStore.configuration == own, "a configuration opens SwiftData's store, which batches")
+
+// validate() looks at the name only (P51).
+func validated<Configuration: DataStoreConfiguration>(_ configuration: Configuration) -> SwiftDataError? {
+    do { try configuration.validate(); return nil } catch { return error as? SwiftDataError }
+}
+func named(_ name: String) -> SwiftDataError? { validated(ModelConfiguration(name, isStoredInMemoryOnly: true)) }
+check(named("plain name.1") == nil && named("") == nil && named("..") == nil && named("a\0\n") == nil, "ordinary and unusual names are accepted")
+check(named(String(repeating: "n", count: 255)) == nil && named(String(repeating: "\u{e9}", count: 255)) == nil, "255 characters are accepted")
+check(named(String(repeating: "\u{1F600}", count: 255)) == nil, "also 255 of two UTF-16 units each")
+check(named(String(repeating: "e\u{301}", count: 255)) == nil, "a character of two scalars counts once")
+check(named(String(repeating: "n", count: 256)) == .configurationFileNameTooLong, "256 are too long")
+check(named("/" + String(repeating: "n", count: 256)) == .configurationFileNameTooLong, "the length is checked first")
+for character in ["\"", "*", "/", ":", "<", ">", "?", "\\", "|"] {
+    check(named("a\(character)b") == .configurationFileNameContainsInvalidCharacters, "a name may not contain \(character)")
+}
+let odd = URL(fileURLWithPath: "/nowhere/a:b.store")
+check(ModelConfiguration(url: odd).name == "default" && validated(ModelConfiguration(url: odd)) == nil, "a configuration from a URL is named default, and its file name is not checked")
+
 // The result types.
 let id1 = try PersistentIdentifier.identifier(for: "memory-store", entityName: "Person", primaryKey: 1)
 let id2 = try PersistentIdentifier.identifier(for: "memory-store", entityName: "Person", primaryKey: 2)

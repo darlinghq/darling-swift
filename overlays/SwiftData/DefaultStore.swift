@@ -4,10 +4,12 @@
 
 import Foundation
 
-/// SwiftData's own store (DESIGN-phase3.md section 9). Its DataStore conformance comes next.
+/// SwiftData's own store (DESIGN-phase3.md section 9).
 @available(swift 5.9)
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
-final public class DefaultStore {
+final public class DefaultStore: DataStore, DataStoreBatching {
+	public typealias Configuration = ModelConfiguration
+	public typealias Snapshot = DefaultSnapshot
 	final public let name: String
 	final public let schema: Schema
 	final public let configuration: ModelConfiguration
