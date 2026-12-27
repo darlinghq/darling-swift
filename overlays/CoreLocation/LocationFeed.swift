@@ -78,9 +78,10 @@ final class LocationFeed: NSObject, CLLocationManagerDelegate, @unchecked Sendab
         for location in locations { receive(.location(location, now)) }
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    // Foundation here does not import NSError as Error, so a method that takes an Error would not be the delegate's.
+    @objc(locationManager:didFailWithError:)
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: NSError) {
         // A denial is reported by the conditions.
-        let error = error as NSError
         if error.domain == kCLErrorDomain && error.code == CLError.locationUnknown.rawValue {
             receive(.unavailable(LocationConditions(manager)))
         }
