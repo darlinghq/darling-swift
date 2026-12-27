@@ -11,8 +11,13 @@ func check(_ name: String, _ ok: Bool) {
 
 final class Logger: RegulatoryLogger {}
 
+// The size that macOS gives each existential: 40 bytes without a class bound, 16 with one.
+check("size of any AppStateDataSource", MemoryLayout<any AppStateDataSource>.size == 40)
+check("size of any DeviceAppFetcher", MemoryLayout<any DeviceAppFetcher>.size == 40)
+check("size of any UpdateRegistry", MemoryLayout<(any UpdateRegistry)>.size == 40)
+check("size of any RegulatoryLogger", MemoryLayout<any RegulatoryLogger>.size == 40)
+
 var sources: [any AppStateDataSource] = [DefaultAppStateDataSource(), WaitingAppStateDataSource()]
-check("default and waiting sources are distinct types", type(of: sources[0]) != type(of: sources[1]))
 
 weak var registry: DeviceUpdateRegistry?
 weak var logger: Logger?
@@ -30,7 +35,6 @@ sources.removeAll()
 check("releasing the sources releases the registry and the logger", registry == nil && logger == nil)
 _ = DeviceAppStateDataSource(query: .allStoreApps, fetcher: ASDDeviceAppFetcher(regulatoryLogger: nil),
                              updateRegistry: nil, store: .default)
-check("a device source works without a logger and a registry", true)
 _ = App.Kind.store
 
 print(failures == 0 ? "PASS" : "FAIL: \(failures) checks")

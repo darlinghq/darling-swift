@@ -4,7 +4,7 @@
 // App Store: nothing is installed by it and nothing updates.
 //
 // Stub: the types follow the names that those applications bind. They bind no requirement of any of the protocols,
-// so the protocols are empty and the data sources report no state. Whether a protocol is class-bound is not known.
+// so the protocols are empty and the data sources report no state. None is class-bound, as on macOS.
 
 public protocol AppStateDataSource {}
 public protocol DeviceAppFetcher {}
