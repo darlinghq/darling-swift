@@ -36,7 +36,8 @@ that says why. To see the difference, diff the file against the checkout, for ex
   `AttributedString+Markdown.swift`, `PresentationIntent.swift` and `AttributedString+Localized.swift`
   implement `AttributedString(markdown:)`, the presentation intents and `AttributedString(localized:)` from the
   public documentation, because swift-foundation does not have them. `FileHandle+SeekToEnd.swift` adds the throwing
-  `seekToEnd()` over the NSError-returning methods of Darling's `NSFileHandle`. `JSONDecoder.allowsJSON5` is a
+  `seekToEnd()` over the NSError-returning methods of Darling's `NSFileHandle`. `Bundle+Localized.swift` adds
+  `Bundle.localizedString(forKey:value:table:localizations:)` over the Objective-C method of the same name. `JSONDecoder.allowsJSON5` is a
   stored flag: the parser stays the 5.4 one, so JSON5-only input still fails to parse.
 - **The ICU shim.** `shims/FoundationICU.h` exposes the libicucore headers as the module `_FoundationICU` that
   swift-foundation imports. A header is admitted only when an overlay source calls into it.
