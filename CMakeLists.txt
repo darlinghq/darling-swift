@@ -254,8 +254,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 
 	add_darling_swift_library(Feedback
 		PRIVATE_FRAMEWORK
-		SOURCES "${OVERLAYS}/Feedback/Feedback.swift"
-		MODULES AppKit Foundation
+		SOURCES "${OVERLAYS}/Feedback/Feedback.swift" "${OVERLAYS}/Feedback/FeedbackEvaluation.swift"
+		MODULES FeedbackService AppKit Foundation
 		LIBRARIES AppKit Foundation
 	)
 
