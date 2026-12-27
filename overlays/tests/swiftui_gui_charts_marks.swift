@@ -306,6 +306,12 @@ do {
     }.chartYScale(domain: 0...10)))
     expect(reversed, 150, 90, isRed, "offset of a reversed range: yStart still moves the upper edge")
     expect(reversed, 150, 185, isWhite, "offset of a reversed range: yEnd the lower one")
+    let value = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red).offset(x: 0, yStart: -20, yEnd: -30)
+    }.chartYScale(domain: 0...10)))
+    expect(value, 150, 103, isRed, "BarMark(x:y:) has no yStart: its top stays")
+    expect(value, 150, 97, isWhite, "BarMark(x:y:): nothing above its top")
+    expect(value, 150, 197, isRed, "BarMark(x:y:) has no yEnd: its foot stays")
     let masked = picture(bare(Chart {
         Plot { bar.foregroundStyle(red) }.mask { RectangleMark(yStart: .value("y", 0), yEnd: .value("y", 2)) }
     }.chartYScale(domain: 0...10)))
@@ -438,6 +444,38 @@ do {
     }.chartYScale(domain: 0...10)))
     expect(missing, 75, 150, isRed, "a NaN value elsewhere leaves a bar as it is")
 }
+
+// Not covered: compositingLayer of axis content.
+
+// Apple's SDK does not offer ChartContent.blendMode to programs, so only our Charts is checked.
+#if DARLING || OWN_CHARTS
+do {
+    let view = bare(Chart {
+        RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 7), yStart: .value("y", 0), yEnd: .value("y", 10)).foregroundStyle(blue)
+        RectangleMark(xStart: .value("x", 3), xEnd: .value("x", 10), yStart: .value("y", 0), yEnd: .value("y", 10)).foregroundStyle(red)
+            .blendMode(.multiply)
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+#if DARLING
+    let p = picture(view)
+#else
+    // CALayer.render leaves blend modes out on macOS.
+    let bytes = MainActor.assumeIsolated {
+        let renderer = ImageRenderer(content: view.frame(width: CGFloat(width), height: CGFloat(height)).background(Color.white))
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        bytes.withUnsafeMutableBytes { buffer in
+            CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                .draw(renderer.cgImage!, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return bytes
+    }
+    let p = Picture(bytes: bytes)
+#endif
+    let both = p.color(150, 100)
+    check(both.r < 90 && both.b < 90, "blendMode(.multiply): red over blue is dark \(both)")
+    expect(p, 250, 100, isRed, "blendMode: the mark alone keeps its colour")
+}
+#endif
 
 print(failures == 0 ? "PASS: swiftui_gui_charts_marks" : "FAIL: swiftui_gui_charts_marks (\(failures))")
 exit(failures == 0 ? 0 : 1)

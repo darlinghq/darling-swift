@@ -57,12 +57,12 @@ private struct Canvasful {
 
     mutating func fill(_ path: Path, _ style: AnyShapeStyle, opacity: Double = 1) {
         guard !path.isEmpty else { return }
-        // Whole points, so that the path keeps its place; a path with no finite box keeps the canvas.
-        let box = path.boundingRect.integral
-        if stylesSpanCanvas || !(box.minX.isFinite && box.minY.isFinite && box.width.isFinite && box.height.isFinite) {
+        if stylesSpanCanvas {
             add(PathShape(shape: path).fill(style).frame(width: size.width, height: size.height).opacity(opacity))
             return
         }
+        // Whole points, so that the path keeps its place.
+        let box = path.boundingRect.integral
         add(PathShape(shape: path.offsetBy(dx: -box.minX, dy: -box.minY)).fill(style).frame(width: box.width, height: box.height)
             .position(x: box.midX, y: box.midY).frame(width: size.width, height: size.height).opacity(opacity))
     }
