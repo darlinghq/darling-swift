@@ -84,6 +84,32 @@ func storedTypeKey(_ valueType: Any.Type) -> String {
 	}
 }
 
+extension StoredSchema {
+	/// What must be the same for rows written under one schema to be read under another: names, kinds, value classes,
+	/// optionality, destinations, arity and uniqueness. Not the version, default texts (a date or UUID default differs at
+	/// every launch), original names, delete rules, inverse names, count limits or indices.
+	var readShape: [Entity] {
+		return entities.map { entity in
+			var shape = entity
+			let unique = entity.uniquenessConstraints + entity.properties.filter { $0.isUnique }.map { [$0.name] }
+			shape.uniquenessConstraints = Set(unique).sorted { $0.lexicographicallyPrecedes($1) }
+			shape.indices = []
+			shape.properties = entity.properties.map { property in
+				var shape = property
+				shape.originalName = ""
+				shape.defaultText = nil
+				shape.isUnique = false
+				shape.deleteRule = nil
+				shape.inverseName = nil
+				shape.minimumModelCount = nil
+				shape.maximumModelCount = nil
+				return shape
+			}
+			return shape
+		}
+	}
+}
+
 extension StoredSchema.Entity {
 	init(entity: Schema.Entity) {
 		name = entity.name

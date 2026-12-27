@@ -101,6 +101,18 @@ struct SnapshotTable {
 		rows = [:]
 	}
 
+	var counters: [String: Int64] {
+		return lastKeys
+	}
+
+	/// Takes the rows of a store file in place of these. Changed, not remade, so that `generation` moves.
+	mutating func restore(_ rows: [String: [PersistentIdentifier: DefaultSnapshot]], counters: [String: Int64]) throws {
+		self.rows = rows
+		lastKeys = counters
+		// Two rows with one unique value would fail every later save.
+		_ = try uniqueIndex()
+	}
+
 	func unorderedRows(of entity: String) -> Dictionary<PersistentIdentifier, DefaultSnapshot>.Values {
 		return rows[entity, default: [:]].values
 	}
