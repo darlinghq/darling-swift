@@ -53,3 +53,7 @@ add_darling_swift_library(VideoToolbox
 if (TARGET swiftVideoToolbox)
 	add_dependencies(swiftVideoToolbox swiftVideoToolbox_CoreVideo)
 endif()
+# The SDK's headers import Metal, whose overlay the compile takes only if it is built by then.
+if (TARGET swiftVideoToolbox AND TARGET swiftMetal)
+	add_dependencies(swiftVideoToolbox swiftMetal)
+endif()

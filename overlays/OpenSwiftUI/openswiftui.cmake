@@ -321,8 +321,8 @@ file(GLOB_RECURSE osui_orb_swift "${ORB_SRC}/Sources/OpenRenderBox/*.swift")
 file(GLOB_RECURSE osui_orb_shims_swift "${ORB_SRC}/Sources/OpenRenderBoxShims/*.swift")
 list(SORT osui_orb_swift)
 list(SORT osui_orb_shims_swift)
-add_darling_swift_object(OpenRenderBox SOURCES ${osui_orb_swift} MODULES ${osui_overlay_modules} FLAGS ${osui_orb_swift_flags})
-add_darling_swift_object(OpenRenderBoxShims SOURCES ${osui_orb_shims_swift} MODULES OpenRenderBox ${osui_overlay_modules}
+add_darling_swift_object(OpenRenderBox SOURCES ${osui_orb_swift} MODULES ${osui_overlay_modules} QuartzCore FLAGS ${osui_orb_swift_flags})
+add_darling_swift_object(OpenRenderBoxShims SOURCES ${osui_orb_shims_swift} MODULES OpenRenderBox ${osui_overlay_modules} QuartzCore
 	FLAGS ${osui_orb_swift_flags})
 file(GLOB_RECURSE osui_orb_native "${ORB_SRC}/Sources/OpenRenderBoxCxx/*.c" "${ORB_SRC}/Sources/OpenRenderBoxCxx/*.cpp"
 	"${ORB_SRC}/Sources/OpenRenderBoxCxx/*.m" "${ORB_SRC}/Sources/OpenRenderBoxCxx/*.mm")
@@ -334,9 +334,12 @@ set_target_properties(OpenSwiftUIRenderBox PROPERTIES OUTPUT_NAME OpenRenderBox)
 
 # --- OpenCoreGraphicsShims, OpenQuartzCoreShims: the modules SwiftUI re-exports CoreGraphics and QuartzCore through -----------
 
+# Importing one of the SDK's frameworks loads its overlay if that is built by then, and takes the framework without it if it
+# is not. A compile therefore names the overlay modules of the frameworks it imports, here and below: nothing else makes
+# a build from a clean tree wait for them.
 foreach(shim OpenCoreGraphicsShims OpenQuartzCoreShims)
 	file(GLOB_RECURSE osui_shim_swift "${OCG_SRC}/Sources/${shim}/*.swift")
-	add_darling_swift_object(${shim} SOURCES ${osui_shim_swift} MODULES ${osui_overlay_modules}
+	add_darling_swift_object(${shim} SOURCES ${osui_shim_swift} MODULES ${osui_overlay_modules} QuartzCore
 		FLAGS ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE -DOPENCOREGRAPHICS_COREGRAPHICS)
 endforeach()
 
@@ -522,7 +525,7 @@ set(osui_modules Logging OpenObservation AttributeGraph OpenAttributeGraphShims 
 add_darling_swift_object(SwiftUI
 	OBJECT_PER_SOURCE
 	SOURCES ${openswiftuicore_swift_sources} ${openswiftui_swift_sources}
-	MODULES ${osui_modules}
+	MODULES ${osui_modules} AppKit CoreTransferable Symbols
 	FLAGS ${osui_swiftui_flags} -enable-library-evolution -module-link-name swiftSwiftUI
 		-define-availability "SwiftStdlib 5.7:macOS 13.0")
 list(SUBLIST SwiftUI_OBJECT 0 ${openswiftuicore_swift_count} osui_core_objects)

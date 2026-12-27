@@ -234,6 +234,8 @@ if (Vision IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		WEAK_MODULES Combine
 		FLAGS ${overlay_shims}
 		LIBRARIES Vision Foundation)
+	# The SDK's headers import simd, whose overlay the compile takes only if it is built by then.
+	add_dependencies(swiftVision swiftsimd)
 endif()
 
 # GLKit: subscripts of the vector, matrix and quaternion unions. GLKMath.swift is expanded from the gyb source.
@@ -244,6 +246,7 @@ if (GLKit IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 		WEAK_MODULES Combine
 		FLAGS ${overlay_shims}
 		LIBRARIES GLKit Foundation)
+	add_dependencies(swiftGLKit swiftsimd)
 endif()
 
 # CoreData: NSManagedObjectContext.fetch(_:) and count(for:) for NSFetchRequest<T> (typed results), the CocoaError
@@ -414,6 +417,10 @@ else ()
 		FLAGS ${overlay_shims}
 		LIBRARIES Accelerate CoreVideo)
 endif ()
+# The frameworks under Accelerate import these, and a compile takes an overlay only if it is built by then.
+if (TARGET swiftAccelerate)
+	add_dependencies(swiftAccelerate swiftsimd swiftFoundation swiftCoreText swiftUniformTypeIdentifiers)
+endif()
 
 # SceneKit: the SCNVector3/SCNVector4/CATransform3D conversions and SCNBoundingVolume's bounds, adapted for Darling from
 # Apple's SceneKit overlay (overlays/SceneKit). It re-exports the SceneKit Clang module and calls the refined
