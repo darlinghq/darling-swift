@@ -61,7 +61,6 @@ let store = try DefaultStore(memory)
 check(store.name == "mem" && store.configuration == memory && store.schema === schema, "a store keeps its configuration, name and schema")
 let other = try DefaultStore(memory, migrationPlan: nil)
 check(UUID(uuidString: store.identifier) != nil && other.identifier != store.identifier, "each in-memory store has its own identifier")
-fails("a store file is not written yet", with: DataStoreError.unsupportedFeature) { _ = try DefaultStore(ModelConfiguration(schema: schema, url: URL(fileURLWithPath: "/tmp/never.store"))) }
 fails("no schema", with: SwiftDataError.loadIssueModelContainer) { _ = try DefaultStore(ModelConfiguration(isStoredInMemoryOnly: true)) }
 func open(_ entities: Schema) throws -> DefaultStore { try DefaultStore(ModelConfiguration(schema: entities, isStoredInMemoryOnly: true)) }
 let base = Schema.Entity("Base", subentities: Schema.Entity("Derived"))
@@ -159,7 +158,7 @@ check(![adaID, bobID, followerID].contains(after.remappedIdentifiers[freshTempor
 store.initializeState(for: state); store.invalidateState(for: state)
 check(row(store, after.remappedIdentifiers[freshTemporary]!) != nil, "the editing state methods leave the rows alone")
 let readOnly = try DefaultStore(ModelConfiguration("ro", schema: schema, isStoredInMemoryOnly: true, allowsSave: false))
-fails("save without allowsSave", with: DataStoreError.unsupportedFeature) { _ = try save(readOnly, inserted: [snapshot(person("x"))]) }
-fails("erase without allowsSave", with: DataStoreError.unsupportedFeature) { try readOnly.erase() }
+fails("save without allowsSave", with: CocoaError(.fileWriteNoPermission)) { _ = try save(readOnly, inserted: [snapshot(person("x"))]) }
+fails("erase without allowsSave", with: CocoaError(.fileWriteNoPermission)) { try readOnly.erase() }
 
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }

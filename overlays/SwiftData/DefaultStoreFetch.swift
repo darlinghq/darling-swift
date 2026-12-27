@@ -44,7 +44,7 @@ extension DefaultStore {
 	// Every value of a row is in memory already, so propertiesToFetch has nothing to do.
 	final public func fetch<T>(_ request: DataStoreFetchRequest<T>) throws -> DataStoreFetchResult<T, DefaultSnapshot> where T: PersistentModel {
 		// A copy: predicates run the model's own code, which must not happen under the lock.
-		let table = table.withLock { $0 }
+		let table = try current()
 		let fetched = try rows(request.descriptor, in: table)
 		return DataStoreFetchResult(descriptor: request.descriptor, fetchedSnapshots: fetched,
 			relatedSnapshots: try related(request.descriptor.relationshipKeyPathsForPrefetching, of: fetched, in: table))
@@ -52,11 +52,11 @@ extension DefaultStore {
 
 	// macOS applies the offset and the limit to the count too (P68).
 	final public func fetchCount<T>(_ request: DataStoreFetchRequest<T>) throws -> Int where T: PersistentModel {
-		return try rows(request.descriptor, in: table.withLock { $0 }).count
+		return try rows(request.descriptor, in: try current()).count
 	}
 
 	final public func fetchIdentifiers<T>(_ request: DataStoreFetchRequest<T>) throws -> [PersistentIdentifier] where T: PersistentModel {
-		return try rows(request.descriptor, in: table.withLock { $0 }).map { $0.persistentIdentifier }
+		return try rows(request.descriptor, in: try current()).map { $0.persistentIdentifier }
 	}
 
 	/// The rows the prefetched relationships of the fetched rows lead to.

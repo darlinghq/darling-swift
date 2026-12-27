@@ -270,6 +270,6 @@ alarm(0)
 
 // A store that may not save.
 store = try DefaultStore(ModelConfiguration("ro", schema: schema, isStoredInMemoryOnly: true, allowsSave: false))
-fails("delete without allowsSave", with: DataStoreError.unsupportedFeature) { try delete(nil) }
+fails("delete without allowsSave", with: CocoaError(.fileWriteNoPermission)) { try delete(nil) }
 
 if failures == 0 { print("PASS: \(marker)") } else { print("FAILED: \(failures) checks"); exit(1) }

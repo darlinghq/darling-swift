@@ -14,8 +14,10 @@ final public class DefaultStore: DataStore, DataStoreBatching {
 	final public let schema: Schema
 	final public let configuration: ModelConfiguration
 	final public var identifier: String { return storeIdentifier }
-	private let storeIdentifier = UUID().uuidString
-	let table: NSLock_Box<SnapshotTable>
+	private let storeIdentifier: String
+	private let table: NSLock_Box<SnapshotTable>
+	/// nil in memory. Used only with the table locked.
+	private let file: StoreFile?
 
 	// An in-memory store starts empty, so a migration plan has nothing to migrate.
 	convenience public init(_ configuration: ModelConfiguration, migrationPlan: (any SchemaMigrationPlan.Type)? = nil) throws {
@@ -23,40 +25,68 @@ final public class DefaultStore: DataStore, DataStoreBatching {
 	}
 
 	init(opening configuration: ModelConfiguration) throws {
-		// Store files are not written yet: keeping a persistent store's rows in memory would lose them.
-		guard configuration.isStoredInMemoryOnly else { throw DataStoreError.unsupportedFeature }
 		// probe: P38 (what macOS does with a configuration that names no schema)
 		guard let schema = configuration.schema else { throw SwiftDataError.loadIssueModelContainer }
 		self.configuration = configuration
 		self.name = configuration.name
 		self.schema = schema
-		self.table = NSLock_Box(try SnapshotTable(schema))
+		var table = try SnapshotTable(schema)
+		if configuration.isStoredInMemoryOnly {
+			file = nil
+		} else {
+			do {
+				file = try StoreFile(url: configuration.url, schema: schema, allowsSave: configuration.allowsSave, table: &table)
+			} catch {
+				throw SwiftDataError.loadIssueModelContainer
+			}
+		}
+		storeIdentifier = file?.storeIdentifier ?? UUID().uuidString
+		self.table = NSLock_Box(table)
+	}
+
+	/// The committed rows as of now: read again first when another store replaced the file.
+	func current() throws -> SnapshotTable {
+		return try table.withLock { table in
+			try file?.refresh(&table)
+			return table
+		}
+	}
+
+	/// Runs `body` on a copy of the current rows, which are kept once they are in the file, so a change or a write that
+	/// throws changes nothing. A body that does not touch the rows writes nothing.
+	private func change<R>(_ body: (inout SnapshotTable) throws -> R) throws -> R {
+		return try table.withLock { table in
+			func apply() throws -> R {
+				try file?.refresh(&table)
+				var next = table
+				let result = try body(&next)
+				if next.generation != table.generation { try file?.replace(with: next) }
+				table = next
+				return result
+			}
+			guard let file else { return try apply() }
+			return try file.locked { try apply() }
+		}
 	}
 
 	// The table is shared by every editing state and keeps nothing for one. // probe: P49
 	final public func initializeState(for editingState: EditingState) {}
 	final public func invalidateState(for editingState: EditingState) {}
 
-	// probe: P38 (the error macOS gives for a change to a store that does not allow saving)
+	// probe: P38 (macOS gives code 513 for a save through a context)
 	private func requireSaving() throws {
-		guard configuration.allowsSave else { throw DataStoreError.unsupportedFeature }
+		guard configuration.allowsSave else { throw CocoaError(.fileWriteNoPermission) }
 	}
 
 	// probe: P52
 	final public func erase() throws {
 		try requireSaving()
-		table.withLock { $0.removeAll() }
+		try change { $0.removeAll() }
 	}
 
 	final public func save(_ request: DataStoreSaveChangesRequest<DefaultSnapshot>) throws -> DataStoreSaveChangesResult<DefaultSnapshot> {
 		try requireSaving()
-		return try table.withLock { table in
-			// Changed as a copy, so a save that throws changes nothing.
-			var next = table
-			let result = try next.save(request, storeIdentifier: storeIdentifier)
-			table = next
-			return result
-		}
+		return try change { try $0.save(request, storeIdentifier: storeIdentifier) }
 	}
 
 	// includeSubclasses changes nothing: the store takes no entity that has subclasses.
@@ -66,16 +96,14 @@ final public class DefaultStore: DataStore, DataStoreBatching {
 		// Bounded: a predicate that saves, or a thread that saves faster than one selection, would keep it going for ever.
 		for _ in 0..<100 {
 			// Selected on a copy, since predicates run the model's own code; selected again when the rows changed meanwhile.
-			let seen = table.withLock { $0 }
+			let seen = try current()
 			let selected = try rows(FetchDescriptor<T>(predicate: request.predicate), in: seen)
-			let done = try table.withLock { table in
+			let done = try change { table in
 				guard table.generation == seen.generation else { return false }
 				// A save of deletes alone, so references to these rows are dropped as there.
-				var next = table
 				let deleted = try table.applyingDeleteRules(to: selected)
-				_ = try next.save(DataStoreSaveChangesRequest(inserted: [], updated: [], deleted: deleted, editingState: request.editingState),
+				_ = try table.save(DataStoreSaveChangesRequest(inserted: [], updated: [], deleted: deleted, editingState: request.editingState),
 					storeIdentifier: storeIdentifier)
-				table = next
 				return true
 			}
 			if done { return }
@@ -85,10 +113,9 @@ final public class DefaultStore: DataStore, DataStoreBatching {
 	}
 
 	final public func cachedSnapshots(for persistentIdentifiers: [PersistentIdentifier], editingState: EditingState) throws -> [PersistentIdentifier: DefaultSnapshot] {
-		return table.withLock { table in
-			var found: [PersistentIdentifier: DefaultSnapshot] = [:]
-			for identifier in persistentIdentifiers { found[identifier] = table[identifier] }
-			return found
-		}
+		let table = try current()
+		var found: [PersistentIdentifier: DefaultSnapshot] = [:]
+		for identifier in persistentIdentifiers { found[identifier] = table[identifier] }
+		return found
 	}
 }
