@@ -284,6 +284,280 @@ for (label, data) in [("junk", Data(repeating: 0x41, count: 100)), ("emptied", D
     check(bytes(path) == data, "\(label): nothing was written")
 }
 
+// The stored schema: what matters for reading is compared, the rest is not.
+func item(_ type: Any.Type = Int.self, defaultValue: Any? = 0, options: [Schema.Attribute.Option] = [], extra: Bool = false,
+    version: Schema.Version = Schema.Version(1, 0, 0)) -> Schema {
+    let entity = Schema.Entity("Item", properties: attribute("value", type, defaultValue: defaultValue, options: options))
+    if extra { entity.storedProperties.append(attribute("more", String?.self)) }
+    return Schema(entity, version: version)
+}
+let items = folder() + "/s.store"
+try insert(try open(items, item()), [["value": .int(7)]], entity: "Item")
+refused("another value class", items, item(String.self, defaultValue: ""))
+refused("an added property", items, item(extra: true))
+refused("another optionality", items, item(Int?.self))
+refused("a new uniqueness constraint", items, item(options: [.unique]))
+refused("another entity", items, box(["value"]))
+check((try? open(items, item(defaultValue: 5, version: Schema.Version(2, 0, 0)))) != nil, "another default and version open the same file")
+let unique = folder() + "/s.store"
+try insert(try open(unique, item(options: [.unique])), [["value": .int(1)], ["value": .int(2)]], entity: "Item")
+let twice = String(decoding: bytes(unique)!, as: UTF8.self).replacingOccurrences(of: "\"value\":2", with: "\"value\":1")
+write(Data(twice.utf8), unique)
+refused("two rows with one unique value", unique, item(options: [.unique]))
+
+// A store that may not save: it reads, never writes, never creates.
+let missing = folder() + "/no/s.store"
+fails("a missing file and no saving", with: SwiftDataError.loadIssueModelContainer) { _ = try open(missing, allowsSave: false) }
+check(!manager.fileExists(atPath: missing) && !manager.fileExists(atPath: String(missing.dropLast("/s.store".count))), "nothing is created")
+let reader = try open(good, allowsSave: false)
+check(names(reader) == "one,two" && reader.identifier == store.identifier, "a store that may not save reads")
+throwsCocoa("save without allowsSave", 513) { _ = try save(reader, updated: [row(reader, pair[0])!]) }
+throwsCocoa("erase without allowsSave", 513) { try reader.erase() }
+throwsCocoa("delete without allowsSave", 513) {
+    try reader.delete(DataStoreBatchDeleteRequest<Person>(editingState: state, predicate: nil, includeSubclasses: true))
+}
+check(bytes(good) == contents, "and writes nothing")
+try insert(store, [named("three")])
+check(names(reader) == "one,two,three", "and sees what another store saved")
+
+// What is at the path must be a file.
+let occupied = folder()
+fails("a directory at the path", with: SwiftDataError.loadIssueModelContainer) { _ = try open(occupied) }
+let pipe = folder() + "/s.store"
+check(mkfifo(pipe, 0o600) == 0, "the test makes a pipe")
+fails("a pipe", with: SwiftDataError.loadIssueModelContainer) { _ = try open(pipe) }
+check(info(pipe).st_mode & S_IFMT == S_IFIFO, "and the pipe stays")
+let under = folder() + "/file"
+write(Data([1]), under)
+fails("a parent that is a file", with: SwiftDataError.loadIssueModelContainer) { _ = try open(under + "/s.store") }
+
+// A symbolic link stays one.
+let linked = folder()
+_ = try open(linked + "/real.store")
+symlink(linked + "/real.store", linked + "/link.store")
+try insert(try open(linked + "/link.store"), [named("through")])
+let target = try open(linked + "/real.store")
+check(info(linked + "/link.store").st_mode & S_IFMT == S_IFLNK && names(target) == "through", "a save through a link writes its target")
+
+// A link that leads nowhere is not replaced, at open or later.
+func stillLoose(_ link: String, _ target: String) -> Bool {
+    info(link).st_mode & S_IFMT == S_IFLNK && !manager.fileExists(atPath: target)
+}
+let loose = folder()
+symlink(loose + "/gone", loose + "/s.store")
+refused("a link that leads nowhere", loose + "/s.store")
+refused("a link that leads nowhere, read only", loose + "/s.store", allowsSave: false)
+check(stillLoose(loose + "/s.store", loose + "/gone") && temporaries(loose).isEmpty, "the link stays and nothing is made")
+let turned = folder()
+var turnedStore = try open(turned + "/s.store")
+unlink(turned + "/s.store")
+symlink(turned + "/gone", turned + "/s.store")
+check((try? insert(turnedStore, [named("no")])) == nil && stillLoose(turned + "/s.store", turned + "/gone"), "a save leaves a link put in place of the file")
+_ = try open(turned + "/real.store")
+symlink(turned + "/real.store", turned + "/link.store")
+turnedStore = try open(turned + "/link.store")
+unlink(turned + "/real.store")
+check((try? insert(turnedStore, [named("no")])) == nil && stillLoose(turned + "/link.store", turned + "/real.store"), "nor writes through a link whose target went")
+
+// A schema that names an entity or a property twice.
+let doubled = folder() + "/s.store"
+let peopleTwice = Schema([Person.self, Person.self])
+try insert(try open(doubled, peopleTwice), [named("once")])
+check(names(try open(doubled, peopleTwice)) == "once", "a repeated entity reopens with its rows")
+let repeated = folder() + "/s.store"
+let repeatedID = try insert(try open(repeated, box(["v", "v"])), [["v": .string("x")]], entity: "Box")[0]
+check(row(try open(repeated, box(["v", "v"])), repeatedID)?.values["v"] == .string("x"), "a repeated property reopens with its rows")
+
+// No program started later inherits a descriptor of the file.
+func closesOnExec(_ path: String) -> Bool {
+    let file = info(path)
+    let held = (Int32(0)..<256).filter { descriptor in
+        var found = stat()
+        return fstat(descriptor, &found) == 0 && found.st_dev == file.st_dev && found.st_ino == file.st_ino
+    }
+    return !held.isEmpty && held.allSatisfy { fcntl($0, F_GETFD) & FD_CLOEXEC != 0 }
+}
+let inherited = folder() + "/s.store"
+write(contents, inherited)
+let holder = try open(inherited)
+check(closesOnExec(inherited), "the descriptor of a file read is closed on exec")
+try insert(holder, [named("saved")])
+check(closesOnExec(inherited), "and that of a file written")
+
+// A stray temporary file is not read and not removed.
+let stray = folder()
+_ = try open(stray + "/s.store")
+write(Data("half".utf8), stray + "/.swiftdata-stray")
+try insert(try open(stray + "/s.store"), [named("fine")])
+check(names(try open(stray + "/s.store")) == "fine" && temporaries(stray) == [".swiftdata-stray"], "a stray temporary file is ignored")
+
+// A write that fails leaves the rows, the file and the directory as they were.
+let full = folder()
+store = try open(full + "/s.store")
+let small = try insert(store, [named("small")])[0]
+var before = bytes(full + "/s.store")!
+var limit = rlimit()
+getrlimit(RLIMIT_FSIZE, &limit)
+var tight = limit
+tight.rlim_cur = 100
+setrlimit(RLIMIT_FSIZE, &tight)
+// The signal of the failed write arrives while the temporary file is there.
+var watched = full
+var modeWhileWriting: mode_t = 0
+signal(SIGXFSZ) { _ in
+    for name in temporaries(watched) { modeWhileWriting = info(watched + "/" + name).st_mode & 0o777 }
+}
+var errors = 0
+do { _ = try save(store, updated: [edited(row(store, small)!, ["name": .string("large")])]) } catch { errors += 1 }
+signal(SIGXFSZ, SIG_IGN)
+do { try insert(store, [named("more")]) } catch { errors += 1 }
+do { try store.erase() } catch { errors += 1 }
+do { _ = try open(full + "/new.store") } catch { errors += 1 }
+setrlimit(RLIMIT_FSIZE, &limit)
+check(modeWhileWriting == 0o600, "a rewrite is closed to others while it is written")
+check(errors == 4, "a write over the size limit fails")
+check(names(store) == "small" && bytes(full + "/s.store") == before, "a failed write changes neither memory nor file")
+check(temporaries(full).isEmpty && !manager.fileExists(atPath: full + "/new.store"), "and leaves no file of its own")
+let next = try insert(store, [named("after")])[0]
+check(key(next) == key(small) + 1, "a failed insert used no key")
+
+// Permissions: kept by a save; a read-only file or directory refuses it.
+chmod(full + "/s.store", 0o600)
+try insert(store, [named("kept")])
+check(info(full + "/s.store").st_mode & 0o777 == 0o600, "a save keeps the mode of the file")
+var groups = [gid_t](repeating: 0, count: 64)
+let groupCount = max(0, Int(getgroups(64, &groups)))
+if let another = groups.prefix(groupCount).first(where: { $0 != info(full).st_gid && $0 != info(full + "/s.store").st_gid }),
+    chown(full + "/s.store", uid_t.max, another) == 0 {
+    try insert(store, [named("grouped")])
+    check(info(full + "/s.store").st_gid == another, "a save keeps the group of the file")
+} else {
+    print("ok: skipped, this user has no second group")
+}
+print("ok: skipped, keeping another owner, and a refused change of owner, need a second user")
+let kept = names(store)
+before = bytes(full + "/s.store")!
+chmod(full + "/s.store", 0o400)
+if access(full + "/s.store", W_OK) != 0 {
+    throwsCocoa("a read-only file", 513) { try insert(store, [named("no")]) }
+    check(bytes(full + "/s.store") == before && names(store) == kept, "a read-only file is left as it was")
+    check(names(try open(full + "/s.store")) == kept, "and can be opened")
+} else {
+    print("ok: skipped, this user writes read-only files")
+}
+chmod(full + "/s.store", 0o600)
+chmod(full, 0o500)
+if access(full, W_OK) != 0 {
+    do { try insert(store, [named("no")]); check(false, "a read-only directory: nothing thrown") } catch { check(true, "a read-only directory refuses a save") }
+    check(bytes(full + "/s.store") == before && names(store) == kept, "and nothing changes")
+} else {
+    print("ok: skipped, this user writes read-only directories")
+}
+chmod(full, 0o700)
+
+// A file that vanished is not made again.
+let vanished = folder() + "/s.store"
+store = try open(vanished)
+let lost = try insert(store, [named("lost")])[0]
+unlink(vanished)
+check(names(store) == "lost", "a store whose file vanished still reads its rows")
+throwsCocoa("save after the file vanished", 134030) { try insert(store, [named("no")]) }
+throwsCocoa("erase after the file vanished", 134030) { try store.erase() }
+check(!manager.fileExists(atPath: vanished) && names(store) == "lost" && row(store, lost) != nil, "and the file stays away")
+check((try? save(store)) != nil, "an empty save writes nothing, so it succeeds")
+
+// Two stores on one file see each other's changes and lose none.
+let shared = folder() + "/s.store"
+let a = try open(shared), b = try open(shared)
+check(a.identifier == b.identifier, "two stores of one file have one identifier")
+let a1 = try insert(a, [named("a1")])[0]
+check(names(b) == "a1" && row(b, a1) != nil, "the other store sees a saved row")
+let b1 = try insert(b, [named("b1")])[0]
+let a2 = try insert(a, [named("a2")])[0]
+check(key(a1) < key(b1) && key(b1) < key(a2) && names(a) == "a1,b1,a2" && names(b) == "a1,b1,a2", "alternating inserts keep every row under its own key")
+_ = try save(b, updated: [edited(row(b, a1)!, ["name": .string("A1")])])
+_ = try save(a, updated: [edited(row(a, b1)!, ["name": .string("B1")])])
+check(names(a) == "A1,B1,a2" && names(b) == "A1,B1,a2", "alternating updates keep both")
+// Text of one length, saved in quick succession: the size tells nothing.
+var missed = 0
+for turn in 0..<40 {
+    let (writer, other) = turn % 2 == 0 ? (a, b) : (b, a)
+    let value = StoredValue.string(String(format: "%02d", turn))
+    _ = try save(writer, updated: [edited(row(writer, a2)!, ["name": value])])
+    if row(other, a2)?.values["name"] != value { missed += 1 }
+}
+check(missed == 0, "a rewrite of the same size is noticed")
+_ = try save(a, deleted: [row(a, a2)!])
+let b2 = try insert(b, [named("b2")])[0]
+check(names(a) == "A1,B1,b2" && key(b2) > key(a2), "a delete by one and an insert by the other both hold")
+let untouched = info(shared).st_ino
+_ = try save(a)
+check(info(shared).st_ino == untouched && bytes(shared) != nil, "an empty save writes nothing")
+
+typealias E = PredicateExpressions
+let hasB = Predicate<Person> { E.build_contains(E.build_KeyPath(root: $0, keyPath: \.name), E.build_Arg("b")) }
+func delete(_ store: DefaultStore, _ predicate: Predicate<Person>) throws {
+    try store.delete(DataStoreBatchDeleteRequest(editingState: state, predicate: predicate, includeSubclasses: true))
+}
+try insert(b, [named("b3")])
+var calls = 0
+hook = { calls += 1 }
+try delete(a, Predicate<Person> { E.build_contains(E.build_KeyPath(root: $0, keyPath: \.hooked), E.build_Arg("zz")) })
+hook = {}
+check(calls == rows(b).count, "a batch delete selects once, from the rows another store saved")
+try delete(a, hasB)
+check(names(a) == "A1,B1" && names(b) == "A1,B1", "a batch delete takes the rows another store saved")
+try insert(a, [named("b4")])
+let hooked = Predicate<Person> { E.build_contains(E.build_KeyPath(root: $0, keyPath: \.hooked), E.build_Arg("b")) }
+var interfered = false
+hook = {
+    if interfered { return }
+    interfered = true
+    try! insert(b, [named("b5")])
+    try! insert(b, [named("c")])
+}
+try delete(a, hooked)
+check(names(a) == "A1,B1,c" && names(b) == "A1,B1,c", "a save by another store during a batch delete makes it select again")
+hook = {}
+try b.erase()
+check(rows(a).isEmpty, "erase by one store empties the other")
+
+// Writers wait for the lock, which another descriptor or process holds as well as a store.
+let locked = folder()
+store = try open(locked + "/s.store")
+let lock = opendir(locked)!
+check(flock(dirfd(lock), LOCK_EX) == 0, "the test takes the lock")
+let done = DispatchSemaphore(value: 0)
+DispatchQueue.global().async {
+    try! insert(store, [named("waited")])
+    done.signal()
+}
+check(done.wait(timeout: .now() + 0.5) == .timedOut, "a save waits for the lock")
+closedir(lock)
+check(done.wait(timeout: .now() + 10) == .success && names(store) == "waited", "and goes on after it")
+
+let threads = folder() + "/s.store"
+let both = [try open(threads), try open(threads)]
+DispatchQueue.concurrentPerform(iterations: 2) { index in
+    for turn in 0..<25 { try! insert(both[index], [named("\(index).\(turn)")]) }
+}
+check(Set(rows(try open(threads)).map(\.persistentIdentifier)).count == 50, "two stores on two threads lose no row")
+
+let processes = folder() + "/s.store"
+store = try open(processes)
+var child = pid_t()
+var spawnArguments: [UnsafeMutablePointer<CChar>?] = [strdup(arguments[0]), strdup("writer"), strdup(processes), nil]
+var spawnEnvironment = ProcessInfo.processInfo.environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
+check(posix_spawn(&child, arguments[0], nil, nil, &spawnArguments, &spawnEnvironment) == 0, "a second process starts")
+check(seen("child0", in: store), "and saves")
+try insert(store, [named("parent0")])
+check(seen("child1", in: store), "and saves again after this one did")
+for turn in 1..<25 { try insert(store, [named("parent\(turn)")]) }
+var status: Int32 = -1
+waitpid(child, &status, 0)
+check(status == 0 && rows(store).count == 50 && Set(rows(store).map { key($0.persistentIdentifier) }).count == 50, "two processes lose no row")
+let order = names(store).split(separator: ",")
+check(order.prefix(3) == ["child0", "parent0", "child1"], "each process wrote while the other ran")
 alarm(0)
 
 try manager.removeItem(atPath: root)
