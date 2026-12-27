@@ -105,6 +105,15 @@ do {
     let first = x(1, in: hosting), second = x(2, in: hosting)
     check(first - second == 80, "right-to-left HStack puts the first view at the right (\(first), \(second))")
 }
+do {
+    let (_, hosting) = host(HStack(spacing: 0) {
+        Probe(id: 1).frame(width: 20, height: 20)
+        Probe(id: 2).frame(width: 20, height: 20).offset(x: 10)
+        Probe(id: 3).frame(width: 20, height: 20)
+    }.environment(\.layoutDirection, .rightToLeft).frame(width: 60, height: 20))
+    let xs = [1, 2, 3].map { x($0, in: hosting) }
+    check(xs[0] - xs[2] == 40 && xs[1] - xs[2] == 10, "an offset in a right-to-left layout moves the view to the left (\(xs))")
+}
 
 struct SliceLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { CGSize(width: 100, height: 100) }
