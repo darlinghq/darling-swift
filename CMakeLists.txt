@@ -363,7 +363,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		MODULES Combine Foundation Dispatch CoreFoundation ObjectiveC Darwin
 		FLAGS ${overlay_shims}
 			-Xcc -I${DARLING_TOP_DIRECTORY}/src/frameworks/CoreServices/include
-		LIBRARIES Foundation)
+		LIBRARIES Foundation CloudKit)
 
 	include(overlays/TabularData/tabulardata.cmake)
 

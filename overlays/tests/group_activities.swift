@@ -54,6 +54,25 @@ consumer.cancel()
 check(loopEnded.wait(timeout: .now() + 5) == .success, "the sessions() loop ends when its task is cancelled")
 check(sessionsDelivered == 0, "no session is delivered after cancellation")
 
+// Metadata survives coding.
+var described = GroupActivityMetadata()
+described.title = "Listen"
+do {
+    let copy = try JSONDecoder().decode(GroupActivityMetadata.self, from: JSONEncoder().encode(described))
+    check(copy.title == "Listen", "metadata survives coding")
+} catch {
+    check(false, "metadata coding threw \(error)")
+}
+
+let modes: Set<GroupSessionMessenger.DeliveryMode> = [.reliable, .unreliable]
+check(modes.count == 2, "the delivery modes differ")
+
+struct SharedList: IdentifiableGroupActivity {
+    var id: String
+    var metadata: GroupActivityMetadata { GroupActivityMetadata() }
+}
+check(SharedList(id: "list").id == "list", "an identifiable activity has its own id")
+
 // The participants type is usable.
 let everyone: Participants = .all
 let nobody: Participants = .only([])
