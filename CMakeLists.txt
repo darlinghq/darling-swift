@@ -262,6 +262,15 @@ if (SWIFT_TOOLCHAIN_FOUND)
 			-Xcc -fmodule-map-file=${OVERLAYS}/UniversalHID/shims/module.modulemap
 		LIBRARIES Foundation IOKit)
 
+	# TeaDB.framework (private): the typed layer over SQLite of Stocks and Weather (see overlays/TeaDB).
+	add_darling_swift_library(TeaDB
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/TeaDB/TeaDB.swift"
+		MODULES Darwin
+		FLAGS ${overlay_shims}
+			-Xcc -fmodule-map-file=${OVERLAYS}/TeaDB/shims/module.modulemap
+		LIBRARIES sqlite3)
+
 	# ArgumentParserInternal.framework (private): apple/swift-argument-parser (Apache-2.0 with Runtime Library
 	# Exception) at the release of the src/external/swift-argument-parser submodule, compiled under the module name
 	# ArgumentParserInternal. The CoreDevice tools of Xcode bind the library's API from there. The module split of the

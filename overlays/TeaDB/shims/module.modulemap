@@ -1,0 +1,4 @@
+module _TeaDBShims [system] {
+  header "TeaDBShims.h"
+  export *
+}
