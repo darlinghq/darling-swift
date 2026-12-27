@@ -141,9 +141,12 @@ check(keyColumns == 8000 && Date().timeIntervalSince(keysStart) < 5, "many keys"
 
 // Measured on macOS 26.1: X142
 check(JSONReadingOptions().dateParsers.count == 2, "two default date parsers")
-func message(_ text: String) -> String {
-	do { _ = try DataFrame(jsonData: Data(text.utf8)) } catch { return "\(error)" }
-	return "no error"
+// The sentences are this overlay's own.
+darlingOnly {
+	let wrong = failure(#"[{"a":1}]"#, types: ["a": .string])?.description
+	check(wrong == "Row 0, column 'a': '1' is not of the type string.", "JSON error text: \(wrong ?? "no error")")
+	let ragged = CSVReadingError.wrongNumberOfColumns(row: 1, columns: 2, expected: 3).description
+	check(ragged == "Row 1 has 2 values for 3 columns.", "CSV error text: \(ragged)")
 }
 if case .incompatibleValues(let column)? = failure(#"[{"a":"hello"},{"a":42}]"#) { check(column == "a", "text and a number") } else { check(false, "text and a number") }
 if case .unsupportedStructure? = failure(#"{"z":[1,2,3]}"#) {} else { check(false, "object of arrays") }
