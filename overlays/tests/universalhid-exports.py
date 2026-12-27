@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 Lubos Dolezel
 """Checks that a built UniversalHID.framework binary exports every Swift symbol that the CoreDevice frameworks of
-Xcode bind from it (61 names, taken from the imports of those frameworks and of ScreenContinuityUI).
+Xcode bind from it (68 names, taken from the imports of those frameworks and of ScreenContinuityUI).
 
 usage: universalhid-exports.py <path to the UniversalHID binary> [<llvm-nm>]
 
@@ -70,6 +70,13 @@ REQUIRED = [
     "_$s12UniversalHID23HIDEventServiceProtocolP8conforms11toUsagePage5usageSbSi_SitFTq",
     "_$s12UniversalHID23HIDEventServiceProtocolP8property6forKeyypSgSS_tFTq",
     "_$s12UniversalHID23HIDEventServiceProtocolP9serviceIDs6UInt64VvgTq",
+    "_$s12UniversalHID8ReportIDV6scrollACvgZ",
+    "_$s12UniversalHID8ReportIDV7pointerACvgZ",
+    "_$s12UniversalHID8ReportIDV8consumerACvgZ",
+    "_$s12UniversalHID8ReportIDV8keyboardACvgZ",
+    "_$s12UniversalHID8ReportIDV15absolutePointerACvgZ",
+    "_$s12UniversalHID8ReportIDV18appleVendorTopCaseACvgZ",
+    "_$s12UniversalHID8ReportIDV19appleVendorKeyboardACvgZ",
     "_$s12UniversalHID9HIDReportV4data10Foundation4DataVvg",
     "_$sSo13IOHIDEventRefa12UniversalHIDE14__bridgedValueSo8HIDEventCvg",
 ]

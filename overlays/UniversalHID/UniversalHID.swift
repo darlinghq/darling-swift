@@ -4,6 +4,9 @@
 // attached to Darling's CoreDevice, so nothing here produces events: the filters pass an event through unchanged,
 // the event types carry no data, and the HID event service protocol has no conformer in this framework.
 //
+// ReportID's one-byte frozen layout and values are those macOS's getters return (x86_64 measured, arm64 inferred from the
+// type declaration).
+//
 // Stub: the public shape (the types, protocols and members) follows the names that the importing frameworks bind.
 // Their meaning and the cases of the enums are not established; the values below are placeholders.
 
@@ -40,6 +43,17 @@ public enum HIDDeviceType: Int, Codable, Sendable {
     case keyboard
     case pointer
     case gameController
+}
+
+@frozen public struct ReportID {
+    let rawValue: UInt8
+    public static var keyboard: ReportID { ReportID(rawValue: 1) }
+    public static var consumer: ReportID { ReportID(rawValue: 2) }
+    public static var appleVendorKeyboard: ReportID { ReportID(rawValue: 3) }
+    public static var appleVendorTopCase: ReportID { ReportID(rawValue: 4) }
+    public static var pointer: ReportID { ReportID(rawValue: 5) }
+    public static var scroll: ReportID { ReportID(rawValue: 7) }
+    public static var absolutePointer: ReportID { ReportID(rawValue: 19) }
 }
 
 // Its values are not established: Darling has no sender to name.
