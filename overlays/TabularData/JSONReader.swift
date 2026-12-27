@@ -77,7 +77,7 @@ enum JSONReader {
 			for (row, value) in values.enumerated() {
 				if case .null = value { out.append(nil); continue }
 				guard let converted = pick(value) else {
-					// macOS names boolean when an integer was expected (measured), in the case as in its text.
+					// macOS names boolean when an integer was expected (measured).
 					throw JSONReadingError.wrongType(row: row, column: name, expectedType: type == .integer ? .boolean : type, value: describe(value))
 				}
 				out.append(converted)

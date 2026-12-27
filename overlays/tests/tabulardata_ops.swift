@@ -63,9 +63,9 @@ let summary = measured.summary()
 check(summary["uniqueCount", Int.self].map { $0 } == [4, 4], "a missing value counts as unique: \(summary["uniqueCount", Int.self].map { $0 })")
 check((summary["mode"][0] as? [Any]) as? [Int] == [2, 3], "numeric columns have a mode: \(String(describing: summary["mode"][0]))")
 let numericText = "\(measured["i", Int.self].numericSummary())"
-check(numericText == "Numeric Summary:\n  someCount: 5\n  noneCount: 1\n  mean: 2.2\n  std-dev: 0.8366600265340756\n  min: 1.0\n  max: 3.0\n  25%: 2.0\n  median: 2.0\n  75%: 3.0", "numeric summary text: \(numericText)")
+darlingOnly { check(numericText == "NumericSummary(someCount: 5, noneCount: 1, mean: 2.2, standardDeviation: 0.8366600265340756, min: 1.0, max: 3.0, firstQuartile: 2.0, median: 2.0, thirdQuartile: 3.0)", "numeric summary text: \(numericText)") }
 let categoricalText = "\(measured["s", String.self].summary())"
-check(categoricalText == "Summary:\n  someCount: 5\n  noneCount: 1\n  unique: 4\n  mode: [\"b\", \"a\"]", "categorical summary text: \(categoricalText)")
+darlingOnly { check(categoricalText == "CategoricalSummary(someCount: 5, noneCount: 1, uniqueCount: 4, mode: [\"b\", \"a\"])", "categorical summary text: \(categoricalText)") }
 for contents: [Double?] in [[], [nil, nil]] {
 	let empty = Column<Double>(name: "x", contents: contents).numericSummary()
 	check([empty.mean, empty.standardDeviation, empty.min, empty.max, empty.median, empty.firstQuartile, empty.thirdQuartile].allSatisfy { $0.isNaN }, "empty summary is NaN: \(empty)")

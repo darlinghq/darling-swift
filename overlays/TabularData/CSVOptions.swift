@@ -140,21 +140,21 @@ extension CSVReadingError: CustomStringConvertible {
 	public var description: String {
 		switch self {
 		case let .badEncoding(row, column, contents):
-			return "Bad UTF8 encoding at row \(row) column \(column): \([UInt8](contents))."
+			return "Row \(row), column \(column): the bytes \([UInt8](contents)) are not UTF-8."
 		case let .unsupportedEncoding(name):
-			return "Unsupported encoding: \(name)."
+			return "This CSV cannot be read: \(name)."
 		case let .misplacedQuote(row, column):
-			return "Misplaced quote in row \(row), column \(column)."
+			return "Row \(row), column \(column): a quotation mark is not allowed here."
 		case let .wrongNumberOfColumns(row, columns, expected):
-			return "Wrong number of columns at row \(row). Expected \(expected) but found \(columns)."
+			return "Row \(row) has \(columns) values for \(expected) columns."
 		case let .failedToParse(row, column, type, contents):
-			return "Failed to parse row \(row), column \(column) as \(type): '\(String(decoding: contents, as: UTF8.self))'."
+			return "Row \(row), column \(column): '\(String(decoding: contents, as: UTF8.self))' cannot be read as \(type)."
 		case let .missingColumn(name):
-			return "The CSV has no column named '\(name)'."
+			return "No column of the CSV is named '\(name)'."
 		case let .outOfBounds(requested, actual):
-			return "The requested row \(requested) is beyond the number of rows in the file \(actual)."
+			return "Reading was to start at row \(requested), but the file has \(actual) rows."
 		case let .unsupportedColumnType(index, name, type):
-			return "The column '\(name)' at index \(index) has an unsupported type: \(type)."
+			return "Column '\(name)' (index \(index)) cannot be read as \(type)."
 		}
 	}
 }

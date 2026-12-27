@@ -21,7 +21,7 @@ public struct CategoricalSummary<Element>: Hashable, CustomDebugStringConvertibl
 	}
 
 	public var debugDescription: String {
-		"Summary:\n  someCount: \(someCount)\n  noneCount: \(noneCount)\n  unique: \(uniqueCount)\n  mode: \(mode)"
+		"CategoricalSummary(someCount: \(someCount), noneCount: \(noneCount), uniqueCount: \(uniqueCount), mode: \(mode))"
 	}
 
 	public static func == (a: CategoricalSummary<Element>, b: CategoricalSummary<Element>) -> Bool {
@@ -103,7 +103,7 @@ public struct NumericSummary<Element>: Hashable, CustomDebugStringConvertible wh
 	}
 
 	public var debugDescription: String {
-		"Numeric Summary:\n  someCount: \(someCount)\n  noneCount: \(noneCount)\n  mean: \(mean)\n  std-dev: \(standardDeviation)\n  min: \(min)\n  max: \(max)\n  25%: \(firstQuartile)\n  median: \(median)\n  75%: \(thirdQuartile)"
+		"NumericSummary(someCount: \(someCount), noneCount: \(noneCount), mean: \(mean), standardDeviation: \(standardDeviation), min: \(min), max: \(max), firstQuartile: \(firstQuartile), median: \(median), thirdQuartile: \(thirdQuartile))"
 	}
 
 	public static func == (a: NumericSummary<Element>, b: NumericSummary<Element>) -> Bool {
