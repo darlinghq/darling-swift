@@ -52,6 +52,26 @@ extension CMSampleBuffer {
     try check(CMSampleBufferCopyPCMDataIntoAudioBufferList(
       self, at: Int32(range.lowerBound), frameCount: Int32(range.count), into: bufferList))
   }
+
+  /// Calls `body` with the audio data; the list and its data are valid only during the call.
+  public func withAudioBufferList<R>(
+    blockBufferMemoryAllocator: CFAllocator? = kCFAllocatorDefault, flags: Flags = [],
+    body: (UnsafeMutableAudioBufferListPointer, CMBlockBuffer) throws -> R
+  ) throws -> R {
+    var size = 0
+    try check(CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+      self, bufferListSizeNeededOut: &size, bufferListOut: nil, bufferListSize: 0, blockBufferAllocator: nil,
+      blockBufferMemoryAllocator: nil, flags: 0, blockBufferOut: nil))
+    let memory = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: MemoryLayout<AudioBufferList>.alignment)
+    defer { memory.deallocate() }
+    let bufferList = memory.assumingMemoryBound(to: AudioBufferList.self)
+    var blockBuffer: CMBlockBuffer?
+    try check(CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+      self, bufferListSizeNeededOut: nil, bufferListOut: bufferList, bufferListSize: size,
+      blockBufferAllocator: kCFAllocatorDefault, blockBufferMemoryAllocator: blockBufferMemoryAllocator,
+      flags: flags.rawValue, blockBufferOut: &blockBuffer))
+    return try body(UnsafeMutableAudioBufferListPointer(bufferList), blockBuffer!)
+  }
 }
 
 @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)

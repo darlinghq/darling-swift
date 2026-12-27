@@ -150,6 +150,36 @@ do {
     expectError(Int(kCMSampleBufferError_InvalidMediaTypeForOperation), "frames of an image") {
         try picture.copyPCMData(fromRange: 0..<1, into: &output)
     }
+
+    // Audio buffer lists
+    func values(_ buffer: AudioBuffer) -> [Int16] { Array(UnsafeMutableBufferPointer(buffer)) }
+    let whole = try ready.withAudioBufferList { list, block in
+        check(block === data && list.count == 1 && list[0].mNumberChannels == 2, "one buffer, which is the data itself")
+        return values(list[0])
+    }
+    check(whole == samples, "samples of the audio buffer list")
+    var planarFormat = pcm, planar: CMFormatDescription?
+    planarFormat.mFormatFlags |= kAudioFormatFlagIsNonInterleaved
+    planarFormat.mBytesPerPacket = 2
+    planarFormat.mBytesPerFrame = 2
+    CMAudioFormatDescriptionCreate(nil, &planarFormat, 0, nil, 0, nil, nil, &planar)
+    let channels = try CMSampleBuffer(dataBuffer: data, formatDescription: planar, numSamples: 4,
+                                      sampleTimings: [timing(5)], sampleSizes: [2])
+    try channels.withAudioBufferList(flags: .audioBufferListAssure16ByteAlignment) { list, block in
+        check(list.map(values) == [[1, 2, 3, 4], [5, 6, 7, 8]] && list.allSatisfy { $0.mNumberChannels == 1 },
+              "a buffer for each channel")
+        check(list.allSatisfy { Int(bitPattern: $0.mData) % 16 == 0 } && block !== data && block.dataLength == 16,
+              "aligned buffers")
+    }
+    expectError(-7, "the error of the closure") {
+        try ready.withAudioBufferList { _, _ in throw NSError(domain: NSOSStatusErrorDomain, code: -7) }
+    }
+    expectError(Int(kCMSampleBufferError_BufferNotReady), "list of data that is not ready") {
+        try frames(data).withAudioBufferList { _, _ in check(false, "called without data") }
+    }
+    expectError(Int(kCMFormatDescriptionError_InvalidParameter), "list of an image") {
+        try picture.withAudioBufferList { _, _ in check(false, "called for an image") }
+    }
 } catch {
     check(false, "no error expected: \(error)")
 }
