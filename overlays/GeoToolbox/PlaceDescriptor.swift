@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // GeoToolbox's public API, written for Darling from the SDK's module interface and .tbd and Apple's public documentation.
-// Coded format, description, equality and accessors are as guest probes G-XM10 to G-XM15 showed them.
+// Coded format, equality and accessors are as guest probes G-XM10 to G-XM15 showed them. The texts are our own.
 // README.md lists what is left out and what is still unknown.
 
 @preconcurrency import Foundation
@@ -58,7 +58,7 @@ public struct PlaceDescriptor: Sendable, Equatable, Codable {
 				return
 			}
 			throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
-				debugDescription: "Could not decode a PlaceRepresentation"))
+				debugDescription: "Expected an address, a coordinate or an archived location."))
 		}
 
 		public func encode(to encoder: any Encoder) throws {
@@ -166,12 +166,13 @@ extension PlaceDescriptor {
 }
 
 extension PlaceDescriptor: CustomStringConvertible {
-	// QUIRK: the text of the description. Not documented. Evidence: black-box observation of Apple's library,
-	// loaded from the macOS shared cache into Darling on arm64 (tier 2). Test: tests/geotoolbox.swift, the
-	// description checks.
+	// The wording is Darling's. As on macOS it names the place and says what is known, without the values.
 	public var description: String {
-		"Place descriptor with CommonName: \(String(describing: commonName)) hasAddress: \(address != nil) "
-			+ "hasCoordinate: \(coordinate != nil) "
-			+ "hasMapKitIdentifier: \(serviceIdentifier(for: "com.apple.MapKit") != nil)"
+		var known: [String] = []
+		if address != nil { known.append("address") }
+		if coordinate != nil { known.append("coordinate") }
+		if serviceIdentifier(for: "com.apple.MapKit") != nil { known.append("MapKit identifier") }
+		let place = commonName.map { "Place \(String(reflecting: $0))" } ?? "Unnamed place"
+		return known.isEmpty ? place : "\(place) with \(known.joined(separator: ", "))"
 	}
 }

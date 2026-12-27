@@ -1,8 +1,8 @@
 # GeoToolbox
 
 `PlaceDescriptor` and its representations, written for Darling from the module interface and `.tbd` of the macOS SDK,
-Apple's public documentation and the export names of the macOS library. The coded format, the description, equality
-and the accessors are as guest probes G-XM10 to G-XM15 showed them: exported GeoToolbox API called in a Darling guest,
+Apple's public documentation and the export names of the macOS library. The coded format, equality and the
+accessors are as guest probes G-XM10 to G-XM15 showed them: exported GeoToolbox API called in a Darling guest,
 with GeoToolbox loaded from the macOS cache, results only. No Apple binary or private source was read.
 `CLLocation` and `CLLocationCoordinate2D` come from Darling's CoreLocation. macOS links GeoToolbox against
 `_LocationEssentials` instead, which Darling does not have yet.
@@ -28,7 +28,7 @@ with the option on.
 A string is always read as an address, and JSON writes `Data` as a base64 string. So a device location survives a
 property list but not JSON, from which it comes back as an address, as on macOS. A representation that is none of the
 three, a coordinate with a key missing and data that is not an archive of a `CLLocation` are reported as
-`DecodingError.dataCorrupted`, "Could not decode a PlaceRepresentation".
+`DecodingError.dataCorrupted`. The message is our own.
 
 ## Members beside the public interface
 
@@ -49,8 +49,9 @@ three, a coordinate with a key missing and data that is not an archive of a `CLL
 
 - `==` of two device locations is the left one's `isEqual:`. On macOS, `CLLocation`'s own `isEqual:` is false for two
   objects with equal values; what Darling's answers is CoreLocation's matter.
-- `description` ends in `hasMapKitIdentifier: true` when `supportingRepresentations` has an identifier for
-  `com.apple.MapKit`.
+- `description` gives the common name and says whether there are an address, a coordinate and, in
+  `supportingRepresentations`, an identifier for `com.apple.MapKit`. macOS reports the same facts; the wording is our
+  own.
 
 ## Device locations and CoreLocation
 
