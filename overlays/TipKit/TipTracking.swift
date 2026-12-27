@@ -5,7 +5,7 @@ import SwiftUI
 /// Whether a view that presents a tip shows it.
 struct TipTracking {
     var eligibleID: String?
-    // Closed by the user or invalidated, for this view only.
+    // Closed by the user or invalidated, for this view only, until the tip is pending again.
     var dismissedID: String?
     let presentation = Presentation()
 
@@ -39,6 +39,7 @@ struct TrackTip: ViewModifier {
                     // A cancelled stream still delivers what it has buffered.
                     guard !Task.isCancelled else { return }
                     if case .invalidated = status, tracking.eligibleID == id { tracking.dismissedID = id }
+                    if status == .pending, tracking.dismissedID == id { tracking.dismissedID = nil }
                     if status == .available, tracking.eligibleID != id, tracking.dismissedID != id {
                         isPresented?.wrappedValue = true
                     }

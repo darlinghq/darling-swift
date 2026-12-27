@@ -25,7 +25,8 @@ private struct PopoverTip: ViewModifier {
         Binding {
             tracking.shownID(tip, isPresented) != nil
         } set: { show in
-            guard !show else { return }
+            // Closing it because of the status is not closing it by hand.
+            guard !show, tracking.shownID(tip, isPresented) != nil else { return }
             if let isPresented {
                 isPresented.wrappedValue = false
             } else {

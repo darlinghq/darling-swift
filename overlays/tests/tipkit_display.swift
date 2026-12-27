@@ -1,6 +1,6 @@
-// TipKit with tips on screen (macOS): a dismissed tip that comes back for testing, the display time limit and the shape of
-// an image. Needs a window server. Passes with the TipKit of macOS 26.7.3. Takes 75 seconds: a tip is displayed for at least
-// a minute before its limit applies. Each case runs in a process of its own, because configure() works once per process.
+// TipKit with tips on screen (macOS): a dismissed tip that comes back for testing, in a view and in a popover, the display
+// time limit and the shape of an image. Needs a window server. Passes with the TipKit of macOS 26.7.3. Takes 75 seconds:
+// a tip is displayed for at least a minute before its limit applies. Each case runs in a process of its own, because configure() works once per process.
 import AppKit
 import Darwin
 import Foundation
@@ -88,6 +88,17 @@ func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
     window.close()
 }
 
+@MainActor func popover() async {
+    let anchor = Text("Anchor").frame(width: 200, height: 100).popoverTip(Plain())
+    let window = window(NSHostingView(rootView: anchor))
+    func others() -> Int { NSApplication.shared.windows.filter { $0.isVisible && $0 !== window }.count }
+    check(await soon(10) { others() == 1 }, "a popover on screen", others())
+    Plain().invalidate(reason: .tipClosed)
+    check(await soon(2.5) { others() == 0 }, "popover: dismissed", others())
+    check(await soon(8) { others() == 1 }, "popover: on screen again", others())
+    window.close()
+}
+
 @MainActor func time() async {
     let view = NSHostingView(rootView: TipView(Limited())), window = window(view)
     check(await soon(10) { view.fittingSize.height > 20 }, "a tip with a limit on screen", view.fittingSize)
@@ -108,7 +119,7 @@ func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
 }
 
 @MainActor func run(_ name: String, _ directory: URL) async {
-    if name == "again" { Tips.showTipsForTesting([Plain.self]) }
+    if name == "again" || name == "popover" { Tips.showTipsForTesting([Plain.self]) }
     do {
         try Tips.configure([.datastoreLocation(.url(directory)), .displayFrequency(.immediate)])
     } catch {
@@ -116,16 +127,18 @@ func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
     }
     switch name {
     case "again": await again()
+    case "popover": await popover()
     case "time": await time()
     default: await image()
     }
     fflush(stdout)
+    try? FileManager.default.removeItem(at: directory)
     exit(failures == 0 ? 0 : 1)
 }
 
 /// Runs this program once for each case, at the same time.
 func runCases() -> Never {
-    let names = ["again", "time", "image"]
+    let names = ["again", "popover", "time", "image"]
     let variables: [String] = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" }
     var environment: [UnsafeMutablePointer<CChar>?] = variables.map { strdup($0) } + [nil]
     var running: [pid_t: String] = [:], failed: [String] = []
@@ -151,7 +164,7 @@ func runCases() -> Never {
         let name = CommandLine.arguments[1]
         alarm(110)
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tipkit-display-\(getpid())", isDirectory: true)
+            .appendingPathComponent("tipkit-display-\(UUID().uuidString)", isDirectory: true)
         let application = NSApplication.shared
         application.setActivationPolicy(.regular)
         Task { @MainActor in await run(name, directory) }

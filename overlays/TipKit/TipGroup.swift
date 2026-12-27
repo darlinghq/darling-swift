@@ -62,7 +62,7 @@ public final class TipGroup: Observable, @unchecked Sendable {
     @MainActor
     public var currentTip: (any Tip)? {
         registrar.access(self, keyPath: \.currentTip)
-        return lock.withLock { current }
+        return locked { current }
     }
 
     /// Each tip that becomes the current one, starting with the current one if there is any.
@@ -73,23 +73,29 @@ public final class TipGroup: Observable, @unchecked Sendable {
         let (stream, continuation) = AsyncStream<any Tip>.makeStream()
         continuation.onTermination = { [weak self] _ in
             guard let self else { return }
-            _ = self.lock.withLock { self.listeners.removeValue(forKey: key) }
+            _ = self.locked { self.listeners.removeValue(forKey: key) }
         }
-        lock.withLock {
+        locked {
             listeners[key] = continuation
             if let current { continuation.yield(current) }
         }
         return stream
     }
 
+    private func locked<Result>(_ body: () -> Result) -> Result {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
+
     @MainActor
     private func update() {
         // Every status is read again: the updates of tips that change together arrive one by one, in any order.
-        let previous = lock.withLock { current }
+        let previous = locked { current }
         let next = nextTip(tips.map { $0.status }, after: previous)
         guard next?.id != previous?.id else { return }
         registrar.withMutation(of: self, keyPath: \.currentTip) {
-            lock.withLock {
+            locked {
                 current = next
                 if let next { listeners.values.forEach { $0.yield(next) } }
             }

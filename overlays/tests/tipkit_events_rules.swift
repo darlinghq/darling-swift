@@ -28,6 +28,7 @@ struct Changed: Codable, Sendable {
 
 let opened = Tips.Event(id: "opened")
 let early = Tips.Event(id: "early")
+let many = Tips.Event(id: "many")
 let capped = Tips.Event<Payload>(id: "capped")
 let merged = Tips.Event<Payload>(id: "merged")
 
@@ -116,13 +117,20 @@ func run(_ phase: String, _ directory: URL) -> Never {
 }
 
 /// Runs a phase in another process and waits for it.
-func runBeside(_ phase: String, _ directory: URL) {
+func runBeside(_ phase: String, _ directory: URL) { finish(phase, start(phase, directory)) }
+
+func start(_ phase: String, _ directory: URL) -> pid_t {
     let strings: [String] = [CommandLine.arguments[0], phase, directory.path, root.path]
     var arguments: [UnsafeMutablePointer<CChar>?] = strings.map { strdup($0) } + [nil]
     let variables: [String] = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" }
     var environment: [UnsafeMutablePointer<CChar>?] = variables.map { strdup($0) } + [nil]
-    var pid: pid_t = 0, status: Int32 = -1
+    var pid: pid_t = 0
     check(posix_spawn(&pid, arguments[0]!, nil, nil, &arguments, &environment) == 0, "spawn \(phase)")
+    return pid
+}
+
+func finish(_ phase: String, _ pid: pid_t) {
+    var status: Int32 = -1
     check(waitpid(pid, &status, 0) == pid && status == 0, "exit of \(phase)")
 }
 
@@ -282,6 +290,29 @@ case "ranges":
     check(opened.donations.count == 2, "donations of both processes")
     NoOptionTip().invalidate(reason: .tipClosed)
     check(LegacyTip().status == .invalidated(.actionPerformed), "invalidation by another process")
+
+    // Two processes donate at the same time.
+    let writers = [start("many", directory), start("many", directory)]
+    writers.forEach { finish("many", $0) }
+    await bounded("donate after two processes") { await many.donate() }
+    check(many.donations.count == 201, "donations at the same time: \(many.donations.count) of 201")
+
+    // While the datastore cannot be locked, nothing is written, and nothing is lost.
+    let lock = directory.appendingPathComponent(".tipkit/lock")
+    do {
+        try FileManager.default.removeItem(at: lock)
+        try FileManager.default.createDirectory(at: lock, withIntermediateDirectories: false)
+    } catch {
+        check(false, "replace the lock file: \(error)")
+    }
+    for _ in 0..<3 { await bounded("donate without a lock") { await early.donate() } }
+    TwoOptionTip().invalidate(reason: .tipClosed)
+    check(early.donations.count == 3, "donations without a lock: \(early.donations.count)")
+    do { try FileManager.default.removeItem(at: lock) } catch { check(false, "remove the folder: \(error)") }
+    runBeside("beside", directory)
+    await bounded("donate with a lock again") { await early.donate() }
+    check(early.donations.count == 4 && opened.donations.count == 3, "donations before and after the lock is back")
+    OneOptionTip().invalidate(reason: .tipClosed)
     run("both", directory)
 
 case "beside":
@@ -289,9 +320,15 @@ case "beside":
     await bounded("donate beside") { await opened.donate() }
     LegacyTip().invalidate(reason: .actionPerformed)
 
+case "many":
+    configure(directory)
+    for _ in 0..<100 { await bounded("donate many") { await many.donate() } }
+
 case "both":
     configure(directory)
-    check(opened.donations.count == 2, "stored donations of both processes")
+    check(opened.donations.count == 3 && early.donations.count == 4 && many.donations.count == 201,
+          "stored donations of all processes")
+    check(TwoOptionTip().status == .invalidated(.tipClosed), "stored invalidation that was made without a lock")
     check(LegacyTip().status == .invalidated(.actionPerformed) && NoOptionTip().status == .invalidated(.tipClosed),
           "stored invalidations of both processes")
     run("testing", root.appendingPathComponent("limit", isDirectory: true))

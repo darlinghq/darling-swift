@@ -10,6 +10,9 @@ final class Store: @unchecked Sendable {
     private var invalidations: [String: Tips.InvalidationReason] = [:]
     private var listeners: [UUID: Listener] = [:]
     private var history = History()
+    // What could not be written yet. It is applied again to what another process has stored.
+    private var unsavedChanges: [(inout History) -> Void] = []
+    private var unsavedInvalidations: [String: Tips.InvalidationReason] = [:]
     private var generation = 0
     private var testing = Testing()
     // When a tip that was dismissed can be shown for testing again.
@@ -72,7 +75,7 @@ final class Store: @unchecked Sendable {
         try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
         // A program and its extensions can share a datastore.
         let fileLock = FileLock(in: storeDirectory)
-        defer { fileLock.unlock() }
+        defer { fileLock?.unlock() }
         let file = storeDirectory.appendingPathComponent("tip-status.json")
         let historyFile = storeDirectory.appendingPathComponent("tip-events.json")
         if pendingReset {
@@ -91,15 +94,19 @@ final class Store: @unchecked Sendable {
             loaded = try JSONDecoder().decode(History.self, from: Data(contentsOf: historyFile))
         }
         // Donations made before configure() are only in memory until now.
-        loaded.donations.merge(history.donations) { Array(($0 + $1).suffix(Self.donationLimit)) }
-        loaded.displays.merge(history.displays, uniquingKeysWith: +)
-        loaded.durations = (loaded.durations ?? [:]).merging(history.durations ?? [:], uniquingKeysWith: +)
-        loaded.lastFirstDisplay = [loaded.lastFirstDisplay, history.lastFirstDisplay].compactMap { $0 }.max()
+        let early = history
+        let merge: (inout History) -> Void = {
+            $0.donations.merge(early.donations) { Array(($0 + $1).suffix(Self.donationLimit)) }
+            $0.displays.merge(early.displays, uniquingKeysWith: +)
+            $0.durations = ($0.durations ?? [:]).merging(early.durations ?? [:], uniquingKeysWith: +)
+            $0.lastFirstDisplay = [$0.lastFirstDisplay, early.lastFirstDisplay].compactMap { $0 }.max()
+        }
+        merge(&loaded)
         self.frequency = frequency
         history = loaded
         invalidations = stored
         location = file
-        write(history, to: historyFile)
+        if !write(history, to: historyFile) { unsavedChanges = [merge] }
         pendingReset = false
         generation += 1
         return true
@@ -173,40 +180,60 @@ final class Store: @unchecked Sendable {
         }
     }
 
-    /// Changes the stored history, or the one in memory before configure(). Another process may have changed the files
-    /// since they were read, so they are read again. Its changes are not noticed before that.
-    private func changeHistory(_ change: (inout History) -> Void) {
+    /// Changes the stored history, or the one in memory before configure(). Another process may have changed the file since
+    /// it was read, so it is read again. Its changes are not noticed before that.
+    private func changeHistory(_ change: @escaping (inout History) -> Void) {
         guard let location else { return change(&history) }
         let directory = location.deletingLastPathComponent(), file = directory.appendingPathComponent("tip-events.json")
         let fileLock = FileLock(in: directory)
-        defer { fileLock.unlock() }
-        if let stored = read(History.self, from: file) { history = stored }
+        defer { fileLock?.unlock() }
+        if fileLock != nil, let stored = read(History.self, from: file) {
+            history = stored
+            unsavedChanges.forEach { $0(&history) }
+        }
         change(&history)
-        write(history, to: file)
+        if fileLock != nil, write(history, to: file) {
+            unsavedChanges = []
+        } else {
+            unsavedChanges.append(change)
+        }
     }
 
     private func read<Value: Decodable>(_ type: Value.Type, from file: URL) -> Value? {
         (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
-    private func write(_ value: some Encodable, to file: URL) {
+    private func write(_ value: some Encodable, to file: URL) -> Bool {
         do {
             try JSONEncoder().encode(value).write(to: file, options: .atomic)
+            return true
         } catch {
             NSLog("TipKit: cannot save the datastore: %@", String(describing: error))
+            return false
         }
     }
 
-    /// Keeps other processes from changing the files of a datastore. Without the lock file, nothing is locked.
+    /// Keeps other processes from changing the files of a datastore. It is nil if there can be no lock file, or if another
+    /// process keeps the lock for a second: the main thread may be waiting.
     private struct FileLock {
         private let descriptor: Int32
 
-        init(in directory: URL) {
+        init?(in directory: URL) {
             descriptor = open(directory.appendingPathComponent("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
-            while descriptor >= 0, flock(descriptor, LOCK_EX) != 0, errno == EINTR {}
+            guard descriptor >= 0 else { return nil }
+            let end = Date() + 1
+            while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
+                // A volume without locks: nothing is locked there.
+                guard errno == EWOULDBLOCK || errno == EINTR else { return }
+                guard Date() < end else {
+                    close(descriptor)
+                    return nil
+                }
+                usleep(2000)
+            }
         }
 
-        func unlock() { if descriptor >= 0 { close(descriptor) } }
+        func unlock() { close(descriptor) }
     }
 
     func appeared(_ id: String) {
@@ -217,12 +244,12 @@ final class Store: @unchecked Sendable {
             onScreenSince[id] = (now, now)
             if limitedIDs.contains(id) { checkDisplayTime(id, after: Tips.MaxDisplayDuration.shortestDisplay) }
         }
-        var isFirst = false
+        let now = Date()
         changeHistory {
-            isFirst = $0.displays[id, default: 0] == 0
-            if isFirst { $0.lastFirstDisplay = Date() }
+            if $0.displays[id, default: 0] == 0 { $0.lastFirstDisplay = now }
             $0.displays[id, default: 0] += 1
         }
+        let isFirst = history.displays[id] == 1
         generation += 1
         lock.unlock()
         refresh()
@@ -267,11 +294,17 @@ final class Store: @unchecked Sendable {
         let isTesting = testing.showsAll || !testing.shown.isEmpty
         if invalidations[id] == nil {
             let fileLock = FileLock(in: location.deletingLastPathComponent())
-            // Another process may have dismissed other tips, or this one.
-            let stored = read([String: Tips.InvalidationReason].self, from: location) ?? [:]
-            invalidations = invalidations.merging(stored) { $1 }.merging([id: reason]) { old, _ in old }
-            write(invalidations, to: location)
-            fileLock.unlock()
+            defer { fileLock?.unlock() }
+            // Another process may have dismissed other tips, or this one, or have reset the datastore.
+            if fileLock != nil, let stored = read([String: Tips.InvalidationReason].self, from: location) {
+                invalidations = stored.merging(unsavedInvalidations) { old, _ in old }
+            }
+            invalidations = invalidations.merging([id: reason]) { old, _ in old }
+            if fileLock != nil, write(invalidations, to: location) {
+                unsavedInvalidations = [:]
+            } else {
+                unsavedInvalidations[id] = reason
+            }
         }
         generation += 1
         lock.unlock()
