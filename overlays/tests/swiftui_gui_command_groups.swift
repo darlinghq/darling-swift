@@ -55,12 +55,12 @@ struct MenuApp: App {
 @MainActor func run() {
     let bar = NSApp.mainMenu?.items.map { $0.submenu?.title ?? "" } ?? []
     let name = bar.first ?? ""
-    check(Array(bar.dropFirst()) == ["File", "Tools", "Help"], "the menus and their order")
-    check(titles(0) == ["Custom About", "Count 0", "-", "Lock", "Quit \(name)"], "the app menu")
-    check(titles(1) == ["Export"] && menu(1)?.item(at: 0)?.isEnabled == false, "a disabled button in File")
-    check(titles(3) == ["Guide"], "the Help menu")
+    check(Array(bar.dropFirst()) == ["File", "Edit", "Tools", "Window", "Help"], "the menus and their order")
+    check(titles(0) == ["Custom About", "Count 0", "-", "Hide \(name)", "-", "Lock", "Quit \(name)"], "the app menu")
+    check(titles(1) == ["New Window", "-", "Close", "Export"] && menu(1)?.item(withTitle: "Export")?.isEnabled == false, "a disabled button in File")
+    check(titles(5) == ["Guide"], "the Help menu")
     perform(0, "Custom About")
-    perform(3, "Guide")
+    perform(5, "Guide")
     perform(0, "Count 0")
     check(fired == ["about", "guide"], "the actions of the buttons")
     check(titles(0).contains("Count 1"), "a view in a group keeps its state")
@@ -68,7 +68,7 @@ struct MenuApp: App {
                                  context: nil, characters: "l", charactersIgnoringModifiers: "l", isARepeat: false, keyCode: 0)!
     check(NSApp.mainMenu!.performKeyEquivalent(with: event) && fired.last == "lock", "the shortcut of a button")
     showsNew?.wrappedValue = true
-    check(titles(1) == ["New Tool", "-", "Export"], "a change of the app's state")
+    check(titles(1) == ["New Window", "New Tool", "-", "Close", "Export"], "a change of the app's state")
     print(failures == 0 ? "PASS: swiftui_gui_command_groups" : "FAILED")
     exit(failures == 0 ? 0 : 1)
 }
