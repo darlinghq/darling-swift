@@ -52,6 +52,19 @@ extension AttributedString {
 	}
 }
 
+extension AttributedString.LineHeight {
+	/// The distance between the baselines of two lines of a font of the size, or nil if the metrics of the font decide.
+	@_spi(Darling)
+	public func baselineDistance(pointSize: CGFloat) -> CGFloat? {
+		switch baselineInterval {
+		case .variable: nil
+		case .multiple(let factor): pointSize * factor
+		case .leading(let increase): pointSize + increase
+		case .exact(let points): points
+		}
+	}
+}
+
 extension AttributeScopes {
 	public struct CoreTextAttributes {
 	}
