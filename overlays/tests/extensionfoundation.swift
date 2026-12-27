@@ -53,5 +53,14 @@ struct OpenExtension: AppExtension {
 }
 check(makeConfiguration(OpenExtension.self).accept(connection: NSXPCConnection(serviceName: "any")), "a second conformer with its own Configuration")
 
+// Private names that System Settings links, looked up at run time.
+for (name, coding) in [("_EXExtensionIdentity", true), ("_EXQuery", true), ("_EXQueryController", false)] {
+    let type: AnyClass? = NSClassFromString(name)
+    check(type.flatMap { class_getSuperclass($0) } == NSObject.self, "\(name) exists and descends from NSObject")
+    check(type.map { class_conformsToProtocol($0, NSSecureCoding.self) } == coding, "\(name) \(coding ? "supports" : "has no") secure coding")
+}
+let domain = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "EXExtensionKitErrorDomain")?.assumingMemoryBound(to: NSString.self).pointee
+check(domain == "com.apple.extensionKit.errorDomain", "EXExtensionKitErrorDomain")
+
 print(failures == 0 ? "PASS: \(marker)" : "FAILED: \(marker): \(failures)")
 exit(failures == 0 ? 0 : 1)
