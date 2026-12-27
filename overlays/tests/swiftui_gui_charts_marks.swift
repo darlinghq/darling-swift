@@ -40,11 +40,21 @@ func render<V: View>(_ view: V) -> Picture {
     window.makeKeyAndOrderFront(nil)
     spin(0.6)
     hosting.layoutSubtreeIfNeeded()
+#if DARLING
     let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: numericCast(width), pixelsHigh: numericCast(height), bitsPerSample: 8,
         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: "NSDeviceRGBColorSpace", bytesPerRow: numericCast(width * 4), bitsPerPixel: 32)!
     hosting.layer!.render(in: NSGraphicsContext(bitmapImageRep: image)!.cgContext)
     let data = image.bitmapData()!
     let picture = Picture(bytes: Array(UnsafeBufferPointer(start: data, count: width * height * 4)))
+#else
+    var bytes = [UInt8](repeating: 0, count: width * height * 4)
+    bytes.withUnsafeMutableBytes { buffer in
+        let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        hosting.layer!.render(in: context)
+    }
+    let picture = Picture(bytes: bytes)
+#endif
     window.close()
     return picture
 }
@@ -280,6 +290,88 @@ do {
     for y in 0..<height - 30 { for x in 0..<14 where !isWhite(p.color(x, y)) { left += 1 } }
     check(legend > 20, "the legend shows the series colour (\(legend) pixels)")
     check(left > 5, "leading y axis labels are drawn (\(left) pixels)")
+}
+
+// The modifiers that change how marks look once placed.
+do {
+    var bar: BarMark { BarMark(x: .value("n", "A"), y: .value("y", 5)) }
+    let p = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), yStart: .value("y", 0), yEnd: .value("y", 5)).foregroundStyle(red).offset(x: 0, yStart: -20, yEnd: -30)
+    }.chartYScale(domain: 0...10)))
+    expect(p, 150, 90, isRed, "offset(x:yStart:yEnd:): the upper edge moved up")
+    expect(p, 150, 185, isWhite, "offset(x:yStart:yEnd:): the lower edge moved up")
+    expect(p, 150, 70, isWhite, "offset(x:yStart:yEnd:): above the moved edge")
+    let masked = picture(bare(Chart {
+        Plot { bar.foregroundStyle(red) }.mask { RectangleMark(yStart: .value("y", 0), yEnd: .value("y", 2)) }
+    }.chartYScale(domain: 0...10)))
+    expect(masked, 150, 180, isRed, "mask: kept where the mask is")
+    expect(masked, 150, 130, isWhite, "mask: cut off elsewhere")
+    let clipped = picture(bare(Chart {
+        RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 10), yStart: .value("y", 0), yEnd: .value("y", 5))
+            .foregroundStyle(red).clipShape(Circle())
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+    expect(clipped, 150, 150, isRed, "clipShape: inside the shape, which fills the mark")
+    expect(clipped, 30, 110, isWhite, "clipShape: outside it")
+    let layered = picture(bare(Chart {
+        ForEach([0, 3], id: \.self) { x in
+            RectangleMark(xStart: .value("x", x), xEnd: .value("x", x + 7), yStart: .value("y", 0), yEnd: .value("y", 5)).foregroundStyle(red)
+        }.compositingLayer { $0.opacity(0.5) }
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+    let one = layered.color(30, 150).g, both = layered.color(150, 150).g
+    check(one > 90 && one < 170 && abs(one - both) < 10, "compositingLayer: the marks are faded as one (\(one), \(both))")
+}
+
+// Plot, RulePlot and a symbol's border.
+do {
+    struct Spread: Identifiable { let id: Int; let low: Int; let high: Int }
+    let p = picture(bare(Chart {
+        RulePlot([Spread(id: 5, low: 2, high: 8)], x: .value("x", \.id), yStart: .value("low", \.low), yEnd: .value("high", \.high))
+            .foregroundStyle(red).lineStyle(StrokeStyle(lineWidth: 6))
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+    expect(p, 150, 100, isRed, "RulePlot: the rule")
+    expect(p, 150, 20, isWhite, "RulePlot: above its end")
+    let ring = picture(bare(Chart {
+        PointMark(x: .value("x", 5), y: .value("y", 5)).symbolSize(3600).symbol(BasicChartSymbolShape.square.strokeBorder(lineWidth: 8))
+            .foregroundStyle(red)
+    }).chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+    expect(ring, 150, 100, isWhite, "strokeBorder: the middle is empty")
+}
+
+// A scrollable chart shows the window of the domain that starts at the bound position.
+do {
+    var position = 5
+    let p = picture(bare(Chart {
+        ForEach([1, 7], id: \.self) { x in PointMark(x: .value("x", x), y: .value("y", 5)).symbolSize(100).foregroundStyle(x < 5 ? red : blue) }
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+        .chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 5)
+        .chartScrollPosition(x: Binding(get: { position }, set: { position = $0 })))
+    expect(p, 120, 100, isBlue, "chartScrollPosition: 7 is two fifths into the window from 5")
+    var left = 0
+    for x in 0..<width where isRed(p.color(x, 100)) { left += 1 }
+    check(left == 0, "a value left of the window is not drawn (\(left) pixels)")
+}
+
+// The domain of the y scale, and an annotation kept inside the plot.
+do {
+    var domain: [Double] = []
+    _ = picture(Chart { BarMark(x: .value("x", "a"), y: .value("y", 7)) }.chartYScale(domain: 2...20).chartOverlay { proxy in
+        Color.clear.onAppear { domain = proxy.yDomain(dataType: Double.self) }
+    })
+    check(domain == [2, 20], "ChartProxy.yDomain \(domain)")
+    let p = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 10)).foregroundStyle(red)
+            .annotation(position: .top, overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) { blue.frame(width: 20, height: 20) }
+    }.chartYScale(domain: 0...10)))
+    expect(p, 150, 10, isBlue, "overflowResolution fit: the annotation stays inside")
+}
+
+// An axis style wraps the whole axis.
+do {
+    let p = picture(Chart { BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red) }
+        .chartYAxis(.hidden).chartXAxisStyle { $0.opacity(0) })
+    var ink = 0
+    for y in height - 12..<height { for x in 0..<width where !isWhite(p.color(x, y)) && !isRed(p.color(x, y)) { ink += 1 } }
+    check(ink == 0, "chartXAxisStyle: the labels are faded out (\(ink) pixels)")
 }
 
 print(failures == 0 ? "PASS: swiftui_gui_charts_marks" : "FAIL: swiftui_gui_charts_marks (\(failures))")
