@@ -23,7 +23,9 @@ set(swiftdata_sources "${swiftdata_dir}/SwiftDataError.swift"
 	"${swiftdata_dir}/StoredValue.swift"
 	"${swiftdata_dir}/ModelBackingData.swift"
 	"${swiftdata_dir}/ApplyingKeyPath.swift"
-	"${swiftdata_dir}/DefaultSnapshot.swift")
+	"${swiftdata_dir}/DefaultSnapshot.swift"
+	"${swiftdata_dir}/SnapshotTable.swift"
+	"${swiftdata_dir}/DefaultStore.swift")
 if (TARGET swiftObservation)
 	add_darling_swift_library(SwiftData
 		FRAMEWORK
