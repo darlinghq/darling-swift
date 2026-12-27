@@ -76,6 +76,7 @@ add_darling_swift_library(CoreText
 # build links it after them.
 add_darling_swift_library(CoreMedia
 	SOURCES "${OVERLAYS}/CoreMedia/CMTime.swift" "${OVERLAYS}/CoreMedia/CMTimeRange.swift" "${OVERLAYS}/CoreMedia/CMTimebase.swift"
+		"${OVERLAYS}/CoreMedia/CMSampleBuffer.swift"
 		"${OVERLAYS}/CoreMedia/CMObjects.swift" "${OVERLAYS}/CoreMedia/CMBlockBuffer.swift"
 	MODULES Foundation CoreAudio CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
