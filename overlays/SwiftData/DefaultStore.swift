@@ -4,7 +4,7 @@
 
 import Foundation
 
-/// SwiftData's own store (DESIGN-phase3.md section 9). Its DataStore conformance arrives with fetching.
+/// SwiftData's own store (DESIGN-phase3.md section 9). Its DataStore conformance comes with S10.
 @available(swift 5.9)
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
 final public class DefaultStore {
@@ -13,7 +13,7 @@ final public class DefaultStore {
 	final public let configuration: ModelConfiguration
 	final public var identifier: String { return storeIdentifier }
 	private let storeIdentifier = UUID().uuidString
-	private let table: NSLock_Box<SnapshotTable>
+	let table: NSLock_Box<SnapshotTable>
 
 	// An in-memory store starts empty, so a migration plan has nothing to migrate.
 	convenience public init(_ configuration: ModelConfiguration, migrationPlan: (any SchemaMigrationPlan.Type)? = nil) throws {

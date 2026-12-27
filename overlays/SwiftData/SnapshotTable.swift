@@ -83,6 +83,15 @@ struct SnapshotTable {
 		rows = [:]
 	}
 
+	func unorderedRows(of entity: String) -> Dictionary<PersistentIdentifier, DefaultSnapshot>.Values {
+		return rows[entity, default: [:]].values
+	}
+
+	/// The rows of one entity by primary key, which is the order they were first saved in.
+	func orderedRows(of entity: String) -> [DefaultSnapshot] {
+		return unorderedRows(of: entity).sorted { $0.persistentIdentifier.integerKey! < $1.persistentIdentifier.integerKey! }
+	}
+
 	private func uniqueKey(_ names: [String], of snapshot: DefaultSnapshot) -> UniqueKey? {
 		// A nil value matches no other row (P37).
 		let values = names.compactMap { snapshot.values[$0] }.filter { $0 != .null }
