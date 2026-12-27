@@ -158,18 +158,8 @@ private final class _DarlingFoundationMarkdownParser: NSObject {
         if #available(macOS 13, iOS 16, tvOS 16, watchOS 9, *) {
             settings.appliesSourcePositionAttributes = appliesSourcePositionAttributes != 0
         }
-        // QUIRK: With malformed UTF-8, the Objective-C data initializer
-        // returns an empty attributed string under the partial policy, or
-        // NSFileReadCorruptFileError under the throw policy. Verified by an
-        // owned leading/interior/trailing byte control on macOS 26.7.3.
-        guard let markdown = String(data: Data(referencing: data), encoding: .utf8) else {
-            if settings.failurePolicy == .returnPartiallyParsedIfPossible {
-                return NSAttributedString(string: "")
-            }
-            throw CocoaError(.fileReadCorruptFile)
-        }
         let base = baseURL.map { URL._unconditionallyBridgeFromObjectiveC($0) }
-        return try NSAttributedString(markdown: markdown, options: settings, baseURL: base)
+        return try NSAttributedString(markdown: Data(referencing: data), options: settings, baseURL: base)
     }
 
     @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
@@ -219,11 +209,12 @@ private struct _MarkdownTranslator {
         CocoaError(CocoaError.Code(rawValue: NSFormattingError), userInfo: [NSDebugDescriptionErrorKey: description])
     }
 
-    /// Invalid UTF-8 is an error, unless the failure policy allows a partial result, in which case cmark replaces
-    /// each invalid sequence with U+FFFD.
+    // QUIRK: Data or a file with invalid UTF-8 is an NSFileReadCorruptFileError, or an empty string under
+    // returnPartiallyParsedIfPossible: nothing before the invalid byte is kept. This holds for AttributedString and
+    // NSAttributedString. Observed with the public API on macOS 26.7.3 (x86_64); tests/attributed_string_markdown.swift.
     mutating func translate(validating markdown: Data) throws -> AttributedString {
-        if options.failurePolicy == .throwError && String(data: markdown, encoding: .utf8) == nil {
-            throw Self.error("The Markdown data is not valid UTF-8")
+        if String(data: markdown, encoding: .utf8) == nil {
+            return try recover(CocoaError(.fileReadCorruptFile)) ?? AttributedString()
         }
         return try translate([UInt8](markdown))
     }

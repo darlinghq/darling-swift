@@ -152,9 +152,14 @@ do {
     let data = try AttributedString(markdown: Data("**bold**".utf8))
     check(inlineRuns(data).map(\.1) == [.stronglyEmphasized], "Data input")
     let invalid = Data([0x61, 0xff, 0x62])
-    check((try? AttributedString(markdown: invalid)) == nil, "invalid UTF-8 throws")
-    let repaired = try AttributedString(markdown: invalid, options: .init(failurePolicy: .returnPartiallyParsedIfPossible))
-    check(String(repaired.characters) == "a\u{FFFD}b", "returnPartiallyParsedIfPossible repairs invalid UTF-8")
+    func isCorruptFile(_ body: () throws -> Void) -> Bool {
+        do { try body(); return false } catch { return (error as? CocoaError)?.code == .fileReadCorruptFile }
+    }
+    check(isCorruptFile { _ = try AttributedString(markdown: invalid) }, "invalid UTF-8 throws fileReadCorruptFile")
+    check(isCorruptFile { _ = try NSAttributedString(markdown: invalid) }, "invalid UTF-8 throws the same for NSAttributedString")
+    let partially = AttributedString.MarkdownParsingOptions(failurePolicy: .returnPartiallyParsedIfPossible)
+    check(try AttributedString(markdown: invalid, options: partially).characters.isEmpty, "returnPartiallyParsedIfPossible gives an empty string for invalid UTF-8")
+    check(try NSAttributedString(markdown: invalid, options: partially).length == 0, "and an empty NSAttributedString")
 
     let directory = NSTemporaryDirectory() as NSString
     let file = URL(fileURLWithPath: directory.appendingPathComponent("attributed-string-markdown-test.md"))
@@ -249,12 +254,15 @@ do {
         let string = try AttributedString(markdown: "^[x](ratio: \(list))", including: TestAttributes.self)
         check(string.runs.first?[RatioAttribute.self] == value, "the number \(list)")
     }
-    for (list, value) in [(#"'a\x41'"#, "aA"), (#"'a"b'"#, "a\"b"), (#""q""#, "q"), ("'x',", "x"), (#"'\u0041'"#, "A")] {
+    for (list, value) in [(#"'a\x41'"#, "aA"), (#"'a"b'"#, "a\"b"), (#""q""#, "q"), ("'x',", "x"), (#"'\u0041'"#, "A"), ("'a\\\nb'", "a\nb")] {
         let string = try AttributedString(markdown: "^[x](rainbow: \(list))", including: TestAttributes.self)
         check(string.runs.first?[RainbowAttribute.self] == value, "the string \(list)")
     }
     check(try AttributedString(markdown: "^[x]({rainbow: 'x'})", including: TestAttributes.self).runs.first?[RainbowAttribute.self] == "x", "a list in braces")
-    for list in ["rainbow: 'x' count: 1", "un-quoted: 1", ",", "rainbow"] {
+    check(try AttributedString(markdown: "^[x](ratio: -NaN)", including: TestAttributes.self).runs.first?[RatioAttribute.self]?.isNaN == true, "the number -NaN")
+    check(try AttributedString(markdown: "^[x](ratio: 1 // c\r, rainbow: 'x')", including: TestAttributes.self).runs.first?[RainbowAttribute.self] == "x", "a comment ends at a carriage return")
+    for list in ["rainbow: 'x' count: 1", "un-quoted: 1", ",", "rainbow", "{ratio: 1}, rainbow: 'x'",
+                 #"rainbow: 'a\0b'"#, #"rainbow: 'a\vb'"#, #"rainbow: 'a\qb'"#, #"rainbow: '\u12\34'"#] {
         do {
             _ = try AttributedString(markdown: "^[x](\(list))", including: TestAttributes.self)
             check(false, "\(list) throws")
