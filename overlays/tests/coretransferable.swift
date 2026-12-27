@@ -337,7 +337,7 @@ func run() async throws {
     check(try await Note(importing: untyped, contentType: .json) == note, "guard: no requested type takes the first exporter")
     for cancel in [false, true] {
         do { _ = try await BadExport(cancel: cancel).exported(as: .utf8PlainText); check(false, "guard: a failing exporter throws") } catch {
-            let matches = (error as? TransferableError) == .exportFailed && error._code == 4 && !"\(error)".isEmpty
+            let matches = (error as? TransferableError) == .exportFailed && error._code == 4 && !["", "exportFailed"].contains("\(error)")
             check(matches, "an exporter's \(cancel ? "cancellation" : "error") arrives as exportFailed, code 4")
         }
     }
@@ -453,12 +453,12 @@ func run() async throws {
     check(handled.hasPrefix("report-") && handled != "report-qua.pdf", "file(contentType:fileHandler:) runs the handler on the exported file")
     do { _ = try await "x".exported(as: .pdf); check(false, "export of .pdf throws") } catch {
         check((error as? TransferableError) == .noConformingContentTypesForExport(type: .pdf), "guard: export with no match throws noConformingContentTypesForExport")
-        check("\(error)".contains("com.adobe.pdf"), "the export failure names the type")
+        check("\(error)".contains("com.adobe.pdf") && !"\(error)".contains("noConforming"), "the export failure has a description that names the type")
         check(error._code == 0, "export failure has code 0")
     }
     do { _ = try await String(importing: Data(), contentType: .pdf); check(false, "import of .pdf throws") } catch {
         check((error as? TransferableError) == .importFailed, "import with no match throws importFailed")
-        check(!"\(error)".isEmpty, "the import failure has a description")
+        check(!["", "importFailed"].contains("\(error)"), "the import failure has a description")
         check(error._code == 3, "import failure has code 3")
     }
     let resolved = decompose(Note.transferRepresentation)

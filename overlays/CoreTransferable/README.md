@@ -61,7 +61,7 @@ Public API probes.
 - Selection: an export takes the first entry whose type conforms to the requested one. With no type, `withExportedFile`
   and `export(to:)` take the first entry even when its condition is false. An import takes the first entry whose type
   is the requested one or conforms to it, so a supertype works and a subtype fails; with no type, the first importer.
-- Errors: the codes are those of macOS, the texts are Darling's own. A type nothing exports throws code 0. A type
+- Errors: codes 0, 3 and 4 are those of macOS, the texts are Darling's own. A type nothing exports throws code 0. A type
   nothing imports and a throwing or cancelled importer give importFailed (code 3), a throwing or cancelled exporter
   exportFailed (code 4). A write that fails in
   `export(to:)` is exportFailed too; here so is a sent file that cannot be read.
