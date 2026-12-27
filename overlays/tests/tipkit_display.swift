@@ -10,7 +10,7 @@ import TipKit
 func red(_ size: NSSize) -> NSImage {
     NSImage(size: size, flipped: false) { rect in
         NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1).setFill()
-        rect.fill()
+        rect.fill(using: .sourceOver)
         return true
     }
 }
@@ -56,11 +56,21 @@ func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
     return window
 }
 
-/// The size of the red part of what the view draws.
+/// The size of the red part of what the view draws. Darling's cacheDisplay calls draw(_:) only and leaves out what is in
+/// layers, so the layer is drawn as well.
 @MainActor func redSize(_ view: NSView) -> CGSize {
     view.layoutSubtreeIfNeeded()
-    guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return .zero }
-    view.cacheDisplay(in: view.bounds, to: bitmap)
+    guard let cached = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return .zero }
+    view.cacheDisplay(in: view.bounds, to: cached)
+    let size = redSize(cached)
+    guard size == .zero, let layer = view.layer, let drawn = view.bitmapImageRepForCachingDisplay(in: view.bounds),
+          let context = NSGraphicsContext(bitmapImageRep: drawn) else { return size }
+    layer.render(in: context.cgContext)
+    context.flushGraphics()
+    return redSize(drawn)
+}
+
+@MainActor func redSize(_ bitmap: NSBitmapImageRep) -> CGSize {
     var columns = Set<Int>(), rows = Set<Int>()
     for y in 0..<Int(bitmap.pixelsHigh) {
         for x in 0..<Int(bitmap.pixelsWide) {
