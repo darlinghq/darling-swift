@@ -15,6 +15,7 @@ if (ENABLE_TESTS)
 	set(osui_tests "${CMAKE_CURRENT_SOURCE_DIR}/overlays/tests")
 	add_test(NAME openswiftui_stage COMMAND sh "${osui_tests}/openswiftui_stage.sh")
 	add_test(NAME openswiftui_check_undefined COMMAND sh "${osui_tests}/openswiftui_check_undefined.sh")
+	add_test(NAME openswiftui_filter_alias_list COMMAND sh "${osui_tests}/openswiftui_filter_alias_list.sh")
 	add_test(NAME openswiftui_prerequisites COMMAND sh "${osui_tests}/openswiftui_prerequisites.sh")
 	# The types SwiftUI declares @frozen are frozen in this build too (it reads the ABI descriptor of the module).
 	add_test(NAME openswiftui_frozen_types COMMAND sh "${osui_tests}/openswiftui_frozen_types.sh" "${DARLING_SWIFT_MODULE_DIR}")
