@@ -41,6 +41,9 @@ The imported call labels and Boolean conversions match Darling's CoreMedia heade
 `CMTimebase.swift` is written for Darling from the public API and the SDK module interface: the `_CMInitTrampoline` and
 `_CMTimebaseInitTrampoline` protocols and the `CMTimebase` initializers (`sourceClock:`, `sourceTimebase:` and the
 deprecated `master` spellings) over `CMTimebaseCreateWithSourceClock` and `CMTimebaseCreateWithSourceTimebase`.
+`CMSampleBuffer.swift`, written for Darling from the public documentation, has the initializers of
+`_CMSampleBufferInitTrampoline`, `DataReadiness`, the sample attachments, `numSamples`, `copyPCMData(fromRange:into:)` and
+`setDataBuffer(fromAudioBufferList:)`. `tests/coremedia_sample_buffer.swift` covers it.
 `CMBlockBuffer.swift` is written for Darling from the public documentation: `CMBlockBufferProtocol`, `Slice`, `Flags` and
 the initializers of `_CMBlockBufferInitTrampoline`. Unlike macOS, `replaceDataBytes(with:)` does not read past the end of
 a source that is shorter than the data. `tests/coremedia_block_buffer.swift` covers it.
