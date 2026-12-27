@@ -47,13 +47,57 @@ private struct Canvasful {
         elements.append(Element(id: elements.count, view: AnyView(view)))
     }
 
+    /// Styles such as gradients span the whole canvas; otherwise they span the path that is filled.
+    /// QUIRK: a mark's styles span the mark, not the plot, unless it asks (black-box observation on macOS 26.7.3 (tier 2),
+    /// swiftui_gui_charts_marks).
+    var stylesSpanCanvas = true
+
     mutating func fill(_ path: Path, _ style: AnyShapeStyle, opacity: Double = 1) {
         guard !path.isEmpty else { return }
-        add(PathShape(shape: path).fill(style).frame(width: size.width, height: size.height).opacity(opacity))
+        if stylesSpanCanvas {
+            add(PathShape(shape: path).fill(style).frame(width: size.width, height: size.height).opacity(opacity))
+            return
+        }
+        let box = path.boundingRect
+        add(PathShape(shape: path.offsetBy(dx: -box.minX, dy: -box.minY)).fill(style).frame(width: box.width, height: box.height)
+            .position(x: box.midX, y: box.midY).frame(width: size.width, height: size.height).opacity(opacity))
     }
 
     mutating func stroke(_ path: Path, _ style: AnyShapeStyle, _ stroke: StrokeStyle, opacity: Double = 1) {
         fill(path.strokedPath(stroke), style, opacity: opacity)
+    }
+
+    /// What was drawn for one mark, with the effects that apply to the mark as a whole.
+    func applying(_ mark: Mark, frame: CGRect, mask: Canvasful?) -> Canvasful {
+        if mask == nil && mark.clip == nil && mark.shadow == nil && mark.blendMode == nil { return self }
+        var view = AnyView(Layers(elements: elements, size: size))
+        if let mask { view = AnyView(view.mask(Layers(elements: mask.elements, size: size))) }
+        if let clip = mark.clip { view = AnyView(view.clipShape(PathShape(shape: clip.path(frame)), style: clip.style)) }
+        if let shadow = mark.shadow { view = AnyView(view.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)) }
+        if let mode = mark.blendMode { view = AnyView(view.blendMode(mode)) }
+        var result = Canvasful(size: size)
+        result.add(view)
+        return result
+    }
+
+    /// Puts the marks on top in order; neighbours of one group become one view.
+    mutating func add(_ drawn: [(Canvasful, ArraySlice<MarkGroup>)]) {
+        var i = 0
+        while i < drawn.count {
+            guard let group = drawn[i].1.last else {
+                for element in drawn[i].0.elements { add(element.view) }
+                i += 1
+                continue
+            }
+            var members: [(Canvasful, ArraySlice<MarkGroup>)] = []
+            while i < drawn.count && drawn[i].1.last === group {
+                members.append((drawn[i].0, drawn[i].1.dropLast()))
+                i += 1
+            }
+            var inner = Canvasful(size: size)
+            inner.add(members)
+            add(group.apply(AnyView(Layers(elements: inner.elements, size: size).compositingGroup())))
+        }
     }
 }
 
@@ -275,6 +319,13 @@ private struct Span {
         return CGPoint(x: x + mark.offset.width, y: y + mark.offset.height)
     }
 
+    /// QUIRK: `yStart` moves the upper edge on screen and `yEnd` the lower one, whatever the values are, and only marks
+    /// that span a range have them (black-box observation on macOS 26.7.3 (tier 2), swiftui_gui_charts_marks).
+    private func offsetEnds(_ ys: Extent, _ mark: Mark) -> Extent {
+        guard mark.yEnd != nil || mark.fixedYStart != nil || mark.fixedYEnd != nil else { return ys }
+        return Extent(lower: ys.lower + mark.startOffset, upper: ys.upper + mark.endOffset)
+    }
+
     // MARK: Lines
 
     private func extend(_ path: inout Path, _ points: [CGPoint], _ method: InterpolationMethod) {
@@ -356,10 +407,13 @@ private struct Span {
         var turned = 0.0
         let lineKeys = order.compactMap { marks[$0].lineStyleKey }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
 
+        var drawn: [(Canvasful, ArraySlice<MarkGroup>)] = []
         for i in order {
             let mark = marks[i]
             let move = CGAffineTransform(translationX: mark.offset.width, y: mark.offset.height)
             var bounds: CGRect?
+            var layer = Canvasful(size: canvas.size)
+            layer.stylesSpanCanvas = mark.alignsStyleWithPlot
             switch mark.kind {
             case .bar, .rectangle:
                 let xs: Extent, ys: Extent
@@ -375,10 +429,11 @@ private struct Span {
                     xs = extent(mark, horizontalAxis: true, scale: layout.x, length: width, groups: groups)
                     ys = extent(mark, horizontalAxis: false, scale: layout.y, length: height, groups: groups)
                 }
-                let rect = CGRect(x: xs.lower, y: ys.lower, width: max(0, xs.length), height: max(0, ys.length))
+                let moved = offsetEnds(ys, mark)
+                let rect = CGRect(x: xs.lower, y: moved.lower, width: max(0, xs.length), height: max(0, moved.length))
                 let radius = min(mark.cornerRadius, rect.width / 2, rect.height / 2)
                 let path = radius > 0 ? Path(roundedRect: rect, cornerRadius: radius) : Path(rect)
-                canvas.fill(path.applying(move), style(of: mark, layout), opacity: mark.opacity)
+                layer.fill(path.applying(move), style(of: mark, layout), opacity: mark.opacity)
                 bounds = rect.applying(move)
             case .rule:
                 var path = Path()
@@ -390,8 +445,9 @@ private struct Span {
                     } else {
                         ys = Extent(lower: mark.fixedYStart ?? 0, upper: mark.fixedYEnd ?? height)
                     }
-                    path.move(to: CGPoint(x: x, y: ys.lower))
-                    path.addLine(to: CGPoint(x: x, y: ys.upper))
+                    let moved = offsetEnds(ys, mark)
+                    path.move(to: CGPoint(x: x, y: moved.lower))
+                    path.addLine(to: CGPoint(x: x, y: moved.upper))
                 } else {
                     let y = mark.y.flatMap { layout.y?.position($0) } ?? mark.fixedYStart ?? height / 2
                     var xs = Extent(lower: mark.fixedXStart ?? 0, upper: mark.fixedXEnd ?? width)
@@ -402,10 +458,10 @@ private struct Span {
                     path.addLine(to: CGPoint(x: xs.upper, y: y))
                 }
                 path = path.applying(move)
-                canvas.stroke(path, style(of: mark, layout), mark.lineStyle ?? StrokeStyle(lineWidth: 1), opacity: mark.opacity)
+                layer.stroke(path, style(of: mark, layout), mark.lineStyle ?? StrokeStyle(lineWidth: 1), opacity: mark.opacity)
                 bounds = path.boundingRect
             case .point:
-                bounds = drawSymbol(mark, at: point(mark, layout), layout, symbols: symbols, into: &canvas)
+                bounds = drawSymbol(mark, at: point(mark, layout), layout, symbols: symbols, into: &layer)
             case .line:
                 let key = seriesKey(mark)
                 if series[key]?.first == i {
@@ -417,9 +473,9 @@ private struct Span {
                     if mark.lineStyle == nil, let k = mark.lineStyleKey, let n = lineKeys.firstIndex(of: k), n > 0 {
                         stroke.dash = [[6, 3], [2, 2], [8, 3, 2, 3]][(n - 1) % 3]
                     }
-                    canvas.stroke(path, style(of: mark, layout), stroke, opacity: mark.opacity)
+                    layer.stroke(path, style(of: mark, layout), stroke, opacity: mark.opacity)
                 }
-                if mark.showsSymbol { _ = drawSymbol(mark, at: point(mark, layout), layout, symbols: symbols, into: &canvas) }
+                if mark.showsSymbol { _ = drawSymbol(mark, at: point(mark, layout), layout, symbols: symbols, into: &layer) }
                 let p = point(mark, layout)
                 bounds = CGRect(x: p.x, y: p.y, width: 0, height: 0)
             case .area:
@@ -453,7 +509,7 @@ private struct Span {
                     path.addLine(to: back[0])
                     extend(&path, back, mark.interpolation)
                     path.closeSubpath()
-                    canvas.fill(path.applying(move), style(of: mark, layout), opacity: mark.opacity)
+                    layer.fill(path.applying(move), style(of: mark, layout), opacity: mark.opacity)
                 }
                 let p = point(mark, layout)
                 bounds = CGRect(x: p.x, y: p.y, width: 0, height: 0)
@@ -488,15 +544,29 @@ private struct Span {
                     path.addLine(to: center)
                 }
                 path.closeSubpath()
-                canvas.fill(path, style(of: mark, layout), opacity: mark.opacity)
+                layer.fill(path, style(of: mark, layout), opacity: mark.opacity)
                 let mid = (start + end) / 2
                 let r = Double(inner + outer) / 2
                 bounds = CGRect(x: center.x + CGFloat(r * cos(mid)), y: center.y + CGFloat(r * sin(mid)), width: 0, height: 0)
             }
+            var mask: Canvasful?
+            if let content = mark.mask {
+                var masking = self
+                masking.marks = content
+                masking.spans = [:]
+                masking.stack()
+                var stencil = Canvasful(size: canvas.size)
+                _ = masking.draw(layout, into: &stencil)
+                mask = stencil
+            }
+            // A mark without an area of its own, a line for one, is clipped to the plot.
+            let frame = bounds.flatMap { $0.isEmpty ? nil : $0 } ?? CGRect(origin: .zero, size: canvas.size)
+            drawn.append((layer.applying(mark, frame: frame, mask: mask), mark.groups[...]))
             if let bounds {
                 for a in mark.annotations { annotations.append((a, bounds)) }
             }
         }
+        canvas.add(drawn)
         return annotations
     }
 

@@ -49,6 +49,15 @@ struct Mark {
     var innerRadius: MarkDimension = .automatic
     var outerRadius: MarkDimension = .automatic
     var angularInset: CGFloat = 0
+    var startOffset: CGFloat = 0
+    var endOffset: CGFloat = 0
+    var shadow: MarkShadow?
+    var blendMode: BlendMode?
+    var mask: [Mark]?
+    var clip: (path: (CGRect) -> Path, style: FillStyle)?
+    /// Innermost first.
+    var groups: [MarkGroup] = []
+    var alignsStyleWithPlot = false
 
     init(_ kind: Kind) { self.kind = kind }
 }

@@ -9,6 +9,7 @@ add_darling_swift_library(Charts
 	SOURCES
 		"${charts_dir}/Plottable.swift"
 		"${charts_dir}/Content.swift"
+		"${charts_dir}/ContentEffects.swift"
 		"${charts_dir}/Marks.swift"
 		"${charts_dir}/Axes.swift"
 		"${charts_dir}/Scales.swift"
