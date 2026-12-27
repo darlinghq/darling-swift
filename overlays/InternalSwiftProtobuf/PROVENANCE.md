@@ -14,11 +14,7 @@ source was read.
 
 ## Changes to the upstream sources
 
-`rewrite-sources.cmake` copies `BinaryDelimited.swift` into the build directory with one change; every other file is
-compiled as it is in the checkout.
-
-`stream.streamError` becomes `stream.streamError()` (3 reads): in the Darling Foundation it is a method. The reads are
-counted, and a different count stops the build.
+None: every file is compiled as it is in the checkout.
 
 Compiler settings: `-package-name swift-protobuf` and the upcoming feature `ExistentialAny` (from `Package.swift`), and
 the library evolution of `add_darling_swift_library`.
