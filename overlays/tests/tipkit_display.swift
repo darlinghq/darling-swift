@@ -62,8 +62,8 @@ func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
     guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return .zero }
     view.cacheDisplay(in: view.bounds, to: bitmap)
     var columns = Set<Int>(), rows = Set<Int>()
-    for y in 0..<bitmap.pixelsHigh {
-        for x in 0..<bitmap.pixelsWide {
+    for y in 0..<Int(bitmap.pixelsHigh) {
+        for x in 0..<Int(bitmap.pixelsWide) {
             guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.5,
                   color.redComponent > 0.8, color.greenComponent < 0.3, color.blueComponent < 0.3 else { continue }
             columns.insert(x)
