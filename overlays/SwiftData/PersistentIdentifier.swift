@@ -17,6 +17,11 @@ public struct PersistentIdentifier: Hashable, Identifiable, Equatable, Comparabl
 		return id.storeIdentifier
 	}
 
+	/// The key of an identifier DefaultStore made, to be compared as a number.
+	var integerKey: Int64? {
+		return Int64(id.primaryKey)
+	}
+
 	// probe: P2 (the keys and value shapes macOS encodes an identifier with)
 	private enum CodingKeys: String, CodingKey {
 		case storeIdentifier

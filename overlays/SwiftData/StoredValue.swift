@@ -16,7 +16,7 @@ enum StoredValueError: Error, Equatable {
 /// One persisted attribute value in the class DefaultStore stores it as (DESIGN-phase3.md section 4.1). Scalars have their
 /// own case; anything else Codable is JSON text in `json`, so the file stays readable and one codec covers enums, structs,
 /// arrays and dictionaries.
-enum StoredValue: Codable, Equatable {
+enum StoredValue: Codable, Hashable {
 	case null
 	case bool(Bool)
 	case int(Int64)
