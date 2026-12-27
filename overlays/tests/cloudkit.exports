@@ -284,3 +284,19 @@ property descriptor for (extension in CloudKit):__C.CKModifyRecordsOperation.per
 property descriptor for (extension in CloudKit):__C.CKModifyRecordsOperation.perRecordSaveBlock : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
 property descriptor for (extension in CloudKit):__C.CKModifyRecordZonesOperation.modifyRecordZonesResultBlock : ((Swift.Result<(), Swift.Error>) -> ())?
 property descriptor for (extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneSaveBlock : ((__C.CKRecordZoneID, Swift.Result<__C.CKRecordZone, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.fetchShareMetadataResultBlock.getter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.fetchShareMetadataResultBlock.modify : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.fetchShareMetadataResultBlock.setter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock.getter : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock.modify : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock.setter : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock.getter : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock.modify : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock.setter : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock.getter : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock.modify : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock.setter : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchShareMetadataOperation.fetchShareMetadataResultBlock : ((Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
