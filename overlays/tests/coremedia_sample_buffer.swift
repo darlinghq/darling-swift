@@ -3,6 +3,7 @@
 import CoreAudio
 import CoreMedia
 import CoreVideo
+import Darwin
 import Foundation
 
 var failures = 0
@@ -66,6 +67,18 @@ do {
     expectError(invalidCount, "copy with two timings for four samples") {
         try CMSampleBuffer(copying: ready, withNewTiming: [timing(0), timing(1)])
     }
+    // A range of samples
+    let middle = try CMSampleBuffer(copying: ready, forRange: 1..<3)
+    check(middle.numSamples == 2 && middle.presentationTimeStamp.value == 6, "count and timing of a range")
+    var bytes = [Int16](repeating: 0, count: 4)
+    try bytes.withUnsafeMutableBytes { try middle.dataBuffer!.copyDataBytes(to: $0) }
+    check(middle.dataBuffer!.dataLength == 8 && bytes == [3, 4, 5, 6], "bytes of a range")
+    let outOfRange = Int(kCMSampleBufferError_SampleIndexOutOfRange)
+    expectError(outOfRange, "a range past the end") { try CMSampleBuffer(copying: ready, forRange: 3..<5) }
+    check((try? CMSampleBuffer(copying: ready, forRange: 1..<1))?.numSamples == 0, "an empty range")
+    check(dlsym(UnsafeMutableRawPointer(bitPattern: -2),
+                "$s9CoreMedia29_CMSampleBufferInitTrampolinePAAE7copying8forRangexSo0cD3Refa_SnySiGtKcfC") != nil,
+          "the initializer's symbol")
     var image: CVPixelBuffer?
     CVPixelBufferCreate(nil, 16, 8, kCVPixelFormatType_32BGRA, nil, &image)
     var video: CMFormatDescription?

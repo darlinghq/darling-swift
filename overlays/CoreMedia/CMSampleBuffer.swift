@@ -188,6 +188,14 @@ extension _CMSampleBufferInitTrampoline {
       sampleTimingArray: newTiming, sampleBufferOut: &buffer))
     self.init(referencing: buffer!)
   }
+
+  public init(copying original: CMSampleBuffer, forRange range: Range<Int>) throws {
+    var buffer: CMSampleBuffer?
+    try check(CMSampleBufferCopySampleBufferForRange(
+      allocator: kCFAllocatorDefault, sampleBuffer: original,
+      sampleRange: CFRange(location: range.lowerBound, length: range.count), sampleBufferOut: &buffer))
+    self.init(referencing: buffer!)
+  }
 }
 
 extension CMSampleBuffer: _CMSampleBufferInitTrampoline {
