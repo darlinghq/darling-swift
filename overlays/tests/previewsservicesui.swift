@@ -9,5 +9,5 @@ for one in all where SuppressedPresentation(rawValue: one.rawValue) != one {
     failures.append("\(one) does not come back from its raw value")
 }
 if SuppressedPresentation(rawValue: "no such case") != nil { failures.append("an unknown raw value gives a case") }
-if failures != 0 { fatalError(failures.joined(separator: "; ")) }
+if !failures.isEmpty { fatalError(failures.joined(separator: "; ")) }
 print("PASS")
