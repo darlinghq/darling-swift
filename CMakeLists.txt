@@ -337,6 +337,13 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 		LINK_FLAGS -Wl,-current_version,218.25)
 
+	# PreviewsServicesUI.framework (private): the one enum that Xcode's PreviewsXcode uses.
+	add_darling_swift_library(PreviewsServicesUI
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/PreviewsServicesUI/PreviewsServicesUI.swift"
+		FLAGS ${overlay_shims}
+		LINK_FLAGS -Wl,-current_version,23.20.6)
+
 	# MLModelSpecification.framework (private): the Core ML model format as Swift values, for Xcode's MPSToolsUI.
 	add_darling_swift_library(MLModelSpecification
 		PRIVATE_FRAMEWORK
