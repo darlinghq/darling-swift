@@ -422,14 +422,14 @@ path instead of poking backing data, which is the only way to reach the generate
 
 Mechanism: an internal protocol `ApplyingKeyPath` with one method `apply(to: AnyObject, value: Any)`, adopted retroactively by
 `ReferenceWritableKeyPath` (extension in our module; the method opens `Root` and `Value`, casts the object and the value, and assigns).
-`ModelBackingData` has an `isApplying` counter; while it is non-zero, `setValue` stores the value and nothing else: no change
+`ModelBackingData` lists the properties being applied (`applying`); `setValue` of one of them stores the value and nothing else: no change
 registration, no inverse recursion, no undo entry. Uses:
 
 - **Inverse edit**: after a relationship set on side A is stored (and registered), the framework builds the new value for side B (ids resolved to
   models through the host, array or optional of the right type) and applies it to B's key path. B's registrar fires; B's backing is marked changed
   explicitly by the framework (applying suppressed the automatic registration) and the edit joins A's undo group.
 - **Rollback, refresh from another context, reset**: reset the backing's typed cache and baseline to the new snapshot, then for each key whose value
-  differs apply `model[keyPath: kp]` read back into itself (read, then write under `isApplying`), so Observation fires and the values observers read
+  differs apply `model[keyPath: kp]` read back into itself (read, then write under `applying`), so Observation fires and the values observers read
   are the new ones. Observers of `willSet` may already see the new value; probe P56 compares with Apple.
   A relationship whose stored destination is gone (erased) is not applied, since reading it back would trap.
 - A `schemaMetadata` key path that is not a `ReferenceWritableKeyPath` is a programming error (see Revision 3, item 2): `assertionFailure` plus a log line naming the model and property; there is no silent fallback.
@@ -453,12 +453,21 @@ Hydration and the macro's `init` accessor do not apply anything. Cost: one `Any`
 - **insert(model)**: 6.3 step 2. Inserting an already inserted or saved-and-registered model is a no-op; a model attached to another context
   is a precondition failure (P36).
 - **delete(model)**: moves to pending-deleted, removes from `changed`. Not-yet-saved inserts are simply dropped.
-- **processPendingChanges()**: runs before every fetch and save. (a) Delete-rule propagation to a fixed point:
-  `nullify` clears the reference on the other side (and the model's own inverse list), `cascade` deletes the destinations, `deny` records a
-  violation (surfaced at save as `SwiftDataError.modelValidationFailure`, probe P34/P38), `noAction` leaves dangling ids (reads of a
-  dangling to-one return nil, probe P34). (b) `minimumModelCount`/`maximumModelCount` check of every changed to-many. (c) Undo grouping boundary.
-  Timing follows CoreData's (propagation at `processPendingChanges`, not at `delete`), which the cocotron #1836 tests pin on macOS
-  (`tests/coredata-delete-rules.m`, `tests/coredata-context-undo.m`).
+- **processPendingChanges()**: runs before every fetch and save. (a) Delete rules to a fixed point, over the pending deletes and the
+  unsaved inserts deleted since the last call: `cascade` deletes the destinations, `nullify` clears both sides of a relationship that
+  has an inverse (not where the other side is a required to-one, which cannot be nil), `deny` and `noAction` change nothing. Dropped
+  inserts are then taken out of the relationships of pending models. (b) The state is then checked and what a save must refuse is
+  listed in the context's `violations`, made anew at each call: a `deny` relationship of a deleted model that holds a model not
+  deleted; `minimumModelCount`/`maximumModelCount` (0: no limit) of the to-many relationships of inserted models and the changed
+  ones of changed models; a required to-one with an inverse that is emptied or leads to a deleted model, and any that leads to a
+  dropped insert. (c) Undo grouping boundary (S20).
+  Timing follows CoreData's (at `processPendingChanges`, not at `delete`; `tests/coredata-delete-rules.m`). Probes P34, P38.
+- **Inverses** are maintained at once, when a relationship of a held model is set and when a model is inserted, with the rule the
+  store uses (`Schema.relationshipPairs`, P35), by applying the value to the other side. Setting `child.parent = p` reads and
+  writes `p`'s array, so it is O(n) in its n children each time. A cascade follows a relationship that has an inverse only where
+  the other side still holds the model, and never reaches a model of another context. Only the property being applied is not
+  heard: an observer that sets that same property then, also through its other side, is overwritten. Inverse-linked models refer to each other, so discarded
+  inserts keep each other alive.
 - **save()**: `willSave` notification; `processPendingChanges`; throw on recorded violations; build `DataStoreSaveChangesRequest<S.Snapshot>`
   per store (inserted, updated, deleted snapshots; `relatedBackingDatas` collects unattached targets the snapshots reference, which the
   context then inserts and includes, looping until closed); call `store.save`; apply `remappedIdentifiers` and `snapshotsToReregister`;

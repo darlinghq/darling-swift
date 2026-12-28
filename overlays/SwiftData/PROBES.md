@@ -53,6 +53,15 @@ The logs of runs 51932707094 and 51956343820 were removed because they printed t
   (Darling: a model that traps when a property is read or set); what `registeredModel(for:)` gives after a delete before the
   save (Darling: the model); whether `delete` of a model no context holds does nothing (Darling) or fails; whether `insert`
   after `delete` undoes it (Darling does).
+- **P34: delete rules on a context (open).** When macOS applies each rule (Darling: at `processPendingChanges`), what `nullify`
+  leaves on the deleted model and the others (Darling: empties both sides of a relationship with an inverse, nothing without one),
+  what `noAction` leaves (Darling: both sides), whether `deny` counts destinations that are deleted too (Darling: no, as Core
+  Data; the batch delete of P40 counts them), whether a cascade reaches unsaved inserts (Darling: yes) and whether a cascade from a
+  deleted unsaved insert reaches saved models (Darling: yes).
+- **P38: what a save refuses (open).** The error and its code for each. Whether a nil Optional to-many is counted against `minimumModelCount` (Darling: as
+  empty), whether deleted destinations count (Darling: no), whether an untouched to-many of a changed model is checked (Darling:
+  no), whether `maximumModelCount` 0 is no limit (Darling: yes), and what emptying a required to-one does and reads (Darling: the
+  property keeps its value, the model is in `changedModelsArray`, the save will fail).
 - **P36: insertion graph (open).** Which related models `insert` takes, and whether assigning one to a held model's
   relationship inserts it (Darling: yes to both); what a model of another context does (Darling traps); what inserting a
   saved model left by `reset` or a released context does (Darling traps); whether an inserted model that is edited is also in
@@ -91,7 +100,10 @@ give no identifier without one (documented in the `ModelConfiguration` initializ
 - **P35: inverses (partly answered, run 52070963074, case D).** With a to-one on one entity, a to-many on the other and no
   `inverse:`, macOS infers the pair and keeps it up to date. Darling does the same; with several candidates, or within one
   entity, it infers nothing (guess). That case had an optional to-one; the batch deletes of P40 suggest that macOS infers
-  nothing for a required one. Open.
+  nothing for a required one. Open. On a context also open: whether the other side changes at assignment (Darling: yes, and
+  at `insert`), which of two contradicting values of unattached models wins at `insert` (Darling: the one linked last), and
+  what delete then insert before `processPendingChanges` keeps of a dropped insert's relationships (Darling: its own
+  values, so it takes back a model that has moved to another since).
 - **P65: equality and lifetime of contexts and containers (answered in part, macOS 26.7.3, run 52159086757).** A container equals
   itself only, also beside another on the same file. `mainContext` is one object and autosaves, as does `ModelContext(container)`
   (P28). A context made with `ModelContext(container)` keeps the container alive and is not kept by it. The container keeps its main

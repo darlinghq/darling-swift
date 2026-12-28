@@ -18,15 +18,17 @@ documentation. No Apple binary or private source was read, and the interface is 
 - `ModelContainer.swift`: the container: its checks, its stores and its main context.
 - `ModelContext.swift`, `ModelContextState.swift`: a context's registered models, insert, delete, lookup by identifier, pending
   changes, rollback, reset and editing state. It cannot save or fetch yet; nothing saves by itself.
+- `ModelContextRules.swift`: the other side of a relationship follows each change at once; `processPendingChanges` applies the
+  delete rules and lists what a save will have to refuse.
 - `swiftdata.cmake`: builds the framework, installed as `/System/Library/Frameworks/SwiftData.framework/Versions/A/SwiftData`.
 - `check-exports.py`: compares a built library with the SDK's `SwiftData.tbd`.
 
 ## Exports
 
-1216 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
+1218 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
 
 - `DefaultStore`'s conformance to `HistoryProviding`, with `historyType`, `fetchHistory` and `deleteHistory`: no history yet.
-- `ModelContext`'s fetching, saving, `processPendingChanges`, `undoManager`, notifications, history and `_` members.
+- `ModelContext`'s fetching, saving, `undoManager`, notifications, history and `_` members.
 - `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; the `Schema._coreData...` methods: need the context
   and CoreData.
 - `Schema.Attribute.Option.transformable(by: ValueTransformer.Type)`: Darling's Foundation has no `NSValueTransformer`.
@@ -42,8 +44,13 @@ Run `check-exports.py <SwiftData.tbd> <built SwiftData> llvm-nm --list` for the 
 
 ## Limits
 
-- An insert that `rollback` or `reset` discards keeps its values, so discarded models that refer to each other are not
-  released until one of them lets go.
+- An insert that `rollback` or `reset` discards keeps its values, so discarded models that refer to each other, as models
+  linked through an inverse do, are not released until one of them lets go.
+- A required to-one cannot be emptied, since its property cannot be nil: it keeps its value and the save will be refused.
+- While the framework writes a property (the other side of a relationship, a rollback), an observer that sets that same
+  property is not heard: its value is neither marked changed nor kept. The same holds when it changes that property through
+  the other side: that side keeps the new value, and the two disagree until one of them is set again.
+- Inserting a deleted model again after `processPendingChanges` does not restore what the delete rules changed.
 - A store file written for fewer entities than the schema now has, also ones it only reaches through relationships, is refused
   and not changed (there is no migration yet).
 - A private or local value type encodes by its mangled name, which cannot be resolved again: `Schema.load(from:)` and any
