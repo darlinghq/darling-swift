@@ -4,8 +4,11 @@
 // attached to Darling's CoreDevice, so nothing here produces events: the filters pass an event through unchanged,
 // the event types carry no data, and the HID event service protocol has no conformer in this framework.
 //
+// The frozen layouts of HIDEventType and ReportID, and their values, are those macOS's getters return (measured on x86_64;
+// arm64 is inferred from the type declaration).
+//
 // Stub: the public shape (the types, protocols and members) follows the names that the importing frameworks bind.
-// Their meaning and the cases of the enums are not established; the values below are placeholders.
+// Their meaning, the cases of the enums and the values of the other types are not established; those values are placeholders.
 
 import Foundation
 import os
@@ -16,12 +19,14 @@ public struct HIDEventMask: OptionSet, Sendable {
     public init(rawValue: UInt) { self.rawValue = rawValue }
 }
 
-public struct HIDEventType: Hashable, Sendable {
-    public let maskValue: UInt
-    public init(maskValue: UInt) { self.maskValue = maskValue }
-    public static let keyboard = HIDEventType(maskValue: 1 << 0)
-    public static let pointer = HIDEventType(maskValue: 1 << 1)
-    public static let gameController = HIDEventType(maskValue: 1 << 2)
+@frozen public struct HIDEventType: Hashable, Sendable {
+    let type: UInt32
+    public var maskValue: UInt { 1 << UInt(type) }
+    public static var keyboard: HIDEventType { HIDEventType(type: 3) }
+    public static var scroll: HIDEventType { HIDEventType(type: 6) }
+    public static var digitizer: HIDEventType { HIDEventType(type: 11) }
+    public static var pointer: HIDEventType { HIDEventType(type: 17) }
+    public static var gameController: HIDEventType { HIDEventType(type: 35) }
 }
 
 public struct HIDEventFlags: OptionSet, Sendable {
@@ -40,6 +45,22 @@ public enum HIDDeviceType: Int, Codable, Sendable {
     case keyboard
     case pointer
     case gameController
+}
+
+@frozen public struct ReportID {
+    let rawValue: UInt8
+    public static var keyboard: ReportID { ReportID(rawValue: 1) }
+    public static var consumer: ReportID { ReportID(rawValue: 2) }
+    public static var appleVendorKeyboard: ReportID { ReportID(rawValue: 3) }
+    public static var appleVendorTopCase: ReportID { ReportID(rawValue: 4) }
+    public static var pointer: ReportID { ReportID(rawValue: 5) }
+    public static var scroll: ReportID { ReportID(rawValue: 7) }
+    public static var absolutePointer: ReportID { ReportID(rawValue: 19) }
+}
+
+// Its values are not established: Darling has no sender to name. The size is that on macOS, in case clients rely on it.
+public struct EventReportSenderID {
+    private let words: (UInt64, UInt64, UInt64)
 }
 
 public struct HIDReport: Sendable {

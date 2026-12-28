@@ -323,6 +323,16 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
 
+	# MLModelSpecification.framework (private): the Core ML model format as Swift values, for Xcode's MPSToolsUI.
+	add_darling_swift_library(MLModelSpecification
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/MLModelSpecification/MLModelSpecification.swift"
+			"${OVERLAYS}/MLModelSpecification/FeatureTypes.swift"
+			"${OVERLAYS}/MLModelSpecification/MLProgram.swift"
+		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LIBRARIES Foundation)
+
 	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
 	set(mercury_remote_flags)
 	set(mercury_remote_libraries)
