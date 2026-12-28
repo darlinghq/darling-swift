@@ -313,6 +313,14 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
 
+	# ModelCatalog.framework (private): no model, but real types for Xcode's IDELanguageModelKit.
+	add_darling_swift_library(ModelCatalog
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/ModelCatalog/ModelCatalog.swift"
+		MODULES CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LINK_FLAGS -Wl,-current_version,218.25)
+
 	# CoreDevice uses the XPC coding utilities from Mercury's private framework.
 	set(mercury_remote_flags)
 	set(mercury_remote_libraries)
