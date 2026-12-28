@@ -73,6 +73,12 @@ extension NSManagedObjectContext {
     public static let didMergeChangesObjectIDsNotification: Notification.Name = .NSManagedObjectContextDidMergeChangesObjectIDs
 }
 
+// MARK: Spotlight
+
+extension NSCoreDataCoreSpotlightDelegate {
+    public static let indexDidUpdateNotification = Notification.Name("NSCoreDataCoreSpotlightDelegateIndexDidUpdateNotification")
+}
+
 // MARK: containers
 
 extension NSPersistentContainer {
@@ -169,6 +175,12 @@ extension NSMigrationManager {
 // MARK: coordinator
 
 extension NSPersistentStoreCoordinator {
+    public func addPersistentStore(
+        type: NSPersistentStore.StoreType, configuration: String? = nil, at storeURL: URL, options: [AnyHashable: Any]? = nil
+    ) throws -> NSPersistentStore {
+        try addPersistentStore(ofType: type.rawValue, configurationName: configuration, at: storeURL, options: options)
+    }
+
     public func destroyPersistentStore(at url: URL, type: NSPersistentStore.StoreType, options: [AnyHashable: Any]? = nil) throws {
         var error: NSError?
         if !DarlingCoreDataDestroyStore(self, url, type.rawValue, options, &error) { throw error ?? CocoaError(.coreData) }
