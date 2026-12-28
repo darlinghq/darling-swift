@@ -49,6 +49,20 @@ The logs of runs 51932707094 and 51956343820 were removed because they printed t
 - **P25: `_isDocumentSource`.** What the flag changes; Darling stores it.
 - **P26: group container store directory.** The directory macOS gives a `.identifier(group)` store (Darling:
   `~/Library/Group Containers/<group>/Library/Application Support`).
+- **P33: lookup and delete (open).** What `model(for:)` gives for an identifier nothing is stored under, and when it fails
+  (Darling: a model that traps when a property is read or set); what `registeredModel(for:)` gives after a delete before the
+  save (Darling: the model); whether `delete` of a model no context holds does nothing (Darling) or fails; whether `insert`
+  after `delete` undoes it (Darling does).
+- **P36: insertion graph (open).** Which related models `insert` takes, and whether assigning one to a held model's
+  relationship inserts it (Darling: yes to both); what a model of another context does (Darling traps); what inserting a
+  saved model left by `reset` or a released context does (Darling traps); whether an inserted model that is edited is also in
+  `changedModelsArray` (Darling: no); the order of the three arrays (Darling: none).
+- **P49: editing state (open).** When `initializeState` and `invalidateState` are called (Darling: when the context is made
+  and released, with the state of its making; a released container ends its main context's first), and what a context does with a custom store whose `cachedSnapshots` returns
+  nothing or another type than `DefaultSnapshot` (Darling: the missing model of P33, or a trap).
+- **P56: rollback and reset (open).** Whether observers of a reverted property fire (Darling: its setter runs once), what a
+  model registered before `reset` reads afterwards (Darling: its stored values, and empty relationships), and whether
+  `rollback` keeps the values of a discarded insert (Darling does).
 - **P66: composite equality.** Whether `!=`, `Set` and `Dictionary` see a composite attribute's parts, and whether a
   composite can equal a plain attribute (Darling: parts count, and it cannot).
 

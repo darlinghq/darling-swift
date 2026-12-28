@@ -71,14 +71,14 @@ Behaviour, from the interface and public documentation (`DESIGN-phase3.md` has t
 
 ## Notes for the context tasks (S13, S14, S20)
 
-- `ModelBackingData.typed` holds strong references, so `owner.pets = [c]; c.owner = owner` is a retain cycle. S13's save and reset must
-  drop relationship entries from `typed` once the baseline holds them.
+- `ModelBackingData.typed` holds strong references, so `owner.pets = [c]; c.owner = owner` is a retain cycle. Rollback and reset do
+  drop the entries of changed properties (`discardChanges`); save (S15) must do the same once the baseline holds them.
 - `BackingHost.registerChange` has no old and new values and no `isReadOnly` yet; undo (S20) needs both.
-- `ModelBackingData.changed` is `private(set)`, which blocks the inverse edits and rollback of section 6.4 (S13, S14): they must be able to
-  mark a key changed or clear it after applying, so open it up there.
+- `ModelBackingData.changed` is `private(set)`, which blocks the inverse edits of section 6.4 (S14): they must be able to
+  mark a key changed after applying, so open it up there.
 - A to-many relationship's nil is stored as `.ref(nil)` and its empty array as `.refs([])`; which of them Apple distinguishes is probe
   data (P35, P58).
-- A live host that cannot resolve a stored identifier is an error (`ModelBackingData.resolve` throws; the getters trap). S13's fetch must
+- A live host that cannot resolve a stored identifier is an error (`ModelBackingData.resolve` throws; the getters trap). S17's fetch must
   make every related model resolvable (load or fault it) before handing out a model.
 
 ## Mac probes

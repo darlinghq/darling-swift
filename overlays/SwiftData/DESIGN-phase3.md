@@ -186,7 +186,7 @@ Only `Schema._coreData...` and `_SwiftData_CoreData` (section 4.2), for apps tha
 Ownership and threading:
 
 - `ModelContainer` owns the schema, the configurations, the stores (`datastoresByIdentifier`) and the lazily made `mainContext`;
-  S13 adds a weak list of the other contexts, to tell them of an erase. It is thread-safe (one lock). It routes an entity name to the store whose configuration schema contains
+  S16 adds a weak list of the other contexts, to tell them of an erase. It is thread-safe (one lock). It routes an entity name to the store whose configuration schema contains
   it.
 - `ModelContext` is single-threaded by contract; it takes no lock except on the container and stores. Its identity map is
   `[PersistentIdentifier: weak model]`; models that are inserted, changed or deleted are also held strongly in pending sets until save
@@ -381,16 +381,17 @@ State per object:
 - `baseline: [String: StoredValue]` (the last snapshot loaded or saved; empty for an unattached object).
 - `typed: [String: Any]` (values read or written through `getValue`/`setValue`, keyed by property name).
 - `changed: Set<String>` (properties set since the baseline).
-- `host: BackingHost?` (weak for the context). Protocol `BackingHost` has `model(for:) -> (any PersistentModel)?`, `registerChange(of:key:old:new:)`,
+- `host: BackingHost?` (weak for the context). Protocol `BackingHost` has `resolvedModel(for:) -> (any PersistentModel)?`, `registerChange(of:key:added:)`,
   `isReadOnly`, and is implemented by `ModelContext` and by the store's read-only evaluator.
-- `isInserted`, `isDeleted`, `isFaulted` flags and `revision` (the store generation of the baseline).
+- `isMissing` (made for an identifier nothing is stored under; reads trap). The context's sets say what is inserted or deleted;
+  S16 and S18 add what they need of `isDeleted` and `revision` (the store generation of the baseline).
 
 `getValue` family, by overload:
 
 | Overload (interface) | Behaviour |
 |---|---|
 | `getValue<V: Decodable>(forKey: KeyPath<Model, V>)` attribute | `typed[name]`, else decode `baseline[name]` (fast paths for scalars, JSON otherwise), else the `schemaMetadata` default, else nil for `Optional`, else trap with the existing P7 message |
-| `getValue<V: PersistentModel>` / `V?` | read `ref(id)` from `typed`/`baseline`, ask `host.model(for: id)`; no host: return what was set (an unattached model holds real objects) |
+| `getValue<V: PersistentModel>` / `V?` | read `ref(id)` from `typed`/`baseline`, ask `host.resolvedModel(for: id)`; no host: return what was set (an unattached model holds real objects) |
 | `getValue<V: RelationshipCollection, OtherModel>` (with and without `Decodable`) | same with `refs`; build `[Element]`, cast to `V` with the idiom already used in `emptyCollection` (`as? V` also covers `Optional<[Element]>`) |
 | `getTransformableValue` | decode `baseline[name]` as data through the named transformer, cache in `typed` |
 | `setValue` overloads | store in `typed[name]`, add to `changed`, call `host?.registerChange`; for a relationship also update the **inverse** (6.4) and insert an unattached target into the host's context |
@@ -404,13 +405,13 @@ type cannot be a source; no such type can exist except through the `@Model` macr
 ### 6.3 Lifecycle
 
 1. `Person(name:)`: macro init -> `createBackingData()` -> unattached `ModelBackingData`; `init` accessors set values.
-2. `context.insert(person)`: the context assigns the temporary `persistentModelID`, sets `host = context`, `isInserted`, registers in
+2. `context.insert(person)`: the context assigns the temporary `persistentModelID`, sets `host = context`, registers in
    the identity map and pending-inserted set, and walks relationships: every unattached model reachable through `typed` relationship
    values is inserted too (SwiftData inserts the graph; probe P36).
 3. `context.save()`: snapshots for inserted and changed backings -> `store.save` -> result remaps temporary identifiers; the
    context rewrites `modelID` on backings and keys of the identity map, resets `baseline` to the saved snapshot and clears `changed`.
 4. `context.fetch`: snapshot -> `Model.init(backingData: ModelBackingData(baseline: snapshot, modelID:))` and a `host`, registered.
-5. `context.delete(model)`: `isDeleted`, pending-deleted set; delete rules run at `processPendingChanges` (section 7.2).
+5. `context.delete(model)`: pending-deleted set; delete rules run at `processPendingChanges` (section 7.2).
 6. Context deinit: backing data keeps `baseline`; reads of attributes keep working, relationship reads return nil/empty (probe P58).
 
 ### 6.4 Applying values: inverse edits, rollback, refresh, reset
@@ -430,6 +431,7 @@ registration, no inverse recursion, no undo entry. Uses:
 - **Rollback, refresh from another context, reset**: reset the backing's typed cache and baseline to the new snapshot, then for each key whose value
   differs apply `model[keyPath: kp]` read back into itself (read, then write under `isApplying`), so Observation fires and the values observers read
   are the new ones. Observers of `willSet` may already see the new value; probe P56 compares with Apple.
+  A relationship whose stored destination is gone (erased) is not applied, since reading it back would trap.
 - A `schemaMetadata` key path that is not a `ReferenceWritableKeyPath` is a programming error (see Revision 3, item 2): `assertionFailure` plus a log line naming the model and property; there is no silent fallback.
 
 Hydration and the macro's `init` accessor do not apply anything. Cost: one `Any` cast per applied property.
@@ -441,15 +443,16 @@ Hydration and the macro's `init` accessor do not apply anything. Cost: one `Any`
 - Identity map `[PersistentIdentifier: WeakModel]`; pending sets `inserted`, `changed`, `deleted` (strong).
 - `container`, `editingState` (made with a fresh UUID, `author` mirrors `editingState.author`), `autosaveEnabled`, `undoManager`,
   `_trackAccessors`, store generation per store.
-- `init(_ container)` calls `store.initializeState(for: editingState)` on every store and registers itself weakly with the container;
-  `deinit` calls `invalidateState`.
+- `init(_ container)` calls `store.initializeState(for: editingState)` on every store;
+  `deinit` calls `invalidateState`, holding the stores weakly so that `ModelContainer.invalidate()` still lets them go. A container
+  being released ends its main context's editing state first, while its stores are there.
 - `Equatable` is identity. `mainContext` autosaves (probe P28 for the default of other contexts).
 
 ### 7.2 Operations
 
 - **insert(model)**: 6.3 step 2. Inserting an already inserted or saved-and-registered model is a no-op; a model attached to another context
   is a precondition failure (P36).
-- **delete(model)**: marks `isDeleted`, moves to pending-deleted, removes from `changed`. Not-yet-saved inserts are simply dropped.
+- **delete(model)**: moves to pending-deleted, removes from `changed`. Not-yet-saved inserts are simply dropped.
 - **processPendingChanges()**: runs before every fetch and save. (a) Delete-rule propagation to a fixed point:
   `nullify` clears the reference on the other side (and the model's own inverse list), `cascade` deletes the destinations, `deny` records a
   violation (surfaced at save as `SwiftDataError.modelValidationFailure`, probe P34/P38), `noAction` leaves dangling ids (reads of a
@@ -462,7 +465,7 @@ Hydration and the macro's `init` accessor do not apply anything. Cost: one `Any`
   clear pending sets; `didSave` with `userInfo` of `insertedIdentifiers`, `updatedIdentifiers`, `deletedIdentifiers` (probe P50).
   A save with nothing pending does nothing and posts nothing. A failed save changes nothing in the context.
 - **rollback()**: discard inserts (forget them), restore `baseline`, clear `changed`/`deleted`.
-  **reset()** additionally forgets everything registered and posts `invalidatedAllIdentifiers` in a `didSave`-style notification (P50, P52).
+  **reset()** additionally forgets everything registered (S15 adds its notification).
 - **transaction(block:)**: run the block with autosave off, then `save()`; if the block throws, `rollback()` and rethrow (P39).
 - **model(for:)**: registered instance, else hydrate from `store.cachedSnapshots(for:editingState:)`, else a faulted model whose first read
   traps; **registeredModel(for:)**: registered instance or nil (P33).
@@ -556,7 +559,7 @@ throws and erases none (macOS erases a read-only one, P52; Darling does not). A 
 overtaken, can still leave earlier stores erased. After an erase the container stays usable; on macOS 26.7.3 the file stays without rows, but a save through the
 same container crashes (P52). `deleteAllData()` is `erase()` with
 the error dropped. `invalidate()` lets the stores go, after which `erase()` throws `loadIssueModelContainer`; no file is touched.
-`==` is identity (P65). `remoteChange` is a name only; nothing posts it. Telling live contexts about an erase is S13.
+`==` is identity (P65). `remoteChange` is a name only; nothing posts it. Telling live contexts about an erase is S16.
 
 ### 8.2 `ModelConfiguration: DataStoreConfiguration`
 
@@ -714,10 +717,10 @@ fixture and, if it fails, to fall back to the public path with S12 and S13 pulle
 | S10 | `DefaultStore.delete(_:)` (batch), `ModelConfiguration: DataStoreConfiguration` conformance and `validate()` | `DefaultStore.swift`, `ModelConfiguration.swift` | 200 | about 8 | batch delete by predicate and none, with delete rules (P40); `validate` limits (P51) |
 | S11 | `StoreFile`: atomic write, open, verify, decode, reload under `flock`; reading-shape check on open (`invalidate` is the container's, S12) | `StoreFile.swift`, `DefaultStore.swift` | 520 (3 commits) | 0 | save, reopen: same rows and identifiers; a bad object throws; a stray temp file is ignored; a failed write leaves the old state; two stores and two processes lose no row |
 | S12 | `ModelContainer` initialisers (6), validation, store creation and routing, `datastoresByIdentifier`, `mainContext`, `erase`, `deleteAllData`, `invalidate`, `remoteChange`; `ModelContext`'s initializer, `container`, `autosaveEnabled`; related types in `Schema` | `ModelContainer.swift`, `ModelContext.swift`, `Schema.swift`, `StoreFile.swift`, `DefaultStore.swift` | 700 (3 commits) | 54 | `swiftdata_container.swift`: each init form, each configuration error with files unchanged, in-memory and file containers, a custom `DataStore`, `erase`, release |
-| S13 | `ModelContext` state: identity map, `insert` (graph), `delete`, `model(for:)`, `registeredModel(for:)`, model arrays, `hasChanges`, `rollback`, `reset` (with applying), `editingState`/`author` | `ModelContext.swift`, `ModelContextState.swift` | 360 | about 24 | insert/delete/rollback/reset on the fixtures; same-instance identity; unattached related model inserted; clean model released (weak reference observed); two registered objects whose identifiers a save remaps to one row become one (the store rejects one identifier twice) |
-| S14 | `processPendingChanges`: inverse maintenance through applying, delete rules (noAction, nullify, cascade, deny), min/max counts | `ModelContextRules.swift` | 340 | 2 | expectations ported from `tests/coredata-delete-rules.m`; both sides of an inverse update and observation fires on the inverse side |
-| S15 | `save`, `transaction`, `willSave`/`didSave`, remapping, upsert result handling, related-backing loop | `ModelContextSave.swift` | 330 | about 20 | notification keys; unique upsert re-registers; a failed save leaves pending state; transaction rollback on throw; after an upsert or merge remaps an identifier, unify the two objects before the next save; inverses are maintained when declared or when each side has one candidate (P35); a skipped update and a reference dropped from an updated row are not in the save result |
-| S16 | Cross-context pull refresh: store generation, changed-identifier query (internal protocol), refresh of clean models by applying | `ModelContextRefresh.swift`, `DefaultStore.swift` | 250 | 2 | two contexts on one container: A's save visible in B at the next fetch; B's dirty object keeps local values; observation fires on refresh; a skipped update and a reference dropped from an updated row are not in the save result |
+| S13 | `ModelContext` state: identity map, `insert` (graph), `delete`, `model(for:)`, `registeredModel(for:)`, model arrays, `hasChanges`, `rollback`, `reset` (with applying), `editingState`/`author` | `ModelContext.swift`, `ModelContextState.swift` | 360 | about 24 | insert/delete/rollback/reset on the fixtures; same-instance identity; unattached related model inserted; clean model released (weak reference observed) |
+| S14 | `processPendingChanges`: inverse maintenance through applying, delete rules (noAction, nullify, cascade, deny), min/max counts; a deleted unsaved insert is taken out of the relationships that name it, or the save would insert it again | `ModelContextRules.swift` | 340 | 2 | expectations ported from `tests/coredata-delete-rules.m`; both sides of an inverse update and observation fires on the inverse side |
+| S15 | `save`, `transaction`, `willSave`/`didSave`, remapping, upsert result handling, related-backing loop | `ModelContextSave.swift` | 330 | about 20 | notification keys; `reset` posts `invalidatedAllIdentifiers` in a `didSave`-style notification (P50, P52); unique upsert re-registers; a failed save leaves pending state; transaction rollback on throw; after an upsert or merge remaps an identifier, two registered objects of one row become one before the next save (the store rejects one identifier twice); inverses are maintained when declared or when each side has one candidate (P35); a skipped update and a reference dropped from an updated row are not in the save result |
+| S16 | Cross-context pull refresh: store generation, changed-identifier query (internal protocol), refresh of clean models by applying | `ModelContextRefresh.swift`, `DefaultStore.swift` | 250 | 2 | live contexts are told of an erase; two contexts on one container: A's save visible in B at the next fetch; B's dirty object keeps local values; observation fires on refresh; a skipped update and a reference dropped from an updated row are not in the save result |
 | S17 | Context fetch path: `fetch`, `fetchCount`, `fetchIdentifiers`, batched forms, `enumerate`, `delete(model:where:includeSubclasses:)`, `delete(model:)` as a batch request to a `DataStoreBatching` store (fetch, delete, save for others), pending overlay with the 5.1.1 order, `preferInMemory...` fallback | `ModelContextFetch.swift` | 380 | about 14 | pending inserts, deletes, edits change results (also through a cross-relationship predicate); offset/limit with pending changes; total order; custom store throwing `preferInMemoryFilter` |
 | S18 | `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; `_readAttributePathsFor`, `_readRelationshipPathsFor`, `_trackAccessors` | `ModelContextMembers.swift`, `Model.swift` | 150 | 18 | matrix: unattached, inserted, saved, deleted, after context deinit; `markDirty` adds to `changedModelsArray` |
 | S19 | Autosave: run-loop coalesced save, application notifications by name, failure logging | `ModelContextAutosave.swift` | 140 | about 8 | one run-loop pass saves without `save()`; disabled flag; two changes, one store save |
