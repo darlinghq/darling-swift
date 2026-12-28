@@ -216,6 +216,13 @@ extension URLResourceValues {
 	}
 }
 
+// The pass types that Mail imports: identifiers and supertypes as on macOS 26.
+extension UTType {
+	public static var _passBundle: UTType { UTType(importedAs: "com.apple.pkpass", conformingTo: .package) }
+	public static var _passData: UTType { UTType(importedAs: "com.apple.pkpass-data", conformingTo: .data) }
+	public static var _passesData: UTType { UTType(importedAs: "com.apple.pkpasses-data", conformingTo: .data) }
+}
+
 extension UTType {
 	public static var item: UTType { UTType(_reference: UTTypeItem) }
 	public static var content: UTType { UTType(_reference: UTTypeContent) }
