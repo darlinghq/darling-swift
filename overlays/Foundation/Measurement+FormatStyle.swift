@@ -15,6 +15,8 @@ public struct MeasurementFormatUnitUsage<UnitType> : Codable, Hashable, Sendable
     internal enum Kind : Int, Codable, Hashable, Sendable {
         case general
         case asProvided
+        case road
+        case workout
     }
     internal var kind: Kind
 
@@ -31,6 +33,17 @@ public struct MeasurementFormatUnitUsage<UnitType> : Codable, Hashable, Sendable
     public static var asProvided: MeasurementFormatUnitUsage<UnitType> {
         return MeasurementFormatUnitUsage(kind: .asProvided)
     }
+}
+
+// Like `.general`, these two do not convert: the measurement is formatted in its own unit.
+@available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
+extension MeasurementFormatUnitUsage where UnitType == UnitLength {
+    public static var road: MeasurementFormatUnitUsage<UnitLength> { MeasurementFormatUnitUsage(kind: .road) }
+}
+
+@available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
+extension MeasurementFormatUnitUsage where UnitType == UnitEnergy {
+    public static var workout: MeasurementFormatUnitUsage<UnitEnergy> { MeasurementFormatUnitUsage(kind: .workout) }
 }
 
 @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
