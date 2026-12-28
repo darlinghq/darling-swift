@@ -1,9 +1,10 @@
-// The GroupSessionProvider types of GroupActivities without a SharePlay service: a provider waits, join() throws,
-// leave() does nothing and sessions delivers nothing. Their initializers are internal, so build the module with
-//   SWIFTC_FLAGS="-Xcc -I<darling>/src/frameworks/CoreServices/include" LINK_FLAGS="-framework Combine" \
+// The GroupSessionProvider types of GroupActivities without a SharePlay service: a provider waits, has no session,
+// join() throws, leave() does nothing and sessions delivers nothing. Apple does not document them, so build with
+//   SWIFTC_FLAGS="-Xcc -I<darling>/src/frameworks/CoreServices/include" LINK_FLAGS="-framework Combine -framework CloudKit" \
 //     overlays/build-testing.sh GroupActivities <out>
 // (with TC, SDK, R, LD64 and SLOT set), compile this file with -I <out>/modules and link it against
 // <out>/lib/GroupActivitiesTesting.dylib.
+import CloudKit
 import Combine
 import Darwin
 import Dispatch
@@ -41,6 +42,10 @@ func exercise<P: GroupSessionProvider>(_ provider: P, _ name: String) {
         loopEnded.signal()
     }
 
+    var session: GroupSession<P.ActivityType>?
+    let asked = outcome { session = await provider.session }
+    check(asked.finished && session == nil, "\(name): there is no session")
+
     let joined = outcome { try await provider.join() }
     check(joined.finished && (joined.error as? CocoaError)?.code == .featureUnsupported,
           "\(name): join() throws featureUnsupported")
@@ -59,8 +64,19 @@ func exercise<P: GroupSessionProvider>(_ provider: P, _ name: String) {
     observation.cancel()
 }
 
-exercise(CKShareGroupSessionProvider(activity: WatchTogether()), "CKShare")
-exercise(PersonalGroupSessionProvider(activity: WatchTogether()), "Personal")
+let personal = PersonalGroupSessionProvider(id: "personal", activity: WatchTogether())
+check(personal.id == "personal", "Personal: the provider keeps its id")
+exercise(personal, "Personal")
+do {
+    let container = CKContainer(identifier: "iCloud.org.example.share")
+    let share = CKShare(rootRecord: CKRecord(recordType: "List"))
+    let shared = try CKShareGroupSessionProvider(id: "share", activity: WatchTogether(), share: share,
+                                                 container: container)
+    check(shared.id == "share", "CKShare: the provider keeps its id")
+    exercise(shared, "CKShare")
+} catch {
+    check(false, "CKShare: the initializer threw \(error)")
+}
 
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

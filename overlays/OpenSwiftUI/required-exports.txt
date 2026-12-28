@@ -214,6 +214,10 @@ _$s7SwiftUI8_TestAppV13runBenchmarksys5NeverOSayAA10_Benchmark_pGF
 _$s7SwiftUI8_TestAppV19runPerformanceTestsys5NeverOSayAA01_fC0_pGF
 _$s7SwiftUI8_TestAppV3runs5NeverOyF
 _$s7SwiftUI9LazyStateVyxGAA15DynamicPropertyAAWP
+# The Yb (@Sendable) of the action is lost when the initializer takes the main actor isolation of its type, which is
+# @preconcurrency. macOS 26.7.3 exports only the names with it.
+_$s7SwiftUI13_TaskModifierV8priority6actionACScP_yyYaYbctcfC
+_$s7SwiftUI18_TaskValueModifierV5value8priority6actionACyxGx_ScPyyYaYbctcfC
 # A line "SwiftUICore <name>": macOS has the name in SwiftUICore, and SwiftUICore has to export it.
 SwiftUICore _$s13PlatformValue7SwiftUI013AccessibilityB0PTl
 SwiftUICore _$s4Base7SwiftUI25AccessibilityValueByProxyPTl

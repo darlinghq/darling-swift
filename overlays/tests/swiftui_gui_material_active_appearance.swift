@@ -1,0 +1,78 @@
+// Copyright (C) 2026 Darling contributors
+//
+// materialActiveAppearance is read back from the environment, and an active material looks the same in an inactive window.
+// Needs a window server (X11 or Wayland); run by run_swiftui_gui.sh (CTest: openswiftui_gui).
+import AppKit
+import SwiftUI
+
+setvbuf(stdout, nil, _IONBF, 0)
+var failures = 0
+func check(_ condition: Bool, _ label: String) {
+    print(condition ? "ok:" : "FAIL:", label)
+    if !condition { failures += 1 }
+}
+
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+func spin(_ seconds: Double) { RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds)) }
+func host<Content: View>(_ content: Content, _ width: CGFloat, _ height: CGFloat) -> NSWindow {
+    let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: width, height: height), styleMask: [.titled], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = NSHostingView(rootView: content)
+    window.makeKeyAndOrderFront(nil)
+    spin(1.0)
+    return window
+}
+
+/// What the content view of a window draws, as RGBA bytes. The tests do not depend on which row comes first.
+struct Pixels {
+    var width: Int, height: Int, bytes: [UInt8]
+
+    init(_ window: NSWindow) {
+        let view = window.contentView!
+        width = Int(view.bounds.width); height = Int(view.bounds.height)
+        bytes = [UInt8](repeating: 0, count: width * height * 4)
+        view.layoutSubtreeIfNeeded()
+        bytes.withUnsafeMutableBytes { buffer in
+            let context = CGBitmapContextCreate(buffer.baseAddress, width, height, 8, width * 4, CGColorSpaceCreateDeviceRGB()!,
+                                                CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))!.takeRetainedValue()
+            view.layer!.render(in: context)
+        }
+    }
+
+    subscript(x: Int, y: Int) -> [Int] { (0..<4).map { Int(bytes[(y * width + x) * 4 + $0]) } }
+}
+
+var seen: [String: MaterialActiveAppearance] = [:]
+struct Reader: View {
+    let name: String
+    @Environment(\.materialActiveAppearance) var appearance
+    var body: some View {
+        seen[name] = appearance
+        return Color.clear
+    }
+}
+
+let window = host(ZStack {
+    Color(.sRGB, red: 1, green: 0, blue: 0)
+    Reader(name: "outside")
+    ZStack {
+        Rectangle().fill(Material.regular)
+        Reader(name: "inside")
+    }
+    .frame(width: 100, height: 60)
+    .materialActiveAppearance(.active)
+}, 200, 100)
+check(seen["outside"] == .automatic, "the appearance is automatic by default")
+check(seen["inside"] == .active, "the modifier sets the appearance in its view")
+check(MaterialActiveAppearance.active != .automatic, "active is not automatic")
+
+let active = Pixels(window)[100, 50]
+check(active[0] > active[1] + 10 && active[1] > 50, "the material is drawn (\(active))")
+let other = host(Color.clear, 50, 50)
+check(!window.isKeyWindow && other.isKeyWindow, "another window is active")
+let inactive = Pixels(window)[100, 50]
+check(inactive == active, "the material looks active in an inactive window (\(inactive))")
+
+print(failures == 0 ? "PASS: swiftui_gui_material_active_appearance" : "FAIL: \(failures) check(s)")
+exit(failures == 0 ? 0 : 1)

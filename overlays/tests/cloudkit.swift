@@ -110,6 +110,52 @@ check(received.count == 3, "completion blocks were called")
 check(received.prefix(2).allSatisfy { ($0 as? CKError)?.code == .partialFailure }, "completion blocks pass the error")
 check(received.last.map { $0 == nil } == true, "completion block passes a nil error")
 
+// The Result forms of the blocks for share metadata and the sharing UI.
+func code<T>(_ result: Result<T, Error>?) -> CKError.Code? {
+    if case .failure(let error)? = result { return (error as? CKError)?.code }
+    return nil
+}
+func succeeded<T>(_ result: Result<T, Error>?) -> Bool {
+    if case .success? = result { return true }
+    return false
+}
+let shareURL = URL(string: "https://example.org/share")!
+let fetchMetadata = CKFetchShareMetadataOperation()
+var oneMetadata: (URL, Result<CKShare.Metadata, Error>)?
+var allMetadata: Result<Void, Error>?
+fetchMetadata.perShareMetadataResultBlock = { oneMetadata = ($0, $1) }
+fetchMetadata.fetchShareMetadataResultBlock = { allMetadata = $0 }
+fetchMetadata.perShareMetadataBlock?(shareURL, nil, error as NSError)
+check(oneMetadata?.0 == shareURL && code(oneMetadata?.1) == .partialFailure, "perShareMetadataResultBlock")
+fetchMetadata.fetchShareMetadataCompletionBlock?(nil)
+check(succeeded(allMetadata), "fetchShareMetadataResultBlock without an error")
+fetchMetadata.fetchShareMetadataCompletionBlock?(error as NSError)
+check(code(allMetadata) == .partialFailure, "fetchShareMetadataResultBlock with an error")
+fetchMetadata.perShareMetadataResultBlock = nil
+fetchMetadata.fetchShareMetadataResultBlock = nil
+check(fetchMetadata.perShareMetadataBlock == nil && fetchMetadata.fetchShareMetadataCompletionBlock == nil,
+      "the metadata blocks are removed")
+
+let observer = CKSystemSharingUIObserver(container: CKContainer(identifier: "iCloud.org.example.probe"))
+let share = CKShare(recordZoneID: CKRecordZone.ID(zoneName: "zone", ownerName: CKCurrentUserDefaultName))
+var savedShare: (CKRecord.ID, Result<CKShare, Error>)?
+var stoppedSharing: (CKRecord.ID, Result<Void, Error>)?
+observer.systemSharingUIDidSaveShareBlock = { savedShare = ($0, $1) }
+observer.systemSharingUIDidStopSharingBlock = { stoppedSharing = ($0, $1) }
+check(observer.systemSharingUIDidSaveShareBlock != nil, "a sharing UI block is read back")
+observer.__systemSharingUIDidSaveShareBlock?(share.recordID, share, nil)
+check(savedShare?.0 == share.recordID && (try? savedShare?.1.get()) === share, "systemSharingUIDidSaveShareBlock")
+observer.__systemSharingUIDidSaveShareBlock?(share.recordID, nil, error as NSError)
+check(code(savedShare?.1) == .partialFailure, "systemSharingUIDidSaveShareBlock with an error")
+observer.__systemSharingUIDidStopSharingBlock?(share.recordID, nil)
+check(stoppedSharing?.0 == share.recordID && succeeded(stoppedSharing?.1), "systemSharingUIDidStopSharingBlock")
+observer.__systemSharingUIDidStopSharingBlock?(share.recordID, error as NSError)
+check(code(stoppedSharing?.1) == .partialFailure, "systemSharingUIDidStopSharingBlock with an error")
+observer.systemSharingUIDidSaveShareBlock = nil
+observer.systemSharingUIDidStopSharingBlock = nil
+check(observer.__systemSharingUIDidSaveShareBlock == nil && observer.__systemSharingUIDidStopSharingBlock == nil,
+      "the sharing UI blocks are removed")
+
 // Default arguments and typealiases.
 let info = CKSubscription.NotificationInfo(alertBody: "body", desiredKeys: ["v"], shouldBadge: true)
 check(info.alertBody == "body" && info.desiredKeys == ["v"] && info.shouldBadge, "CKSubscription.NotificationInfo")

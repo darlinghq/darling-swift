@@ -235,3 +235,68 @@ protocol conformance descriptor for <A where A: CloudKit.CKRecordValueProtocol> 
 (extension in CloudKit):__C.CKRecord.init(recordType: Swift.String, zoneID: __C.CKRecordZoneID) -> __C.CKRecord
 (extension in CloudKit):__C.CKRecord.init(recordType: Swift.String, recordID: __C.CKRecordID) -> __C.CKRecord
 (extension in CloudKit):__C.CKQuerySubscription.init(recordType: Swift.String, predicate: __C.NSPredicate, subscriptionID: Swift.String, options: __C.CKQuerySubscriptionOptions) -> __C.CKQuerySubscription
+# CKResultBlocks.swift
+(extension in CloudKit):__C.CKContainer.configuredWith<A>(configuration: __C.CKOperationConfiguration?, group: __C.CKOperationGroup?, body: (__C.CKContainer) async throws -> A) async throws -> A
+(extension in CloudKit):__C.CKDatabase.modifyRecordZones(saving: [__C.CKRecordZone], deleting: [__C.CKRecordZoneID]) async throws -> (saveResults: [__C.CKRecordZoneID : Swift.Result<__C.CKRecordZone, Swift.Error>], deleteResults: [__C.CKRecordZoneID : Swift.Result<(), Swift.Error>])
+(extension in CloudKit):__C.CKFetchDatabaseChangesOperation.fetchDatabaseChangesResultBlock.getter : ((Swift.Result<(serverChangeToken: __C.CKServerChangeToken, moreComing: Swift.Bool), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchDatabaseChangesOperation.fetchDatabaseChangesResultBlock.modify : ((Swift.Result<(serverChangeToken: __C.CKServerChangeToken, moreComing: Swift.Bool), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchDatabaseChangesOperation.fetchDatabaseChangesResultBlock.setter : ((Swift.Result<(serverChangeToken: __C.CKServerChangeToken, moreComing: Swift.Bool), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordsOperation.fetchRecordsResultBlock.getter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordsOperation.fetchRecordsResultBlock.modify : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordsOperation.fetchRecordsResultBlock.setter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordsOperation.perRecordResultBlock.getter : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordsOperation.perRecordResultBlock.modify : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordsOperation.perRecordResultBlock.setter : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.fetchRecordZoneChangesResultBlock.getter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.fetchRecordZoneChangesResultBlock.modify : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.fetchRecordZoneChangesResultBlock.setter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordWasChangedBlock.getter : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordWasChangedBlock.modify : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordWasChangedBlock.setter : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordZoneFetchResultBlock.getter : ((__C.CKRecordZoneID, Swift.Result<(serverChangeToken: __C.CKServerChangeToken, clientChangeTokenData: Foundation.Data?, moreComing: Swift.Bool), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordZoneFetchResultBlock.modify : ((__C.CKRecordZoneID, Swift.Result<(serverChangeToken: __C.CKServerChangeToken, clientChangeTokenData: Foundation.Data?, moreComing: Swift.Bool), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordZoneFetchResultBlock.setter : ((__C.CKRecordZoneID, Swift.Result<(serverChangeToken: __C.CKServerChangeToken, clientChangeTokenData: Foundation.Data?, moreComing: Swift.Bool), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.modifyRecordsResultBlock.getter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.modifyRecordsResultBlock.modify : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.modifyRecordsResultBlock.setter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.perRecordDeleteBlock.getter : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.perRecordDeleteBlock.modify : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.perRecordDeleteBlock.setter : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.perRecordSaveBlock.getter : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.perRecordSaveBlock.modify : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordsOperation.perRecordSaveBlock.setter : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.modifyRecordZonesResultBlock.getter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.modifyRecordZonesResultBlock.modify : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.modifyRecordZonesResultBlock.setter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneSaveBlock.getter : ((__C.CKRecordZoneID, Swift.Result<__C.CKRecordZone, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneSaveBlock.modify : ((__C.CKRecordZoneID, Swift.Result<__C.CKRecordZone, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneSaveBlock.setter : ((__C.CKRecordZoneID, Swift.Result<__C.CKRecordZone, Swift.Error>) -> ())?
+async function pointer to (extension in CloudKit):__C.CKContainer.configuredWith<A>(configuration: __C.CKOperationConfiguration?, group: __C.CKOperationGroup?, body: (__C.CKContainer) async throws -> A) async throws -> A
+async function pointer to (extension in CloudKit):__C.CKDatabase.modifyRecordZones(saving: [__C.CKRecordZone], deleting: [__C.CKRecordZoneID]) async throws -> (saveResults: [__C.CKRecordZoneID : Swift.Result<__C.CKRecordZone, Swift.Error>], deleteResults: [__C.CKRecordZoneID : Swift.Result<(), Swift.Error>])
+property descriptor for (extension in CloudKit):__C.CKFetchDatabaseChangesOperation.fetchDatabaseChangesResultBlock : ((Swift.Result<(serverChangeToken: __C.CKServerChangeToken, moreComing: Swift.Bool), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchRecordsOperation.fetchRecordsResultBlock : ((Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchRecordsOperation.perRecordResultBlock : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.fetchRecordZoneChangesResultBlock : ((Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordWasChangedBlock : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchRecordZoneChangesOperation.recordZoneFetchResultBlock : ((__C.CKRecordZoneID, Swift.Result<(serverChangeToken: __C.CKServerChangeToken, clientChangeTokenData: Foundation.Data?, moreComing: Swift.Bool), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKModifyRecordsOperation.modifyRecordsResultBlock : ((Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKModifyRecordsOperation.perRecordDeleteBlock : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKModifyRecordsOperation.perRecordSaveBlock : ((__C.CKRecordID, Swift.Result<__C.CKRecord, Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKModifyRecordZonesOperation.modifyRecordZonesResultBlock : ((Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneSaveBlock : ((__C.CKRecordZoneID, Swift.Result<__C.CKRecordZone, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.fetchShareMetadataResultBlock.getter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.fetchShareMetadataResultBlock.modify : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.fetchShareMetadataResultBlock.setter : ((Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock.getter : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock.modify : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock.setter : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock.getter : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock.modify : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock.setter : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock.getter : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock.modify : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock.setter : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchShareMetadataOperation.fetchShareMetadataResultBlock : ((Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?

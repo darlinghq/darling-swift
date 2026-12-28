@@ -198,7 +198,7 @@ function(osui_native_slice out dir)
 		add_custom_command(
 			OUTPUT "${object}"
 			COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/openswiftui-objects/${dir}"
-			COMMAND "${osui_clang}" ${osui_sysroot} ${N_FLAGS} ${lang} -MD -MF "${object}.d" -c "${src}" -o "${object}"
+			COMMAND "${osui_clang}" -O2 ${osui_sysroot} ${N_FLAGS} ${lang} -MD -MF "${object}.d" -c "${src}" -o "${object}"
 			DEPENDS "${src}"
 			DEPFILE "${object}.d"
 			COMMENT "Compiling ${base} for ${dir}"
@@ -248,7 +248,7 @@ list(SORT osui_logging_sources)
 add_darling_swift_object(Logging
 	SOURCES ${osui_logging_sources}
 	MODULES ${osui_overlay_modules}
-	FLAGS ${overlay_shims} -module-abi-name DarlingSwiftLog -swift-version 6 -Onone -package-name swift_log -DSWIFT_PACKAGE
+	FLAGS ${overlay_shims} -module-abi-name DarlingSwiftLog -swift-version 6 -package-name swift_log -DSWIFT_PACKAGE
 		-enable-upcoming-feature ExistentialAny -enable-upcoming-feature MemberImportVisibility)
 osui_dylib(OpenSwiftUILogging "/usr/lib/libLogging.dylib" ${Logging_OBJECT})
 set_target_properties(OpenSwiftUILogging PROPERTIES OUTPUT_NAME Logging)
@@ -260,7 +260,7 @@ list(SORT osui_oo_swift)
 add_darling_swift_object(OpenObservation
 	SOURCES ${osui_oo_swift}
 	MODULES ${osui_overlay_modules}
-	FLAGS ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE)
+	FLAGS ${overlay_shims} -enable-library-evolution -DSWIFT_PACKAGE)
 set(osui_common_native_flags ${osui_bridged} -fblocks -DOPENATTRIBUTEGRAPH -DOPENATTRIBUTEGRAPH_DARLING
 	-DOPENRENDERBOX_CF_CGTYPES=1 -include "${DARLING_SWIFT_SDK}/System/Library/Frameworks/CoreGraphics.framework/Headers/CoreGraphicsExport.h"
 	${osui_subframeworks})
@@ -276,7 +276,7 @@ set_target_properties(OpenSwiftUIObservation PROPERTIES OUTPUT_NAME OpenObservat
 
 # --- AttributeGraph.framework, from OpenAttributeGraph -----------------------------------------------------------------------
 
-set(osui_oag_swift_flags ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE -package-name openattributegraph
+set(osui_oag_swift_flags ${overlay_shims} -enable-library-evolution -DSWIFT_PACKAGE -package-name openattributegraph
 	-DOPENATTRIBUTEGRAPH -DOPENATTRIBUTEGRAPH_DARLING -DOPENATTRIBUTEGRAPH_RELEASE_2024 -DOPENATTRIBUTEGRAPH_SUPPORT_2021_API
 	-DOPENATTRIBUTEGRAPH_SUPPORT_2022_API -DOPENATTRIBUTEGRAPH_SUPPORT_2023_API -DOPENATTRIBUTEGRAPH_SUPPORT_2024_API
 	-enable-upcoming-feature InternalImportsByDefault -enable-experimental-feature Extern -Xcc -DOPENATTRIBUTEGRAPH)
@@ -314,7 +314,7 @@ osui_attributegraph_framework(${AttributeGraph_OBJECT} ${osui_oag_objects})
 
 # --- OpenRenderBox: libOpenRenderBox.dylib ------------------------------------------------------------------------------
 
-set(osui_orb_swift_flags ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE -package-name openrenderbox
+set(osui_orb_swift_flags ${overlay_shims} -enable-library-evolution -DSWIFT_PACKAGE -package-name openrenderbox
 	-DOPENRENDERBOX_CF_CGTYPES -Xcc -DOPENRENDERBOX_CF_CGTYPES=1
 	-Xcc -fmodule-map-file=${osui_orb_cxx_include}/module.modulemap -Xcc -I${osui_orb_cxx_include})
 file(GLOB_RECURSE osui_orb_swift "${ORB_SRC}/Sources/OpenRenderBox/*.swift")
@@ -340,7 +340,7 @@ set_target_properties(OpenSwiftUIRenderBox PROPERTIES OUTPUT_NAME OpenRenderBox)
 foreach(shim OpenCoreGraphicsShims OpenQuartzCoreShims)
 	file(GLOB_RECURSE osui_shim_swift "${OCG_SRC}/Sources/${shim}/*.swift")
 	add_darling_swift_object(${shim} SOURCES ${osui_shim_swift} MODULES ${osui_overlay_modules} QuartzCore
-		FLAGS ${overlay_shims} -enable-library-evolution -Onone -DSWIFT_PACKAGE -DOPENCOREGRAPHICS_COREGRAPHICS)
+		FLAGS ${overlay_shims} -enable-library-evolution -DSWIFT_PACKAGE -DOPENCOREGRAPHICS_COREGRAPHICS)
 endforeach()
 
 # --- SwiftUICore.framework and SwiftUI.framework ----------------------------------------------------------------------------------------------------
@@ -504,7 +504,7 @@ endforeach()
 add_custom_target(OpenSwiftUIModules DEPENDS ${osui_reexport_modules})
 # The Makefile generator copies the rules of the overlay modules that these two import into this target. Without this order,
 # make compiles an overlay twice at the same time, and one of the two loses its dependency files.
-foreach(overlay IN LISTS osui_overlay_modules)
+foreach(overlay IN LISTS osui_overlay_modules ITEMS QuartzCore)
 	add_dependencies(OpenSwiftUIModules swift${overlay})
 endforeach()
 # MODULES names the modules of this build that SwiftUI imports and that have no target named swift<module>: the compile
@@ -613,6 +613,12 @@ set_property(TARGET swiftSwiftUI APPEND PROPERTY LINK_DEPENDS "${osui_ui_alias_l
 # which of the two is built first.
 set(osui_library_dependencies ${osui_link_dependencies} OpenSwiftUIModules OpenSwiftUILogging OpenSwiftUIObservation
 	AttributeGraph OpenSwiftUIRenderBox swiftCoreTransferable)
+if (TARGET swiftObservation)
+	list(APPEND osui_library_dependencies swiftObservation)
+endif()
+# The objects the lists read are compiled against modules that these targets build. Without this order, make can run one
+# compile rule in two targets at the same time, and one of the two loses its dependency files.
+add_dependencies(OpenSwiftUIAliasLists ${osui_library_dependencies})
 add_dependencies(swiftSwiftUICore OpenSwiftUIAliasLists ${osui_library_dependencies})
 add_dependencies(swiftSwiftUI swiftSwiftUICore OpenSwiftUIAliasLists ${osui_library_dependencies})
 foreach(library IN ITEMS swiftSwiftUICore swiftSwiftUI)
@@ -701,6 +707,7 @@ if (COMPONENT_gui)
 		COMMENT "Filtering SwiftUI iOSSupport AAE symbol alias lists"
 		VERBATIM)
 	add_custom_target(OpenSwiftUIiOSAliasLists DEPENDS "${osui_ui_ios_alias_list}")
+	add_dependencies(OpenSwiftUIiOSAliasLists swiftSwiftUI)
 	get_target_property(swiftui_objects swiftSwiftUI SOURCES)
 	get_target_property(swiftui_link_flags swiftSwiftUI LINK_FLAGS)
 	get_target_property(swiftui_libraries swiftSwiftUI LINK_LIBRARIES)

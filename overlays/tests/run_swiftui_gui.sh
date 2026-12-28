@@ -34,8 +34,10 @@ framework=$root/System/Library/Frameworks
 # the install names that the framework links, so the programs resolve their own references at run time.
 for src in "$here"/swiftui_gui_*.swift; do
 	name=$(basename "$src" .swift)
+	# A test that needs more options for the compiler has a line "// swiftc: <options>".
+	options=$(sed -n 's|^// swiftc: ||p' "$src")
 	# shellcheck disable=SC2086
-	"$swiftc" -c $common @"$build/openswiftui-test-flags.rsp" -o "$work/$name.o" "$src" 2> "$work/compile.log" || { grep -a "error" "$work/compile.log"; echo "FAIL: $name does not compile"; fail=1; continue; }
+	"$swiftc" -c $common $options @"$build/openswiftui-test-flags.rsp" -o "$work/$name.o" "$src" 2> "$work/compile.log" || { grep -a "error" "$work/compile.log"; echo "FAIL: $name does not compile"; fail=1; continue; }
 	charts=
 	grep -q "^import Charts" "$src" && charts=$framework/Charts.framework/Versions/A/Charts
 	"$ld" -arch "$arch" -platform_version macos 26.0 26.0 -syslibroot "$root" -o "$work/$name" "$work/$name.o" -L "$root/usr/lib" -L "$root/usr/lib/swift" \

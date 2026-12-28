@@ -2,6 +2,7 @@
 // mangled symbol names match what apps bind. The shape here was recovered from the mangled names
 // an app imports, not from Apple sources. See overlays/README.md.
 
+import CloudKit
 import Combine
 import Foundation
 
@@ -11,17 +12,20 @@ import Foundation
 // the members still behave sensibly instead of trapping should that change.
 private let notAvailable = CocoaError(.featureUnsupported)
 
-public struct GroupActivityMetadata {
+public struct GroupActivityMetadata: Codable {
     public struct ActivityType {
         private init() {}
         public static var generic: ActivityType { ActivityType() }
     }
 
-    public var type: ActivityType
+    public var type: ActivityType = .generic
     public var title: String?
 
+    // QUIRK: the title is not coded, so a decoded copy has none. Evidence: black-box observation on macOS 26.7.3
+    // (tier 2). Test: overlays/tests/group_activities.swift
+    private enum CodingKeys: CodingKey {}
+
     public init() {
-        self.type = .generic
         self.title = nil
     }
 }
@@ -44,6 +48,7 @@ public protocol GroupActivity: Encodable, Decodable {
 }
 
 public extension GroupActivity {
+    // macOS stops a program outside an application bundle here (black-box observation on macOS 26.7.3 (tier 2)).
     static var activityIdentifier: String { String(reflecting: Self.self) }
 
     static func _identifiable(by identifier: String) -> Bool {
@@ -61,14 +66,24 @@ public extension GroupActivity {
     static func sessions() -> GroupSession<Self>.Sessions { GroupSession<Self>.Sessions() }
 }
 
-// The classes below must stay final: a non-final member is emitted private_extern and reached via a
-// Tj thunk, which ld64 demotes to local. Apps bind direct symbols and no Tj, so dropping final still
-// builds and links but exports 44 of 53 names, and the app then fails to load with no clue why.
+public protocol IdentifiableGroupActivity: GroupActivity, Identifiable where ID: Codable {}
+
+// Apps bind the direct symbols of these classes' members, which only a final member has: a non-final one is reached
+// through a Tj dispatch thunk, so dropping final still builds but leaves the app with names missing at load.
 public final class GroupSession<A: GroupActivity> {
-    public enum State {
+    public enum State: Equatable {
         case waiting
         case joined
         case invalidated(reason: Error)
+
+        // GUESS: two invalidated states are equal when their reasons are equal as NSError values.
+        public static func == (lhs: State, rhs: State) -> Bool {
+            switch (lhs, rhs) {
+            case (.waiting, .waiting), (.joined, .joined): return true
+            case let (.invalidated(left), .invalidated(right)): return (left as NSError) == (right as NSError)
+            default: return false
+            }
+        }
     }
 
     public struct Sessions: AsyncSequence {
@@ -105,9 +120,10 @@ public final class GroupSession<A: GroupActivity> {
         activeParticipants = []
     }
 
-    // There is no group to join or leave.
+    // There is no group to join, leave or end.
     public func join() {}
     public func leave() {}
+    public func end() {}
 }
 
 public final class GroupStateObserver {
@@ -131,15 +147,26 @@ public final class GroupSessionMessenger {
         public func makeAsyncIterator() -> Iterator { Iterator() }
     }
 
+    public enum DeliveryMode {
+        case reliable
+        case unreliable
+    }
+
     // A messenger needs a session, and none can exist; it keeps nothing.
     public init<A: GroupActivity>(session: GroupSession<A>) {}
+    public init<A: GroupActivity>(session: GroupSession<A>, deliveryMode: DeliveryMode) {}
 
     // Nobody is in the session to receive the message.
     public func send<M: Codable>(_ message: M, to participants: Participants) async throws {
         throw notAvailable
     }
 
+    public func send(_ value: Data, to participants: Participants = .all) async throws {
+        throw notAvailable
+    }
+
     public func messages<M: Codable>(of type: M.Type) -> Messages<M> { Messages<M>() }
+    public func messages(of type: Data.Type) -> Messages<Data> { Messages<Data>() }
 }
 
 // Providers hand out sessions from a CloudKit share or a personal group. With no SharePlay service a provider
@@ -161,22 +188,35 @@ public protocol GroupSessionProvider {
 public extension GroupSessionProvider {
     var sessions: GroupSession<ActivityType>.Sessions { GroupSession<ActivityType>.Sessions() }
 
+    var session: GroupSession<ActivityType>? {
+        get async { nil }
+    }
+
     func join() async throws { throw notAvailable }
     // Nothing was joined, so there is nothing to leave.
     func leave() async throws {}
 }
 
-// The initializers are internal: apps bind only the types and their conformances, so no public one is declared.
-public final class CKShareGroupSessionProvider<ActivityType: GroupActivity>: GroupSessionProvider {
-    public let state = CurrentValueSubject<GroupSessionProviderState, Never>(.waiting)
-    public let activity: ActivityType
+// Not final: apps bind the dispatch thunks of the initializers and of id.
+public class CKShareGroupSessionProvider<ActivityType: GroupActivity>: GroupSessionProvider {
+    public final let state = CurrentValueSubject<GroupSessionProviderState, Never>(.waiting)
+    public final let activity: ActivityType
+    public private(set) var id: String
 
-    init(activity: ActivityType) { self.activity = activity }
+    // GUESS: making a provider succeeds without the service; join() is where it fails.
+    public init(id: String, activity: ActivityType, share: CKShare, container: CKContainer) throws {
+        self.id = id
+        self.activity = activity
+    }
 }
 
-public final class PersonalGroupSessionProvider<ActivityType: GroupActivity>: GroupSessionProvider {
-    public let state = CurrentValueSubject<GroupSessionProviderState, Never>(.waiting)
-    public let activity: ActivityType
+public class PersonalGroupSessionProvider<ActivityType: GroupActivity>: GroupSessionProvider {
+    public final let state = CurrentValueSubject<GroupSessionProviderState, Never>(.waiting)
+    public final let activity: ActivityType
+    public private(set) var id: String
 
-    init(activity: ActivityType) { self.activity = activity }
+    public init(id: String, activity: ActivityType) {
+        self.id = id
+        self.activity = activity
+    }
 }
