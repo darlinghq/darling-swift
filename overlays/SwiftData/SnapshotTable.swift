@@ -4,6 +4,42 @@
 
 import Foundation
 
+extension Schema {
+	/// Per entity, its relationships in the order of their names, each with the other side where the schema declares or implies one.
+	var relationshipPairs: [String: [(relationship: Schema.Relationship, inverse: Schema.Relationship?)]] {
+		var inverses: [String: [String: Schema.Relationship]] = [:]
+		for entity in entities {
+			// In a fixed order: of two claims on one name the last wins.
+			for relationship in entity.relationships.sorted(by: { $0.name < $1.name }) {
+				guard let destination = entitiesByName[relationship.destination],
+					let name = Schema.inverseName(of: relationship, from: entity, to: destination),
+					let other = destination.relationshipsByName[name] else { continue }
+				inverses[entity.name, default: [:]][relationship.name] = other
+				inverses[destination.name, default: [:]][name] = relationship
+			}
+		}
+		var pairs: [String: [(relationship: Schema.Relationship, inverse: Schema.Relationship?)]] = [:]
+		for entity in entities {
+			pairs[entity.name] = entity.relationships.sorted { $0.name < $1.name }.map { (relationship: $0, inverse: inverses[entity.name]?[$0.name]) }
+		}
+		return pairs
+	}
+
+	private static func inverseName(of relationship: Schema.Relationship, from entity: Schema.Entity, to destination: Schema.Entity) -> String? {
+		if let name = relationship.inverseName { return name }
+		func name<M: PersistentModel>(in type: M.Type) -> String? {
+			return M.schemaMetadata.first { $0.keypath == relationship.inverseKeyPath }?.name
+		}
+		if relationship.inverseKeyPath != nil { return Schema.modelType(named: destination.name).flatMap { name(in: $0) } }
+		// Undeclared, it is the only relationship back when this is the only one there (P35).
+		// guess: nothing is inferred within one entity, or between ambiguous pairs
+		let back = destination.relationships.filter { $0.destination == entity.name }
+		guard entity.name != destination.name, back.count == 1,
+			entity.relationships.filter({ $0.destination == destination.name }).count == 1 else { return nil }
+		return back.first?.name
+	}
+}
+
 /// The committed rows of a DefaultStore, by entity.
 @available(swift 5.9)
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
@@ -52,17 +88,10 @@ struct SnapshotTable {
 		}
 		self.constraints = constraints
 		var inverses: [String: [String: Inverse]] = [:]
-		for entity in schema.entities {
-			for relationship in entity.relationships {
-				guard let destination = schema.entitiesByName[relationship.destination],
-					let name = SnapshotTable.inverseName(of: relationship, from: entity, to: destination),
-					let other = destination.relationshipsByName[name] else { continue }
-				if relationship.isToOneRelationship {
-					inverses[entity.name, default: [:]][relationship.name] = Inverse(name: name, isToMany: !other.isToOneRelationship)
-				}
-				if other.isToOneRelationship {
-					inverses[destination.name, default: [:]][name] = Inverse(name: relationship.name, isToMany: !relationship.isToOneRelationship)
-				}
+		for (entity, relationships) in schema.relationshipPairs {
+			for (relationship, other) in relationships where relationship.isToOneRelationship {
+				guard let other else { continue }
+				inverses[entity, default: [:]][relationship.name] = Inverse(name: other.name, isToMany: !other.isToOneRelationship)
 			}
 		}
 		self.inverses = inverses
@@ -76,20 +105,6 @@ struct SnapshotTable {
 		}
 		self.deleteRules = deleteRules
 		self.requiredToOnes = requiredToOnes
-	}
-
-	private static func inverseName(of relationship: Schema.Relationship, from entity: Schema.Entity, to destination: Schema.Entity) -> String? {
-		if let name = relationship.inverseName { return name }
-		func name<M: PersistentModel>(in type: M.Type) -> String? {
-			return M.schemaMetadata.first { $0.keypath == relationship.inverseKeyPath }?.name
-		}
-		if relationship.inverseKeyPath != nil { return Schema.modelType(named: destination.name).flatMap { name(in: $0) } }
-		// Undeclared, it is the only relationship back when this is the only one there (P35).
-		// guess: nothing is inferred within one entity, or between ambiguous pairs
-		let back = destination.relationships.filter { $0.destination == entity.name }
-		guard entity.name != destination.name, back.count == 1,
-			entity.relationships.filter({ $0.destination == destination.name }).count == 1 else { return nil }
-		return back.first?.name
 	}
 
 	subscript(identifier: PersistentIdentifier) -> DefaultSnapshot? {
