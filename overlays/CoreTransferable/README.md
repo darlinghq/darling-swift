@@ -61,10 +61,9 @@ Public API probes.
 - Selection: an export takes the first entry whose type conforms to the requested one. With no type, `withExportedFile`
   and `export(to:)` take the first entry even when its condition is false. An import takes the first entry whose type
   is the requested one or conforms to it, so a supertype works and a subtype fails; with no type, the first importer.
-- Errors: a type nothing exports throws "[CoreTransferable] No content types conforming to <type> found." (code 0). A
-  type nothing imports and a throwing or cancelled importer give "[CoreTransferble] Importing the item failed for an
-  unknown reason." (code 3). A throwing or cancelled exporter gives the same with "Exporting" (code 4). The
-  misspelling is Apple's. A write that fails in
+- Errors: codes 0, 3 and 4 are those of macOS, the texts are Darling's own. A type nothing exports throws code 0. A type
+  nothing imports and a throwing or cancelled importer give importFailed (code 3), a throwing or cancelled exporter
+  exportFailed (code 4). A write that fails in
   `export(to:)` is exportFailed too; here so is a sent file that cannot be read.
 - Modifiers: the outer `visibility` and `suggestedFileName` win, conditions combine with AND, and `suggestedFilename`
   does not depend on conditions. A proxy applies its representation's conditions and keeps its static name unless an
