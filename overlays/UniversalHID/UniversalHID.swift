@@ -8,7 +8,7 @@
 // arm64 is inferred from the type declaration).
 //
 // Stub: the public shape (the types, protocols and members) follows the names that the importing frameworks bind.
-// Their meaning and the cases of the enums are not established; the values below are placeholders.
+// Their meaning, the cases of the enums and the values of the other types are not established; those values are placeholders.
 
 import Foundation
 import os
@@ -58,8 +58,10 @@ public enum HIDDeviceType: Int, Codable, Sendable {
     public static var absolutePointer: ReportID { ReportID(rawValue: 19) }
 }
 
-// Its values are not established: Darling has no sender to name.
-public struct EventReportSenderID {}
+// Its values are not established: Darling has no sender to name. The size is that on macOS, in case clients rely on it.
+public struct EventReportSenderID {
+    private let words: (UInt64, UInt64, UInt64)
+}
 
 public struct HIDReport: Sendable {
     public let data: Data

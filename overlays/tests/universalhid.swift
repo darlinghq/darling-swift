@@ -23,9 +23,6 @@ final class NoService: HIDEventServiceProtocol {
     func event(matching: [AnyHashable: Any]?) -> HIDEvent? { nil }
 }
 
-// The event types are distinct bit masks.
-let masks = [HIDEventType.keyboard.maskValue, HIDEventType.pointer.maskValue, HIDEventType.gameController.maskValue]
-check("event type masks are distinct and non-zero", Set(masks).count == 3 && !masks.contains(0))
 check("HIDEventFlags.absolute is a flag", HIDEventFlags.absolute.rawValue != 0)
 check("HIDGameControllerType.extended exists", HIDGameControllerType.extended == HIDGameControllerType.extended)
 
@@ -36,11 +33,13 @@ check("HIDDeviceType round trips", (try? JSONDecoder().decode([HIDDeviceType].se
 
 check("HIDReport keeps its data", HIDReport(data: Data([1, 2, 3])).data == Data([1, 2, 3]))
 
+check("EventReportSenderID has the size of macOS", MemoryLayout<EventReportSenderID>.size == 24)
 check("EventReportSenderID has metadata", String(reflecting: EventReportSenderID.self) == "UniversalHID.EventReportSenderID")
 
 let reportIDs: [ReportID] = [.keyboard, .consumer, .appleVendorKeyboard, .appleVendorTopCase, .pointer, .scroll, .absolutePointer]
 let eventTypes: [HIDEventType] = [.keyboard, .scroll, .digitizer, .pointer, .gameController]
 check("HIDEventType values", eventTypes.map { unsafeBitCast($0, to: UInt32.self) } == [3, 6, 11, 17, 35])
+check("each event type has its own mask bit", eventTypes.map(\.maskValue) == [0x8, 0x40, 0x800, 0x2_0000, 0x8_0000_0000])
 check("ReportID values", reportIDs.map { unsafeBitCast($0, to: UInt8.self) } == [1, 2, 3, 4, 5, 7, 19])
 
 // The filters pass an event through and ask for nothing: no device exists, so there is nothing to report.
