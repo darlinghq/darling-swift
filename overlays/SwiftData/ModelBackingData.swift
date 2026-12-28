@@ -7,9 +7,9 @@ import Foundation
 /// What a backing data asks of the context that holds it (DESIGN-phase3.md section 6.2).
 protocol BackingHost: AnyObject {
 	/// The model for an identifier, when this host holds or can fetch it.
-	func model(for identifier: PersistentIdentifier) -> (any PersistentModel)?
-	/// A property of `source` was set.
-	func registerChange(of source: any SnapshotSource, key: String)
+	func resolvedModel(for identifier: PersistentIdentifier) -> (any PersistentModel)?
+	/// A property of `source` was set. `added` are the models its relationship holds now and did not hold in the value set before.
+	func registerChange(of source: any SnapshotSource, key: String, added: [any PersistentModel])
 }
 
 /// A backing data that can report its values for a store.
@@ -39,6 +39,8 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	private(set) var changed: Set<String> = []
 	/// Non-zero while the framework assigns a value through the model's setter: that store is not a user change.
 	var isApplying = 0
+	/// Set for a model made for an identifier nothing is stored under: any read or write of it traps.
+	var isMissing = false
 	private var typed: [String: Any] = [:]
 	private lazy var names: [AnyKeyPath: String] = {
 		Dictionary(Model.schemaMetadata.map { ($0.keypath, $0.name) }, uniquingKeysWith: { first, _ in first })
@@ -59,6 +61,8 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	}
 
 	private func name<Value>(_ keyPath: KeyPath<Model, Value>) -> String {
+		// probe: P33 (what macOS does with a model for an unknown identifier)
+		precondition(!isMissing, "SwiftData: no stored \(Model.self) has the identifier this model was made for")
 		guard let name = names[keyPath] else {
 			preconditionFailure("SwiftData: \(keyPath) is not in the schemaMetadata of \(Model.self)")
 		}
@@ -70,6 +74,15 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	}
 
 	// MARK: Reading
+
+	/// False when the baseline of a relationship refers to a model its host cannot find.
+	private func canRead(_ name: String) -> Bool {
+		switch baseline[name] {
+		case .ref(let identifier?)?: return (try? resolve([identifier])) != nil
+		case .refs(let identifiers)?: return (try? resolve(identifiers)) != nil
+		default: return true
+		}
+	}
 
 	private func declaredDefault<Value>(_ name: String, _ keyPath: KeyPath<Model, Value>) -> Value {
 		let declared = Model.schemaMetadata.first { $0.name == name }?.defaultValue
@@ -124,7 +137,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	func resolve(_ identifiers: [PersistentIdentifier]) throws -> [any PersistentModel] {
 		guard let host else { return [] }
 		return try identifiers.map { identifier in
-			guard let model = host.model(for: identifier) else { throw StoredValueError.unresolved(identifier) }
+			guard let model = host.resolvedModel(for: identifier) else { throw StoredValueError.unresolved(identifier) }
 			return model
 		}
 	}
@@ -174,10 +187,19 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 
 	private func store<Value>(_ keyPath: KeyPath<Model, Value>, _ value: Any) {
 		let name = name(keyPath)
+		// Only what is new: a dropped insert that stayed in the value must not come back with an unrelated change of it.
+		let watched = isApplying == 0 && host != nil
+		let held = watched ? Set(related(name).map(ObjectIdentifier.init)) : []
 		typed[name] = value
 		if isApplying > 0 { return }
 		changed.insert(name)
-		host?.registerChange(of: self, key: name)
+		host?.registerChange(of: self, key: name, added: watched ? related(name).filter { !held.contains(ObjectIdentifier($0)) } : [])
+	}
+
+	private func related(_ name: String) -> [any PersistentModel] {
+		do { return try relatedModels(of: name) } catch {
+			preconditionFailure("SwiftData: \(name) of \(Model.self) holds no model: \(error)")
+		}
 	}
 
 	func setValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) where Value: Encodable { store(forKey, newValue) }
@@ -215,7 +237,26 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	}
 
 	func relatedModels() throws -> [any PersistentModel] {
-		return try changed.filter(isRelationship).flatMap { name in try typed[name].map { try targets($0).models } ?? [] }
+		return try changed.flatMap { try relatedModels(of: $0) }
+	}
+
+	func relatedModels(of name: String) throws -> [any PersistentModel] {
+		guard isRelationship(name), let value = typed[name] else { return [] }
+		return try targets(value).models
+	}
+
+	/// Drops what was set since the baseline. The setters of `model` run with the values it has again, for Observation.
+	func discardChanges(of model: any PersistentModel) {
+		guard let model = model as? Model else { preconditionFailure("SwiftData: \(type(of: model)) does not own this backing data") }
+		let names = changed
+		changed = []
+		for name in names { typed[name] = nil }
+		for name in names {
+			// The getter would trap for a row the store no longer has (erased), so nothing is applied; a later read still does.
+			if canRead(name) { reapply(forKey: name, to: model) }
+			// A kept related model could keep this one alive through its own relationship back.
+			typed[name] = nil
+		}
 	}
 
 	private func encode(_ value: Any, relationship: Bool) throws -> StoredValue {

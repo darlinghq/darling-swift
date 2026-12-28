@@ -53,8 +53,8 @@ final class Sample: PersistentModel {
 }
 
 final class Host: BackingHost {
-    func model(for identifier: PersistentIdentifier) -> (any PersistentModel)? { nil }
-    func registerChange(of source: any SnapshotSource, key: String) {}
+    func resolvedModel(for identifier: PersistentIdentifier) -> (any PersistentModel)? { nil }
+    func registerChange(of source: any SnapshotSource, key: String, added: [any PersistentModel]) {}
 }
 
 func sample() -> Sample { Sample(backingData: Sample.createBackingData()) }

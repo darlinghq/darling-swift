@@ -23,7 +23,7 @@ private final class EvaluationModels: BackingHost {
 	}
 
 	/// What a relationship of one of these models leads to.
-	func model(for identifier: PersistentIdentifier) -> (any PersistentModel)? {
+	func resolvedModel(for identifier: PersistentIdentifier) -> (any PersistentModel)? {
 		if let model = made[identifier] { return model }
 		guard let row = table[identifier], let type = Schema.modelType(named: identifier.entityName) else { return nil }
 		func open<Model: PersistentModel>(_ type: Model.Type) -> any PersistentModel {
@@ -32,7 +32,7 @@ private final class EvaluationModels: BackingHost {
 		return open(type)
 	}
 
-	func registerChange(of source: any SnapshotSource, key: String) {
+	func registerChange(of source: any SnapshotSource, key: String, added: [any PersistentModel]) {
 		preconditionFailure("SwiftData: a fetch changed \(key) of \(source.entityName); a predicate must only read")
 	}
 }

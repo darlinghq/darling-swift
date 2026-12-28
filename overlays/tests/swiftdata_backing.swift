@@ -69,8 +69,8 @@ final class Host: BackingHost {
     var models: [PersistentIdentifier: any PersistentModel] = [:]
     var changes: [String] = []
     var hidden: Set<PersistentIdentifier> = []
-    func model(for identifier: PersistentIdentifier) -> (any PersistentModel)? { hidden.contains(identifier) ? nil : models[identifier] }
-    func registerChange(of source: any SnapshotSource, key: String) { changes.append("\(source.entityName).\(key)") }
+    func resolvedModel(for identifier: PersistentIdentifier) -> (any PersistentModel)? { hidden.contains(identifier) ? nil : models[identifier] }
+    func registerChange(of source: any SnapshotSource, key: String, added: [any PersistentModel]) { changes.append("\(source.entityName).\(key)") }
 }
 
 func snap(_ model: some PersistentModel) -> [String: StoredValue] { try! backing(model).snapshotValues() }

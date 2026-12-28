@@ -11,10 +11,47 @@ public class ModelContext: Equatable, SendableMetatype {
 	private unowned let owner: ModelContainer
 	/// nil for a container's main context, which the container holds.
 	private var retained: ModelContainer?
+	var state = ContextState()
 
 	public init(_ container: ModelContainer) {
 		owner = container
 		retained = container
+		if #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) { announceEditingState() }
+	}
+
+	deinit {
+		endEditingState()
+	}
+
+	@available(swift 5.9)
+	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
+	public var author: String? {
+		get { return state.author }
+		set { state.author = newValue }
+	}
+
+	// In no particular order.
+	public var insertedModelsArray: [any PersistentModel] {
+		return Array(state.inserted.values)
+	}
+
+	/// The saved models with unsaved edits; an inserted or deleted one is not among them.
+	public var changedModelsArray: [any PersistentModel] {
+		return Array(state.changed.values)
+	}
+
+	public var deletedModelsArray: [any PersistentModel] {
+		return Array(state.deleted.values)
+	}
+
+	@available(swift 5.9)
+	@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
+	public var editingState: EditingState {
+		get { return EditingState(id: state.editingID, author: state.author) }
+		set {
+			state.editingID = newValue.id
+			state.author = newValue.author
+		}
 	}
 
 	/// guess: a main context used after its container is gone traps.
@@ -27,6 +64,39 @@ public class ModelContext: Equatable, SendableMetatype {
 
 	func releaseContainer() {
 		retained = nil
+	}
+
+	public var hasChanges: Bool {
+		return !(state.inserted.isEmpty && state.changed.isEmpty && state.deleted.isEmpty)
+	}
+
+	/// The registered instance, else one made from the store's cached snapshot. For an identifier with neither, a model
+	/// that traps when it is read.
+	public func model(for persistentModelID: PersistentIdentifier) -> any PersistentModel {
+		return resolvedModel(for: persistentModelID) ?? missingModel(for: persistentModelID)
+	}
+
+	public func registeredModel<T>(for persistentModelID: PersistentIdentifier) -> T? where T: PersistentModel {
+		return state.model(persistentModelID) as? T
+	}
+
+	public func insert<T>(_ model: T) where T: PersistentModel {
+		add(model)
+	}
+
+	public func delete<T>(_ model: T) where T: PersistentModel {
+		remove(model)
+	}
+
+	public func rollback() {
+		discardPendingChanges()
+	}
+
+	/// Rolls back and forgets every registered model, which is then as one whose context is gone.
+	@_spi(SwiftDataPrivate)
+	public func reset() {
+		discardPendingChanges()
+		forgetRegisteredModels()
 	}
 
 	// probe: P65 (what makes two contexts equal; Darling compares identity)

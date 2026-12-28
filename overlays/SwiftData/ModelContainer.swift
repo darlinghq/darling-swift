@@ -22,6 +22,11 @@ public class ModelContainer: Equatable, @unchecked Sendable {
 	/// Made on first use.
 	private var main: ModelContext?
 
+	// Before the stores are released: the main context's editing state ends while they are still there to be told.
+	deinit {
+		main?.endEditingState()
+	}
+
 	public init(for givenSchema: Schema, migrationPlan: (any SchemaMigrationPlan.Type)? = nil, configurations: [ModelConfiguration]) throws {
 		schema = givenSchema
 		self.migrationPlan = migrationPlan
