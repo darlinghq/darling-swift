@@ -7,3 +7,200 @@ static (extension in CoreLocation):__C.CLLocationCoordinate2D._forceBridgeFromOb
 static (extension in CoreLocation):__C.CLLocationCoordinate2D._conditionallyBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CLLocationCoordinate2D?) -> Swift.Bool
 static (extension in CoreLocation):__C.CLLocationCoordinate2D._unconditionallyBridgeFromObjectiveC(__C.NSValue?) -> __C.CLLocationCoordinate2D
 protocol conformance descriptor for __C.CLLocationCoordinate2D : Swift._ObjectiveCBridgeable in CoreLocation
+# CLLocationUpdate, CLServiceSession and CLHistoricalPlaceContext, from the declarations of the other four files.
+async function pointer to CoreLocation.CLLocationUpdate.Updates.Iterator.next() async throws -> CoreLocation.CLLocationUpdate?
+async function pointer to CoreLocation.CLServiceSession.Diagnostics.Iterator.next() async throws -> CoreLocation.CLServiceSession.Diagnostic?
+class metadata base offset for CoreLocation.CLServiceSession
+class metadata base offset for CoreLocation.CLServiceSession.Diagnostics
+CoreLocation.CLHistoricalPlaceContext._mapItemHandle.getter : Foundation.Data?
+CoreLocation.CLHistoricalPlaceContext._mapItemIdentifier.getter : Swift.String?
+CoreLocation.CLHistoricalPlaceContext.accuracyLimited.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.approximated.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.approximateStartDate.getter : Foundation.Date?
+CoreLocation.CLHistoricalPlaceContext.authorizationDenied.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.authorizationDeniedGlobally.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.authorizationRequestInProgress.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.authorizationRestricted.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.serviceSessionRequired.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.uuid.getter : Foundation.UUID?
+CoreLocation.CLHistoricalPlaceContext.visitHistoryDenied.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.visitHistoryDeniedGlobally.getter : Swift.Bool
+CoreLocation.CLHistoricalPlaceContext.visitHistoryUnsupported.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.accuracyLimited.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.authorizationDenied.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.authorizationDeniedGlobally.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.authorizationRequestInProgress.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.authorizationRestricted.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.insufficientlyInUse.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.isStationary.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.LiveConfiguration.hash(into: inout Swift.Hasher) -> ()
+CoreLocation.CLLocationUpdate.LiveConfiguration.hashValue.getter : Swift.Int
+CoreLocation.CLLocationUpdate.location.getter : __C.CLLocation?
+CoreLocation.CLLocationUpdate.locationUnavailable.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.serviceSessionRequired.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.stationary.getter : Swift.Bool
+CoreLocation.CLLocationUpdate.Updates.Iterator.next() async throws -> CoreLocation.CLLocationUpdate?
+CoreLocation.CLLocationUpdate.Updates.makeAsyncIterator() -> CoreLocation.CLLocationUpdate.Updates.Iterator
+CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement, fullAccuracyPurposeKey: Swift.String) -> CoreLocation.CLServiceSession
+CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement) -> CoreLocation.CLServiceSession
+CoreLocation.CLServiceSession.__allocating_init(requirement: CoreLocation.CLServiceSession.Requirement) -> CoreLocation.CLServiceSession
+CoreLocation.CLServiceSession.__deallocating_deinit
+CoreLocation.CLServiceSession.Diagnostics.__deallocating_deinit
+CoreLocation.CLServiceSession._locationIntelligenceDiagnostics.getter : (any Swift.AsyncSequence<Self.Swift.AsyncSequence.Element == CoreLocation.CLServiceSession.Diagnostic, Self.Swift.AsyncSequence.Failure == Swift.Never>)?
+CoreLocation.CLServiceSession.AuthorizationRequirement.hash(into: inout Swift.Hasher) -> ()
+CoreLocation.CLServiceSession.AuthorizationRequirement.hashValue.getter : Swift.Int
+CoreLocation.CLServiceSession.deinit
+CoreLocation.CLServiceSession.Diagnostics.deinit
+CoreLocation.CLServiceSession.Diagnostic.accuracyLimited.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.alwaysAuthorizationDenied.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.authorizationDenied.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.authorizationDeniedGlobally.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.authorizationRequestInProgress.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.authorizationRestricted.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.fullAccuracyDenied.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.insufficientlyInUse.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.learnedRoutesDenied.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.learnedRoutesDeniedGlobally.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.learnedRoutesUnsupported.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.serviceSessionRequired.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.visitHistoryDenied.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.visitHistoryDeniedGlobally.getter : Swift.Bool
+CoreLocation.CLServiceSession.Diagnostic.visitHistoryUnsupported.getter : Swift.Bool
+CoreLocation.CLServiceSession.diagnostics.getter : CoreLocation.CLServiceSession.Diagnostics
+CoreLocation.CLServiceSession.Diagnostics.Iterator.next() async throws -> CoreLocation.CLServiceSession.Diagnostic?
+CoreLocation.CLServiceSession.Diagnostics.makeAsyncIterator() -> CoreLocation.CLServiceSession.Diagnostics.Iterator
+CoreLocation.CLServiceSession.init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement, fullAccuracyPurposeKey: Swift.String) -> CoreLocation.CLServiceSession
+CoreLocation.CLServiceSession.init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement) -> CoreLocation.CLServiceSession
+CoreLocation.CLServiceSession.init(requirement: CoreLocation.CLServiceSession.Requirement) -> CoreLocation.CLServiceSession
+CoreLocation.CLServiceSession.invalidate() -> ()
+CoreLocation.CLServiceSession.LearnedRoutesRequirement.hash(into: inout Swift.Hasher) -> ()
+CoreLocation.CLServiceSession.LearnedRoutesRequirement.hashValue.getter : Swift.Int
+CoreLocation.CLServiceSession.VisitHistoryRequirement.hash(into: inout Swift.Hasher) -> ()
+CoreLocation.CLServiceSession.VisitHistoryRequirement.hashValue.getter : Swift.Int
+dispatch thunk of CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement, fullAccuracyPurposeKey: Swift.String) -> CoreLocation.CLServiceSession
+dispatch thunk of CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement) -> CoreLocation.CLServiceSession
+dispatch thunk of CoreLocation.CLServiceSession.__allocating_init(requirement: CoreLocation.CLServiceSession.Requirement) -> CoreLocation.CLServiceSession
+enum case for CoreLocation.CLLocationUpdate.LiveConfiguration.airborne(CoreLocation.CLLocationUpdate.LiveConfiguration.Type) -> CoreLocation.CLLocationUpdate.LiveConfiguration
+enum case for CoreLocation.CLLocationUpdate.LiveConfiguration.automotiveNavigation(CoreLocation.CLLocationUpdate.LiveConfiguration.Type) -> CoreLocation.CLLocationUpdate.LiveConfiguration
+enum case for CoreLocation.CLLocationUpdate.LiveConfiguration.default(CoreLocation.CLLocationUpdate.LiveConfiguration.Type) -> CoreLocation.CLLocationUpdate.LiveConfiguration
+enum case for CoreLocation.CLLocationUpdate.LiveConfiguration.fitness(CoreLocation.CLLocationUpdate.LiveConfiguration.Type) -> CoreLocation.CLLocationUpdate.LiveConfiguration
+enum case for CoreLocation.CLLocationUpdate.LiveConfiguration.otherNavigation(CoreLocation.CLLocationUpdate.LiveConfiguration.Type) -> CoreLocation.CLLocationUpdate.LiveConfiguration
+enum case for CoreLocation.CLServiceSession.AuthorizationRequirement.always(CoreLocation.CLServiceSession.AuthorizationRequirement.Type) -> CoreLocation.CLServiceSession.AuthorizationRequirement
+enum case for CoreLocation.CLServiceSession.AuthorizationRequirement.none(CoreLocation.CLServiceSession.AuthorizationRequirement.Type) -> CoreLocation.CLServiceSession.AuthorizationRequirement
+enum case for CoreLocation.CLServiceSession.AuthorizationRequirement.whenInUse(CoreLocation.CLServiceSession.AuthorizationRequirement.Type) -> CoreLocation.CLServiceSession.AuthorizationRequirement
+enum case for CoreLocation.CLServiceSession.LearnedRoutesRequirement.none(CoreLocation.CLServiceSession.LearnedRoutesRequirement.Type) -> CoreLocation.CLServiceSession.LearnedRoutesRequirement
+enum case for CoreLocation.CLServiceSession.Requirement.learnedRoutes(CoreLocation.CLServiceSession.Requirement.Type) -> (CoreLocation.CLServiceSession.LearnedRoutesRequirement) -> CoreLocation.CLServiceSession.Requirement
+enum case for CoreLocation.CLServiceSession.Requirement.visitHistory(CoreLocation.CLServiceSession.Requirement.Type) -> (CoreLocation.CLServiceSession.VisitHistoryRequirement) -> CoreLocation.CLServiceSession.Requirement
+enum case for CoreLocation.CLServiceSession.VisitHistoryRequirement.basic(CoreLocation.CLServiceSession.VisitHistoryRequirement.Type) -> CoreLocation.CLServiceSession.VisitHistoryRequirement
+enum case for CoreLocation.CLServiceSession.VisitHistoryRequirement.none(CoreLocation.CLServiceSession.VisitHistoryRequirement.Type) -> CoreLocation.CLServiceSession.VisitHistoryRequirement
+metaclass for CoreLocation.CLServiceSession
+metaclass for CoreLocation.CLServiceSession.Diagnostics
+method descriptor for CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement, fullAccuracyPurposeKey: Swift.String) -> CoreLocation.CLServiceSession
+method descriptor for CoreLocation.CLServiceSession.__allocating_init(authorization: CoreLocation.CLServiceSession.AuthorizationRequirement) -> CoreLocation.CLServiceSession
+method descriptor for CoreLocation.CLServiceSession.__allocating_init(requirement: CoreLocation.CLServiceSession.Requirement) -> CoreLocation.CLServiceSession
+method lookup function for CoreLocation.CLServiceSession
+method lookup function for CoreLocation.CLServiceSession.Diagnostics
+nominal type descriptor for CoreLocation.CLHistoricalPlaceContext
+nominal type descriptor for CoreLocation.CLLocationUpdate
+nominal type descriptor for CoreLocation.CLLocationUpdate.LiveConfiguration
+nominal type descriptor for CoreLocation.CLLocationUpdate.Updates
+nominal type descriptor for CoreLocation.CLLocationUpdate.Updates.Iterator
+nominal type descriptor for CoreLocation.CLServiceSession
+nominal type descriptor for CoreLocation.CLServiceSession.AuthorizationRequirement
+nominal type descriptor for CoreLocation.CLServiceSession.Diagnostic
+nominal type descriptor for CoreLocation.CLServiceSession.Diagnostics
+nominal type descriptor for CoreLocation.CLServiceSession.Diagnostics.Iterator
+nominal type descriptor for CoreLocation.CLServiceSession.LearnedRoutesRequirement
+nominal type descriptor for CoreLocation.CLServiceSession.Requirement
+nominal type descriptor for CoreLocation.CLServiceSession.VisitHistoryRequirement
+opaque type descriptor for <<opaque return type of static CoreLocation.CLHistoricalPlaceContext.places(startDate: Foundation.Date, endDate: Foundation.Date?) -> some>>
+property descriptor for CoreLocation.CLHistoricalPlaceContext._mapItemHandle : Foundation.Data?
+property descriptor for CoreLocation.CLHistoricalPlaceContext._mapItemIdentifier : Swift.String?
+property descriptor for CoreLocation.CLHistoricalPlaceContext.accuracyLimited : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.approximated : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.approximateStartDate : Foundation.Date?
+property descriptor for CoreLocation.CLHistoricalPlaceContext.authorizationDenied : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.authorizationDeniedGlobally : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.authorizationRequestInProgress : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.authorizationRestricted : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.serviceSessionRequired : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.uuid : Foundation.UUID?
+property descriptor for CoreLocation.CLHistoricalPlaceContext.visitHistoryDenied : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.visitHistoryDeniedGlobally : Swift.Bool
+property descriptor for CoreLocation.CLHistoricalPlaceContext.visitHistoryUnsupported : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.accuracyLimited : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.authorizationDenied : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.authorizationDeniedGlobally : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.authorizationRequestInProgress : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.authorizationRestricted : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.insufficientlyInUse : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.isStationary : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.LiveConfiguration.hashValue : Swift.Int
+property descriptor for CoreLocation.CLLocationUpdate.location : __C.CLLocation?
+property descriptor for CoreLocation.CLLocationUpdate.locationUnavailable : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.serviceSessionRequired : Swift.Bool
+property descriptor for CoreLocation.CLLocationUpdate.stationary : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession._locationIntelligenceDiagnostics : (any Swift.AsyncSequence<Self.Swift.AsyncSequence.Element == CoreLocation.CLServiceSession.Diagnostic, Self.Swift.AsyncSequence.Failure == Swift.Never>)?
+property descriptor for CoreLocation.CLServiceSession.AuthorizationRequirement.hashValue : Swift.Int
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.accuracyLimited : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.alwaysAuthorizationDenied : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.authorizationDenied : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.authorizationDeniedGlobally : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.authorizationRequestInProgress : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.authorizationRestricted : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.fullAccuracyDenied : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.insufficientlyInUse : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.learnedRoutesDenied : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.learnedRoutesDeniedGlobally : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.learnedRoutesUnsupported : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.serviceSessionRequired : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.visitHistoryDenied : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.visitHistoryDeniedGlobally : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.Diagnostic.visitHistoryUnsupported : Swift.Bool
+property descriptor for CoreLocation.CLServiceSession.diagnostics : CoreLocation.CLServiceSession.Diagnostics
+property descriptor for CoreLocation.CLServiceSession.LearnedRoutesRequirement.hashValue : Swift.Int
+property descriptor for CoreLocation.CLServiceSession.VisitHistoryRequirement.hashValue : Swift.Int
+protocol conformance descriptor for CoreLocation.CLLocationUpdate.LiveConfiguration : Swift.Equatable in CoreLocation
+protocol conformance descriptor for CoreLocation.CLLocationUpdate.LiveConfiguration : Swift.Hashable in CoreLocation
+protocol conformance descriptor for CoreLocation.CLLocationUpdate.Updates : Swift.AsyncSequence in CoreLocation
+protocol conformance descriptor for CoreLocation.CLLocationUpdate.Updates.Iterator : Swift.AsyncIteratorProtocol in CoreLocation
+protocol conformance descriptor for CoreLocation.CLServiceSession.AuthorizationRequirement : Swift.Equatable in CoreLocation
+protocol conformance descriptor for CoreLocation.CLServiceSession.AuthorizationRequirement : Swift.Hashable in CoreLocation
+protocol conformance descriptor for CoreLocation.CLServiceSession.Diagnostics : Swift.AsyncSequence in CoreLocation
+protocol conformance descriptor for CoreLocation.CLServiceSession.Diagnostics.Iterator : Swift.AsyncIteratorProtocol in CoreLocation
+protocol conformance descriptor for CoreLocation.CLServiceSession.LearnedRoutesRequirement : Swift.Equatable in CoreLocation
+protocol conformance descriptor for CoreLocation.CLServiceSession.LearnedRoutesRequirement : Swift.Hashable in CoreLocation
+protocol conformance descriptor for CoreLocation.CLServiceSession.VisitHistoryRequirement : Swift.Equatable in CoreLocation
+protocol conformance descriptor for CoreLocation.CLServiceSession.VisitHistoryRequirement : Swift.Hashable in CoreLocation
+static CoreLocation.CLHistoricalPlaceContext.places(startDate: Foundation.Date, endDate: Foundation.Date?) -> some
+static CoreLocation.CLLocationUpdate.LiveConfiguration.== infix(CoreLocation.CLLocationUpdate.LiveConfiguration, CoreLocation.CLLocationUpdate.LiveConfiguration) -> Swift.Bool
+static CoreLocation.CLLocationUpdate.liveUpdates(CoreLocation.CLLocationUpdate.LiveConfiguration) -> CoreLocation.CLLocationUpdate.Updates
+static CoreLocation.CLServiceSession.AuthorizationRequirement.== infix(CoreLocation.CLServiceSession.AuthorizationRequirement, CoreLocation.CLServiceSession.AuthorizationRequirement) -> Swift.Bool
+static CoreLocation.CLServiceSession.LearnedRoutesRequirement.== infix(CoreLocation.CLServiceSession.LearnedRoutesRequirement, CoreLocation.CLServiceSession.LearnedRoutesRequirement) -> Swift.Bool
+static CoreLocation.CLServiceSession.VisitHistoryRequirement.== infix(CoreLocation.CLServiceSession.VisitHistoryRequirement, CoreLocation.CLServiceSession.VisitHistoryRequirement) -> Swift.Bool
+type metadata accessor for CoreLocation.CLHistoricalPlaceContext
+type metadata accessor for CoreLocation.CLLocationUpdate
+type metadata accessor for CoreLocation.CLLocationUpdate.LiveConfiguration
+type metadata accessor for CoreLocation.CLLocationUpdate.Updates
+type metadata accessor for CoreLocation.CLLocationUpdate.Updates.Iterator
+type metadata accessor for CoreLocation.CLServiceSession
+type metadata accessor for CoreLocation.CLServiceSession.AuthorizationRequirement
+type metadata accessor for CoreLocation.CLServiceSession.Diagnostic
+type metadata accessor for CoreLocation.CLServiceSession.Diagnostics
+type metadata accessor for CoreLocation.CLServiceSession.Diagnostics.Iterator
+type metadata accessor for CoreLocation.CLServiceSession.LearnedRoutesRequirement
+type metadata accessor for CoreLocation.CLServiceSession.Requirement
+type metadata accessor for CoreLocation.CLServiceSession.VisitHistoryRequirement
+type metadata for CoreLocation.CLHistoricalPlaceContext
+type metadata for CoreLocation.CLLocationUpdate
+type metadata for CoreLocation.CLLocationUpdate.LiveConfiguration
+type metadata for CoreLocation.CLLocationUpdate.Updates
+type metadata for CoreLocation.CLLocationUpdate.Updates.Iterator
+type metadata for CoreLocation.CLServiceSession
+type metadata for CoreLocation.CLServiceSession.AuthorizationRequirement
+type metadata for CoreLocation.CLServiceSession.Diagnostic
+type metadata for CoreLocation.CLServiceSession.Diagnostics
+type metadata for CoreLocation.CLServiceSession.Diagnostics.Iterator
+type metadata for CoreLocation.CLServiceSession.LearnedRoutesRequirement
+type metadata for CoreLocation.CLServiceSession.Requirement
+type metadata for CoreLocation.CLServiceSession.VisitHistoryRequirement
