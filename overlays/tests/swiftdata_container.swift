@@ -253,10 +253,129 @@ func sharing() throws {
     check(count(first, "A") == 2 && count(second, "A") == 2, "two containers on one file see each other's rows")
 }
 
+func parent(_ path: String) -> String { URL(fileURLWithPath: path).deletingLastPathComponent().path }
+
+/// One of two stores cannot be erased, first and second in the order of erasing: the other keeps its rows.
+func spoiled(_ label: String, _ code: CocoaError.Code?, allowsSave: Bool = true, _ spoil: (String) throws -> Void) throws {
+    for (good, bad) in [("a", "b"), ("b", "a")] {
+        let kept = folder() + "/kept.store", path = folder() + "/bad.store"
+        try autoreleasepool { try insert(try open(ab, [disk("x", kept), disk("y", path, [B.self])]), "B") }
+        let container = try open(ab, [disk(good, kept), disk(bad, path, [B.self], allowsSave: allowsSave)])
+        try insert(container, "A")
+        let before = bytes(kept)
+        try spoil(path)
+        let left = bytes(path)
+        if let code {
+            throwsCocoa("erase, \(label)", code) { try container.erase() }
+        } else {
+            fails("erase, \(label)", SwiftDataError.loadIssueModelContainer) { try container.erase() }
+        }
+        container.deleteAllData()
+        check(bytes(kept) == before && bytes(path) == left, "\(label): neither store is written")
+        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: parent(path))
+    }
+}
+
+func erasing() throws {
+    let dir = folder()
+    let one = dir + "/one.store", two = dir + "/two.store"
+    let both = [disk("one", one), disk("two", two, [B.self])]
+    let container = try open(ab, both)
+    let identifiers = Set(container.datastoresByIdentifier.keys)
+    for round in ["erase", "deleteAllData"] {
+        try insert(container, "A")
+        try insert(container, "B")
+        if round == "erase" { try container.erase() } else { container.deleteAllData() }
+        check(count(container, "A") == 0 && count(container, "B") == 0 && bytes(one) != nil && bytes(two) != nil, "\(round) empties every store and keeps the files")
+        let again = try open(ab, both)
+        check(count(again, "A") == 0 && count(again, "B") == 0 && Set(again.datastoresByIdentifier.keys) == identifiers, "\(round): reopened, still empty")
+        try insert(container, "A")
+        check(count(try open(ab, both), "A") == 1, "\(round): a save afterwards is kept")
+    }
+
+    if geteuid() == 0 {
+        print("SKIP: root writes read-only files and folders")
+    } else {
+        try spoiled("a read-only file", .fileWriteNoPermission) { try manager.setAttributes([.posixPermissions: 0o444], ofItemAtPath: $0) }
+        try spoiled("a read-only folder", .fileWriteNoPermission) { try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: parent($0)) }
+    }
+    try spoiled("a vanished file", CocoaError.Code(rawValue: 134030)) { try manager.removeItem(atPath: $0) }
+    try spoiled("a foreign file", nil) { try junk.write(to: URL(fileURLWithPath: $0)) }
+    try spoiled("a store that may not save", .fileWriteNoPermission, allowsSave: false) { _ in }
+
+    let inMemory = try open(onlyA, [memory("m")])
+    try insert(inMemory, "A")
+    try inMemory.erase()
+    check(count(inMemory, "A") == 0, "erase empties a store in memory")
+    try insert(inMemory, "A")
+    check(count(inMemory, "A") == 1, "which can be saved to afterwards")
+
+    erased = []
+    let custom = try ModelContainer(for: onlyA, configurations: [MemoryConfiguration(name: "c")])
+    try custom.erase()
+    custom.deleteAllData()
+    check(erased == ["c", "c"], "a custom store erases itself")
+
+    let reset = try open(ab, both)
+    reset.configurations = []
+    check(reset.configurations.isEmpty, "the configurations can be set")
+    reset.datastoresByIdentifier = [:]
+    check(reset.datastoresByIdentifier.isEmpty && reset.store(for: "B") == nil, "and the stores")
+
+    let gone = try open(ab, both)
+    try insert(gone, "B")
+    let before = bytes(two)
+    gone.invalidate()
+    check(gone.datastoresByIdentifier.isEmpty && gone.store(for: "B") == nil && gone.schema == ab, "invalidate lets the stores go")
+    fails("erase after invalidate", SwiftDataError.loadIssueModelContainer) { try gone.erase() }
+    gone.deleteAllData()
+    check(bytes(two) == before, "and touches no file")
+    check(ModelContainer.remoteChange == ModelContainer.remoteChange && !ModelContainer.remoteChange.rawValue.isEmpty, "remoteChange has a name")
+}
+
+@MainActor func contexts() throws {
+    weak var weakContainer: ModelContainer?
+    weak var weakContext: ModelContext?
+    var context: ModelContext?
+    do {
+        let container = try open(onlyA, [memory("m")])
+        weakContainer = container
+        context = ModelContext(container)
+        check(context?.container === container && context?.autosaveEnabled == true, "a context knows its container and autosaves")
+        check(context! == context! && context! != ModelContext(container), "a context equals itself only")
+    }
+    check(weakContainer != nil, "a context keeps its container")
+    context = nil
+    check(weakContainer == nil, "which goes with the last one")
+
+    var container: ModelContainer? = try open(onlyA, [memory("m")])
+    weakContainer = container
+    do {
+        let main = container!.mainContext
+        weakContext = main
+        check(main === container!.mainContext && main.container === container && main.autosaveEnabled, "one main context, which autosaves")
+        main.autosaveEnabled = false
+    }
+    check(weakContext != nil && container!.mainContext.autosaveEnabled == false, "the container keeps its main context")
+    context = container!.mainContext
+    container = nil
+    check(weakContainer == nil, "the main context does not keep the container")
+    context = nil
+    check(weakContext == nil, "and neither is left")
+
+    do {
+        let other = try open(onlyA, [memory("m")])
+        weakContext = ModelContext(other)
+        check(weakContext == nil, "the container does not keep other contexts")
+    }
+}
+
 do {
     try initializers()
     try errors()
     try sharing()
+    try erasing()
+    try MainActor.assumeIsolated { try contexts() }
 } catch {
     check(false, "unexpected error: \(error)")
 }
