@@ -3,11 +3,11 @@ import PreviewsServicesUI
 
 let all: [SuppressedPresentation] = [.unknown, .appModal, .child, .colorPicker, .documentBrowser, .documentPicker,
                                      .fontPicker, .printPanel, .sceneActivation, .shareSheet, .sheet]
-var failures = 0
-if Set(all).count != 11 { print("FAIL: the cases are not distinct"); failures += 1 }
+var failures: [String] = []
+if Set(all).count != 11 { failures.append("the cases are not distinct") }
 for one in all where SuppressedPresentation(rawValue: one.rawValue) != one {
-    print("FAIL: \(one) does not come back from its raw value"); failures += 1
+    failures.append("\(one) does not come back from its raw value")
 }
-if SuppressedPresentation(rawValue: "no such case") != nil { print("FAIL: an unknown raw value gives a case"); failures += 1 }
-print(failures == 0 ? "PASS" : "FAIL")
-if failures != 0 { fatalError() }
+if SuppressedPresentation(rawValue: "no such case") != nil { failures.append("an unknown raw value gives a case") }
+if failures != 0 { fatalError(failures.joined(separator: "; ")) }
+print("PASS")

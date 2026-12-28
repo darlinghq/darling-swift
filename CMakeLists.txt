@@ -341,7 +341,6 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	add_darling_swift_library(PreviewsServicesUI
 		PRIVATE_FRAMEWORK
 		SOURCES "${OVERLAYS}/PreviewsServicesUI/PreviewsServicesUI.swift"
-		FLAGS ${overlay_shims}
 		LINK_FLAGS -Wl,-current_version,23.20.6)
 
 	# MLModelSpecification.framework (private): the Core ML model format as Swift values, for Xcode's MPSToolsUI.
