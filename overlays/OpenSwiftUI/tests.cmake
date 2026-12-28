@@ -45,6 +45,8 @@ if (ENABLE_TESTS)
 				"${CMAKE_CURRENT_BINARY_DIR}" "${SWIFT_COMPILER}" "${DARLING_SWIFT_SDK}" "${DARLING_OPENSWIFTUI_TEST_ROOT}"
 				"${DARLING_OPENSWIFTUI_TEST_DARLING}" "${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/ld64/src/${osui_ld_prefix}-apple-darwin20-ld"
 				"${DARLING_SWIFT_MODULE_DIR}/${osui_test_arch}" "${CMAKE_BINARY_DIR}/swift-resource" "${DARLING_SWIFT_STDLIB_MODULES}")
+			# It builds every program and then runs them one by one, which takes longer than CTest's usual limit on a busy machine.
+			set_tests_properties(openswiftui_gui PROPERTIES TIMEOUT 900)
 		endif()
 	endif()
 endif()
