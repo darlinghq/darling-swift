@@ -102,6 +102,10 @@ func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
     let anchor = Text("Anchor").frame(width: 200, height: 100).popoverTip(Plain())
     let window = window(NSHostingView(rootView: anchor))
     func others() -> Int { NSApplication.shared.windows.filter { $0.isVisible && $0 !== window }.count }
+    // Swift prefers the initializer for `any Tip`, so the one for `some Tip` is only looked up.
+    check(dlsym(UnsafeMutableRawPointer(bitPattern: -2),
+                "$s6TipKit0A9NSPopoverC_8delegate13actionHandlerACx_So0C8Delegate_pSgyAA4TipsO6ActionVctcAA0A0RzlufC") != nil,
+          "an initializer for programs built for macOS 14", "missing")
     check(await soon(10) { others() == 1 }, "a popover on screen", others())
     Plain().invalidate(reason: .tipClosed)
     check(await soon(2.5) { others() == 0 }, "popover: dismissed", others())
