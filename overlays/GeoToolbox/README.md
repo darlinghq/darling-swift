@@ -47,6 +47,8 @@ three, a coordinate with a key missing and data that is not an archive of a `CLL
 
 ## Equality and description
 
+- `==` of two coordinates is true if the latitudes and the longitudes each differ by less than 0.000001. A number that
+  is not finite equals nothing (seen on macOS 26.7.3).
 - `==` of two device locations is the left one's `isEqual:`. On macOS, `CLLocation`'s own `isEqual:` is false for two
   objects with equal values; what Darling's answers is CoreLocation's matter.
 - `description` gives the common name and says whether there are an address, a coordinate and, in
