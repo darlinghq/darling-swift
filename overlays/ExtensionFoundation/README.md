@@ -16,6 +16,13 @@ the re-export.
 `QueryClasses.m` adds `_EXExtensionIdentity`, `_EXQuery`, `_EXQueryController` and `EXExtensionKitErrorDomain`, which System
 Settings links. The classes are placeholders: they find no extensions, and log each message they do not know.
 
+## Private query and process
+
+`AppExtensionQuery.swift` adds `_AppExtensionQuery`, `_AppExtensionIdentity` and `_AppExtensionProcess`, which Freeform
+imports. A query's `results` gives one empty set and then stays open until its task is cancelled, and creating a process
+throws `CocoaError.featureUnsupported`. The element type of `results` is assumed to be that of the public
+`AppExtensionIdentity.matching`.
+
 ## ExtensionFoundation protocols
 
 `Protocols.swift`, the framework's second source, declares `AppExtension` (`Configuration`, `configuration`, `init()`) and
