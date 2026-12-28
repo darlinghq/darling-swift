@@ -78,7 +78,10 @@ give no identifier without one (documented in the `ModelConfiguration` initializ
   `inverse:`, macOS infers the pair and keeps it up to date. Darling does the same; with several candidates, or within one
   entity, it infers nothing (guess). That case had an optional to-one; the batch deletes of P40 suggest that macOS infers
   nothing for a required one. Open.
-- **P65: equality of contexts and containers.** Whether `ModelContext ==` and `ModelContainer ==` compare identity, as Darling does.
+- **P65: equality and lifetime of contexts and containers (answered in part, macOS 26.7.3, run 52159086757).** A container equals
+  itself only, also beside another on the same file. `mainContext` is one object and autosaves, as does `ModelContext(container)`
+  (P28). A context made with `ModelContext(container)` keeps the container alive and is not kept by it. The container keeps its main
+  context, and the main context does not keep the container. Open: `ModelContext ==`.
 - **P67: `Index` and `Unique` objects (answered, macOS 26.7.3).** `name` and `originalName` are "Schema.Index" or
   "Schema.Unique", `valueType` is the type of the stored list, and assigning them has no effect. `Entity.indices` starts a
   binary index's list with "binary" (an rtree index in `Entity.indices` was not measured; Darling writes "rtree"),
@@ -137,7 +140,20 @@ give no identifier without one (documented in the `ModelConfiguration` initializ
   The URL is not looked at: a missing or unwritable directory, a directory, a junk file, a missing read-only file, group or
   CloudKit identifiers without entitlements and an https URL all pass. A container takes two configurations with disjoint
   schemas that have the same name (two unnamed URL ones too) or the same URL without an error, and crashes by the end of the first save;
-  with different names and URLs it saves. Open: two in-memory configurations, overlapping schemas, an empty list, the default configuration.
+  with different names and URLs it saves. Containers (run 52159086757, `ModelContainer(for:configurations:)`): two unnamed in-memory configurations with disjoint schemas
+  open and crash at the first save, as do two with one name; with distinct names both entities are saved. An entity in two
+  configurations is accepted, in memory and on disk, and one insert saves one row. An empty list, like no configuration, is one
+  configuration named `default`, on disk at `Application Support/default.store`, with the container's schema. A schema that is not a
+  subset is `configurationSchemaNotFoundInContainerSchema`; identical names with identical schemas are `duplicateConfiguration`.
+  When several things are wrong: duplicate, then subset, then name, then opening. A junk second file fails with
+  `loadIssueModelContainer` after the first file was made. A container with an entity that no configuration has opens, and crashes
+  at the insert of that entity. `configurations` returns the given ones, with the container's schema where none was given.
+  A type reached only through a relationship is part of `Schema([types])` and of `ModelContainer(for:)`.
+  Which store keeps an entity of two configurations (run 52172348931): the one with both entities rather than the one with that entity
+  alone, with the order of the list reversed and with the names swapped. Open: two of equal size.
+- **P52: erase and deleteAllData (answered in part, macOS 26.7.3, run 52172348931).** `erase()` and `deleteAllData()` keep the file,
+  which reopens with no rows, also in a container whose configuration has `allowsSave: false`. After `erase()` a new context of the same
+  container counts no rows and crashes when it saves an insert; after `deleteAllData()` it crashes at the count. In memory the same.
 
 ## Store files (answered in part, macOS 26.7.3, runs 52132577051 and 52133500875; P38, P57)
 

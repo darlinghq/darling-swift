@@ -73,8 +73,7 @@ only. No Apple binary was disassembled and no Apple code is reproduced.
   extensions. `ModelContainer` is the same. `DefaultStore` and `DefaultSnapshot` are final/struct.
 - `ModelContext` is `@unchecked Sendable` unavailable ("contexts cannot be shared across concurrency contexts"); `ModelContainer`
   is `@unchecked Sendable`; `mainContext` is `@MainActor`.
-- Names in the `.tbd` that the interface does not show, which therefore still have to be exported: `ModelContainer.deleteAllData()` (deprecated
-  rename of `erase`), `ModelContainer.invalidate()`, `ModelContainer.remoteChange` (static `Notification.Name`),
+- Names in the `.tbd` that the interface does not show, which therefore still have to be exported: `ModelContainer.invalidate()`, `ModelContainer.remoteChange` (static `Notification.Name`),
   `ModelContainer.datastoresByIdentifier` (get/set `[String: any DataStore]`), `ModelContext.reset()`,
   `ModelContext._trackAccessors` (get/set `Bool`), `ModelContext._readAttributePathsFor(_:)` and `_readRelationshipPathsFor(_:)`
   (each `Set<PartialKeyPath<T>>`), `PersistentModel.markDirty()`, `FetchDescriptor.returnModelsAsFutures` and
@@ -186,8 +185,8 @@ Only `Schema._coreData...` and `_SwiftData_CoreData` (section 4.2), for apps tha
 
 Ownership and threading:
 
-- `ModelContainer` owns the schema, the configurations, the stores (`datastoresByIdentifier`), a weak list of contexts, and the
-  lazily made `mainContext`. It is thread-safe (one lock). It routes an entity name to the store whose configuration schema contains
+- `ModelContainer` owns the schema, the configurations, the stores (`datastoresByIdentifier`) and the lazily made `mainContext`;
+  S13 adds a weak list of the other contexts, to tell them of an erase. It is thread-safe (one lock). It routes an entity name to the store whose configuration schema contains
   it.
 - `ModelContext` is single-threaded by contract; it takes no lock except on the container and stores. Its identity map is
   `[PersistentIdentifier: weak model]`; models that are inserted, changed or deleted are also held strongly in pending sets until save
@@ -525,23 +524,39 @@ History (`fetchHistory`, `deleteHistory`, `DefaultStore: HistoryProviding`) is p
 
 ### 8.1 Container initialisation (`init(for:migrationPlan:configurations:)` and the `DataStoreConfiguration` forms)
 
-1. Build the schema (types, `Schema`, or the plan's last schema).
-2. No configuration given: one default `ModelConfiguration(schema:)` (P51).
-3. `validate()` every configuration (`ModelConfiguration.validate`: a name over 255 characters is `configurationFileNameTooLong`,
-   then one with `" * / : < > ? \ |` is `configurationFileNameContainsInvalidCharacters`; measured, P51).
-4. Two configurations with equal name, or two with files and equal URL (in memory it is always `/dev/null`): `duplicateConfiguration`. macOS accepts them (equal names, also two unnamed URL
-   configurations, or one URL; measured with disjoint schemas) and crashes by the end of the first save (P51); Darling refuses at once.
-5. A configuration schema must be a subset (by entity name) of the container schema, else `configurationSchemaNotFoundInContainerSchema`;
-   a nil configuration schema gets the container's.
-6. Create a store per configuration: `DefaultStore(config, migrationPlan:)` for `ModelConfiguration`; for other `DataStoreConfiguration`s,
-   open the existential (`C.Store(c, migrationPlan:)`), the associated-type constraint `Self == Configuration.Store` makes that legal.
-7. A store failing to open throws `loadIssueModelContainer` (P38). The case carries no payload, so the underlying error is lost.
-8. Routing: entity name to the first store whose configuration schema contains it; entities in two configurations throw
-   `duplicateConfiguration` (P51).
+1. The schema is the one given, or made of the given types and those their relationships reach (`Schema.init`, as macOS, P51). A migration plan is kept and handed to the stores; its schemas are not looked at
+   until S22, so a plan whose last schema is the current one opens and a file of another schema fails with `loadIssueModelContainer`.
+   The `DataStoreConfiguration` forms take no plan.
+2. No configuration, or an empty list: one default `ModelConfiguration()` (measured, P51). A configuration with no schema gets the container's.
+3. The checks, in macOS's order (P51), all before the first store is opened:
+   - two configurations with one name, or two files with one path (links resolved): `duplicateConfiguration`. macOS accepts some of
+     these and then crashes; Darling refuses them all;
+   - an entity of a configuration that the container does not have (compared by name): `configurationSchemaNotFoundInContainerSchema`;
+   - `validate()` of each configuration (8.2);
+   - an entity of the container that no configuration has: `loadIssueModelContainer`. macOS opens such a container and crashes at the
+     first insert of that entity;
+   - for each `ModelConfiguration`, `DefaultStore.check`: the schema can be kept (no inheritance), and its file, if it exists, is a store of
+     that schema; a read-only one must exist. Nothing is created or written.
+4. The stores are opened in the order given: `DefaultStore(config)` for `ModelConfiguration`, `C.Store(c, migrationPlan:)` for another.
+   Any failure is `loadIssueModelContainer`; two stores with one identifier (copies of one file) are `duplicateConfiguration`.
+   A failure here leaves files that hold a store as they were, but a new store opened before it has been written: its file, missing or
+   empty before, stays, without rows. Causes: a custom store that
+   fails, a directory that cannot be written to, or two new paths that the file system takes for one (another case of a name). A custom
+   store's initializer may write what it likes.
+5. Routing: macOS accepts an entity in two configurations and keeps it in the one with more entities, in either order (P51). Darling does
+   the same, and among equals takes the first given (guess). Reordering such configurations therefore moves the entity to another
+   store; the rows saved before stay where they are.
+   `datastoresByIdentifier` holds the stores. Setting it, or `configurations`, opens nothing and moves no entity.
 
-`mainContext` is made on first access (`@MainActor`) with `autosaveEnabled = true`. `erase()` calls `store.erase()` on all stores and
-posts `invalidatedAllIdentifiers` to live contexts; `deleteAllData()` calls `erase()` ignoring errors; `invalidate()` closes every store (further use
-throws); `==` is identity (P53). `remoteChange` is a `Notification.Name` constant only; phase 3 never posts it (no CloudKit or cross-process source).
+`mainContext` is made on first access (`@MainActor`). The container holds it and it does not hold the container (P65), so there is no
+cycle; it traps if used after its container is gone. Any other context holds its container, and the container holds none of them.
+`autosaveEnabled` is true on both (P28). `erase()` calls `erase()` of every store, in the order of their names. Before the first
+it requires of every `DefaultStore` that it may save and that its file is there, is still this store and can be written over; if not, it
+throws and erases none (macOS erases a read-only one, P52; Darling does not). A custom store that throws, or a write that fails or is
+overtaken, can still leave earlier stores erased. After an erase the container stays usable; on macOS 26.7.3 the file stays without rows, but a save through the
+same container crashes (P52). `deleteAllData()` is `erase()` with
+the error dropped. `invalidate()` lets the stores go, after which `erase()` throws `loadIssueModelContainer`; no file is touched.
+`==` is identity (P65). `remoteChange` is a name only; nothing posts it. Telling live contexts about an erase is S13.
 
 ### 8.2 `ModelConfiguration: DataStoreConfiguration`
 
@@ -698,7 +713,7 @@ fixture and, if it fails, to fall back to the public path with S12 and S13 pulle
 | S9b | `fetchCount`, `fetchIdentifiers`, prefetch `relatedSnapshots`, nil-key-path sort rejection, `includePendingChanges` store semantics | `DefaultStoreFetch.swift` | 150 | about 3 | counts and identifiers agree with `fetch`; prefetch fills `relatedSnapshots` |
 | S10 | `DefaultStore.delete(_:)` (batch), `ModelConfiguration: DataStoreConfiguration` conformance and `validate()` | `DefaultStore.swift`, `ModelConfiguration.swift` | 200 | about 8 | batch delete by predicate and none, with delete rules (P40); `validate` limits (P51) |
 | S11 | `StoreFile`: atomic write, open, verify, decode, reload under `flock`; reading-shape check on open (`invalidate` is the container's, S12) | `StoreFile.swift`, `DefaultStore.swift` | 520 (3 commits) | 0 | save, reopen: same rows and identifiers; a bad object throws; a stray temp file is ignored; a failed write leaves the old state; two stores and two processes lose no row |
-| S12 | `ModelContainer` initialisers (6), validation, store creation and routing, `datastoresByIdentifier`, `mainContext`, `erase`, `deleteAllData`, `invalidate`, `remoteChange` | `ModelContainer.swift` | 320 | about 40 | each init form, each configuration error, in-memory and file containers, a custom `DataStore`, `erase` |
+| S12 | `ModelContainer` initialisers (6), validation, store creation and routing, `datastoresByIdentifier`, `mainContext`, `erase`, `deleteAllData`, `invalidate`, `remoteChange`; `ModelContext`'s initializer, `container`, `autosaveEnabled`; related types in `Schema` | `ModelContainer.swift`, `ModelContext.swift`, `Schema.swift`, `StoreFile.swift`, `DefaultStore.swift` | 700 (3 commits) | 54 | `swiftdata_container.swift`: each init form, each configuration error with files unchanged, in-memory and file containers, a custom `DataStore`, `erase`, release |
 | S13 | `ModelContext` state: identity map, `insert` (graph), `delete`, `model(for:)`, `registeredModel(for:)`, model arrays, `hasChanges`, `rollback`, `reset` (with applying), `editingState`/`author` | `ModelContext.swift`, `ModelContextState.swift` | 360 | about 24 | insert/delete/rollback/reset on the fixtures; same-instance identity; unattached related model inserted; clean model released (weak reference observed); two registered objects whose identifiers a save remaps to one row become one (the store rejects one identifier twice) |
 | S14 | `processPendingChanges`: inverse maintenance through applying, delete rules (noAction, nullify, cascade, deny), min/max counts | `ModelContextRules.swift` | 340 | 2 | expectations ported from `tests/coredata-delete-rules.m`; both sides of an inverse update and observation fires on the inverse side |
 | S15 | `save`, `transaction`, `willSave`/`didSave`, remapping, upsert result handling, related-backing loop | `ModelContextSave.swift` | 330 | about 20 | notification keys; unique upsert re-registers; a failed save leaves pending state; transaction rollback on throw; after an upsert or merge remaps an identifier, unify the two objects before the next save; inverses are maintained when declared or when each side has one candidate (P35); a skipped update and a reference dropped from an updated row are not in the save result |
