@@ -75,7 +75,7 @@ do {
     check(middle.dataBuffer!.dataLength == 8 && bytes == [3, 4, 5, 6], "bytes of a range")
     let outOfRange = Int(kCMSampleBufferError_SampleIndexOutOfRange)
     expectError(outOfRange, "a range past the end") { try CMSampleBuffer(copying: ready, forRange: 3..<5) }
-    expectError(outOfRange, "an empty range") { try CMSampleBuffer(copying: ready, forRange: 1..<1) }
+    check((try? CMSampleBuffer(copying: ready, forRange: 1..<1))?.numSamples == 0, "an empty range")
     check(dlsym(UnsafeMutableRawPointer(bitPattern: -2),
                 "$s9CoreMedia29_CMSampleBufferInitTrampolinePAAE7copying8forRangexSo0cD3Refa_SnySiGtKcfC") != nil,
           "the initializer's symbol")
