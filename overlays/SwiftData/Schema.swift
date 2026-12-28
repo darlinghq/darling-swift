@@ -44,7 +44,17 @@ final public class Schema: Codable, Hashable {
 	}
 
 	public init(_ types: [any PersistentModel.Type], version: Schema.Version = Version(1, 0, 0)) {
-		let entities = types.map { Schema.entity(describing: $0) }
+		// A type reached only through a relationship belongs to the schema too, as on macOS (P51).
+		var reached = types
+		var seen = Set(types.map { ObjectIdentifier($0) })
+		var next = 0
+		while next < reached.count {
+			for related in Schema.relatedTypes(of: reached[next]) where seen.insert(ObjectIdentifier(related)).inserted {
+				reached.append(related)
+			}
+			next += 1
+		}
+		let entities = reached.map { Schema.entity(describing: $0) }
 		self.encodingVersion = Schema.schemaEncodingVersion
 		self.version = version
 		self.entities = entities
@@ -296,16 +306,29 @@ extension Schema {
 		return type is any RelationshipCollection.Type || type is any PersistentModel.Type
 	}
 
-	private static func destinationName(_ valueType: Any.Type) -> String {
-		var type = valueType
-		if let optional = type as? OptionalType.Type { type = optional.wrappedType }
-		if let collection = type as? any RelationshipCollection.Type { return elementName(collection) }
-		if let model = type as? any PersistentModel.Type { return name(of: model) }
-		return String(describing: type)
+	/// The model types that the properties of `type` lead to.
+	private static func relatedTypes(of type: any PersistentModel.Type) -> [any PersistentModel.Type] {
+		func related<M: PersistentModel>(_ type: M.Type) -> [any PersistentModel.Type] {
+			return M.schemaMetadata.compactMap { destinationType(Swift.type(of: $0.keypath).valueType) }
+		}
+		return related(type)
 	}
 
-	private static func elementName<C: RelationshipCollection>(_ type: C.Type) -> String {
-		return name(of: C.PersistentElement.self)
+	/// The model type of a to-one, an optional one, or a collection of models; nil for any other type.
+	private static func destinationType(_ valueType: Any.Type) -> (any PersistentModel.Type)? {
+		var type = valueType
+		if let optional = type as? OptionalType.Type { type = optional.wrappedType }
+		if let collection = type as? any RelationshipCollection.Type { return elementType(collection) }
+		return type as? any PersistentModel.Type
+	}
+
+	private static func elementType<C: RelationshipCollection>(_ type: C.Type) -> any PersistentModel.Type {
+		return C.PersistentElement.self
+	}
+
+	private static func destinationName(_ valueType: Any.Type) -> String {
+		if let model = destinationType(valueType) { return name(of: model) }
+		return String(describing: (valueType as? OptionalType.Type)?.wrappedType ?? valueType)
 	}
 
 	private static func name<M: PersistentModel>(of type: M.Type) -> String {

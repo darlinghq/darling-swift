@@ -44,6 +44,25 @@ final public class DefaultStore: DataStore, DataStoreBatching {
 		self.table = NSLock_Box(table)
 	}
 
+	/// Throws what opening would, without creating or writing anything: a file that is no store of this schema, or none
+	/// where the store may not save. A missing or empty file that may be saved to passes.
+	static func check(_ configuration: ModelConfiguration) throws {
+		guard let schema = configuration.schema else { throw SwiftDataError.loadIssueModelContainer }
+		var table = try SnapshotTable(schema)
+		guard !configuration.isStoredInMemoryOnly else { return }
+		guard configuration.url.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
+		if configuration.allowsSave {
+			var info = stat()
+			// lstat tells a missing file from a link; an empty file may be reached through one.
+			guard lstat(configuration.url.path, &info) == 0 else {
+				if errno == ENOENT { return }
+				throw CocoaError(.fileReadUnknown)
+			}
+			if stat(configuration.url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFREG && info.st_size == 0 { return }
+		}
+		_ = try StoreFile(url: configuration.url, schema: schema, allowsSave: false, table: &table)
+	}
+
 	/// The committed rows as of now: read again first when another store replaced the file.
 	func current() throws -> SnapshotTable {
 		return try table.withLock { table in
@@ -76,6 +95,16 @@ final public class DefaultStore: DataStore, DataStoreBatching {
 	// probe: P38 (macOS gives code 513 for a save through a context)
 	private func requireSaving() throws {
 		guard configuration.allowsSave else { throw CocoaError(.fileWriteNoPermission) }
+	}
+
+	/// Throws, writing nothing, when erase() is bound to fail.
+	func requireErasable() throws {
+		try requireSaving()
+		// Under the file's lock too: a save elsewhere in the middle would look like a changed file.
+		try table.withLock { table in
+			guard let file else { return }
+			try file.locked { try file.requireWritable(&table) }
+		}
 	}
 
 	// probe: P52

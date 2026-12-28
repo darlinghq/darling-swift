@@ -207,12 +207,24 @@ final class StoreFile {
 		guard try state() == identity else { throw failure(CocoaError.Code(rawValue: 134030), "the store file is gone or changed") }
 	}
 
-	/// Puts `table` in place of the file last seen, through a temporary file beside it. Call inside `locked`.
-	func replace(with table: SnapshotTable) throws {
+	/// Throws unless the file last seen, read again if another store replaced it, is there and can be written over. Call inside `locked`.
+	func requireWritable(_ table: inout SnapshotTable) throws {
+		try refresh(&table)
+		try requireReplaceable()
+		// The new file is renamed into the directory.
+		if access(directory, W_OK) != 0 { throw failure(.fileWriteNoPermission, "access") }
+	}
+
+	private func requireReplaceable() throws {
 		// Under the lock this differs only when the file vanished, or a program that takes no lock wrote it.
 		try requireUnchanged()
 		// A rename would succeed on a read-only file; macOS refuses the save.
 		if identity != nil, access(path, W_OK) != 0 { throw failure(.fileWriteNoPermission, "access") }
+	}
+
+	/// Puts `table` in place of the file last seen, through a temporary file beside it. Call inside `locked`.
+	func replace(with table: SnapshotTable) throws {
+		try requireReplaceable()
 		var objects: [String: [DefaultSnapshot]] = [:]
 		for entity in schema.entities {
 			let rows = table.orderedRows(of: entity.name)

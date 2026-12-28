@@ -163,8 +163,10 @@ let child = Schema.Entity("Child"), parent = Schema.Entity("Parent", subentities
 check(child.superentityName == "Parent" && child.superentity === parent && parent.subentities.contains(child), "subentities know their superentity")
 let schemaBack = try JSONDecoder().decode(Schema.self, from: JSONEncoder().encode(schema))
 check(schemaBack == schema && schemaBack.entitiesByName["Person"]?.relationshipsByName["pets"]?.destination == "Pet", "a schema survives a JSON round trip")
-check(schema != Schema([Person.self, Pet.self], version: v3) && schema != Schema([Person.self], version: v2), "schemas with another version or entity set differ")
-check(schema.hashValue == schemaBack.hashValue && schema.hashValue != Schema([Person.self], version: v2).hashValue, "equal schemas hash alike")
+let noTypes: [any PersistentModel.Type] = []
+check(schema != Schema([Person.self, Pet.self], version: v3) && schema != Schema(noTypes, version: v2), "schemas with another version or entity set differ")
+check(Schema([Person.self], version: v2) == schema, "a type reached through a relationship is part of the schema")
+check(schema.hashValue == schemaBack.hashValue && schema.hashValue != Schema(noTypes, version: v2).hashValue, "equal schemas hash alike")
 let file = FileManager.default.temporaryDirectory.appendingPathComponent("swiftdata-test-\(getpid()).schema")
 try schema.save(to: file)
 check(try Schema.load(from: file) == schema, "a schema survives save and load")
@@ -174,7 +176,7 @@ enum SchemaV1: VersionedSchema {
     static var models: [any PersistentModel.Type] { [Person.self] }
     static var versionIdentifier: Schema.Version { Schema.Version(3, 1, 4) }
 }
-check(Schema(versionedSchema: SchemaV1.self).version == Schema.Version(3, 1, 4) && Schema(versionedSchema: SchemaV1.self).entities.count == 1, "a schema from a versioned schema takes its models and version")
+check(Schema(versionedSchema: SchemaV1.self).version == Schema.Version(3, 1, 4) && Schema(versionedSchema: SchemaV1.self).entities.count == 2, "a schema from a versioned schema takes its models and version")
 Schema.purgeSchemaCaches()
 
 // ModelConfiguration.
