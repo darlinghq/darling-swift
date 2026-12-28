@@ -14,6 +14,10 @@ struct ContextState {
 	var inserted: [PersistentIdentifier: any PersistentModel] = [:]
 	var changed: [PersistentIdentifier: any PersistentModel] = [:]
 	var deleted: [PersistentIdentifier: any PersistentModel] = [:]
+	/// Unsaved inserts deleted since the last processPendingChanges, which may still be named by relationships.
+	var dropped: [PersistentIdentifier: any PersistentModel] = [:]
+	/// What the last processPendingChanges found that a save must refuse.
+	var violations: [String] = []
 	var editingID = UUID()
 	var author: String?
 	var invalidateEditingState: (() -> Void)?
@@ -27,13 +31,16 @@ struct ContextState {
 protocol AttachableBacking: SnapshotSource, HostedBackingData {
 	var host: (any BackingHost)? { get set }
 	var changed: Set<String> { get }
+	func relatedModels(of name: String) throws -> [any PersistentModel]
+	func targets(of name: String) -> [any PersistentModel]
+	func relate(_ name: String, _ others: [any PersistentModel], holds: Bool, of model: any PersistentModel)
 	var isMissing: Bool { get }
 	func discardChanges(of model: any PersistentModel)
 }
 
 extension ModelBackingData: AttachableBacking {}
 
-private func attachable<Model: PersistentModel>(_ model: Model) -> any AttachableBacking {
+func attachable<Model: PersistentModel>(_ model: Model) -> any AttachableBacking {
 	guard let backing = model.persistentBackingData as? any AttachableBacking else {
 		preconditionFailure("SwiftData: a context cannot hold \(Model.self) over a \(type(of: model.persistentBackingData))")
 	}
@@ -47,12 +54,18 @@ extension ModelContext: BackingHost {
 		return storedModel(for: identifier)
 	}
 
-	func registerChange(of source: any SnapshotSource, key: String, added: [any PersistentModel]) {
+	func registerChange(of source: any SnapshotSource, key: String, previous: [PersistentIdentifier], added: [any PersistentModel]) {
 		// The reference is weak, so only the model's own deinit can set a value and find none.
 		guard let identifier = source.modelID, let model = state.model(identifier) else { return }
-		if state.inserted[identifier] == nil && state.deleted[identifier] == nil { state.changed[identifier] = model }
+		noteChange(model)
 		// probe: P36 (a model assigned to a relationship of a held one is inserted)
 		for related in added { addGraph(related) }
+		maintainInverse(of: model, key, previous: previous)
+	}
+
+	func noteChange(_ model: any PersistentModel) {
+		let identifier = model.persistentModelID
+		if state.inserted[identifier] == nil && state.deleted[identifier] == nil { state.changed[identifier] = model }
 	}
 
 	/// Inserts a model, or takes back the pending delete of one.
@@ -67,6 +80,7 @@ extension ModelContext: BackingHost {
 	/// Inserts `first` and every model no context holds that its relationships lead to.
 	private func addGraph(_ first: any PersistentModel) {
 		var pending = [first]
+		var attached: [any PersistentModel] = []
 		while let model = pending.popLast() {
 			let identifier = model.persistentModelID
 			let backing = attachable(model)
@@ -83,12 +97,16 @@ extension ModelContext: BackingHost {
 			backing.host = self
 			state.registered[identifier] = ContextState.WeakModel(model: model)
 			state.inserted[identifier] = model
+			state.dropped[identifier] = nil
+			attached.append(model)
 			do {
 				pending += try backing.relatedModels()
 			} catch {
 				preconditionFailure("SwiftData: a relationship of \(backing.entityName) holds no model: \(error)")
 			}
 		}
+		// What they were given while no context held them has one side only.
+		for model in attached { linkRelationships(of: model) }
 	}
 
 	func remove(_ model: any PersistentModel) {
@@ -101,6 +119,7 @@ extension ModelContext: BackingHost {
 			// Never saved, so there is nothing to delete.
 			state.registered[identifier] = nil
 			backing.host = nil
+			state.dropped[identifier] = model
 		} else {
 			state.changed[identifier] = nil
 			state.deleted[identifier] = model
@@ -122,6 +141,8 @@ extension ModelContext: BackingHost {
 		state.inserted = [:]
 		state.changed = [:]
 		state.deleted = [:]
+		state.dropped = [:]
+		state.violations = []
 		for model in edited { attachable(model).discardChanges(of: model) }
 	}
 

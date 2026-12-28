@@ -26,22 +26,22 @@ extension ReferenceWritableKeyPath: ApplyingKeyPath {
 }
 
 extension ModelBackingData {
-	/// Assigns `value` to the property `name` of `model` through its key path with this backing data's bookkeeping off: the
+	/// Assigns `value` to the property `name` of `model` through its key path with this property's bookkeeping off: the
 	/// setter and Observation run, the value is stored, and no change is registered, nothing is marked changed.
 	@discardableResult
 	func apply(_ value: Any?, forKey name: String, to model: Model) -> Bool {
 		guard let keyPath = Model.schemaMetadata.first(where: { $0.name == name })?.keypath else {
 			preconditionFailure("SwiftData: \(name) is not in the schemaMetadata of \(Model.self)")
 		}
-		guard let applying = keyPath as? any ApplyingKeyPath else {
+		guard let writer = keyPath as? any ApplyingKeyPath else {
 			// A model property is a class property, so its key path is writable; anything else is a programming error.
 			NSLog("SwiftData: the key path of %@.%@ is not writable, so a value cannot be applied to it", String(describing: Model.self), name)
 			assertionFailure("SwiftData: the key path of \(Model.self).\(name) is not writable")
 			return false
 		}
-		isApplying += 1
-		defer { isApplying -= 1 }
-		return applying.apply(to: model, value: value)
+		applying.append(name)
+		defer { applying.removeLast() }
+		return writer.apply(to: model, value: value)
 	}
 
 	/// Reads the property back and writes it to itself, so its setter and Observation run for a value the baseline already

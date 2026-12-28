@@ -70,7 +70,7 @@ final class Host: BackingHost {
     var changes: [String] = []
     var hidden: Set<PersistentIdentifier> = []
     func resolvedModel(for identifier: PersistentIdentifier) -> (any PersistentModel)? { hidden.contains(identifier) ? nil : models[identifier] }
-    func registerChange(of source: any SnapshotSource, key: String, added: [any PersistentModel]) { changes.append("\(source.entityName).\(key)") }
+    func registerChange(of source: any SnapshotSource, key: String, previous: [PersistentIdentifier], added: [any PersistentModel]) { changes.append("\(source.entityName).\(key)") }
 }
 
 func snap(_ model: some PersistentModel) -> [String: StoredValue] { try! backing(model).snapshotValues() }
@@ -179,7 +179,7 @@ let appliedBacking = applied.persistentBackingData as! ModelBackingData<Owner>
 host.changes = []
 check(appliedBacking.apply("New", forKey: "name", to: applied), "apply accepts a value of the property's type")
 check(applied.setterCalls == 1 && applied.name == "New", "apply runs the model's setter once and the value reads back")
-check(appliedBacking.changed.isEmpty && host.changes.isEmpty && appliedBacking.isApplying == 0, "applying marks nothing changed and tells no host")
+check(appliedBacking.changed.isEmpty && host.changes.isEmpty && appliedBacking.applying.isEmpty, "applying marks nothing changed and tells no host")
 check(!appliedBacking.apply(5, forKey: "name", to: applied) && applied.name == "New" && applied.setterCalls == 1, "a value of the wrong type is refused before the setter runs")
 check(appliedBacking.apply(nil, forKey: "nick", to: applied) && applied.nick == nil, "apply sets an Optional property to nil")
 check(appliedBacking.apply([Critter](), forKey: "pets", to: applied) && applied.pets.isEmpty, "apply sets a to-many")

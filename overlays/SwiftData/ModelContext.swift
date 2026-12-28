@@ -12,6 +12,7 @@ public class ModelContext: Equatable, SendableMetatype {
 	/// nil for a container's main context, which the container holds.
 	private var retained: ModelContainer?
 	var state = ContextState()
+	lazy var relationshipPairs: [String: [(relationship: Schema.Relationship, inverse: Schema.Relationship?)]] = owner.schema.relationshipPairs
 
 	public init(_ container: ModelContainer) {
 		owner = container
@@ -86,6 +87,11 @@ public class ModelContext: Equatable, SendableMetatype {
 
 	public func delete<T>(_ model: T) where T: PersistentModel {
 		remove(model)
+	}
+
+	/// Applies the delete rules of the pending deletes and checks what the next save must refuse.
+	public func processPendingChanges() {
+		applyPendingRules()
 	}
 
 	public func rollback() {

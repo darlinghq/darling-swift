@@ -8,8 +8,9 @@ import Foundation
 protocol BackingHost: AnyObject {
 	/// The model for an identifier, when this host holds or can fetch it.
 	func resolvedModel(for identifier: PersistentIdentifier) -> (any PersistentModel)?
-	/// A property of `source` was set. `added` are the models its relationship holds now and did not hold in the value set before.
-	func registerChange(of source: any SnapshotSource, key: String, added: [any PersistentModel])
+	/// A property of `source` was set. `previous` names what its relationship held before, and `added` are the models it holds
+	/// now and did not hold in the value set before.
+	func registerChange(of source: any SnapshotSource, key: String, previous: [PersistentIdentifier], added: [any PersistentModel])
 }
 
 /// A backing data that can report its values for a store.
@@ -37,8 +38,8 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	weak var host: (any BackingHost)?
 	var baseline: [String: StoredValue]
 	private(set) var changed: Set<String> = []
-	/// Non-zero while the framework assigns a value through the model's setter: that store is not a user change.
-	var isApplying = 0
+	/// The properties the framework is assigning through the model's setters: those stores are not user changes.
+	var applying: [String] = []
 	/// Set for a model made for an identifier nothing is stored under: any read or write of it traps.
 	var isMissing = false
 	private var typed: [String: Any] = [:]
@@ -188,18 +189,54 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	private func store<Value>(_ keyPath: KeyPath<Model, Value>, _ value: Any) {
 		let name = name(keyPath)
 		// Only what is new: a dropped insert that stayed in the value must not come back with an unrelated change of it.
-		let watched = isApplying == 0 && host != nil
+		let applied = applying.contains(name)
+		let watched = !applied && host != nil
 		let held = watched ? Set(related(name).map(ObjectIdentifier.init)) : []
+		let previous = watched && isRelationship(name) ? identifiers(of: name) : []
 		typed[name] = value
-		if isApplying > 0 { return }
+		if applied { return }
 		changed.insert(name)
-		host?.registerChange(of: self, key: name, added: watched ? related(name).filter { !held.contains(ObjectIdentifier($0)) } : [])
+		host?.registerChange(of: self, key: name, previous: previous,
+			added: watched ? related(name).filter { !held.contains(ObjectIdentifier($0)) } : [])
 	}
 
 	private func related(_ name: String) -> [any PersistentModel] {
 		do { return try relatedModels(of: name) } catch {
 			preconditionFailure("SwiftData: \(name) of \(Model.self) holds no model: \(error)")
 		}
+	}
+
+	private func identifiers(of name: String) -> [PersistentIdentifier] {
+		if typed[name] != nil { return related(name).map { $0.persistentModelID } }
+		switch baseline[name] {
+		case .ref(let identifier?)?: return [identifier]
+		case .refs(let identifiers)?: return identifiers
+		default: return []
+		}
+	}
+
+	/// The models a relationship holds now. One that is only stored and cannot be found is left out.
+	func targets(of name: String) -> [any PersistentModel] {
+		if typed[name] != nil { return related(name) }
+		return identifiers(of: name).compactMap { host?.resolvedModel(for: $0) }
+	}
+
+	/// Puts `others` into the relationship `name` of `model`, or takes them out, without registering a change with the host.
+	/// A required to-one cannot be emptied: it keeps its value, and is marked changed all the same.
+	func relate(_ name: String, _ others: [any PersistentModel], holds: Bool, of model: any PersistentModel) {
+		guard let model = model as? Model, let relationship = entity.relationshipsByName[name] else {
+			preconditionFailure("SwiftData: \(name) is not a relationship of \(type(of: model)) over \(Model.self)")
+		}
+		let value: Any?
+		if relationship.isToOneRelationship {
+			value = holds ? others.first : nil
+		} else {
+			let named = Set(others.map { ObjectIdentifier($0) })
+			let kept = targets(of: name).filter { !named.contains(ObjectIdentifier($0)) }
+			value = holds ? kept + others : kept
+		}
+		apply(value, forKey: name, to: model)
+		changed.insert(name)
 	}
 
 	func setValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) where Value: Encodable { store(forKey, newValue) }

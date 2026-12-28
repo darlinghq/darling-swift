@@ -388,26 +388,62 @@ func changing() throws {
     check(pending(context, inserted: [keeper], changed: [owner], deleted: [pet]), "assigning a deleted model does not undo the delete")
 }
 
+/// Relationships to pets, which have none back, so changing one touches no other model.
+final class Sitter: PersistentModel {
+    var persistentBackingData: any BackingData<Sitter>
+    init(backingData: any BackingData<Sitter>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] {
+        [.init(name: "name", keypath: \Sitter.name, defaultValue: ""),
+         .init(name: "charges", keypath: \Sitter.charges, defaultValue: [Pet](), metadata: Schema.Relationship()),
+         .init(name: "favorite", keypath: \Sitter.favorite, defaultValue: nil, metadata: Schema.Relationship())]
+    }
+    var nameSets = 0, chargesSets = 0, favoriteSets = 0
+    var name: String { get { getValue(forKey: \.name) } set { nameSets += 1; setValue(forKey: \.name, to: newValue) } }
+    var charges: [Pet] { get { getValue(forKey: \.charges) } set { chargesSets += 1; setValue(forKey: \.charges, to: newValue) } }
+    var favorite: Pet? { get { getValue(forKey: \.favorite) } set { favoriteSets += 1; setValue(forKey: \.favorite, to: newValue) } }
+}
+
+/// A container whose store holds one sitter and its pet.
+func sat() throws -> (container: ModelContainer, sitter: PersistentIdentifier) {
+    let container = try ModelContainer(for: Sitter.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let store = container.datastoresByIdentifier.values.first as! DefaultStore
+    let sitter = PersistentIdentifier.temporary(entityName: "Sitter"), pet = PersistentIdentifier.temporary(entityName: "Pet")
+    let rows = [DefaultSnapshot(persistentIdentifier: sitter, values: ["name": .string("Ada"), "charges": .refs([pet]), "favorite": .ref(pet)]),
+                DefaultSnapshot(persistentIdentifier: pet, values: ["name": .string("Rex"), "owner": .ref(nil)])]
+    let saved = try store.save(DataStoreSaveChangesRequest(inserted: rows, updated: [], deleted: [], editingState: EditingState()))
+    return (container, saved.remappedIdentifiers[sitter]!)
+}
+
 func erasing() throws {
-    let rows = try seeded()
+    let rows = try sat()
     let context = ModelContext(rows.container)
-    let owner = context.model(for: rows.owner) as! Owner
-    owner.name = "Grace"
-    owner.pets = []
-    let sets = (owner.nameSets, owner.petsSets)
+    let sitter = context.model(for: rows.sitter) as! Sitter
+    sitter.name = "Grace"
+    sitter.charges = []
+    let sets = (sitter.nameSets, sitter.chargesSets)
     rows.container.deleteAllData()
     context.rollback()
-    check(pending(context) && owner.name == "Ada", "rollback after an erase reverts")
-    check(owner.nameSets == sets.0 + 1 && owner.petsSets == sets.1, "without applying a to-many whose models are gone")
+    check(pending(context) && sitter.name == "Ada", "rollback after an erase reverts")
+    check(sitter.nameSets == sets.0 + 1 && sitter.chargesSets == sets.1, "without applying a to-many whose models are gone")
 
-    let again = try seeded()
+    let again = try sat()
     let resetting = ModelContext(again.container)
-    let pet = resetting.model(for: again.pet) as! Pet
-    pet.owner = nil
-    let petSets = pet.ownerSets
+    let other = resetting.model(for: again.sitter) as! Sitter
+    other.favorite = nil
+    let favoriteSets = other.favoriteSets
     again.container.deleteAllData()
     resetting.reset()
-    check(pending(resetting) && pet.ownerSets == petSets && host(pet) == nil, "nor does reset apply a to-one whose model is gone")
+    check(pending(resetting) && other.favoriteSets == favoriteSets && host(other) == nil, "nor does reset apply a to-one whose model is gone")
+
+    // With an inverse the other side is loaded and held, so both are there to be applied.
+    let paired = try seeded()
+    let pairing = ModelContext(paired.container)
+    let owner = pairing.model(for: paired.owner) as! Owner
+    owner.pets = []
+    let pairedSets = owner.petsSets
+    paired.container.deleteAllData()
+    pairing.rollback()
+    check(pending(pairing) && owner.petsSets == pairedSets + 1, "with an inverse both sides are reverted after an erase")
 }
 
 func rollingBack() throws {

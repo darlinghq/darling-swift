@@ -32,7 +32,7 @@ private final class EvaluationModels: BackingHost {
 		return open(type)
 	}
 
-	func registerChange(of source: any SnapshotSource, key: String, added: [any PersistentModel]) {
+	func registerChange(of source: any SnapshotSource, key: String, previous: [PersistentIdentifier], added: [any PersistentModel]) {
 		preconditionFailure("SwiftData: a fetch changed \(key) of \(source.entityName); a predicate must only read")
 	}
 }
