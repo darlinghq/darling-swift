@@ -329,6 +329,14 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		FLAGS ${overlay_shims}
 		LIBRARIES Foundation)
 
+	# ModelCatalog.framework (private): no model, but real types for Xcode's IDELanguageModelKit.
+	add_darling_swift_library(ModelCatalog
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/ModelCatalog/ModelCatalog.swift"
+		MODULES CoreFoundation Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims}
+		LINK_FLAGS -Wl,-current_version,218.25)
+
 	# MLModelSpecification.framework (private): the Core ML model format as Swift values, for Xcode's MPSToolsUI.
 	add_darling_swift_library(MLModelSpecification
 		PRIVATE_FRAMEWORK
