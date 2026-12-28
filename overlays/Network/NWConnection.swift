@@ -348,6 +348,8 @@ public final class NWConnection : CustomDebugStringConvertible {
                         metadataArray.append(NWProtocolIP.Metadata(metadata))
 					} else if nw_protocol_metadata_is_tls(metadata) {
 						metadataArray.append(NWProtocolTLS.Metadata(metadata))
+					} else if #available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *), nw_protocol_metadata_is_framer_message(metadata) {
+						metadataArray.append(NWProtocolFramer.Message(metadata))
 					}
                 }
                 return metadataArray
@@ -365,6 +367,8 @@ public final class NWConnection : CustomDebugStringConvertible {
 					return NWProtocolIP.Metadata(metadata)
 				} else if nw_protocol_metadata_is_tls(metadata) {
 					return NWProtocolTLS.Metadata(metadata)
+				} else if #available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *), nw_protocol_metadata_is_framer_message(metadata) {
+					return NWProtocolFramer.Message(metadata)
 				}
 			}
 			return nil
