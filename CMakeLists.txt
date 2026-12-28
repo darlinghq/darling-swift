@@ -316,7 +316,8 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	# MLModelSpecification.framework (private): the Core ML model format as Swift values, for Xcode's MPSToolsUI.
 	add_darling_swift_library(MLModelSpecification
 		PRIVATE_FRAMEWORK
-		SOURCES "${OVERLAYS}/MLModelSpecification/FeatureTypes.swift"
+		SOURCES "${OVERLAYS}/MLModelSpecification/MLModelSpecification.swift"
+			"${OVERLAYS}/MLModelSpecification/FeatureTypes.swift"
 			"${OVERLAYS}/MLModelSpecification/MLProgram.swift"
 		MODULES os Foundation XPC CoreFoundation Dispatch ObjectiveC Darwin
 		FLAGS ${overlay_shims}
