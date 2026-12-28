@@ -246,6 +246,11 @@ if (SWIFT_TOOLCHAIN_FOUND)
 	include(overlays/MLCompute/mlcompute.cmake)
 	include(overlays/XCTest/xctest.cmake)
 
+	# AppState.framework (private): the store app state of App Store and Games (see overlays/AppState).
+	add_darling_swift_library(AppState
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/AppState/AppState.swift")
+
 	add_darling_swift_library(Feedback
 		PRIVATE_FRAMEWORK
 		SOURCES "${OVERLAYS}/Feedback/Feedback.swift"
