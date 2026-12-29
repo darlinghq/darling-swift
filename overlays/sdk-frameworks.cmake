@@ -80,6 +80,7 @@ add_darling_swift_library(CoreMedia
 		"${OVERLAYS}/CoreMedia/CMSampleBuffer.swift"
 		"${OVERLAYS}/CoreMedia/CMObjects.swift" "${OVERLAYS}/CoreMedia/CMBlockBuffer.swift"
 		"${OVERLAYS}/CoreMedia/CMFormatDescription.swift"
+		"${OVERLAYS}/CoreMedia/CMSync.swift"
 	MODULES Foundation CoreAudio CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
 	LIBRARIES CoreMedia)
 
@@ -154,6 +155,7 @@ endif()
 if (Metal IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 	add_darling_swift_library(Metal
 		SOURCES "${OVERLAYS}/Metal/Metal.swift"
+			"${OVERLAYS}/Metal/MTLCounters.swift"
 		MODULES Foundation CoreGraphics XPC CoreFoundation Dispatch ObjectiveC Darwin
 		WEAK_MODULES Combine
 		FLAGS ${overlay_shims}
@@ -199,6 +201,7 @@ if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 	add_darling_swift_library(AVFoundation
 		SOURCES "${OVERLAYS}/AVFoundation/AVCaptureDevice.swift"
 			"${OVERLAYS}/AVFoundation/AVCapturePhotoOutput.swift"
+			"${OVERLAYS}/AVFoundation/AVCaptureValues.swift"
 			"${OVERLAYS}/AVFoundation/AVCaptureSynchronizedDataCollection.swift"
 			"${OVERLAYS}/AVFoundation/AVCaptureVideoDataOutput.swift"
 			"${OVERLAYS}/AVFoundation/AVError.swift"
