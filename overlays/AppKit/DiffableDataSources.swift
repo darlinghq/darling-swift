@@ -5,8 +5,9 @@
 // Objective-C runtime, and no app imports them.
 //
 // Provenance. Names: applications import both classes' type descriptors, initializers, the dispatch
-// thunks of apply, snapshot(), numberOfRows(in:), itemIdentifier(forRow:), row(forItemIdentifier:), indexPath(for:),
-// itemIdentifier(for:) and the supplementaryViewProvider setter, and the method descriptor of the table class's
+// thunks of apply, snapshot(), numberOfRows(in:), itemIdentifier(forRow:), sectionIdentifier(forRow:),
+// row(forItemIdentifier:), indexPath(for:), itemIdentifier(for:) and the supplementaryViewProvider setter, and the
+// method descriptor of the table class's
 // initializer (rung 5, llvm-nm -u -m; the table CellProvider is `(NSTableView, NSTableColumn, Int, ItemIdentifierType)
 // -> NSView` as the mangled initializer states it). Declarations: Apple's public documentation,
 // https://developer.apple.com/documentation/appkit/nscollectionviewdiffabledatasource-axww and
@@ -24,7 +25,7 @@
 // NSTableView asks its delegate for cell views); that a missing item from the provider traps.
 // rowViewProvider is asked through the delegate's tableView:rowViewForRow:, so it is not called when the table has
 // another delegate. sectionHeaderViewProvider is stored but never called: the table has no section header rows (above).
-// Left out: defaultRowAnimation, sectionIdentifier(forRow:), row(forSectionIdentifier:) and the Reference classes.
+// Left out: defaultRowAnimation, row(forSectionIdentifier:) and the Reference classes.
 
 @_exported import Foundation
 
@@ -152,6 +153,12 @@ open class NSTableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemId
     /// The row of the item with `identifier`, or `nil` when it is not in the snapshot.
     open func row(forItemIdentifier identifier: ItemIdentifierType) -> Int? {
         return current.indexOfItem(identifier)
+    }
+
+    /// The identifier of the section header at `row`, or `nil` when `row` is not a section header row.
+    /// Section header rows are not shown yet, so this returns `nil`.
+    open func sectionIdentifier(forRow row: Int) -> SectionIdentifierType? {
+        return nil
     }
 
     @objc(numberOfRowsInTableView:)
