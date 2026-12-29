@@ -114,6 +114,16 @@ final class Member: PersistentModel {
     var team: Team { get { getValue(forKey: \.team) } set { setValue(forKey: \.team, to: newValue) } }
     convenience init() { self.init(backingData: Member.createBackingData()) }
 }
+/// A cascade with nothing back.
+final class Box: PersistentModel {
+    var persistentBackingData: any BackingData<Box>
+    init(backingData: any BackingData<Box>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] {
+        [.init(name: "all", keypath: \Box.all, defaultValue: [Volume](), metadata: Schema.Relationship(deleteRule: .cascade))]
+    }
+    var all: [Volume] { get { getValue(forKey: \.all) } set { setValue(forKey: \.all, to: newValue) } }
+    convenience init() { self.init(backingData: Box.createBackingData()) }
+}
 /// A to-many with nothing back, to models with a unique value.
 final class Both: PersistentModel {
     var persistentBackingData: any BackingData<Both>
@@ -212,6 +222,34 @@ struct ExtraSnapshot: DataStoreSnapshot {
         }
     }
     func copy(persistentIdentifier: PersistentIdentifier, remappedIdentifiers: [PersistentIdentifier: PersistentIdentifier]?) -> ExtraSnapshot { self }
+}
+
+/// Sends rows back to reread, and has no cachedSnapshots.
+struct RereadConfiguration: DataStoreConfiguration {
+    typealias Store = RereadStore
+    var name: String
+    var schema: Schema?
+}
+final class RereadStore: DataStore {
+    typealias Configuration = RereadConfiguration
+    typealias Snapshot = DefaultSnapshot
+    let configuration: RereadConfiguration
+    let identifier = "reread"
+    var schema: Schema { configuration.schema! }
+    required init(_ configuration: RereadConfiguration, migrationPlan: (any SchemaMigrationPlan.Type)?) throws { self.configuration = configuration }
+    func fetch<T: PersistentModel>(_ request: DataStoreFetchRequest<T>) throws -> DataStoreFetchResult<T, DefaultSnapshot> {
+        DataStoreFetchResult(descriptor: request.descriptor, fetchedSnapshots: [])
+    }
+    func save(_ request: DataStoreSaveChangesRequest<DefaultSnapshot>) throws -> DataStoreSaveChangesResult<DefaultSnapshot> {
+        var remapped: [PersistentIdentifier: PersistentIdentifier] = [:]
+        var rows: [PersistentIdentifier: DefaultSnapshot] = [:]
+        for snapshot in request.inserted {
+            let row = try PersistentIdentifier.identifier(for: identifier, entityName: "Owner", primaryKey: 1)
+            remapped[snapshot.persistentIdentifier] = row
+            rows[row] = DefaultSnapshot(persistentIdentifier: row, values: ["name": .string("stored")])
+        }
+        return DataStoreSaveChangesResult(for: identifier, remappedIdentifiers: remapped, snapshotsToReregister: rows)
+    }
 }
 
 /// The notifications of one context, in order.
@@ -567,6 +605,56 @@ func returning() throws {
           "and is saved, without what went with it")
 }
 
+/// A dropped insert whose cascade reaches a saved model.
+func dropping() throws {
+    let container = try memory([Box.self])
+    let context = ModelContext(container)
+    let volume = Volume()
+    context.insert(volume)
+    try context.save()
+    let box = Box()
+    box.all = [volume]
+    context.insert(box)
+    context.delete(box)
+    try context.save()
+    check(try count(container, "Volume") == 0, "a save applies the rules of a dropped insert")
+
+    // With nothing back, only the save knows that what a deleted model held is gone.
+    let kept = Box()
+    kept.all = [Volume()]
+    context.insert(kept)
+    try context.save()
+    context.delete(kept)
+    try context.save()
+    context.insert(kept)
+    check(kept.all.isEmpty, "inserted again it no longer refers to what went with it")
+}
+
+func failing() throws {
+    let container = try memory()
+    let one = ModelContext(container)
+    let ada = Owner("Ada")
+    one.insert(ada)
+    try one.save()
+    let two = ModelContext(container)
+    let again = two.model(for: id(ada)) as! Owner
+    _ = again.nick
+    ada.nick = "countess"
+    try one.save()
+    again.name = "Grace"
+    two.insert(Sticker())
+    check(refused(two) && again.nick == "", "a failed save takes nothing from the row")
+    two.rollback()
+    check(again.nick == "" && again.name == "Ada", "so rollback gives what was read")
+
+    let heard = Heard(one)
+    let token = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: one, queue: nil) { [unowned one] _ in one.reset() }
+    one.insert(Owner("b"))
+    try one.save()
+    check(heard.all.count == 3, "a didSave observer may reset")
+    NotificationCenter.default.removeObserver(token)
+}
+
 /// What one context did not change must not replace what another saved.
 func staying() throws {
     let container = try memory()
@@ -730,6 +818,62 @@ func customStores() throws {
           "a reported related backing data is saved with the rest")
 }
 
+func oddStores() throws {
+    let container = try custom([("a", [Owner.self])], [Owner.self])
+    let context = ModelContext(container)
+    let ada = Owner("one")
+    context.insert(ada)
+    script.during = { ada.name = "two" }
+    try context.save()
+    script.during = nil
+    check(ada.name == "two" && same(context.changedModelsArray, [ada]), "what is set while the store saves stays pending")
+    script.requests = []
+    try context.save()
+    check(script.requests.map { $0.updated } == [["Owner"]] && quiet(context), "and the next save has it")
+    script.during = { ada.nick = "n" }
+    ada.name = "three"
+    try context.save()
+    script.during = nil
+    check((ada.persistentBackingData as! ModelBackingData<Owner>).changed == ["nick"], "only that")
+
+    let silent = ModelContext(container)
+    let bo = Owner("Bo")
+    silent.insert(bo)
+    script.remaps = false
+    check(saved(silent) as? SwiftDataError == .modelValidationFailure && same(silent.insertedModelsArray, [bo]),
+          "a store that gives an insert no identifier fails the save")
+    script.remaps = true
+
+    let upserting = ModelContext(container)
+    let old = Owner("old"), new = Owner("new")
+    script.oneRow = true
+    upserting.insert(old)
+    try upserting.save()
+    upserting.insert(new)
+    try upserting.save()
+    script.oneRow = false
+    check(old.name == "new" && new.name == "new", "the registered object reads what an upsert wrote, also with no row given back")
+
+    let shelves = try custom([("a", [Shelf.self])], [Shelf.self])
+    let endless = ModelContext(shelves)
+    endless.insert(Shelf())
+    script.again = { Volume().persistentBackingData }
+    check(saved(endless) as? DataStoreError == .unsupportedFeature, "a snapshot that always reports another one ends the save")
+    let once = ModelContext(shelves)
+    once.insert(Shelf())
+    script.sameIdentifier = .temporary(entityName: "Volume")
+    check(saved(once) == nil, "one identifier is attached once")
+    script.again = nil
+    script.sameIdentifier = nil
+
+    let reread = ModelContext(try ModelContainer(for: Schema([Owner.self]),
+        configurations: [RereadConfiguration(name: "r", schema: Schema([Owner.self]))]))
+    let cy = Owner("Cy")
+    reread.insert(cy)
+    try reread.save()
+    check(cy.name == "stored", "a row the store sends back is read")
+}
+
 func twoStores() throws {
     script.requests = []
     script.failing = ["b"]
@@ -801,10 +945,13 @@ do {
     try appending()
     try vanishing()
     try returning()
+    try dropping()
+    try failing()
     try staying()
     try observing()
     try transacting()
     try customStores()
+    try oddStores()
     try twoStores()
     try files()
 } catch {
