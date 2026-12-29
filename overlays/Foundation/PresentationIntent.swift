@@ -9,6 +9,8 @@
 // macOS SDK's Foundation.swiftinterface. swift-foundation does not ship it (it is part of the Markdown support
 // tracked by swift-foundation issue #44).
 
+@_exported import Foundation // Clang module
+
 /// The block structure a run of attributed text belongs to, innermost block first.
 @available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
 public struct PresentationIntent : Hashable, Codable, CustomDebugStringConvertible, Sendable {
@@ -162,5 +164,127 @@ public struct PresentationIntent : Hashable, Codable, CustomDebugStringConvertib
             default: return level
             }
         }
+    }
+}
+
+@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+extension PresentationIntent : _ObjectiveCBridgeable {
+    public typealias _ObjectiveCType = NSPresentationIntent
+
+    public func _bridgeToObjectiveC() -> NSPresentationIntent {
+        guard !components.isEmpty else {
+            preconditionFailure("PresentationIntent must have at least one component to bridge to NSPresentationIntent")
+        }
+        var current: NSPresentationIntent? = nil
+        for component in components.reversed() {
+            let id = component.identity
+            switch component.kind {
+            case .paragraph:
+                current = NSPresentationIntent.paragraphIntent(withIdentity: id, nestedInside: current)
+            case .header(let level):
+                current = NSPresentationIntent.headerIntent(withIdentity: id, level: level, nestedInside: current)
+            case .orderedList:
+                current = NSPresentationIntent.orderedListIntent(withIdentity: id, nestedInside: current)
+            case .unorderedList:
+                current = NSPresentationIntent.unorderedListIntent(withIdentity: id, nestedInside: current)
+            case .listItem(let ordinal):
+                current = NSPresentationIntent.listItemIntent(withIdentity: id, ordinal: ordinal, nestedInside: current)
+            case .codeBlock(let languageHint):
+                current = NSPresentationIntent.codeBlockIntent(withIdentity: id, languageHint: languageHint, nestedInside: current)
+            case .blockQuote:
+                current = NSPresentationIntent.blockQuoteIntent(withIdentity: id, nestedInside: current)
+            case .thematicBreak:
+                current = NSPresentationIntent.thematicBreak(withIdentity: id, nestedInside: current)
+            case .table(let columns):
+                let alignments = columns.map { NSNumber(value: $0.alignment.rawValue) }
+                current = NSPresentationIntent.tableIntent(withIdentity: id, columnCount: columns.count, alignments: alignments, nestedInside: current)
+            case .tableHeaderRow:
+                current = NSPresentationIntent.tableHeaderRowIntent(withIdentity: id, nestedInside: current)
+            case .tableRow(let rowIndex):
+                current = NSPresentationIntent.tableRowIntent(withIdentity: id, row: rowIndex, nestedInside: current)
+            case .tableCell(let columnIndex):
+                current = NSPresentationIntent.tableCellIntent(withIdentity: id, column: columnIndex, nestedInside: current)
+            }
+        }
+        return current!
+    }
+
+    public static func _forceBridgeFromObjectiveC(_ source: NSPresentationIntent, result: inout PresentationIntent?) {
+        if !_conditionallyBridgeFromObjectiveC(source, result: &result) {
+            fatalError("Unable to bridge \(_ObjectiveCType.self) to \(self)")
+        }
+    }
+
+    public static func _conditionallyBridgeFromObjectiveC(_ source: NSPresentationIntent, result: inout PresentationIntent?) -> Bool {
+        var types: [IntentType] = []
+        var node: NSPresentationIntent? = source
+        while let current = node {
+            let kind: Kind
+            switch current.intentKind {
+            case .paragraph:
+                kind = .paragraph
+            case .header:
+                kind = .header(level: current.headerLevel)
+            case .orderedList:
+                kind = .orderedList
+            case .unorderedList:
+                kind = .unorderedList
+            case .listItem:
+                kind = .listItem(ordinal: current.ordinal)
+            case .codeBlock:
+                kind = .codeBlock(languageHint: current.languageHint)
+            case .blockQuote:
+                kind = .blockQuote
+            case .thematicBreak:
+                kind = .thematicBreak
+            case .table:
+                let rawAlignments = current.columnAlignments ?? []
+                guard rawAlignments.count == current.columnCount else {
+                    result = nil
+                    return false
+                }
+                var columns: [TableColumn] = []
+                columns.reserveCapacity(rawAlignments.count)
+                for raw in rawAlignments {
+                    guard let alignment = TableColumn.Alignment(rawValue: raw.integerValue) else {
+                        result = nil
+                        return false
+                    }
+                    columns.append(TableColumn(alignment: alignment))
+                }
+                kind = .table(columns: columns)
+            case .tableHeaderRow:
+                kind = .tableHeaderRow
+            case .tableRow:
+                kind = .tableRow(rowIndex: current.row)
+            case .tableCell:
+                kind = .tableCell(columnIndex: current.column)
+            @unknown default:
+                result = nil
+                return false
+            }
+            types.append(IntentType(kind: kind, identity: current.identity))
+            node = current.parent
+        }
+        result = PresentationIntent(types: types)
+        return true
+    }
+
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: NSPresentationIntent?) -> PresentationIntent {
+        var result: PresentationIntent?
+        _forceBridgeFromObjectiveC(source!, result: &result)
+        return result!
+    }
+}
+
+@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+extension NSPresentationIntent : _HasCustomAnyHashableRepresentation {
+    @nonobjc
+    public func _toCustomAnyHashable() -> AnyHashable? {
+        var result: PresentationIntent?
+        guard PresentationIntent._conditionallyBridgeFromObjectiveC(self, result: &result) else {
+            return nil
+        }
+        return result.map(AnyHashable.init)
     }
 }
