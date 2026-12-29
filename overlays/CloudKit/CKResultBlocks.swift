@@ -17,6 +17,8 @@ private var databaseChangesResultKey: UInt8 = 0
 private var zoneChangesResultKey: UInt8 = 0
 private var zoneFetchResultKey: UInt8 = 0
 private var recordChangedKey: UInt8 = 0
+private var perZoneDeleteKey: UInt8 = 0
+private var webAuthTokenResultKey: UInt8 = 0
 private var perShareMetadataKey: UInt8 = 0
 private var shareMetadataResultKey: UInt8 = 0
 private var didSaveShareKey: UInt8 = 0
@@ -100,17 +102,37 @@ extension CKModifyRecordZonesOperation {
         set { store(self, &perZoneSaveKey, newValue) }
     }
 
+    public var perRecordZoneDeleteBlock: ((CKRecordZone.ID, Result<Void, Error>) -> Void)? {
+        get { stored(self, &perZoneDeleteKey) }
+        set { store(self, &perZoneDeleteKey, newValue) }
+    }
+
     public var modifyRecordZonesResultBlock: ((Result<Void, Error>) -> Void)? {
         get { stored(self, &modifyZonesResultKey) }
         set {
             store(self, &modifyZonesResultKey, newValue)
             modifyRecordZonesCompletionBlock = newValue.map { block in
-                { [weak self] zones, _, error in
+                { [weak self] zones, deleted, error in
                     if let save = self?.perRecordZoneSaveBlock {
                         for zone in zones ?? [] { save(zone.zoneID, .success(zone)) }
                     }
+                    if let delete = self?.perRecordZoneDeleteBlock {
+                        for zoneID in deleted ?? [] { delete(zoneID, .success(())) }
+                    }
                     block(result((), error))
                 }
+            }
+        }
+    }
+}
+
+extension CKFetchWebAuthTokenOperation {
+    public var fetchWebAuthTokenResultBlock: ((Result<String, Error>) -> Void)? {
+        get { stored(self, &webAuthTokenResultKey) }
+        set {
+            store(self, &webAuthTokenResultKey, newValue)
+            fetchWebAuthTokenCompletionBlock = newValue.map { block in
+                { token, error in block(result(token, error)) }
             }
         }
     }
