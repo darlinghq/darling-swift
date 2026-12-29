@@ -134,7 +134,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
     /// This calendar does not track changes that the user makes to their preferences.
     public static var current : Calendar {
         // Darling's CoreFoundation can't create every locale's calendar (+currentCalendar is then nil).
-        let reference = (NSCalendar.currentCalendar() as? NSCalendar) ?? Calendar._makeReference(.gregorian)
+        let reference = (NSCalendar.current as NSCalendar?) ?? Calendar._makeReference(.gregorian)
         return Calendar(adoptingReference: reference, autoupdating: false)
     }
 
@@ -1101,7 +1101,7 @@ public struct Calendar : Hashable, Equatable, ReferenceConvertible {
             gregorian.firstWeekday = 2
             gregorian.minimumDaysInFirstWeek = 4
         }
-        return gregorian ?? (NSCalendar.currentCalendar() as! NSCalendar)
+        return gregorian ?? (NSCalendar.current as NSCalendar)
     }
 
     /// Copies a calendar with its settings; Darling's -copyWithZone: only keeps the identifier.

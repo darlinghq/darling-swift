@@ -36,12 +36,12 @@ public struct Locale : Hashable, Equatable, ReferenceConvertible {
     ///
     /// - note: The autoupdating Locale will only compare equal to another autoupdating Locale.
     public static var autoupdatingCurrent : Locale {
-        return Locale(adoptingReference: NSLocale.autoupdatingCurrent(), autoupdating: true)
+        return Locale(adoptingReference: NSLocale.autoupdatingCurrent as NSLocale, autoupdating: true)
     }
 
     /// Returns the user's current locale.
     public static var current : Locale {
-        return Locale(adoptingReference: NSLocale.currentLocale() as! NSLocale, autoupdating: false)
+        return Locale(adoptingReference: NSLocale.current as NSLocale, autoupdating: false)
     }
 
     // MARK: -
@@ -54,7 +54,7 @@ public struct Locale : Hashable, Equatable, ReferenceConvertible {
     }
 
     fileprivate init(reference: __shared NSLocale) {
-        _autoupdating = reference === NSLocale.autoupdatingCurrent()
+        _autoupdating = reference === (NSLocale.autoupdatingCurrent as NSLocale)
         _wrapped = _autoupdating ? reference : reference.copy() as! NSLocale
     }
 
