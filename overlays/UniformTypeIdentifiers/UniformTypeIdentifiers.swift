@@ -589,7 +589,11 @@ extension NSItemProvider {
 		visibility: NSItemProviderRepresentationVisibility = .all,
 		loadHandler: @escaping @Sendable (@escaping (Data?, (any Error)?) -> Void) -> Progress?
 	) {
-		registerDataRepresentation(forTypeIdentifier: contentType.identifier, visibility: visibility, loadHandler: loadHandler)
+		registerDataRepresentation(forTypeIdentifier: contentType.identifier, visibility: visibility) { completion in
+			loadHandler { data, error in
+				completion(data, error as NSError?)
+			}
+		}
 	}
 
 	/// Registers a file-backed representation for the given content type.
@@ -601,7 +605,11 @@ extension NSItemProvider {
 		loadHandler: @escaping @Sendable (@escaping (URL?, Bool, (any Error)?) -> Void) -> Progress?
 	) {
 		let fileOptions: NSItemProviderFileOptions = openInPlace ? .openInPlace : []
-		registerFileRepresentation(forTypeIdentifier: contentType.identifier, fileOptions: fileOptions, visibility: visibility, loadHandler: loadHandler)
+		registerFileRepresentation(forTypeIdentifier: contentType.identifier, fileOptions: fileOptions, visibility: visibility) { completion in
+			loadHandler { url, completed, error in
+				completion(url, completed, error as NSError?)
+			}
+		}
 	}
 
 	/// Loads the data of the representation with the given content type.
