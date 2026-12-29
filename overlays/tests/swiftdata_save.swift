@@ -124,6 +124,14 @@ final class Both: PersistentModel {
     var tags: [Tag] { get { getValue(forKey: \.tags) } set { setValue(forKey: \.tags, to: newValue) } }
     convenience init() { self.init(backingData: Both.createBackingData()) }
 }
+/// A value with no default.
+final class Blank: PersistentModel {
+    var persistentBackingData: any BackingData<Blank>
+    init(backingData: any BackingData<Blank>) { persistentBackingData = backingData }
+    static var schemaMetadata: [Schema.PropertyMetadata] { [.init(name: "text", keypath: \Blank.text)] }
+    var text: String { get { getValue(forKey: \.text) } set { setValue(forKey: \.text, to: newValue) } }
+    convenience init() { self.init(backingData: Blank.createBackingData()) }
+}
 /// A required to-one with nothing back.
 final class Sticker: PersistentModel {
     var persistentBackingData: any BackingData<Sticker>
@@ -133,6 +141,63 @@ final class Sticker: PersistentModel {
     }
     var volume: Volume { get { getValue(forKey: \.volume) } set { setValue(forKey: \.volume, to: newValue) } }
     convenience init() { self.init(backingData: Sticker.createBackingData()) }
+}
+
+struct Failure: Error, Equatable {}
+/// What a custom store was asked to save, and whether it fails instead.
+final class Script: @unchecked Sendable {
+    var requests: [(store: String, inserted: [String], updated: [String], deleted: [String], state: UUID, author: String?)] = []
+    var failing: Set<String> = []
+    /// Reported by the next ExtraSnapshot as a related backing data.
+    var extra: (any BackingData)?
+}
+let script = Script()
+func names(_ identifiers: [PersistentIdentifier]) -> [String] { identifiers.map { $0.entityName }.sorted() }
+
+/// Keeps nothing to read back, as a store that leaves cachedSnapshots to its default does.
+struct CustomConfiguration: DataStoreConfiguration {
+    typealias Store = CustomStore
+    var name: String
+    var schema: Schema?
+}
+final class CustomStore: DataStore {
+    typealias Configuration = CustomConfiguration
+    typealias Snapshot = ExtraSnapshot
+    let configuration: CustomConfiguration
+    var identifier: String { "custom-" + configuration.name }
+    var schema: Schema { configuration.schema! }
+    var rows: [PersistentIdentifier: ExtraSnapshot] = [:]
+    var keys = 0
+    required init(_ configuration: CustomConfiguration, migrationPlan: (any SchemaMigrationPlan.Type)?) throws { self.configuration = configuration }
+    func fetch<T: PersistentModel>(_ request: DataStoreFetchRequest<T>) throws -> DataStoreFetchResult<T, ExtraSnapshot> {
+        DataStoreFetchResult(descriptor: request.descriptor, fetchedSnapshots: [])
+    }
+    func save(_ request: DataStoreSaveChangesRequest<ExtraSnapshot>) throws -> DataStoreSaveChangesResult<ExtraSnapshot> {
+        script.requests.append((configuration.name, names(request.inserted.map { $0.persistentIdentifier }),
+            names(request.updated.map { $0.persistentIdentifier }), names(request.deleted.map { $0.persistentIdentifier }),
+            request.editingState.id, request.editingState.author))
+        if script.failing.contains(configuration.name) { throw Failure() }
+        var remapped: [PersistentIdentifier: PersistentIdentifier] = [:]
+        for snapshot in request.inserted {
+            keys += 1
+            remapped[snapshot.persistentIdentifier] = try PersistentIdentifier.identifier(for: identifier,
+                entityName: snapshot.persistentIdentifier.entityName, primaryKey: keys)
+        }
+        return DataStoreSaveChangesResult(for: identifier, remappedIdentifiers: remapped)
+    }
+}
+struct ExtraSnapshot: DataStoreSnapshot {
+    let persistentIdentifier: PersistentIdentifier
+    init(from backingData: any BackingData, relatedBackingDatas: inout [PersistentIdentifier: any BackingData]) {
+        persistentIdentifier = backingData.persistentModelID!
+        if let extra = script.extra {
+            var backing = extra
+            let identifier = backing.persistentModelID ?? .temporary(entityName: "Volume")
+            backing.persistentModelID = identifier
+            relatedBackingDatas[identifier] = backing
+        }
+    }
+    func copy(persistentIdentifier: PersistentIdentifier, remappedIdentifiers: [PersistentIdentifier: PersistentIdentifier]?) -> ExtraSnapshot { self }
 }
 
 /// The notifications of one context, in order.
@@ -152,6 +217,15 @@ final class Heard: @unchecked Sendable {
         (all.last?.info?[key.rawValue] as? [PersistentIdentifier]).map { Set($0) }
     }
     func forget() { all = [] }
+}
+/// Runs `body` once, when `context` posts `name`.
+func once(_ name: Notification.Name, of context: ModelContext, _ body: @escaping () -> Void) -> any NSObjectProtocol {
+    nonisolated(unsafe) var pending: (() -> Void)? = body
+    return NotificationCenter.default.addObserver(forName: name, object: context, queue: nil) { _ in
+        let run = pending
+        pending = nil
+        run?()
+    }
 }
 let both = [ModelContext.willSave, ModelContext.didSave]
 
@@ -422,6 +496,197 @@ func staying() throws {
     check(try count(container, "Pet") == 1, "and does not bring it back")
 }
 
+func observing() throws {
+    let container = try memory()
+    let context = ModelContext(container)
+    let heard = Heard(context)
+    let late = Owner("late")
+    var token = once(ModelContext.willSave, of: context) { context.insert(late) }
+    context.insert(Owner("a"))
+    try context.save()
+    check(id(late).storeIdentifier != nil && quiet(context), "what a willSave observer inserts is saved")
+    NotificationCenter.default.removeObserver(token)
+
+    heard.forget()
+    var nested: Error?
+    token = once(ModelContext.willSave, of: context) { nested = saved(context) }
+    context.insert(Owner("b"))
+    try context.save()
+    check(nested == nil && heard.order == both, "a save asked for by a willSave observer is part of the running one")
+    NotificationCenter.default.removeObserver(token)
+
+    let after = Owner("after")
+    token = once(ModelContext.didSave, of: context) { context.insert(after) }
+    context.insert(Owner("c"))
+    try context.save()
+    check(same(context.insertedModelsArray, [after]), "what a didSave observer inserts stays pending")
+    NotificationCenter.default.removeObserver(token)
+
+    heard.forget()
+    token = once(ModelContext.didSave, of: context) { context.insert(Owner("d")); nested = saved(context) }
+    try context.save()
+    check(nested == nil && quiet(context) && heard.order.filter { $0 == ModelContext.didSave }.count == 2, "and may be saved from there")
+    NotificationCenter.default.removeObserver(token)
+
+    heard.forget()
+    token = once(ModelContext.willSave, of: context) { context.rollback() }
+    context.insert(Owner("e"))
+    try context.save()
+    check(heard.order == [ModelContext.willSave], "nothing left to save after willSave posts no didSave")
+    NotificationCenter.default.removeObserver(token)
+
+    heard.forget()
+    context.insert(Owner("f"))
+    context.rollback()
+    check(heard.all.isEmpty, "rollback posts nothing")
+    context.reset()
+    check(heard.order == [ModelContext.didSave] && heard.identifiers(.invalidatedAllIdentifiers)?.contains(id(late)) == true,
+          "reset posts the identifiers it invalidated")
+}
+
+func transacting() throws {
+    let container = try memory()
+    let context = ModelContext(container)
+    let heard = Heard(context)
+    var during = true
+    try context.transaction {
+        during = context.autosaveEnabled
+        context.insert(Owner("a"))
+    }
+    check(try count(container, "Owner") == 1 && quiet(context) && heard.order == both, "a transaction saves")
+    check(!during && context.autosaveEnabled, "with autosave off meanwhile")
+
+    heard.forget()
+    context.insert(Owner("before"))
+    var thrown: Error?
+    do {
+        try context.transaction {
+            context.insert(Owner("inside"))
+            throw Failure()
+        }
+    } catch { thrown = error }
+    check(thrown is Failure && quiet(context) && heard.all.isEmpty, "a throwing block is rolled back and its error rethrown")
+    check(try context.autosaveEnabled && count(container, "Owner") == 1, "and nothing is saved")
+
+    do {
+        try context.transaction { context.insert(Sticker()) }
+        check(false, "the save's error is thrown")
+    } catch {
+        check(error as? SwiftDataError == .modelValidationFailure && context.insertedModelsArray.count == 1,
+              "a save that fails leaves the changes pending")
+    }
+}
+
+func custom(_ configurations: [(String, [any PersistentModel.Type])], _ types: [any PersistentModel.Type]) throws -> ModelContainer {
+    try ModelContainer(for: Schema(types), configurations: configurations.map { CustomConfiguration(name: $0.0, schema: Schema($0.1)) })
+}
+
+func customStores() throws {
+    script.requests = []
+    let container = try custom([("a", [Owner.self])], [Owner.self])
+    let context = ModelContext(container)
+    context.author = "me"
+    let heard = Heard(context)
+    let ada = Owner("Ada")
+    weak var kept: Pet?
+    do {
+        let rex = Pet("Rex")
+        kept = rex
+        ada.pets = [rex]
+    }
+    context.insert(ada)
+    let temporary = id(ada)
+    script.failing = ["a"]
+    check(saved(context) is Failure, "a store's error is thrown")
+    check(context.insertedModelsArray.count == 2 && id(ada) == temporary && heard.order == [ModelContext.willSave],
+          "and leaves everything pending")
+    script.failing = []
+    try context.save()
+    check(quiet(context) && id(ada).storeIdentifier == "custom-a", "the next save succeeds")
+    check(script.requests.last?.inserted == ["Owner", "Pet"] && script.requests.last?.state == context.editingState.id
+          && script.requests.last?.author == "me", "the request names the editing state")
+    check(kept != nil && ada.pets.first === kept && kept?.owner === ada, "a store that gives no row back keeps the related objects")
+    ada.name = "Grace"
+    try context.save()
+    context.delete(ada)
+    try context.save()
+    check(script.requests.suffix(2).map { $0.updated } == [["Owner"], []], "an update")
+    check(script.requests.last?.deleted == ["Owner", "Pet"], "and a delete with its cascade")
+
+    // A snapshot that reports a model no context holds.
+    let volume = Volume()
+    let loose = try custom([("a", [Shelf.self])], [Shelf.self])
+    let other = ModelContext(loose)
+    let shelf = Shelf()
+    other.insert(shelf)
+    script.extra = volume.persistentBackingData
+    try other.save()
+    script.extra = nil
+    check(script.requests.last?.inserted == ["Shelf", "Volume"] && id(volume).storeIdentifier == "custom-a" && quiet(other),
+          "a reported related backing data is saved with the rest")
+}
+
+func twoStores() throws {
+    script.requests = []
+    script.failing = ["b"]
+    // Given in the other order: they save in the order of their names.
+    let container = try custom([("b", [Shelf.self]), ("a", [Owner.self])], [Owner.self, Shelf.self])
+    let context = ModelContext(container)
+    let heard = Heard(context)
+    let ada = Owner("Ada"), shelf = Shelf()
+    context.insert(shelf)
+    context.insert(ada)
+    check(saved(context) is Failure, "the later store's error is thrown")
+    check(script.requests.map { $0.store } == ["a", "b"], "stores save in the order of their names")
+    check(script.requests.map { $0.inserted } == [["Owner"], ["Shelf"]], "each its own models")
+    check(same(context.insertedModelsArray, [shelf]) && id(ada).storeIdentifier == "custom-a", "what the first saved stays saved")
+    check(heard.order == both && heard.identifiers(.insertedIdentifiers) == [id(ada)], "and is reported")
+    script.failing = []
+    try context.save()
+    check(quiet(context) && script.requests.count == 3 && script.requests.last?.store == "b", "the rest saves later")
+
+    // Everything is checked before the first store is called.
+    script.requests = []
+    let partial = ModelContext(try custom([("a", [Owner.self]), ("b", [Blank.self])], [Owner.self, Blank.self]))
+    let blank = Blank()
+    partial.insert(Owner("x"))
+    partial.insert(blank)
+    check(saved(partial) is StoredValueError && script.requests.isEmpty, "a value that was never given fails the whole save")
+    blank.text = "t"
+    check(saved(partial) == nil && script.requests.count == 2, "until it is given")
+}
+
+func files() throws {
+    var template = Array((NSTemporaryDirectory() + "swiftdata-save.XXXXXX").utf8CString)
+    let directory = template.withUnsafeMutableBufferPointer { String(cString: mkdtemp($0.baseAddress!)) }
+    let url = URL(fileURLWithPath: directory).appendingPathComponent("x.store")
+    let schema = Schema([Owner.self])
+    var written: [PersistentIdentifier] = []
+    do {
+        let context = ModelContext(try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)]))
+        let ada = Owner("Ada"), rex = Pet("Rex")
+        ada.pets = [rex]
+        context.insert(ada)
+        try context.save()
+        written = [id(ada), id(rex)]
+    }
+    let context = ModelContext(try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)]))
+    let ada = context.model(for: written[0]) as! Owner
+    check(ada.name == "Ada" && ada.pets.map { $0.name } == ["Rex"] && id(ada.pets[0]) == written[1], "a reopened file has what was saved")
+
+    let readOnly = ModelContext(try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url, allowsSave: false)]))
+    readOnly.insert(Owner("no"))
+    check((saved(readOnly) as? CocoaError)?.code == .fileWriteNoPermission && readOnly.insertedModelsArray.count == 1, "a read-only store refuses")
+
+    let container = try memory()
+    let dead = ModelContext(container)
+    dead.insert(Owner("x"))
+    container.invalidate()
+    check(saved(dead) as? SwiftDataError == .loadIssueModelContainer && dead.hasChanges, "so does an invalidated container")
+    try FileManager.default.removeItem(at: url)
+    rmdir(directory)
+}
+
 do {
     try inserting()
     try releasing()
@@ -430,6 +695,11 @@ do {
     try crossing()
     try merging()
     try staying()
+    try observing()
+    try transacting()
+    try customStores()
+    try twoStores()
+    try files()
 } catch {
     check(false, "unexpected error: \(error)")
 }
