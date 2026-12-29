@@ -246,7 +246,7 @@ extension PresentationIntent : _ObjectiveCBridgeable {
                 var columns: [TableColumn] = []
                 columns.reserveCapacity(rawAlignments.count)
                 for raw in rawAlignments {
-                    guard let alignment = TableColumn.Alignment(rawValue: raw.integerValue) else {
+                    guard let alignment = TableColumn.Alignment(rawValue: raw.intValue) else {
                         result = nil
                         return false
                     }
