@@ -60,6 +60,11 @@ public class ModelContext: Equatable, SendableMetatype {
 		return owner
 	}
 
+	// Declared in the class: from an extension Swift 6.3.3 emits no property descriptor, which the .tbd lists.
+	// probe: P50 (the names' texts, the object, the keys and the types of their values)
+	public static let willSave = Notification.Name("SwiftDataModelContextWillSave")
+	public static let didSave = Notification.Name("SwiftDataModelContextDidSave")
+
 	// On for every context, as on macOS (P28). Nothing saves by itself until S19.
 	public var autosaveEnabled = true
 
@@ -94,6 +99,26 @@ public class ModelContext: Equatable, SendableMetatype {
 		applyPendingRules()
 	}
 
+	/// Writes the pending changes to the stores; with none it does nothing and posts nothing.
+	public func save() throws {
+		try savePendingChanges()
+	}
+
+	/// Saves after `block`. When it throws, every pending change is rolled back, also those made before it.
+	// probe: P39
+	public func transaction(block: () throws -> Void) throws {
+		let autosave = autosaveEnabled
+		autosaveEnabled = false
+		defer { autosaveEnabled = autosave }
+		do {
+			try block()
+		} catch {
+			rollback()
+			throw error
+		}
+		try save()
+	}
+
 	public func rollback() {
 		discardPendingChanges()
 	}
@@ -102,7 +127,10 @@ public class ModelContext: Equatable, SendableMetatype {
 	@_spi(SwiftDataPrivate)
 	public func reset() {
 		discardPendingChanges()
+		let forgotten = Array(state.registered.keys)
 		forgetRegisteredModels()
+		// probe: P50, P52 (the notification macOS posts, and what the key holds)
+		post(ModelContext.didSave, [.invalidatedAllIdentifiers: forgotten])
 	}
 
 	// probe: P65 (what makes two contexts equal; Darling compares identity)

@@ -296,6 +296,13 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		}
 	}
 
+	/// A store holds `values` now: they are the baseline, and nothing is changed. No setter runs, as no value differs.
+	func saved(_ values: [String: StoredValue], keepingRelated: Bool) {
+		baseline = values
+		for name in changed where !(keepingRelated && isRelationship(name)) { typed[name] = nil }
+		changed = []
+	}
+
 	private func encode(_ value: Any, relationship: Bool) throws -> StoredValue {
 		guard relationship else { return try StoredValue.encoded(value) }
 		let (models, isToMany) = try targets(value)

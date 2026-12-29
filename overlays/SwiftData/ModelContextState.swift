@@ -18,6 +18,7 @@ struct ContextState {
 	var dropped: [PersistentIdentifier: any PersistentModel] = [:]
 	/// What the last processPendingChanges found that a save must refuse.
 	var violations: [String] = []
+	var isSaving = false
 	var editingID = UUID()
 	var author: String?
 	var invalidateEditingState: (() -> Void)?
@@ -30,12 +31,15 @@ struct ContextState {
 /// What a context asks of a model's backing data.
 protocol AttachableBacking: SnapshotSource, HostedBackingData {
 	var host: (any BackingHost)? { get set }
+	var persistentModelID: PersistentIdentifier? { get set }
+	var baseline: [String: StoredValue] { get set }
 	var changed: Set<String> { get }
 	func relatedModels(of name: String) throws -> [any PersistentModel]
 	func targets(of name: String) -> [any PersistentModel]
 	func relate(_ name: String, _ others: [any PersistentModel], holds: Bool, of model: any PersistentModel)
 	var isMissing: Bool { get }
 	func discardChanges(of model: any PersistentModel)
+	func saved(_ values: [String: StoredValue], keepingRelated: Bool)
 }
 
 extension ModelBackingData: AttachableBacking {}

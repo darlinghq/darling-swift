@@ -374,7 +374,7 @@ extension DefaultSnapshot {
 
 extension StoredValue {
 	/// A to-many holds a model once, also when two rows became one.
-	fileprivate var withoutRepeats: StoredValue {
+	var withoutRepeats: StoredValue {
 		guard case .refs(let identifiers) = self else { return self }
 		var seen: Set<PersistentIdentifier> = []
 		return .refs(identifiers.filter { seen.insert($0).inserted })
