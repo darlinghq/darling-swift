@@ -148,7 +148,7 @@ let object = NSObject()
 check((object as CustomDebugStringConvertible).debugDescription.hasPrefix("<NSObject"), "NSObject debugDescription")
 
 // URLSession upload and download
-let session = URLSession(configuration: .ephemeral())
+let session = URLSession(configuration: .ephemeral)
 let semaphore = DispatchSemaphore(value: 0)
 Task {
     // Darling's NSURLSession has no file:// loader, so an unreachable HTTP endpoint checks that

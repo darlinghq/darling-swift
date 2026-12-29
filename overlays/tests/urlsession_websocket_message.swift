@@ -98,7 +98,7 @@ func sha1(_ message: [UInt8]) -> [UInt8] {
 // FIPS 180-4 example: SHA-1("abc").
 check(sha1(Array("abc".utf8)).map { String(format: "%02x", $0) }.joined() == "a9993e364706816aba3e25717850c26c9cd0d89d", "test helper SHA-1")
 
-let session = URLSession(configuration: URLSessionConfiguration.ephemeral())
+let session = URLSession(configuration: URLSessionConfiguration.ephemeral)
 let task: URLSessionWebSocketTask = session.webSocketTask(with: URL(string: "ws://127.0.0.1:\(port)/")!)
 task.resume()
 
