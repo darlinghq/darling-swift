@@ -69,6 +69,11 @@ The logs of runs 51932707094 and 51956343820 were removed because they printed t
 - **P49: editing state (open).** When `initializeState` and `invalidateState` are called (Darling: when the context is made
   and released, with the state of its making; a released container ends its main context's first), and what a context does with a custom store whose `cachedSnapshots` returns
   nothing or another type than `DefaultSnapshot` (Darling: the missing model of P33, or a trap).
+- **P39: transaction (open).** Whether it saves (Darling does), what a thrown error rolls back (Darling: every pending change), and
+  whether an error of the save does too (Darling: no).
+- **P50: notifications (open).** The names' texts, the object (Darling: the context), whether `willSave` has a `userInfo` (Darling:
+  none), the keys (Darling: the case names) and their values (Darling: arrays of identifiers), and what `reset` posts (Darling:
+  `didSave` with the forgotten identifiers under `invalidatedAllIdentifiers`).
 - **P56: rollback and reset (open).** Whether observers of a reverted property fire (Darling: its setter runs once), what a
   model registered before `reset` reads afterwards (Darling: its stored values, and empty relationships), and whether
   `rollback` keeps the values of a discarded insert (Darling does).
@@ -96,7 +101,8 @@ give no identifier without one (documented in the `ModelConfiguration` initializ
   two rows with one value throws.
 - **P57: conflicts (partly answered, run 52066022016).** A save that updates a row deleted since skips it, and a
   reference to a deleted row is saved as empty (macOS crashed when the relationship had no inverse). The refresh of
-  registered models is open.
+  registered models is open. A save of a changed model writes its row over the row the store has at that moment, so only the
+  properties it set win (guess: macOS may report a conflict).
 - **P35: inverses (partly answered, run 52070963074, case D).** With a to-one on one entity, a to-many on the other and no
   `inverse:`, macOS infers the pair and keeps it up to date. Darling does the same; with several candidates, or within one
   entity, it infers nothing (guess). That case had an optional to-one; the batch deletes of P40 suggest that macOS infers

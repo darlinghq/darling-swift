@@ -468,14 +468,29 @@ Hydration and the macro's `init` accessor do not apply anything. Cost: one `Any`
   the other side still holds the model, and never reaches a model of another context. Only the property being applied is not
   heard: an observer that sets that same property then, also through its other side, is overwritten. Inverse-linked models refer to each other, so discarded
   inserts keep each other alive.
-- **save()**: `willSave` notification; `processPendingChanges`; throw on recorded violations; build `DataStoreSaveChangesRequest<S.Snapshot>`
-  per store (inserted, updated, deleted snapshots; `relatedBackingDatas` collects unattached targets the snapshots reference, which the
-  context then inserts and includes, looping until closed); call `store.save`; apply `remappedIdentifiers` and `snapshotsToReregister`;
-  clear pending sets; `didSave` with `userInfo` of `insertedIdentifiers`, `updatedIdentifiers`, `deletedIdentifiers` (probe P50).
-  A save with nothing pending does nothing and posts nothing. A failed save changes nothing in the context.
+- **save()** (S15, `ModelContextSave.swift`): with nothing pending it does nothing and posts nothing. Else `willSave`, then
+  `processPendingChanges` and a throw (`modelValidationFailure`) on recorded violations. Per store: a changed model is written as
+  the store's `cachedSnapshots` row (a `DefaultSnapshot` only) with the properties it set, so it keeps what others saved in the rest;
+  of a to-many only the members added and removed since the baseline are applied to the row's list. The baseline moves only when
+  the save succeeds. Inserts are sent in the order they were made. Dropped inserts have their rules applied first. Then, before any store is called, every pending model must give its values, and a reference into another
+  store or a required to-one without an inverse that was never given is refused. The requests are built (a related backing data a
+  snapshot reports and no context holds is inserted, and the whole step is made again, each identifier once and 10 rounds at most), and the stores save in the
+  order of their names. After each store: the pending sets let go of its models, remapped identifiers are moved, the written values become the
+  baselines (the entries of changed properties are dropped, so the context holds no model strongly), deleted and remapped references
+  are rewritten in every registered baseline, and the store's rows are read back (`cachedSnapshots`, `snapshotsToReregister`), so
+  a reference the store dropped reads as nil. A property set while the store saves stays changed. A store that gives an insert no
+  identifier fails the save. A store that throws leaves its models
+  and the later stores' pending; what earlier ones saved stays saved and is reported by `didSave`, and the error is thrown.
+  A save asked for by an observer of a running save does nothing: it is part of it. A store that is no `DefaultStore` may give no row
+  back, so its models keep the related objects they were given.
+  `didSave` carries `insertedIdentifiers`, `updatedIdentifiers` and `deletedIdentifiers` as arrays of permanent identifiers (P50).
+  When a remapped identifier already has a registered object, that one stays on the row and the other takes its backing data
+  (P37). A model deleted by a save and inserted again is a new one, with a new temporary identifier.
 - **rollback()**: discard inserts (forget them), restore `baseline`, clear `changed`/`deleted`.
-  **reset()** additionally forgets everything registered (S15 adds its notification).
+  **reset()** additionally forgets everything registered and posts `didSave` with
+  `invalidatedAllIdentifiers` holding the forgotten identifiers (P50, P52).
 - **transaction(block:)**: run the block with autosave off, then `save()`; if the block throws, `rollback()` and rethrow (P39).
+  `rollback` also takes back what was pending before the block. An error of the save leaves the changes pending.
 - **model(for:)**: registered instance, else hydrate from `store.cachedSnapshots(for:editingState:)`, else a faulted model whose first read
   traps; **registeredModel(for:)**: registered instance or nil (P33).
 - **insertedModelsArray / changedModelsArray / deletedModelsArray**: from the pending sets.
@@ -729,7 +744,7 @@ fixture and, if it fails, to fall back to the public path with S12 and S13 pulle
 | S13 | `ModelContext` state: identity map, `insert` (graph), `delete`, `model(for:)`, `registeredModel(for:)`, model arrays, `hasChanges`, `rollback`, `reset` (with applying), `editingState`/`author` | `ModelContext.swift`, `ModelContextState.swift` | 360 | about 24 | insert/delete/rollback/reset on the fixtures; same-instance identity; unattached related model inserted; clean model released (weak reference observed) |
 | S14 | `processPendingChanges`: inverse maintenance through applying, delete rules (noAction, nullify, cascade, deny), min/max counts; a deleted unsaved insert is taken out of the relationships that name it, or the save would insert it again | `ModelContextRules.swift` | 340 | 2 | expectations ported from `tests/coredata-delete-rules.m`; both sides of an inverse update and observation fires on the inverse side |
 | S15 | `save`, `transaction`, `willSave`/`didSave`, remapping, upsert result handling, related-backing loop | `ModelContextSave.swift` | 330 | about 20 | notification keys; `reset` posts `invalidatedAllIdentifiers` in a `didSave`-style notification (P50, P52); unique upsert re-registers; a failed save leaves pending state; transaction rollback on throw; after an upsert or merge remaps an identifier, two registered objects of one row become one before the next save (the store rejects one identifier twice); inverses are maintained when declared or when each side has one candidate (P35); a skipped update and a reference dropped from an updated row are not in the save result |
-| S16 | Cross-context pull refresh: store generation, changed-identifier query (internal protocol), refresh of clean models by applying | `ModelContextRefresh.swift`, `DefaultStore.swift` | 250 | 2 | live contexts are told of an erase; two contexts on one container: A's save visible in B at the next fetch; B's dirty object keeps local values; observation fires on refresh; a skipped update and a reference dropped from an updated row are not in the save result |
+| S16 | Cross-context pull refresh: store generation, changed-identifier query (internal protocol), refresh of clean models by applying | `ModelContextRefresh.swift`, `DefaultStore.swift` | 250 | 2 | live contexts are told of an erase; a save leaves stale what it did not set (the saved ones are read back without Observation, others are not touched); two contexts on one container: A's save visible in B at the next fetch; B's dirty object keeps local values; observation fires on refresh; a skipped update and a reference dropped from an updated row are not in the save result |
 | S17 | Context fetch path: `fetch`, `fetchCount`, `fetchIdentifiers`, batched forms, `enumerate`, `delete(model:where:includeSubclasses:)`, `delete(model:)` as a batch request to a `DataStoreBatching` store (fetch, delete, save for others), pending overlay with the 5.1.1 order, `preferInMemory...` fallback | `ModelContextFetch.swift` | 380 | about 14 | pending inserts, deletes, edits change results (also through a cross-relationship predicate); offset/limit with pending changes; total order; custom store throwing `preferInMemoryFilter` |
 | S18 | `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; `_readAttributePathsFor`, `_readRelationshipPathsFor`, `_trackAccessors` | `ModelContextMembers.swift`, `Model.swift` | 150 | 18 | matrix: unattached, inserted, saved, deleted, after context deinit; `markDirty` adds to `changedModelsArray` |
 | S19 | Autosave: run-loop coalesced save, application notifications by name, failure logging | `ModelContextAutosave.swift` | 140 | about 8 | one run-loop pass saves without `save()`; disabled flag; two changes, one store save |

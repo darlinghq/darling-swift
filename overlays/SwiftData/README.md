@@ -17,18 +17,19 @@ documentation. No Apple binary or private source was read, and the interface is 
   or in one JSON file (not a Core Data or SQLite store) that several stores and processes may share.
 - `ModelContainer.swift`: the container: its checks, its stores and its main context.
 - `ModelContext.swift`, `ModelContextState.swift`: a context's registered models, insert, delete, lookup by identifier, pending
-  changes, rollback, reset and editing state. It cannot save or fetch yet; nothing saves by itself.
+  changes, rollback, reset and editing state. It cannot fetch yet; nothing saves by itself.
 - `ModelContextRules.swift`: the other side of a relationship follows each change at once; `processPendingChanges` applies the
   delete rules and lists what a save will have to refuse.
+- `ModelContextSave.swift`: `save` (also through `transaction`), the `willSave` and `didSave` notifications and their keys.
 - `swiftdata.cmake`: builds the framework, installed as `/System/Library/Frameworks/SwiftData.framework/Versions/A/SwiftData`.
 - `check-exports.py`: compares a built library with the SDK's `SwiftData.tbd`.
 
 ## Exports
 
-1218 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
+1240 of the 1588 names of the SDK's `SwiftData.tbd` (arm64), none extra. Not yet exported from these groups:
 
 - `DefaultStore`'s conformance to `HistoryProviding`, with `historyType`, `fetchHistory` and `deleteHistory`: no history yet.
-- `ModelContext`'s fetching, saving, `undoManager`, notifications, history and `_` members.
+- `ModelContext`'s fetching, `undoManager`, history and `_` members.
 - `PersistentModel.modelContext`, `hasChanges`, `isDeleted`, `markDirty()`; the `Schema._coreData...` methods: need the context
   and CoreData.
 - `Schema.Attribute.Option.transformable(by: ValueTransformer.Type)`: Darling's Foundation has no `NSValueTransformer`.
@@ -55,6 +56,16 @@ Run `check-exports.py <SwiftData.tbd> <built SwiftData> llvm-nm --list` for the 
   and not changed (there is no migration yet).
 - A private or local value type encodes by its mangled name, which cannot be resolved again: `Schema.load(from:)` and any
   other decode of such a schema throw a `DecodingError` saying "Unknown value type".
+
+- A save does not refresh other models: one saved elsewhere keeps what it read, and a model the save did not write may still
+  refer to a row another context deleted.
+- When an upsert or merge leaves two objects for one row, the registered one stays and the other works on its backing data:
+  both read and write the row, but observers of one do not hear of a property set through the other.
+- A save does not run the observers of a property whose value another context or the store changed in the row.
+- A `transaction` whose block throws rolls back everything pending, also what was changed before it (a guess, P39).
+- With several stores a save is not atomic: what the stores before a failing one saved stays saved.
+- A relationship of a model saved to a store that returns no `cachedSnapshots` keeps its related objects, so models that refer
+  to each other there are not released.
 
 ## Open questions
 
