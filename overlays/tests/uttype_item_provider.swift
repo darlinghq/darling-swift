@@ -172,7 +172,7 @@ func runTests() throws -> Int {
 		let unknownExt = tempDir.appendingPathComponent("blob.qqqzzz")
 		try Data("x".utf8).write(to: unknownExt)
 		let pUnk = NSItemProvider(contentsOf: unknownExt, contentType: nil)
-		let unkType = pUnk.registeredTypeIdentifiers.first.flatMap(UTType.init)
+		let unkType: UTType? = pUnk.registeredTypeIdentifiers.first.flatMap { UTType($0) }
 		check(unkType != nil && unkType!.isDynamic && unkType!.conforms(to: .data), "unknown extension infers dynamic data")
 	}
 
