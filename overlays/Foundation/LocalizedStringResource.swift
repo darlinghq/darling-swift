@@ -434,6 +434,67 @@ public struct LocalizedStringResource : Equatable, ExpressibleByStringInterpolat
     }
 }
 
+extension LocalizedStringResource : Codable {
+    // Public macOS 13 Foundation API declares LocalizedStringResource: Codable.
+    // GUESS: archive coding keys are not documented; round-trips non-interpolated
+    // resources within Darling and fails loud if interpolated arguments or placeholders
+    // would otherwise be lost.
+    private enum CodingKeys : String, CodingKey {
+        case key
+        case table
+        case locale
+        case bundleURL
+        case defaultValue
+        case isFormat
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        if !_defaultValue._arguments.isEmpty || !_defaultValue._placeholders.isEmpty || !_defaultValue._attributedArguments.isEmpty {
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(
+                    codingPath: encoder.codingPath,
+                    debugDescription: "Encoding LocalizedStringResource with interpolated arguments or placeholders is not implemented"
+                )
+            )
+        }
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(key, forKey: .key)
+        try container.encodeIfPresent(table, forKey: .table)
+        try container.encode(locale, forKey: .locale)
+        switch bundle {
+        case .main:
+            break
+        case .forClass(let cls):
+            try container.encode(Bundle(for: cls).bundleURL, forKey: .bundleURL)
+        case .atURL(let url):
+            try container.encode(url, forKey: .bundleURL)
+        }
+        try container.encode(_defaultValue._key, forKey: .defaultValue)
+        if _defaultValue._isFormat {
+            try container.encode(true, forKey: .isFormat)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedKey = try container.decode(String.self, forKey: .key)
+        let decodedTable = try container.decodeIfPresent(String.self, forKey: .table)
+        let decodedLocale = try container.decodeIfPresent(Locale.self, forKey: .locale) ?? .current
+        let bundleURL = try container.decodeIfPresent(URL.self, forKey: .bundleURL)
+        let decodedBundle: BundleDescription = bundleURL.map { .atURL($0) } ?? .main
+        let defaultValueKey = try container.decodeIfPresent(String.self, forKey: .defaultValue) ?? decodedKey
+        let isFormat = try container.decodeIfPresent(Bool.self, forKey: .isFormat) ?? false
+        var decodedDefaultValue = String.LocalizationValue(defaultValueKey)
+        decodedDefaultValue._isFormat = isFormat
+        self.key = decodedKey
+        self.table = decodedTable
+        self.locale = decodedLocale
+        self.bundle = decodedBundle
+        self._defaultValue = decodedDefaultValue
+    }
+}
+
 /// An interpolated value kept for `String.LocalizationValue`'s `==`.
 internal struct _EquatableValue {
     let value: Any
