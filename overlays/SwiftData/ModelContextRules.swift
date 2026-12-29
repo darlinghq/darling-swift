@@ -16,15 +16,15 @@ extension ModelContext {
 	}
 
 	private func holds(_ model: any PersistentModel, _ name: String, _ other: any PersistentModel) -> Bool {
-		return attachable(model).targets(of: name).contains { $0 === other }
+		return attachable(model).targets(of: name).contains { $0.persistentModelID == other.persistentModelID }
 	}
 
 	/// Makes one side of a relationship hold `others`, or not; a model this context does not hold is left alone.
 	private func edit(_ model: any PersistentModel, _ name: String, _ others: [any PersistentModel], holds wanted: Bool) {
 		let backing = attachable(model)
 		guard backing.host === self else { return }
-		let held = Set(backing.targets(of: name).map { ObjectIdentifier($0) })
-		let due = others.filter { held.contains(ObjectIdentifier($0)) != wanted }
+		let held = Set(backing.targets(of: name).map { $0.persistentModelID })
+		let due = others.filter { held.contains($0.persistentModelID) != wanted }
 		guard !due.isEmpty else { return }
 		backing.relate(name, due, holds: wanted, of: model)
 		// Noted also when a required to-one kept its value, so that the check finds it.
@@ -35,7 +35,7 @@ extension ModelContext {
 	private func link(_ model: any PersistentModel, _ relationship: Schema.Relationship, _ inverse: Schema.Relationship,
 		_ other: any PersistentModel) {
 		if inverse.isToOneRelationship {
-			for partner in attachable(other).targets(of: inverse.name) where partner !== model {
+			for partner in attachable(other).targets(of: inverse.name) where partner.persistentModelID != model.persistentModelID {
 				edit(partner, relationship.name, [other], holds: false)
 			}
 		}
@@ -135,13 +135,13 @@ extension ModelContext {
 		var broken: Set<String> = []
 		// Read once for each partner: a to-many may be asked about by each of its members.
 		// By identifier, since nothing holds a partner here and another may get its address.
-		var members: [PersistentIdentifier: [String: Set<ObjectIdentifier>]] = [:]
+		var members: [PersistentIdentifier: [String: Set<PersistentIdentifier>]] = [:]
 		func listed(_ model: any PersistentModel, by other: any PersistentModel, _ name: String) -> Bool {
 			let key = other.persistentModelID
 			if members[key]?[name] == nil {
-				members[key, default: [:]][name] = Set(attachable(other).targets(of: name).map { ObjectIdentifier($0) })
+				members[key, default: [:]][name] = Set(attachable(other).targets(of: name).map { $0.persistentModelID })
 			}
-			return members[key]?[name]?.contains(ObjectIdentifier(model)) == true
+			return members[key]?[name]?.contains(model.persistentModelID) == true
 		}
 		for model in state.deleted.values {
 			let entity = attachable(model).entityName

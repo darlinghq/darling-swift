@@ -234,8 +234,8 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		if relationship.isToOneRelationship {
 			value = holds ? others.first : nil
 		} else {
-			let named = Set(others.map { ObjectIdentifier($0) })
-			let kept = targets(of: name).filter { !named.contains(ObjectIdentifier($0)) }
+			let named = Set(others.map { $0.persistentModelID })
+			let kept = targets(of: name).filter { !named.contains($0.persistentModelID) }
 			value = holds ? kept + others : kept
 		}
 		apply(value, forKey: name, to: model)
@@ -306,6 +306,34 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		baseline = values
 		for name in changed.subtracting(pending) where !(keepingRelated && isRelationship(name)) { typed[name] = nil }
 		changed = pending
+	}
+
+	/// Merges `other`'s saved baseline and any mid-save edits into this backing data when two objects share a row.
+	func absorb(_ other: any AttachableBacking) {
+		guard let other = other as? ModelBackingData<Model> else {
+			preconditionFailure("SwiftData: \(type(of: other)) cannot merge into \(Self.self)")
+		}
+		for (name, value) in other.baseline {
+			baseline[name] = value
+			if !changed.contains(name) { typed[name] = other.typed[name] }
+		}
+		for name in other.changed {
+			typed[name] = other.typed[name]
+			changed.insert(name)
+			touched.insert(name)
+		}
+	}
+
+	/// Detaches a deleted model, scrubs references to deleted rows, and drops dirty typed caches.
+	func markGone(dropping deleted: Set<PersistentIdentifier>) {
+		host = nil
+		isGone = true
+		baseline = baseline.mapValues { value in
+			value.mappingReferences { deleted.contains($0) ? nil : $0 }
+		}
+		typed = [:]
+		changed = []
+		touched = []
 	}
 
 	private func encode(_ value: Any, relationship: Bool) throws -> StoredValue {

@@ -11,6 +11,8 @@ struct ContextState {
 	}
 
 	var registered: [PersistentIdentifier: WeakModel] = [:]
+	/// Extra instances sharing a row's backing data after an upsert or merge, kept weakly.
+	var aliases: [PersistentIdentifier: [WeakModel]] = [:]
 	var inserted: [PersistentIdentifier: any PersistentModel] = [:]
 	var changed: [PersistentIdentifier: any PersistentModel] = [:]
 	var deleted: [PersistentIdentifier: any PersistentModel] = [:]
@@ -27,7 +29,8 @@ struct ContextState {
 	var invalidateEditingState: (() -> Void)?
 
 	func model(_ identifier: PersistentIdentifier) -> (any PersistentModel)? {
-		return registered[identifier]?.model
+		if let primary = registered[identifier]?.model { return primary }
+		return aliases[identifier]?.first(where: { $0.model != nil })?.model
 	}
 }
 
@@ -47,6 +50,8 @@ protocol AttachableBacking: SnapshotSource, HostedBackingData {
 	var isMissing: Bool { get }
 	func discardChanges(of model: any PersistentModel)
 	func saved(_ values: [String: StoredValue], keepingRelated: Bool, pending: Set<String>)
+	func absorb(_ other: any AttachableBacking)
+	func markGone(dropping deleted: Set<PersistentIdentifier>)
 }
 
 extension ModelBackingData: AttachableBacking {}
@@ -135,6 +140,8 @@ extension ModelContext: BackingHost {
 		if state.inserted.removeValue(forKey: identifier) != nil {
 			// Never saved, so there is nothing to delete.
 			state.registered[identifier] = nil
+			state.aliases[identifier] = nil
+			state.sequence[identifier] = nil
 			backing.host = nil
 			state.dropped[identifier] = model
 		} else {
@@ -159,6 +166,7 @@ extension ModelContext: BackingHost {
 		state.changed = [:]
 		state.deleted = [:]
 		state.dropped = [:]
+		state.sequence = [:]
 		state.violations = []
 		for model in edited { attachable(model).discardChanges(of: model) }
 	}
@@ -167,7 +175,13 @@ extension ModelContext: BackingHost {
 		for entry in state.registered.values {
 			if let model = entry.model { attachable(model).host = nil }
 		}
+		for entries in state.aliases.values {
+			for entry in entries {
+				if let model = entry.model { attachable(model).host = nil }
+			}
+		}
 		state.registered = [:]
+		state.aliases = [:]
 	}
 
 	/// A model for an identifier the context cannot find.

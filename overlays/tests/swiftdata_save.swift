@@ -935,6 +935,123 @@ func files() throws {
     rmdir(directory)
 }
 
+func regressions() throws {
+    // 1. Upserted alias remains editable and saves even after the original registered instance deinits.
+    let container = try memory()
+    let context = ModelContext(container)
+    var surviving: Tag?
+    do {
+        var first: Tag? = Tag("same-alias", "red")
+        context.insert(first!)
+        try context.save()
+        let second = Tag("same-alias", "blue")
+        context.insert(second)
+        try context.save()
+        first = nil
+        surviving = second
+    }
+    let kept = surviving!
+    kept.color = "green"
+    check(context.hasChanges, "an aliased model stays tracked after the first instance deinits")
+    try context.save()
+    let checkCtx = ModelContext(container)
+    let fetched = checkCtx.model(for: id(kept)) as! Tag
+    check(fetched.color == "green", "edits through a surviving alias reach the store")
+
+    // 2. Inverse maintenance works through an aliased instance.
+    let ctxInv = ModelContext(try memory())
+    let t1 = Tag("inv-alias", "red")
+    ctxInv.insert(t1)
+    try ctxInv.save()
+    let t2 = Tag("inv-alias", "blue")
+    ctxInv.insert(t2)
+    try ctxInv.save()
+    let post = Post()
+    post.tag = t2
+    ctxInv.insert(post)
+    t2.posts = []
+    check(post.tag == nil, "clearing a relationship on an alias updates the inverse")
+
+    // 3. Deleting a model with dirty relationships and re-inserting it does not resurrect cascade-deleted targets.
+    let ctxDel = ModelContext(try memory([Box.self]))
+    let box = Box()
+    let v1 = Volume(), v2 = Volume()
+    box.all = [v1]
+    ctxDel.insert(box)
+    try ctxDel.save()
+    box.all = [v1, v2]
+    ctxDel.delete(box)
+    try ctxDel.save()
+    ctxDel.insert(box)
+    try ctxDel.save()
+    let verifyDel = ModelContext(ctxDel.container)
+    let reinserted = verifyDel.model(for: id(box)) as! Box
+    check(reinserted.all.isEmpty, "re-inserting a deleted model with dirty relationships does not resurrect targets")
+
+    // 4. Required to-one without inverse pointing to a model deleted in the same save is refused.
+    let ctxReq = ModelContext(try memory([Sticker.self]))
+    let vol = Volume()
+    let sticker = Sticker()
+    sticker.volume = vol
+    ctxReq.insert(vol)
+    ctxReq.insert(sticker)
+    try ctxReq.save()
+    ctxReq.delete(vol)
+    sticker.volume = vol
+    check(saved(ctxReq) as? SwiftDataError == .modelValidationFailure,
+          "a required to-one without inverse pointing to a deleted model is refused")
+
+    // 5. Mid-save edit on an upserted alias stays pending on the shared backing data.
+    let customC = try custom([("a", [Owner.self])], [Owner.self])
+    let ctxMid = ModelContext(customC)
+    let orig = Owner("orig"), dup = Owner("dup")
+    script.oneRow = true
+    ctxMid.insert(orig)
+    try ctxMid.save()
+    ctxMid.insert(dup)
+    script.during = { dup.nick = "mid" }
+    try ctxMid.save()
+    script.during = nil
+    script.oneRow = false
+    check(orig.nick == "mid" && dup.nick == "mid" && ctxMid.hasChanges,
+          "mid-save edits on an upserted alias are preserved and stay pending")
+
+    // 6. follow() updates a surviving alias's baseline after the primary registered instance deinits.
+    let ctxFollow = ModelContext(try memory())
+    let linkedPost = Post()
+    var survivingTag: Tag?
+    do {
+        var primary: Tag? = Tag("follow-alias", "red")
+        primary!.posts = [linkedPost]
+        ctxFollow.insert(primary!)
+        try ctxFollow.save()
+        let alias = Tag("follow-alias", "blue")
+        alias.posts = [linkedPost]
+        ctxFollow.insert(alias)
+        try ctxFollow.save()
+        primary = nil
+        survivingTag = alias
+    }
+    ctxFollow.delete(linkedPost)
+    try ctxFollow.save()
+    check(survivingTag!.posts.isEmpty, "follow() drops deleted references from a surviving alias after primary deinit")
+
+    // 7. Chained merge of an aliased row migrates prior aliases to the new row without leaving dead IDs.
+    let ctxChain = ModelContext(try memory())
+    let m1 = Tag("chain-m", "one"), m2 = Tag("chain-m", "two"), k = Tag("chain-k", "k")
+    ctxChain.insert(m1)
+    try ctxChain.save()
+    let oldID = id(m1)
+    ctxChain.insert(m2)
+    try ctxChain.save()
+    ctxChain.insert(k)
+    try ctxChain.save()
+    m1.name = "chain-k"
+    try ctxChain.save()
+    check(id(m2) == id(k) && id(m1) == id(k), "chained merge moves prior aliases onto the merged row")
+    check(ctxChain.registeredModel(for: oldID) as Tag? == nil, "chained merge leaves no stale alias on the old identifier")
+}
+
 do {
     try inserting()
     try releasing()
@@ -954,6 +1071,7 @@ do {
     try oddStores()
     try twoStores()
     try files()
+    try regressions()
 } catch {
     check(false, "unexpected error: \(error)")
 }

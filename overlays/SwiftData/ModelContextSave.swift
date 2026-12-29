@@ -44,10 +44,10 @@ extension ModelContext {
 			guard state.violations.isEmpty else { throw SwiftDataError.modelValidationFailure }
 			var related: [PersistentIdentifier: any BackingData] = [:]
 			let writes = try pendingByStore().map { part in
-				func prepare<Store: DataStore>(_ store: Store) -> () throws -> Void {
-					return write(part, to: store, related: &related) { done.merge($0) { $0 + $1 } }
+				func prepare<Store: DataStore>(_ store: Store) throws -> () throws -> Void {
+					return try write(part, to: store, related: &related) { done.merge($0) { $0 + $1 } }
 				}
-				return prepare(part.store)
+				return try prepare(part.store)
 			}
 			if !attach(related, &attached) {
 				for write in writes { try write() }
@@ -183,12 +183,15 @@ extension ModelContext {
 				isInserted || backing.changed.contains(relationship.name) else { continue }
 			// guess: macOS was not asked about one without an inverse
 			guard values[relationship.name] != .ref(nil) else { throw SwiftDataError.modelValidationFailure }
+			if case .ref(let target?) = values[relationship.name], state.deleted[target] != nil {
+				throw SwiftDataError.modelValidationFailure
+			}
 		}
 	}
 
 	/// Builds the request for one store now; the result saves it and takes its models out of the pending sets.
 	private func write<Store: DataStore>(_ part: Part, to store: Store, related: inout [PersistentIdentifier: any BackingData],
-		report: @escaping ([NotificationKey: [PersistentIdentifier]]) -> Void) -> () throws -> Void {
+		report: @escaping ([NotificationKey: [PersistentIdentifier]]) -> Void) throws -> () throws -> Void {
 		var written: [(identifier: PersistentIdentifier, model: any PersistentModel, values: [String: StoredValue])] = []
 		var inserted: [Store.Snapshot] = [], updated: [Store.Snapshot] = [], deleted: [Store.Snapshot] = []
 		var unused: [PersistentIdentifier: any BackingData] = [:]
@@ -211,7 +214,7 @@ extension ModelContext {
 			// From here on, what is set is not in the request.
 			backing.touched = []
 			// Checked by pendingByStore, so it does not throw here.
-			written.append((identifier, model, try! part.rebased[identifier] ?? backing.snapshotValues()))
+			written.append((identifier, model, try part.rebased[identifier] ?? backing.snapshotValues()))
 		}
 		let request = DataStoreSaveChangesRequest(inserted: inserted, updated: updated, deleted: deleted, editingState: editingState)
 		return {
@@ -234,8 +237,9 @@ extension ModelContext {
 				// With no row to read a relationship back from, the objects it was given stay.
 				backing.saved(values, keepingRelated: cached[row] == nil, pending: backing.touched)
 			}
-			self.settle(part, remapped)
-			self.follow(remapped, deleted: Set(part.deleted.map { $0.identifier }))
+			let deletedIDs = Set(part.deleted.map { $0.identifier })
+			self.settle(part, remapped, deleted: deletedIDs)
+			self.follow(remapped, deleted: deletedIDs)
 			for (identifier, row) in rows {
 				if let model = self.state.model(identifier) { attachable(model).baseline.merge(row.values) { $1 } }
 			}
@@ -252,17 +256,14 @@ extension ModelContext {
 	}
 
 	/// Takes saved models out of the pending sets and gives each the identifier of the row it now is.
-	private func settle(_ part: Part, _ remapped: [PersistentIdentifier: PersistentIdentifier]) {
+	private func settle(_ part: Part, _ remapped: [PersistentIdentifier: PersistentIdentifier],
+		deleted: Set<PersistentIdentifier>) {
 		for (identifier, model) in part.deleted {
 			state.deleted[identifier] = nil
 			state.registered[identifier] = nil
-			let backing = attachable(model)
-			backing.host = nil
-			// Inserted again it is a new row, without the references to the rows that went.
-			backing.isGone = true
-			backing.baseline = backing.baseline.mapValues { value in
-				value.mappingReferences { gone in part.deleted.contains { $0.identifier == gone } ? nil : gone }
-			}
+			state.aliases[identifier] = nil
+			// Inserted again it is a new row, without stale dirty caches or references to the rows that went.
+			attachable(model).markGone(dropping: deleted)
 		}
 		for (identifier, model) in part.inserted + part.changed {
 			state.inserted[identifier] = nil
@@ -270,31 +271,47 @@ extension ModelContext {
 			state.sequence[identifier] = nil
 			guard let row = remapped[identifier], row != identifier else { continue }
 			state.registered[identifier] = nil
+			let prior = state.aliases.removeValue(forKey: identifier)?.compactMap(\.model) ?? []
 			// probe: P37. An upsert or merge can leave two objects for one row: the registered one stays, and the other
 			// works on its backing data, so that nothing set through either is lost.
 			if let registered = state.model(row), registered !== model {
-				share(model, with: registered)
+				share(model, with: registered, for: row, prior: prior)
 			} else {
 				attachable(model).persistentModelID = row
 				state.registered[row] = ContextState.WeakModel(model: model)
+				if !prior.isEmpty {
+					var list = (state.aliases[row] ?? []).filter { $0.model != nil }
+					list.append(contentsOf: prior.map { ContextState.WeakModel(model: $0) })
+					state.aliases[row] = list
+				}
 			}
 		}
 	}
 
-	private func share<Model: PersistentModel>(_ model: Model, with registered: any PersistentModel) {
+	private func share<Model: PersistentModel>(_ model: Model, with registered: any PersistentModel,
+		for row: PersistentIdentifier, prior: [any PersistentModel]) {
 		guard let registered = registered as? Model else {
 			preconditionFailure("SwiftData: a \(Model.self) cannot share the row of a \(type(of: registered))")
 		}
-		// Also where the store gives no row to read the registered one's values from.
-		attachable(registered).baseline.merge(attachable(model).baseline) { $1 }
-		var model = model
+		// Also where the store gives no row to read the registered one's values from, or model had mid-save edits.
+		attachable(registered).absorb(attachable(model))
 		model.persistentBackingData = registered.persistentBackingData
+		var list = (state.aliases[row] ?? []).filter { $0.model != nil }
+		list.append(ContextState.WeakModel(model: model))
+		for other in prior where other !== registered {
+			guard let alias = other as? Model else {
+				preconditionFailure("SwiftData: a \(type(of: other)) cannot share the row of a \(Model.self)")
+			}
+			alias.persistentBackingData = registered.persistentBackingData
+			list.append(ContextState.WeakModel(model: alias))
+		}
+		state.aliases[row] = list
 	}
 
 	/// What the store did to references, done to what the registered models have stored.
 	private func follow(_ remapped: [PersistentIdentifier: PersistentIdentifier], deleted: Set<PersistentIdentifier>) {
-		for entry in state.registered.values {
-			guard let model = entry.model else { continue }
+		for identifier in state.registered.keys {
+			guard let model = state.model(identifier) else { continue }
 			let backing = attachable(model)
 			backing.baseline = backing.baseline.mapValues { value in
 				value.mappingReferences { deleted.contains($0) ? nil : remapped[$0] ?? $0 }.withoutRepeats
