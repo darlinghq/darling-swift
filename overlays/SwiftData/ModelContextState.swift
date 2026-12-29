@@ -19,6 +19,9 @@ struct ContextState {
 	/// What the last processPendingChanges found that a save must refuse.
 	var violations: [String] = []
 	var isSaving = false
+	/// The order of the unsaved inserts.
+	var sequence: [PersistentIdentifier: Int] = [:]
+	var inserts = 0
 	var editingID = UUID()
 	var author: String?
 	var invalidateEditingState: (() -> Void)?
@@ -34,12 +37,16 @@ protocol AttachableBacking: SnapshotSource, HostedBackingData {
 	var persistentModelID: PersistentIdentifier? { get set }
 	var baseline: [String: StoredValue] { get set }
 	var changed: Set<String> { get }
+	/// The properties set since the last request took this model's values.
+	var touched: Set<String> { get set }
+	/// Deleted by a save.
+	var isGone: Bool { get set }
 	func relatedModels(of name: String) throws -> [any PersistentModel]
 	func targets(of name: String) -> [any PersistentModel]
 	func relate(_ name: String, _ others: [any PersistentModel], holds: Bool, of model: any PersistentModel)
 	var isMissing: Bool { get }
 	func discardChanges(of model: any PersistentModel)
-	func saved(_ values: [String: StoredValue], keepingRelated: Bool)
+	func saved(_ values: [String: StoredValue], keepingRelated: Bool, pending: Set<String>)
 }
 
 extension ModelBackingData: AttachableBacking {}
@@ -86,8 +93,12 @@ extension ModelContext: BackingHost {
 		var pending = [first]
 		var attached: [any PersistentModel] = []
 		while let model = pending.popLast() {
-			let identifier = model.persistentModelID
 			let backing = attachable(model)
+			if backing.isGone {
+				backing.persistentModelID = .temporary(entityName: backing.entityName)
+				backing.isGone = false
+			}
+			let identifier = model.persistentModelID
 			if let host = backing.host {
 				// probe: P36
 				precondition(host === self, "SwiftData: a \(backing.entityName) of another context cannot be inserted")
@@ -101,6 +112,8 @@ extension ModelContext: BackingHost {
 			backing.host = self
 			state.registered[identifier] = ContextState.WeakModel(model: model)
 			state.inserted[identifier] = model
+			state.sequence[identifier] = state.inserts
+			state.inserts += 1
 			state.dropped[identifier] = nil
 			attached.append(model)
 			do {

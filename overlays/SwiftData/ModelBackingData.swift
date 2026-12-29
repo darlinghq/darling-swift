@@ -38,6 +38,8 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 	weak var host: (any BackingHost)?
 	var baseline: [String: StoredValue]
 	private(set) var changed: Set<String> = []
+	var touched: Set<String> = []
+	var isGone = false
 	/// The properties the framework is assigning through the model's setters: those stores are not user changes.
 	var applying: [String] = []
 	/// Set for a model made for an identifier nothing is stored under: any read or write of it traps.
@@ -196,6 +198,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		typed[name] = value
 		if applied { return }
 		changed.insert(name)
+		touched.insert(name)
 		host?.registerChange(of: self, key: name, previous: previous,
 			added: watched ? related(name).filter { !held.contains(ObjectIdentifier($0)) } : [])
 	}
@@ -237,6 +240,7 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		}
 		apply(value, forKey: name, to: model)
 		changed.insert(name)
+		touched.insert(name)
 	}
 
 	func setValue<Value>(forKey: KeyPath<Model, Value>, to newValue: Value) where Value: Encodable { store(forKey, newValue) }
@@ -296,11 +300,12 @@ final class ModelBackingData<Model: PersistentModel>: BackingData, SnapshotSourc
 		}
 	}
 
-	/// A store holds `values` now: they are the baseline, and nothing is changed. No setter runs, as no value differs.
-	func saved(_ values: [String: StoredValue], keepingRelated: Bool) {
+	/// A store holds `values` now: they are the baseline, and only what is `pending` stays changed. No setter runs, so
+	/// observers do not hear of a value that another context or the store changed in the row.
+	func saved(_ values: [String: StoredValue], keepingRelated: Bool, pending: Set<String>) {
 		baseline = values
-		for name in changed where !(keepingRelated && isRelationship(name)) { typed[name] = nil }
-		changed = []
+		for name in changed.subtracting(pending) where !(keepingRelated && isRelationship(name)) { typed[name] = nil }
+		changed = pending
 	}
 
 	private func encode(_ value: Any, relationship: Bool) throws -> StoredValue {

@@ -130,7 +130,8 @@ public class ModelContext: Equatable, SendableMetatype {
 		let forgotten = Array(state.registered.keys)
 		forgetRegisteredModels()
 		// probe: P50, P52 (the notification macOS posts, and what the key holds)
-		post(ModelContext.didSave, [.invalidatedAllIdentifiers: forgotten])
+		// Nothing forgotten, nothing posted: a didSave observer may reset.
+		if !forgotten.isEmpty { post(ModelContext.didSave, [.invalidatedAllIdentifiers: forgotten]) }
 	}
 
 	// probe: P65 (what makes two contexts equal; Darling compares identity)

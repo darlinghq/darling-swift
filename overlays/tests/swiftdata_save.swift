@@ -150,6 +150,13 @@ final class Script: @unchecked Sendable {
     var failing: Set<String> = []
     /// Reported by the next ExtraSnapshot as a related backing data.
     var extra: (any BackingData)?
+    /// Each ExtraSnapshot reports a new backing data: under this identifier, or under one of its own.
+    var again: (() -> any BackingData)?
+    var sameIdentifier: PersistentIdentifier?
+    var during: (() -> Void)?
+    var remaps = true
+    /// Every insert becomes one row, as after an upsert.
+    var oneRow = false
 }
 let script = Script()
 func names(_ identifiers: [PersistentIdentifier]) -> [String] { identifiers.map { $0.entityName }.sorted() }
@@ -177,13 +184,14 @@ final class CustomStore: DataStore {
             names(request.updated.map { $0.persistentIdentifier }), names(request.deleted.map { $0.persistentIdentifier }),
             request.editingState.id, request.editingState.author))
         if script.failing.contains(configuration.name) { throw Failure() }
+        script.during?()
         var remapped: [PersistentIdentifier: PersistentIdentifier] = [:]
         for snapshot in request.inserted {
-            keys += 1
+            keys = script.oneRow ? 1000 : keys + 1
             remapped[snapshot.persistentIdentifier] = try PersistentIdentifier.identifier(for: identifier,
                 entityName: snapshot.persistentIdentifier.entityName, primaryKey: keys)
         }
-        return DataStoreSaveChangesResult(for: identifier, remappedIdentifiers: remapped)
+        return DataStoreSaveChangesResult(for: identifier, remappedIdentifiers: script.remaps ? remapped : [:])
     }
 }
 struct ExtraSnapshot: DataStoreSnapshot {
@@ -193,6 +201,12 @@ struct ExtraSnapshot: DataStoreSnapshot {
         if let extra = script.extra {
             var backing = extra
             let identifier = backing.persistentModelID ?? .temporary(entityName: "Volume")
+            backing.persistentModelID = identifier
+            relatedBackingDatas[identifier] = backing
+        }
+        if let again = script.again {
+            var backing = again()
+            let identifier = script.sameIdentifier ?? .temporary(entityName: "Volume")
             backing.persistentModelID = identifier
             relatedBackingDatas[identifier] = backing
         }
@@ -414,20 +428,35 @@ func merging() throws {
     context.insert(second)
     let heard = Heard(context)
     try context.save()
-    check(id(second) == identifier && (context.registeredModel(for: identifier) as Tag?) === second, "an upsert gives the new object the row")
-    check(host(first) == nil && quiet(context), "and lets the former one go")
+    check(id(second) == identifier && (context.registeredModel(for: identifier) as Tag?) === first, "an upsert leaves the registered object on the row")
+    check(first.color == "blue" && second.color == "blue" && quiet(context), "and both read it")
     check(try count(container, "Tag") == 1 && row(container, second)?["color"] == .string("blue"), "the row has the new values")
-    check(post.tag === second && second.posts.count == 1 && second.posts.first === post, "it keeps what the row had")
+    check(post.tag === first && second.posts.count == 1 && second.posts.first === post, "it keeps what the row had")
     check(heard.identifiers(.insertedIdentifiers) == [identifier], "the row is reported")
     second.color = "green"
+    check(context.hasChanges, "an edit of the new object is a change")
     try context.save()
-    check(try row(container, second)?["color"] == .string("green"), "its later changes are saved")
+    check(try row(container, second)?["color"] == .string("green") && first.color == "green", "and is saved")
+    first.color = "teal"
+    try context.save()
+    check(try row(container, first)?["color"] == .string("teal") && second.color == "teal", "as is one of the registered object")
+    let more = Post()
+    more.tag = second
+    context.insert(more)
+    check(saved(context) == nil, "the new object can be related")
+    check(try row(container, more)?["tag"] == .ref(identifier), "and stands for the row")
+    let third = Post()
+    context.insert(third)
+    second.posts = second.posts + [third]
+    check(second.posts.count == 3, "relating through it keeps what the other had")
 
-    let one = Tag("x", "1"), two = Tag("x", "2")
-    context.insert(one)
-    context.insert(two)
+    // In the order of the inserts: the later values stay.
+    let same = (0..<8).map { Tag("x", String($0)) }
+    same.forEach { context.insert($0) }
     try context.save()
-    check(id(one) == id(two) && (host(one) == nil) != (host(two) == nil), "two inserts of one value leave one object")
+    check(try row(container, same[0])?["color"] == .string("7"), "of inserts with one unique value the last one's values stay")
+    check((context.registeredModel(for: id(same[0])) as Tag?) === same[0] && same.allSatisfy { $0.color == "7" && id($0) == id(same[0]) },
+          "and every object reads them")
 
     let kept = Tag("kept"), moved = Tag("moved"), a = Post(), b = Post()
     a.tag = kept
@@ -438,13 +467,12 @@ func merging() throws {
     let survivor = id(kept), merged = id(moved)
     moved.name = "kept"
     try context.save()
-    check(id(moved) == survivor && (context.registeredModel(for: survivor) as Tag?) === moved && unregistered(context, Tag.self, merged),
+    check(id(moved) == survivor && (context.registeredModel(for: survivor) as Tag?) === kept && unregistered(context, Tag.self, merged),
           "an update onto a unique value moves the object to the row that had it")
-    check(host(kept) == nil, "and the other object of that row is let go")
-    check(a.tag === moved && b.tag === moved, "references follow")
+    check(a.tag === kept && b.tag === kept, "references follow")
     check(Set(moved.posts.map { id($0) }) == [id(a), id(b)], "and the row the store sent back has both")
     moved.color = "z"
-    check(saved(context) == nil, "the next save has one object for the row")
+    check(saved(context) == nil && kept.color == "z", "the next save has one row for both")
 
     // A to-many of a model that is not saved, holding two rows which become one.
     let left = Tag("left"), right = Tag("right")
@@ -460,7 +488,83 @@ func merging() throws {
     let renamed = watching.model(for: id(right)) as! Tag
     renamed.name = "left"
     try watching.save()
-    check(held.tags.count == 1 && held.tags.first === renamed, "and once they are one, it is held once")
+    check(held.tags.count == 1 && held.tags.first.map { id($0) } == id(renamed), "and once they are one, it is held once")
+}
+
+/// Two contexts that each change a to-many of one row.
+func appending() throws {
+    let container = try memory()
+    let one = ModelContext(container)
+    let ada = Owner("Ada"), old = Pet("old")
+    ada.pets = [old]
+    one.insert(ada)
+    try one.save()
+    let two = ModelContext(container)
+    let again = two.model(for: id(ada)) as! Owner
+    check(again.pets.count == 1, "the second context has read the list")
+    let bo = Pet("Bo")
+    bo.owner = ada
+    one.insert(bo)
+    try one.save()
+    let al = Pet("Al")
+    al.owner = again
+    two.insert(al)
+    try two.save()
+    check(try row(container, ada)?["pets"] == .refs([id(old), id(bo), id(al)]), "a member each added stays")
+
+    // A list the app sets counts by what it adds and removes.
+    let three = ModelContext(container)
+    let third = three.model(for: id(ada)) as! Owner
+    let held = third.pets
+    let cy = Pet("Cy")
+    cy.owner = ada
+    one.insert(cy)
+    try one.save()
+    let di = Pet("Di")
+    third.pets = [held[2], held[1], di]
+    try three.save()
+    check(try row(container, ada)?["pets"] == .refs([id(bo), id(al), id(cy), id(di)]), "removals apply to the row's list")
+
+    third.pets = [di, al, cy, bo].map { three.model(for: id($0)) as! Pet }
+    try three.save()
+    check(try row(container, ada)?["pets"] == .refs([id(di), id(al), id(cy), id(bo)]), "an order nobody else touched stands")
+}
+
+/// A row another context deleted.
+func vanishing() throws {
+    let container = try memory()
+    let one = ModelContext(container)
+    let ada = Owner("Ada")
+    one.insert(ada)
+    try one.save()
+    let two = ModelContext(container)
+    let again = two.model(for: id(ada)) as! Owner
+    _ = again.name
+    one.delete(ada)
+    try one.save()
+    let al = Pet("Al")
+    al.owner = again
+    two.insert(al)
+    try two.save()
+    check(al.owner == nil, "a reference the store dropped reads as none")
+}
+
+/// Deleted, saved and inserted again.
+func returning() throws {
+    let container = try memory()
+    let context = ModelContext(container)
+    let ada = Owner("Ada")
+    ada.pets = [Pet("Rex")]
+    context.insert(ada)
+    try context.save()
+    let former = id(ada)
+    context.delete(ada)
+    try context.save()
+    context.insert(ada)
+    check(id(ada) != former && id(ada).storeIdentifier == nil, "a deleted model inserted again is a new one")
+    try context.save()
+    check(try count(container, "Owner") == 1 && row(container, ada)?["name"] == .string("Ada") && ada.pets.isEmpty,
+          "and is saved, without what went with it")
 }
 
 /// What one context did not change must not replace what another saved.
@@ -694,6 +798,9 @@ do {
     try refusing()
     try crossing()
     try merging()
+    try appending()
+    try vanishing()
+    try returning()
     try staying()
     try observing()
     try transacting()

@@ -24,43 +24,67 @@ extension ModelContext {
 	/// their names; one that throws leaves its models and the later ones pending, and what earlier ones saved stays saved.
 	func savePendingChanges() throws {
 		// A save asked for by an observer of this one is part of it.
-		guard hasChanges, !state.isSaving else { return }
+		guard !state.isSaving else { return }
 		guard #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) else { throw SwiftDataError.loadIssueModelContainer }
 		var done: [NotificationKey: [PersistentIdentifier]] = [:]
 		// Declared first, so it runs last: a didSave observer may save again.
 		defer { if !done.isEmpty { post(ModelContext.didSave, done) } }
 		state.isSaving = true
 		defer { state.isSaving = false }
+		// A dropped insert is not a pending change, but its delete rules may make some.
+		if !state.dropped.isEmpty { processPendingChanges() }
+		guard hasChanges else { return }
 		post(ModelContext.willSave)
 
-		var writes: [() throws -> Void] = []
-		var related: [PersistentIdentifier: any BackingData] = [:]
-		repeat {
+		var attached: Set<PersistentIdentifier> = []
+		// Bounded, and low since the inserts can double each round: a snapshot type may report a new backing data every time.
+		for _ in 0..<10 {
 			processPendingChanges()
 			// probe: P38 (the error macOS gives)
 			guard state.violations.isEmpty else { throw SwiftDataError.modelValidationFailure }
-			related = [:]
-			writes = try pendingByStore().map { part in
+			var related: [PersistentIdentifier: any BackingData] = [:]
+			let writes = try pendingByStore().map { part in
 				func prepare<Store: DataStore>(_ store: Store) -> () throws -> Void {
 					return write(part, to: store, related: &related) { done.merge($0) { $0 + $1 } }
 				}
 				return prepare(part.store)
 			}
-		} while attach(related)
-		for write in writes { try write() }
+			if !attach(related, &attached) {
+				for write in writes { try write() }
+				return
+			}
+		}
+		throw DataStoreError.unsupportedFeature
 	}
 
-	/// Inserts the models no context holds that a snapshot reported; false when there is none.
-	private func attach(_ related: [PersistentIdentifier: any BackingData]) -> Bool {
+	/// Inserts the models no context holds that a snapshot reported, each identifier once; false when there is none.
+	private func attach(_ related: [PersistentIdentifier: any BackingData], _ attached: inout Set<PersistentIdentifier>) -> Bool {
 		func attach<Backing: BackingData>(_ backing: Backing) -> Bool {
 			guard let hosted = backing as? any AttachableBacking, hosted.host == nil,
 				backing.persistentModelID?.storeIdentifier == nil else { return false }
 			add(Backing.Model(backingData: backing))
 			return true
 		}
-		// Every one of them, not only up to the first.
-		return related.values.map { attach($0) }.contains(true)
+		var found = false
+		for (identifier, backing) in related where attached.insert(identifier).inserted {
+			if attach(backing) { found = true }
+		}
+		return found
 	}
+}
+
+private typealias Pending = [(identifier: PersistentIdentifier, model: any PersistentModel)]
+
+/// The pending models of one store.
+@available(swift 5.9)
+@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
+private struct Part {
+	let store: any DataStore
+	var inserted: Pending = []
+	var changed: Pending = []
+	var deleted: Pending = []
+	/// What to write for a changed model the store gave a row of: that row with this context's changes.
+	var rebased: [PersistentIdentifier: [String: StoredValue]] = [:]
 }
 
 @available(swift 5.9)
@@ -70,14 +94,15 @@ private func snapshot<Snapshot: DataStoreSnapshot, Model: PersistentModel>(of mo
 	return Snapshot(from: model.persistentBackingData, relatedBackingDatas: &related)
 }
 
-/// The pending models of one store.
-@available(swift 5.9)
-@available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
-private struct Part {
-	let store: any DataStore
-	var inserted: [(identifier: PersistentIdentifier, model: any PersistentModel)] = []
-	var changed: [(identifier: PersistentIdentifier, model: any PersistentModel)] = []
-	var deleted: [(identifier: PersistentIdentifier, model: any PersistentModel)] = []
+/// A to-many as this context changed it: what it added and removed since its baseline, done to the list of the row.
+private func rebased(_ mine: StoredValue, from base: StoredValue?, onto row: StoredValue?) -> StoredValue {
+	guard case .refs(let local) = mine, case .refs(let current)? = row else { return mine }
+	var before: [PersistentIdentifier] = []
+	if case .refs(let identifiers)? = base { before = identifiers }
+	// Nobody else touched it, so this context's order stands.
+	guard current != before else { return mine }
+	let removed = Set(before).subtracting(local), known = Set(before).union(current)
+	return .refs(current.filter { !removed.contains($0) } + local.filter { !known.contains($0) })
 }
 
 @available(swift 5.9)
@@ -90,8 +115,7 @@ extension ModelContext {
 	/// The pending models by store, each checked, so that building a snapshot of one cannot fail.
 	private func pendingByStore() throws -> [Part] {
 		var parts: [String: Part] = [:]
-		func collect(_ models: [PersistentIdentifier: any PersistentModel],
-			into list: WritableKeyPath<Part, [(identifier: PersistentIdentifier, model: any PersistentModel)]>) throws {
+		func collect(_ models: [(key: PersistentIdentifier, value: any PersistentModel)], into list: WritableKeyPath<Part, Pending>) throws {
 			for (identifier, model) in models {
 				// guess: the error for a container that was invalidated
 				guard let name = storeIdentifier(of: identifier), let store = container.datastoresByIdentifier[name] else {
@@ -100,36 +124,49 @@ extension ModelContext {
 				parts[name, default: Part(store: store)][keyPath: list].append((identifier, model))
 			}
 		}
-		try collect(state.inserted, into: \.inserted)
-		try collect(state.changed, into: \.changed)
-		try collect(state.deleted, into: \.deleted)
-		let ordered = parts.values.sorted { $0.store.configuration.name < $1.store.configuration.name }
-		for part in ordered {
-			func rebase<Store: DataStore>(_ store: Store) throws {
-				try rebaseChanged(part, on: store)
+		// Inserts in the order they were made: of two with one unique value the later one's values stay (P37).
+		try collect(state.inserted.sorted { state.sequence[$0.key]! < state.sequence[$1.key]! }, into: \.inserted)
+		try collect(Array(state.changed), into: \.changed)
+		try collect(Array(state.deleted), into: \.deleted)
+		var ordered = parts.values.sorted { $0.store.configuration.name < $1.store.configuration.name }
+		for index in ordered.indices {
+			func rebase<Store: DataStore>(_ store: Store) throws -> [PersistentIdentifier: [String: StoredValue]] {
+				return try rebasedChanges(ordered[index], on: store)
 			}
-			try rebase(part.store)
-			for (_, model) in part.inserted + part.changed { try check(model, in: part.store.identifier) }
+			ordered[index].rebased = try rebase(ordered[index].store)
+			let part = ordered[index]
+			for (identifier, model) in part.inserted + part.changed {
+				try check(model, writing: part.rebased[identifier], in: part.store.identifier)
+			}
 			for (_, model) in part.deleted { _ = try attachable(model).snapshotValues() }
 		}
 		return ordered
 	}
 
-	/// A store replaces whole rows, so what a changed model did not set is taken from the row as it is now.
+	/// A store replaces whole rows, so what a changed model did not set is taken from the row as it is now. The models keep
+	/// their baselines until the save succeeds.
 	// probe: P57 (macOS may report a conflict instead). Models that are not saved here keep what they read before (S16).
-	private func rebaseChanged<Store: DataStore>(_ part: Part, on store: Store) throws {
-		guard !part.changed.isEmpty else { return }
+	private func rebasedChanges<Store: DataStore>(_ part: Part, on store: Store) throws -> [PersistentIdentifier: [String: StoredValue]] {
+		guard !part.changed.isEmpty else { return [:] }
 		let rows = try store.cachedSnapshots(for: part.changed.map { $0.identifier }, editingState: editingState)
+		var result: [PersistentIdentifier: [String: StoredValue]] = [:]
 		for (identifier, model) in part.changed {
 			guard let row = rows[identifier] as? DefaultSnapshot else { continue }
-			attachable(model).baseline.merge(row.values) { $1 }
+			let backing = attachable(model)
+			let mine = try backing.snapshotValues()
+			var values = mine.merging(row.values) { $1 }
+			for name in backing.changed {
+				if let value = mine[name] { values[name] = rebased(value, from: backing.baseline[name], onto: row.values[name]) }
+			}
+			result[identifier] = values
 		}
+		return result
 	}
 
 	/// Refuses what a store cannot keep: a reference into another store, and a required to-one that was never given.
-	private func check(_ model: any PersistentModel, in store: String) throws {
+	private func check(_ model: any PersistentModel, writing row: [String: StoredValue]?, in store: String) throws {
 		let backing = attachable(model)
-		let values = try backing.snapshotValues()
+		let values = try row ?? backing.snapshotValues()
 		for value in values.values {
 			var foreign = false
 			_ = value.mappingReferences { identifier in
@@ -152,34 +189,61 @@ extension ModelContext {
 	/// Builds the request for one store now; the result saves it and takes its models out of the pending sets.
 	private func write<Store: DataStore>(_ part: Part, to store: Store, related: inout [PersistentIdentifier: any BackingData],
 		report: @escaping ([NotificationKey: [PersistentIdentifier]]) -> Void) -> () throws -> Void {
-		var values: [(model: any PersistentModel, written: [String: StoredValue])] = []
+		var written: [(identifier: PersistentIdentifier, model: any PersistentModel, values: [String: StoredValue])] = []
 		var inserted: [Store.Snapshot] = [], updated: [Store.Snapshot] = [], deleted: [Store.Snapshot] = []
 		var unused: [PersistentIdentifier: any BackingData] = [:]
 		for (_, model) in part.inserted {
 			inserted.append(snapshot(of: model, &related))
 		}
-		for (_, model) in part.changed {
-			updated.append(snapshot(of: model, &related))
+		for (identifier, model) in part.changed {
+			// A row was only taken from a store whose snapshots are DefaultSnapshot.
+			if let values = part.rebased[identifier] {
+				updated.append(DefaultSnapshot(persistentIdentifier: identifier, values: values) as! Store.Snapshot)
+			} else {
+				updated.append(snapshot(of: model, &related))
+			}
 		}
 		for (_, model) in part.deleted {
 			deleted.append(snapshot(of: model, &unused))
 		}
-		for (_, model) in part.inserted + part.changed {
+		for (identifier, model) in part.inserted + part.changed {
+			let backing = attachable(model)
+			// From here on, what is set is not in the request.
+			backing.touched = []
 			// Checked by pendingByStore, so it does not throw here.
-			values.append((model, try! attachable(model).snapshotValues()))
+			written.append((identifier, model, try! part.rebased[identifier] ?? backing.snapshotValues()))
 		}
 		let request = DataStoreSaveChangesRequest(inserted: inserted, updated: updated, deleted: deleted, editingState: editingState)
 		return {
 			let result = try store.save(request)
 			let remapped = result.remappedIdentifiers
-			self.settle(part, remapped)
-			// With no row to read a relationship back from, the objects it was given stay.
-			for (model, written) in values { attachable(model).saved(written, keepingRelated: !(store is DefaultStore)) }
-			self.follow(remapped, deleted: Set(part.deleted.map { $0.identifier }))
-			for (identifier, row) in result.snapshotsToReregister {
-				if let model = self.state.model(identifier), let row = row as? DefaultSnapshot { attachable(model).baseline.merge(row.values) { $1 } }
+			// Its model would be left with a temporary identifier and no pending change.
+			guard part.inserted.allSatisfy({ remapped[$0.identifier]?.storeIdentifier != nil }) else {
+				throw SwiftDataError.modelValidationFailure
 			}
-			func identifiers(_ entries: [(identifier: PersistentIdentifier, model: any PersistentModel)]) -> [PersistentIdentifier] {
+			var rows = result.snapshotsToReregister.compactMapValues { $0 as? DefaultSnapshot }
+			// Read back: the store drops references to rows that are gone. The save is made, so an error here is no error of it.
+			let saved = written.map { remapped[$0.identifier] ?? $0.identifier } + Array(rows.keys)
+			let cached = (try? store.cachedSnapshots(for: saved, editingState: self.editingState)) ?? [:]
+			rows.merge(cached.compactMapValues { $0 as? DefaultSnapshot }) { $1 }
+			var edited: [PersistentIdentifier] = []
+			for (identifier, model, values) in written {
+				let backing = attachable(model)
+				let row = remapped[identifier] ?? identifier
+				if !backing.touched.isEmpty { edited.append(row) }
+				// With no row to read a relationship back from, the objects it was given stay.
+				backing.saved(values, keepingRelated: cached[row] == nil, pending: backing.touched)
+			}
+			self.settle(part, remapped)
+			self.follow(remapped, deleted: Set(part.deleted.map { $0.identifier }))
+			for (identifier, row) in rows {
+				if let model = self.state.model(identifier) { attachable(model).baseline.merge(row.values) { $1 } }
+			}
+			// Set while the store was saving.
+			for identifier in edited {
+				if let model = self.state.model(identifier) { self.noteChange(model) }
+			}
+			func identifiers(_ entries: Pending) -> [PersistentIdentifier] {
 				return Array(Set(entries.map { remapped[$0.identifier] ?? $0.identifier }))
 			}
 			report([.insertedIdentifiers: identifiers(part.inserted), .updatedIdentifiers: identifiers(part.changed),
@@ -192,20 +256,39 @@ extension ModelContext {
 		for (identifier, model) in part.deleted {
 			state.deleted[identifier] = nil
 			state.registered[identifier] = nil
-			attachable(model).host = nil
+			let backing = attachable(model)
+			backing.host = nil
+			// Inserted again it is a new row, without the references to the rows that went.
+			backing.isGone = true
+			backing.baseline = backing.baseline.mapValues { value in
+				value.mappingReferences { gone in part.deleted.contains { $0.identifier == gone } ? nil : gone }
+			}
 		}
 		for (identifier, model) in part.inserted + part.changed {
 			state.inserted[identifier] = nil
 			state.changed[identifier] = nil
+			state.sequence[identifier] = nil
 			guard let row = remapped[identifier], row != identifier else { continue }
-			let backing = attachable(model)
-			backing.persistentModelID = row
 			state.registered[identifier] = nil
-			// probe: P37. An upsert or merge can leave two objects for one row: the one just saved takes it, and the other
-			// is then as one whose context is gone.
-			if let other = state.model(row), other !== model { attachable(other).host = nil }
-			state.registered[row] = ContextState.WeakModel(model: model)
+			// probe: P37. An upsert or merge can leave two objects for one row: the registered one stays, and the other
+			// works on its backing data, so that nothing set through either is lost.
+			if let registered = state.model(row), registered !== model {
+				share(model, with: registered)
+			} else {
+				attachable(model).persistentModelID = row
+				state.registered[row] = ContextState.WeakModel(model: model)
+			}
 		}
+	}
+
+	private func share<Model: PersistentModel>(_ model: Model, with registered: any PersistentModel) {
+		guard let registered = registered as? Model else {
+			preconditionFailure("SwiftData: a \(Model.self) cannot share the row of a \(type(of: registered))")
+		}
+		// Also where the store gives no row to read the registered one's values from.
+		attachable(registered).baseline.merge(attachable(model).baseline) { $1 }
+		var model = model
+		model.persistentBackingData = registered.persistentBackingData
 	}
 
 	/// What the store did to references, done to what the registered models have stored.
