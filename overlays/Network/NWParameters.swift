@@ -73,7 +73,7 @@ public final class NWParameters : CustomDebugStringConvertible {
 		self.nw = nw_parameters_create()
 	}
 
-	private init(nw: nw_parameters_t) {
+	internal init(nw: nw_parameters_t) {
 		self.nw = nw
 	}
 
@@ -444,6 +444,9 @@ public final class NWParameters : CustomDebugStringConvertible {
 					let applicationDefinition = nw_protocol_options_copy_definition(protocolOptions)
 					if (nw_protocol_definition_is_equal(applicationDefinition, NWProtocolTLS.definition.nw)) {
 						applicationProtocols.append(NWProtocolTLS.Options(protocolOptions))
+					} else if #available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *) {
+						// The other application protocols are custom ones.
+						applicationProtocols.append(NWProtocolFramer.Options(protocolOptions))
 					}
 				}
 				return applicationProtocols
