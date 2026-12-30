@@ -73,12 +73,119 @@ extension Color {
 	}
 }
 
+extension UIColor {
+	public convenience init(_ color: Color) {
+		var lightEnv = EnvironmentValues()
+		lightEnv.colorScheme = .light
+		let lightResolved = color.resolve(in: lightEnv)
+		var darkEnv = EnvironmentValues()
+		darkEnv.colorScheme = .dark
+		let darkResolved = color.resolve(in: darkEnv)
+		if lightResolved == darkResolved {
+			self.init(cgColor: lightResolved.cgColor)
+		} else {
+			self.init(dynamicProvider: { traits in
+				var env = EnvironmentValues()
+				env.colorScheme = (traits.userInterfaceStyle == .dark) ? .dark : .light
+				return UIColor(cgColor: color.resolve(in: env).cgColor)
+			})
+		}
+	}
+}
+
 extension Image {
 	public init(uiImage: UIImage) {
 		if let image = uiImage.cgImage {
 			self.init(decorative: image, scale: uiImage.scale)
 		} else {
 			self.init(decorative: "")
+		}
+	}
+}
+
+extension ImageRenderer {
+	public var uiImage: UIImage? {
+		guard let image = cgImage else { return nil }
+		return UIImage(cgImage: image, scale: scale, orientation: .up)
+	}
+
+	public var _uiImage: UIImage? { uiImage }
+
+	public convenience init(_content: Content) {
+		self.init(content: _content)
+	}
+
+	public var _colorMode: ColorRenderingMode {
+		get { colorMode }
+		set { colorMode = newValue }
+	}
+
+	public var _proposedSize: ProposedViewSize {
+		get { proposedSize }
+		set { proposedSize = newValue }
+	}
+
+	public var _scale: CGFloat {
+		get { scale }
+		set { scale = newValue }
+	}
+
+	public var _isOpaque: Bool {
+		get { isOpaque }
+		set { isOpaque = newValue }
+	}
+}
+
+extension DynamicTypeSize {
+	public init?(_ uiSizeCategory: UIContentSizeCategory) {
+		switch uiSizeCategory {
+		case .extraSmall: self = .xSmall
+		case .small: self = .small
+		case .medium: self = .medium
+		case .large: self = .large
+		case .extraLarge: self = .xLarge
+		case .extraExtraLarge: self = .xxLarge
+		case .extraExtraExtraLarge: self = .xxxLarge
+		case .accessibilityMedium: self = .accessibility1
+		case .accessibilityLarge: self = .accessibility2
+		case .accessibilityExtraLarge: self = .accessibility3
+		case .accessibilityExtraExtraLarge: self = .accessibility4
+		case .accessibilityExtraExtraExtraLarge: self = .accessibility5
+		default: return nil
+		}
+	}
+}
+
+extension UIContentSizeCategory {
+	public init(_ dynamicTypeSize: DynamicTypeSize?) {
+		guard let dynamicTypeSize else {
+			self = .unspecified
+			return
+		}
+		switch dynamicTypeSize {
+		case .xSmall: self = .extraSmall
+		case .small: self = .small
+		case .medium: self = .medium
+		case .large: self = .large
+		case .xLarge: self = .extraLarge
+		case .xxLarge: self = .extraExtraLarge
+		case .xxxLarge: self = .extraExtraExtraLarge
+		case .accessibility1: self = .accessibilityMedium
+		case .accessibility2: self = .accessibilityLarge
+		case .accessibility3: self = .accessibilityExtraLarge
+		case .accessibility4: self = .accessibilityExtraExtraLarge
+		case .accessibility5: self = .accessibilityExtraExtraExtraLarge
+		@unknown default: self = .unspecified
+		}
+	}
+}
+
+extension LayoutDirection {
+	public init?(_ layoutDirection: UITraitEnvironmentLayoutDirection) {
+		switch layoutDirection {
+		case .leftToRight: self = .leftToRight
+		case .rightToLeft: self = .rightToLeft
+		default: return nil
 		}
 	}
 }
