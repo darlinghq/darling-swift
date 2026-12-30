@@ -49,7 +49,7 @@ do {
     check((value?["arguments"] as? [Any])?.isEmpty == true, "defaultValue.arguments should be empty")
     check(object?["bundleURL"] is String, "the main bundle should be encoded")
     check(object?["table"] == nil, "a nil table should be left out")
-    if case .main = decoded.subtitle.bundle {} else { check(false, "the main bundle should decode as .main") }
+    if case .atURL = decoded.subtitle.bundle {} else { check(false, "the main bundle should decode as .atURL") }
 
     // .forClass resolves to its bundle URL when archived.
     let classResource = LocalizedStringResource("class.key", defaultValue: "Class", bundle: .forClass(BundleAnchor.self))

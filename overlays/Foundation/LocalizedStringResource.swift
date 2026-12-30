@@ -414,15 +414,18 @@ public struct LocalizedStringResource : Equatable, ExpressibleByStringInterpolat
     }
 
     public static func == (lhs: LocalizedStringResource, rhs: LocalizedStringResource) -> Bool {
-        let sameBundle: Bool
-        switch (lhs.bundle, rhs.bundle) {
-        case (.main, .main): sameBundle = true
-        case (.forClass(let a), .forClass(let b)): sameBundle = a == b
-        case (.atURL(let a), .atURL(let b)): sameBundle = a == b
-        default: sameBundle = false
-        }
-        return sameBundle && lhs.key == rhs.key && lhs.table == rhs.table && lhs.locale == rhs.locale
+        // Bundles are the same when they are in the same place: macOS 26.7.3 finds a decoded resource equal to the
+        // .main or .forClass one it was encoded from, although its bundle is .atURL.
+        return lhs._bundlePath == rhs._bundlePath && lhs.key == rhs.key && lhs.table == rhs.table && lhs.locale == rhs.locale
             && lhs._defaultValue == rhs._defaultValue
+    }
+
+    private var _bundlePath: String {
+        switch bundle {
+        case .main: return Bundle.main.bundleURL.standardizedFileURL.path
+        case .forClass(let cls): return Bundle(for: cls).bundleURL.standardizedFileURL.path
+        case .atURL(let url): return url.standardizedFileURL.path
+        }
     }
 
     internal var _bundle: Bundle? {
@@ -489,10 +492,8 @@ extension LocalizedStringResource : Codable {
         let decodedTable = try container.decodeIfPresent(String.self, forKey: .table)
         let decodedLocale = try container.decodeIfPresent(Locale.self, forKey: .locale) ?? .current
         let bundleURL = try container.decodeIfPresent(URL.self, forKey: .bundleURL)
-        var decodedBundle = BundleDescription.main
-        if let bundleURL, bundleURL.standardizedFileURL.path != Bundle.main.bundleURL.standardizedFileURL.path {
-            decodedBundle = .atURL(bundleURL)
-        }
+        // As on macOS, also the main bundle is decoded as .atURL.
+        let decodedBundle: BundleDescription = bundleURL.map { .atURL($0) } ?? .main
         let value = try container.nestedContainer(keyedBy: DefaultValueKeys.self, forKey: .defaultValue)
         let defaultValueKey = try value.decode(String.self, forKey: .key)
         if try !value.nestedUnkeyedContainer(forKey: .arguments).isAtEnd {
