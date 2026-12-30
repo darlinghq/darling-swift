@@ -165,7 +165,7 @@ Task {
     } catch {
         check(error is URLError, "upload(for:from:) throws URLError (\(error))")
     }
-    final class Delegate: NSObject, NSURLSessionTaskDelegate {
+    final class Delegate: NSObject, URLSessionTaskDelegate {
         let completed = DispatchSemaphore(value: 0)
         @objc(URLSession:task:didCompleteWithError:) func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: NSError?) { completed.signal() }
     }
