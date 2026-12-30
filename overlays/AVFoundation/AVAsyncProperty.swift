@@ -81,6 +81,7 @@ extension AVPartialAsyncProperty where Root: AVAssetTrack {
 
 extension AVPartialAsyncProperty where Root: AVMetadataItem {
     public static var stringValue: AVAsyncProperty<Root, String?> { .init(key: "stringValue") }
+    public static var dateValue: AVAsyncProperty<Root, Date?> { .init(key: "dateValue") }
 }
 
 // Key-value coding boxes C structures in NSValue.

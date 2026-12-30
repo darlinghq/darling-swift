@@ -198,6 +198,15 @@ add_darling_swift_library(AppKit
 # AVCaptureVideoDataOutput.swift and NSValue.swift.gyb expanded. Its objects autolink the overlays in MODULES, so it
 # follows CoreText and QuartzCore. AVFoundation re-exports AVFAudio, which the linker finds only if it is linked too.
 if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
+	set(AVFOUNDATION_VARIANT_SOURCES)
+	set(AVFOUNDATION_VARIANT_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/../../frameworks/AVFoundation/include/AVFoundation/AVAssetVariant.h")
+	if (EXISTS "${AVFOUNDATION_VARIANT_HEADER}")
+		file(READ "${AVFOUNDATION_VARIANT_HEADER}" avfoundation_variant_header)
+		if (avfoundation_variant_header MATCHES "peakBitRate[^;]*NS_REFINED_FOR_SWIFT" AND
+			avfoundation_variant_header MATCHES "averageBitRate[^;]*NS_REFINED_FOR_SWIFT")
+			list(APPEND AVFOUNDATION_VARIANT_SOURCES "${OVERLAYS}/AVFoundation/AVAssetVariant.swift")
+		endif()
+	endif()
 	add_darling_swift_library(AVFoundation
 		SOURCES "${OVERLAYS}/AVFoundation/AVCaptureDevice.swift"
 			"${OVERLAYS}/AVFoundation/AVCapturePhotoOutput.swift"
@@ -208,6 +217,7 @@ if (AVFoundation IN_LIST DARLING_SWIFT_SDK_OVERLAYS)
 			"${OVERLAYS}/AVFoundation/AVMetadataObject.swift"
 			"${OVERLAYS}/AVFoundation/AVAsyncProperty.swift"
 			"${OVERLAYS}/AVFoundation/AVAssetExportSession.swift"
+			${AVFOUNDATION_VARIANT_SOURCES}
 			"${OVERLAYS}/AVFoundation/NSValue.swift"
 		MODULES Foundation CoreGraphics CoreMedia CoreAudio CoreText QuartzCore UniformTypeIdentifiers XPC Dispatch CoreFoundation ObjectiveC Darwin
 		WEAK_MODULES Combine
