@@ -435,10 +435,10 @@ public struct LocalizedStringResource : Equatable, ExpressibleByStringInterpolat
 }
 
 extension LocalizedStringResource : Codable {
-    // Public macOS 13 Foundation API declares LocalizedStringResource: Codable.
-    // GUESS: archive coding keys are not documented; round-trips non-interpolated
-    // resources within Darling and fails loud if interpolated arguments or placeholders
-    // would otherwise be lost.
+    // The keys are the ones macOS 26.7.3 writes (observed by encoding resources with JSONEncoder): key, table,
+    // locale, bundleURL (also for the main bundle) and defaultValue, a container of key and arguments. macOS also
+    // writes a sandbox token, which Darling has no use for. How the arguments of an interpolation are written was
+    // only seen for one integer, so they are not implemented. isFormat is Darling's own key.
     private enum CodingKeys : String, CodingKey {
         case key
         case table
@@ -446,6 +446,11 @@ extension LocalizedStringResource : Codable {
         case bundleURL
         case defaultValue
         case isFormat
+    }
+
+    private enum DefaultValueKeys : String, CodingKey {
+        case key
+        case arguments
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -464,13 +469,15 @@ extension LocalizedStringResource : Codable {
         try container.encode(locale, forKey: .locale)
         switch bundle {
         case .main:
-            break
+            try container.encode(Bundle.main.bundleURL, forKey: .bundleURL)
         case .forClass(let cls):
             try container.encode(Bundle(for: cls).bundleURL, forKey: .bundleURL)
         case .atURL(let url):
             try container.encode(url, forKey: .bundleURL)
         }
-        try container.encode(_defaultValue._key, forKey: .defaultValue)
+        var value = container.nestedContainer(keyedBy: DefaultValueKeys.self, forKey: .defaultValue)
+        try value.encode(_defaultValue._key, forKey: .key)
+        _ = value.nestedUnkeyedContainer(forKey: .arguments)
         if _defaultValue._isFormat {
             try container.encode(true, forKey: .isFormat)
         }
@@ -482,8 +489,16 @@ extension LocalizedStringResource : Codable {
         let decodedTable = try container.decodeIfPresent(String.self, forKey: .table)
         let decodedLocale = try container.decodeIfPresent(Locale.self, forKey: .locale) ?? .current
         let bundleURL = try container.decodeIfPresent(URL.self, forKey: .bundleURL)
-        let decodedBundle: BundleDescription = bundleURL.map { .atURL($0) } ?? .main
-        let defaultValueKey = try container.decodeIfPresent(String.self, forKey: .defaultValue) ?? decodedKey
+        var decodedBundle = BundleDescription.main
+        if let bundleURL, bundleURL.standardizedFileURL.path != Bundle.main.bundleURL.standardizedFileURL.path {
+            decodedBundle = .atURL(bundleURL)
+        }
+        let value = try container.nestedContainer(keyedBy: DefaultValueKeys.self, forKey: .defaultValue)
+        let defaultValueKey = try value.decode(String.self, forKey: .key)
+        if try !value.nestedUnkeyedContainer(forKey: .arguments).isAtEnd {
+            throw DecodingError.dataCorruptedError(forKey: .defaultValue, in: container,
+                debugDescription: "Decoding the arguments of an interpolation is not implemented")
+        }
         let isFormat = try container.decodeIfPresent(Bool.self, forKey: .isFormat) ?? false
         var decodedDefaultValue = String.LocalizationValue(defaultValueKey)
         decodedDefaultValue._isFormat = isFormat

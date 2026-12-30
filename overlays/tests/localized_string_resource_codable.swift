@@ -42,6 +42,15 @@ do {
     check(decoded.title.locale.identifier == "en_US", "decoded.title.locale mismatch")
     check(decoded.subtitle.table == nil, "decoded.subtitle.table should be nil")
 
+    // The layout macOS writes.
+    let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(second)) as? [String: Any]
+    let value = object?["defaultValue"] as? [String: Any]
+    check(value?["key"] as? String == "Plain", "defaultValue.key mismatch")
+    check((value?["arguments"] as? [Any])?.isEmpty == true, "defaultValue.arguments should be empty")
+    check(object?["bundleURL"] is String, "the main bundle should be encoded")
+    check(object?["table"] == nil, "a nil table should be left out")
+    if case .main = decoded.subtitle.bundle {} else { check(false, "the main bundle should decode as .main") }
+
     // .forClass resolves to its bundle URL when archived.
     let classResource = LocalizedStringResource("class.key", defaultValue: "Class", bundle: .forClass(BundleAnchor.self))
     let classData = try JSONEncoder().encode(classResource)
