@@ -97,9 +97,11 @@ func dismantleOnMain(_ mounted: MountedView) {
 	}
 }
 
+// The proposal for UIHostingController.sizeThatFits(in:), as observed on macOS 26.7.3 (Mac Catalyst, black box): a
+// dimension that is not a number or is at least 2777777 is unspecified, a negative one is 0.
 func proposedSize(for size: CGSize) -> ProposedViewSize {
 	func axis(_ value: CGFloat) -> CGFloat? {
-		(value.isFinite && value >= 0 && value < 2_777_780.0) ? value : nil
+		(value.isNaN || value >= 2_777_777) ? nil : max(value, 0)
 	}
 	return ProposedViewSize(width: axis(size.width), height: axis(size.height))
 }
