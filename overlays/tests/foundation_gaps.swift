@@ -148,7 +148,7 @@ let object = NSObject()
 check((object as CustomDebugStringConvertible).debugDescription.hasPrefix("<NSObject"), "NSObject debugDescription")
 
 // URLSession upload and download
-let session = URLSession(configuration: .ephemeral())
+let session = URLSession(configuration: .ephemeral)
 let semaphore = DispatchSemaphore(value: 0)
 Task {
     // Darling's NSURLSession has no file:// loader, so an unreachable HTTP endpoint checks that
@@ -165,7 +165,7 @@ Task {
     } catch {
         check(error is URLError, "upload(for:from:) throws URLError (\(error))")
     }
-    final class Delegate: NSObject, NSURLSessionTaskDelegate {
+    final class Delegate: NSObject, URLSessionTaskDelegate {
         let completed = DispatchSemaphore(value: 0)
         @objc(URLSession:task:didCompleteWithError:) func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: NSError?) { completed.signal() }
     }
