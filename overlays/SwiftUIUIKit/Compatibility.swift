@@ -50,7 +50,6 @@ extension View {
 extension View {
 	public func navigationViewStyle<S: NavigationViewStyle>(_ style: S) -> some View { self }
 	public func navigationBarTitleDisplayMode(_ displayMode: NavigationBarItem.TitleDisplayMode) -> some View { self }
-	public func navigationBarItems<L: View>(leading: L) -> some View { self }
 	public func keyboardType(_ type: UIKeyboardType) -> some View { self }
 
 	public func searchable<S: StringProtocol>(text: Binding<String>, placement: SearchFieldPlacement = .automatic,
