@@ -163,7 +163,9 @@ struct Main {
 			check(host.sizeThatFits(in: CGSize(width: CGFloat.infinity, height: 50)) == CGSize(width: 120, height: 50), "sizeThatFits infinity")
 			check(host.sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .nan)) == CGSize(width: 120, height: 60),
 			      "sizeThatFits greatestFiniteMagnitude/nan -> nil proposal")
-			check(host.sizeThatFits(in: CGSize(width: -1, height: 40)) == CGSize(width: 120, height: 40), "sizeThatFits negative -> nil proposal")
+			check(host.sizeThatFits(in: CGSize(width: -1, height: 40)) == CGSize(width: 0, height: 40), "sizeThatFits negative width -> 0")
+			check(host.sizeThatFits(in: CGSize(width: 100, height: 2_777_777)) == CGSize(width: 100, height: 60),
+			      "sizeThatFits 2777777 -> nil proposal")
 			let sub = host.view.subviews.first as? SizingView
 			weakChildView = sub
 			check(sub?.tag == 1, "UIHostingController mounts UIViewRepresentable", sub?.tag ?? -99)
