@@ -681,7 +681,9 @@ if (COMPONENT_gui)
 		endif()
 	endforeach()
 	add_darling_swift_object(SwiftUIUIKit
-		SOURCES "${swiftui_uikit_dir}/UIViewRepresentable.swift" "${swiftui_uikit_dir}/Compatibility.swift"
+		SOURCES "${swiftui_uikit_dir}/UIViewRepresentable.swift"
+			"${swiftui_uikit_dir}/UIViewControllerRepresentable.swift"
+			"${swiftui_uikit_dir}/Compatibility.swift"
 		MODULES SwiftUI Foundation
 		MODULE_SUBDIR iOSSupport
 		FLAGS -module-abi-name SwiftUI -enable-library-evolution ${osui_swiftui_test_flags} ${swiftui_uikit_flags}
