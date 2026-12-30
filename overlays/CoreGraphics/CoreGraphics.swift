@@ -257,6 +257,10 @@ extension CGContext {
     }
   }
 
+  public func clip(to rects: [CGRect]) {
+    CGContextClipToRects(self, rects, numericCast(rects.count))
+  }
+
   public func fill(_ rects: [CGRect]) {
     CGContextFillRects(self, rects, numericCast(rects.count))
   }
