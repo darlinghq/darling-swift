@@ -98,7 +98,7 @@ func mountController<R: UIViewControllerRepresentable>(
 	let controller = representable.makeUIViewController(context: context)
 	let hasParent = parent != nil
 	if let parent {
-		parent.addChildViewController(controller)
+		parent.addChild(controller)
 	}
 	let childView = controller.view ?? UIView()
 	childView.frame = container.bounds
@@ -107,7 +107,7 @@ func mountController<R: UIViewControllerRepresentable>(
 	var current = representable
 	current.updateUIViewController(controller, context: context)
 	if let parent {
-		controller.didMove(toParentViewController: parent)
+		controller.didMove(toParent: parent)
 	}
 	return MountedView(
 		view: childView,
@@ -123,14 +123,14 @@ func mountController<R: UIViewControllerRepresentable>(
 		},
 		dismantle: {
 			if hasParent {
-				controller.willMove(toParentViewController: nil)
+				controller.willMove(toParent: nil)
 			}
 			controller.viewIfLoaded?.removeFromSuperview()
 			if hasParent {
 				if controller.parent != nil {
-					controller.removeFromParentViewController()
+					controller.removeFromParent()
 				} else {
-					controller.didMove(toParentViewController: nil)
+					controller.didMove(toParent: nil)
 				}
 			}
 			R.dismantleUIViewController(controller, coordinator: context.coordinator)
