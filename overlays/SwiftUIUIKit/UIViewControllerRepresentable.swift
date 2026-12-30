@@ -138,6 +138,8 @@ func mountController<R: UIViewControllerRepresentable>(
 	)
 }
 
+// GUESS: only a representable is shown; other content draws nothing. Sizes are proposed to the content as
+// UIHostingController proposes them, so a very large one counts as unspecified.
 @preconcurrency @MainActor
 open class _UIHostingView<Content: View>: UIView {
 	private var mounted: MountedView?
