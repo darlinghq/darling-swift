@@ -35,9 +35,13 @@ endfunction()
 
 add_extension_reexporter(swiftExtensionFoundation ExtensionFoundation)
 add_extension_reexporter(swiftExtensionKit ExtensionKit)
-# Darling has ExtensionFoundation (darling, src/frameworks/ExtensionFoundation), so its re-exporter is installed. ExtensionKit
-# exists for Mac Catalyst only, so its macOS re-exporter is not.
+# ExtensionFoundation is built below in the system component, so its re-exporter is installed there.
+# macOS ExtensionKit lives in darling (src/frameworks/ExtensionKit/macos) under COMPONENT_gui_stubs, so its
+# re-exporter is installed in gui_stubs only when that framework is built.
 install(TARGETS swiftExtensionFoundationReexport DESTINATION libexec/darling/usr/lib/swift)
+if (COMPONENT_gui_stubs AND EXISTS "${DARLING_TOP_DIRECTORY}/src/frameworks/ExtensionKit/macos")
+	install(TARGETS swiftExtensionKitReexport DESTINATION libexec/darling/usr/lib/swift COMPONENT gui_stubs)
+endif()
 
 if (SWIFT_TOOLCHAIN_FOUND)
 	add_darling_swift_library(ExtensionFoundation
