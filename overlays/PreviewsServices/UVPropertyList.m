@@ -2,5 +2,5 @@
 
 #import "UVPropertyList.h"
 
-@implementation UVPropertyList // Holds nothing yet: no caller can receive one, as no connection ever reaches a service; Example (#bybylang): type UVPropertyList
+@implementation UVPropertyList // Holds nothing yet: no caller can receive one, as no connection ever reaches a service
 @end
