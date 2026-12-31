@@ -88,7 +88,8 @@ foreach(arch IN LISTS runtime_archs)
 	set(archive "${dir}/Core/libswiftCore.dylib")
 	add_custom_command(
 		OUTPUT "${dir}/build.ninja"
-		COMMAND "${CMAKE_COMMAND}" -G Ninja -S "${runtime_view}/Runtimes/Core" -B "${dir}"
+		COMMAND "${CMAKE_COMMAND}" -E env PYTHONDONTWRITEBYTECODE=1
+			"${CMAKE_COMMAND}" -G Ninja -S "${runtime_view}/Runtimes/Core" -B "${dir}"
 			"-DCMAKE_MAKE_PROGRAM=${DARLING_NINJA}"
 			"-DCMAKE_TOOLCHAIN_FILE=${runtime_dir}/toolchain.cmake"
 			"-DCMAKE_PROJECT_INCLUDE=${runtime_dir}/archive.cmake"
@@ -110,7 +111,9 @@ foreach(arch IN LISTS runtime_archs)
 		VERBATIM)
 	# Always run: ninja knows when there is nothing to do, also after a change of an SDK header.
 	add_custom_target(swiftCore_${arch}
-		COMMAND "${CMAKE_COMMAND}" --build "${dir}" --parallel 4 --target Core/libswiftCore.dylib
+		# The generator scripts in the checkout's utils would leave their byte code there.
+		COMMAND "${CMAKE_COMMAND}" -E env PYTHONDONTWRITEBYTECODE=1
+			"${CMAKE_COMMAND}" --build "${dir}" --parallel 4 --target Core/libswiftCore.dylib
 		BYPRODUCTS "${archive}"
 		DEPENDS "${dir}/build.ninja"
 		COMMENT "Building the Swift runtime for ${arch}"
