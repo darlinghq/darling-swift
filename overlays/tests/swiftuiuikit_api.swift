@@ -2,7 +2,7 @@
 
 // Unit test for SwiftUIUIKit: UIViewRepresentable._resetUIView, UIViewControllerRepresentable,
 // UIHostingController.sizeThatFits(in:), _UIHostingView, DynamicTypeSize/UIContentSizeCategory,
-// LayoutDirection, UIColor(Color), and ImageRenderer UIKit extensions.
+// LayoutDirection, UserInterfaceSizeClass, UIColor(Color), and ImageRenderer UIKit extensions.
 
 import CoreGraphics
 import Darwin
@@ -266,6 +266,10 @@ struct Main {
 		      UIContentSizeCategory(nil) == .unspecified, "DynamicTypeSize/UIContentSizeCategory nil and unknown")
 		check(LayoutDirection(.leftToRight) == .leftToRight && LayoutDirection(.rightToLeft) == .rightToLeft &&
 		      LayoutDirection(.unspecified) == nil, "LayoutDirection conversions")
+		check(UserInterfaceSizeClass(.compact) == .compact && UserInterfaceSizeClass(.regular) == .regular &&
+		      UserInterfaceSizeClass(.unspecified) == nil &&
+		      UserInterfaceSizeClass(unsafeBitCast(99 as Int, to: UIUserInterfaceSizeClass.self)) == nil,
+		      "UserInterfaceSizeClass conversions")
 
 		var r: CGFloat = -1, g: CGFloat = -1, b: CGFloat = -1, a: CGFloat = -1
 		let got = UIColor(Color(.sRGB, red: 0.25, green: 0.5, blue: 0.75, opacity: 0.8)).getRed(&r, green: &g, blue: &b, alpha: &a)
@@ -325,6 +329,7 @@ struct Main {
 			"$s7SwiftUI19UIHostingControllerC12sizeThatFits2inSo6CGSizeVAG_tFTj",
 			"$s7SwiftUI19UIViewRepresentableP06_resetC0_11coordinator7destroyy0C4TypeQz_11CoordinatorQzyyXEtFTq",
 			"$s7SwiftUI19UIViewRepresentablePAAE06_resetC0_11coordinator7destroyy0C4TypeQz_11CoordinatorQzyyXEtF",
+			"$s7SwiftUI22UserInterfaceSizeClassOyACSgSo06UIUserdeF0VcfC",
 			"$s7SwiftUI29UIViewControllerRepresentableMp",
 			"$s7SwiftUI29UIViewControllerRepresentableP04makecD07context0cD4TypeQzAA0cdE7ContextVyxG_tFTq",
 			"$s7SwiftUI29UIViewControllerRepresentableP06_resetcD0_11coordinator7destroyy0cD4TypeQz_11CoordinatorQzyyXEtFTq",
@@ -351,7 +356,7 @@ struct Main {
 			"$sSo7UIColorC7SwiftUIEyAbC5ColorVcfC",
 		]
 		let missing = symbols.filter { dlsym(UnsafeMutableRawPointer(bitPattern: -2), $0) == nil }
-		check(missing.isEmpty, "All 46 Catalyst SwiftUI symbols resolve via dlsym(RTLD_DEFAULT)", missing)
+		check(missing.isEmpty, "All 47 Catalyst SwiftUI symbols resolve via dlsym(RTLD_DEFAULT)", missing)
 
 		let aliases: [(String, String)] = [
 			("$s7SwiftUI13ImageRendererCAAE02uiC0So7UIImageCSgvg", "$s7SwiftUI13ImageRendererC02uiC0So7UIImageCSgvg"),
@@ -359,13 +364,14 @@ struct Main {
 			("$s7SwiftUI13ImageRendererCAAE8_contentACyxGx_tcfC", "$s7SwiftUI13ImageRendererC8_contentACyxGx_tcfC"),
 			("$s7SwiftUI15DynamicTypeSizeOAAEyACSgSo09UIContentE8CategoryacfC", "$s7SwiftUI15DynamicTypeSizeOyACSgSo09UIContentE8CategoryacfC"),
 			("$s7SwiftUI15LayoutDirectionOAAEyACSgSo018UITraitEnvironmentcD0VcfC", "$s7SwiftUI15LayoutDirectionOyACSgSo018UITraitEnvironmentcD0VcfC"),
+			("$s7SwiftUI22UserInterfaceSizeClassOAAEyACSgSo06UIUserdeF0VcfC", "$s7SwiftUI22UserInterfaceSizeClassOyACSgSo06UIUserdeF0VcfC"),
 		]
 		let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
 		let allAliased = aliases.allSatisfy {
 			let a = dlsym(rtldDefault, $0.0), b = dlsym(rtldDefault, $0.1)
 			return a != nil && a == b
 		}
-		check(allAliased, "All 5 AAE aliases point to exact implementation addresses")
+		check(allAliased, "All 6 AAE aliases point to exact implementation addresses")
 	}
 
 	@MainActor static func main() {
