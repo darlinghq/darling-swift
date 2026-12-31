@@ -189,6 +189,16 @@ extension LayoutDirection {
 	}
 }
 
+extension UserInterfaceSizeClass {
+	public init?(_ uiSizeClass: UIUserInterfaceSizeClass) {
+		switch uiSizeClass {
+		case .compact: self = .compact
+		case .regular: self = .regular
+		default: return nil
+		}
+	}
+}
+
 // Applications bind these initializers by the names SwiftUI's own module gives them. An extension here is in
 // another module for the compiler, which puts that into the name, so each is also exported under SwiftUI's name.
 // An initializer of a struct takes its argument owned and returns the value, as these functions do.
