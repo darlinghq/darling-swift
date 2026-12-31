@@ -117,7 +117,7 @@ open class NSTableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemId
     /// Stored only: section header rows are not shown yet.
     open var sectionHeaderViewProvider: SectionHeaderViewProvider?
 
-    /// Stored only: nothing is animated. GUESS: the starting value, not verified on macOS.
+    /// Stored only: nothing is animated. The starting value is that of macOS 26.
     open var defaultRowAnimation: NSTableView.AnimationOptions = .effectFade
 
     private weak var host: NSTableView?
