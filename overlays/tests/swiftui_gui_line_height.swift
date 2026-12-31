@@ -66,7 +66,9 @@ MainActor.assumeIsolated {
     let helvetica = Font.custom("Helvetica", fixedSize: 20), small = Font.custom("Helvetica", fixedSize: 10)
     expect(text.font(.custom("Helvetica", fixedSize: 17.5)).lineHeight(.multiple(factor: 1.5)), 78.75, [17.5, 43.75, 70], "17.5 points")
     expect(Text(verbatim: "H\nH").font(helvetica).lineHeight(.multiple(factor: 2)).font(small), 80, [20, 60], "the font of the text counts, not that of the environment")
-    expect(Text(verbatim: "H").font(small) + Text(verbatim: "H").font(helvetica), 20, [15], "two fonts without a line height")
+    // without a line height the metrics are those of the font standing in for Helvetica
+    let natural = measure(Text(verbatim: "H").font(helvetica)), naturalLines = measure(Text(verbatim: "H\nH").font(helvetica))
+    expect(Text(verbatim: "H").font(small) + Text(verbatim: "H").font(helvetica), natural.height, natural.baselines, "two fonts without a line height")
     expect((Text(verbatim: "H").font(small) + Text(verbatim: "H").font(helvetica)).lineHeight(.multiple(factor: 2)), 40, [20], "the largest font of a line counts")
     @MainActor func h(_ string: String, _ font: Font, raised offset: CGFloat = 0) -> Text { Text(verbatim: string).font(font).baselineOffset(offset) }
     expect((h("H\n", small) + h("H", helvetica)).lineHeight(.leading(increase: 10)), 50, [10, 40], "a larger font in the second paragraph")
@@ -83,7 +85,7 @@ MainActor.assumeIsolated {
     expect((h("H\n", helvetica, raised: 5) + h("H", helvetica)).lineHeight(.exact(points: 40)), 80, [20, 60], "the first paragraph raised, exactly 40")
     expect(Text(verbatim: "p").font(helvetica).lineHeight(.tight).padding(10), 40, [34.25], "a descender below a tight line shows")
     expect(Text(verbatim: "H\nH").font(helvetica).lineHeight(.exact(points: 30)).lineHeight(.exact(points: 50)), 60, [20, 50], "the inner line height counts")
-    expect(Text(verbatim: "H\nH").font(helvetica).lineHeight(nil).lineHeight(.exact(points: 50)), 40, [15, 35], "an inner nil restores the font's")
+    expect(Text(verbatim: "H\nH").font(helvetica).lineHeight(nil).lineHeight(.exact(points: 50)), naturalLines.height, naturalLines.baselines, "an inner nil restores the font's")
     check(EnvironmentValues().lineHeight == nil, "the default is nil")
 
     // In a window, a text has a layer of its own, which has to have room for the parts of the font below a low line.
