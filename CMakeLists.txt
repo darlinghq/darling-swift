@@ -559,6 +559,8 @@ if (SWIFT_TOOLCHAIN_FOUND AND BUILD_TARGET_64BIT AND TARGET swiftFoundation)
 	add_dependencies(swiftWebKit swiftFoundation)
 endif()
 
+include(runtime/runtime.cmake)
+
 include(swift_markers.cmake)
 
 include(prebuilt_install.cmake)
