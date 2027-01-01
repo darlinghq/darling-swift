@@ -110,6 +110,30 @@ private struct Toggling: View {
 	return (below, host)
 }
 
+private final class Target: NSObject {
+	var fired = 0
+	@objc func fire() { fired += 1 }
+}
+
+// A controller with a view of its own, as one from a nib has, with a button that covers the lower half.
+private final class OwnViewController: UIHostingController<AnyView> {
+	let button = UIButton(frame: CGRect(x: 0, y: 50, width: 200, height: 50))
+
+	override func loadView() {
+		let root = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
+		root.addSubview(button)
+		view = root
+	}
+}
+
+private final class OneRow: NSObject, UITableViewDataSource, UITableViewDelegate {
+	let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+	var selected = 0
+	func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { 1 }
+	func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell { cell }
+	func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) { selected += 1 }
+}
+
 @main
 struct Main {
 	@MainActor static var checks = 0
@@ -195,9 +219,204 @@ struct Main {
 		missBelow.removeFromSuperview()
 	}
 
+	@MainActor static func testCancel(_ root: UIView) {
+		let scrolled = Count()
+		let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+		scroll.contentSize = CGSize(width: 200, height: 600)
+		let inScroll = _UIHostingView(rootView: pressButton { scrolled.actions += 1 })
+		inScroll.frame = CGRect(x: 0, y: 0, width: 200, height: 100)
+		scroll.addSubview(inScroll)
+		root.addSubview(scroll)
+		spin(0.5)
+		// Points of the root: those of the scroll view move as it scrolls.
+		pointer(.down, root, 100, 80)
+		spin(0.3)
+		check(isGreen(pixel(inScroll, 100, 50)), "a Button in a scroll view is pressed", pixel(inScroll, 100, 50))
+		for y in stride(from: CGFloat(70), through: 20, by: -10) {
+			pointer(.dragged, root, 100, y)
+		}
+		pointer(.up, root, 100, 20)
+		spin(1)
+		check(scroll.contentOffset.y > 0 && scrolled.actions == 0 && isRed(pixel(inScroll, 100, 50)),
+		      "a drag that scrolls gives up the press", (scroll.contentOffset, scrolled.actions, pixel(inScroll, 100, 50)))
+		scroll.removeFromSuperview()
+
+		let long = Count()
+		let (longBelow, longHost) = mounted(Color.red.onLongPressGesture(minimumDuration: 0.3) { long.actions += 1 }, in: root)
+		pointer(.down, longHost, 100, 50)
+		pointer(.cancelled, longHost, 100, 50)
+		spin(0.6)
+		check(long.actions == 0, "a cancelled long press never runs", long.actions)
+		pointer(.down, longHost, 100, 50)
+		spin(0.6)
+		pointer(.up, longHost, 100, 50)
+		spin(0.3)
+		check(long.actions == 1, "the next long press runs", long.actions)
+		longBelow.removeFromSuperview()
+
+		let tapped = Count(), target = Target()
+		let (parent, child) = mounted(pressButton { tapped.actions += 1 }, in: root)
+		parent.addGestureRecognizer(UITapGestureRecognizer(target: target, action: #selector(Target.fire)))
+		click(child, 100, 50)
+		check(target.fired == 1 && tapped.actions == 0 && isRed(pixel(child, 100, 50)),
+		      "a tap recognizer above takes the click and nothing stays pressed",
+		      (target.fired, tapped.actions, pixel(child, 100, 50)))
+		parent.removeFromSuperview()
+	}
+
+	@MainActor static func testRemoval(_ root: UIView) {
+		let removed = Count()
+		let (below, host) = mounted(pressButton { removed.actions += 1 }, in: root)
+		pointer(.down, host, 100, 50)
+		host.removeFromSuperview()
+		// The window goes on sending the touch to the host.
+		pointer(.up, below, 100, 50)
+		spin(0.3)
+		check(removed.actions == 0, "a host removed during the press runs no action", removed.actions)
+		below.addSubview(host)
+		spin(0.5)
+		check(isRed(pixel(host, 100, 50)), "and comes back not pressed", pixel(host, 100, 50))
+		click(host, 100, 50)
+		check(removed.actions == 1, "and takes the next click", removed.actions)
+
+		let replaced = Count()
+		pointer(.down, host, 100, 50)
+		host.rootView = pressButton { replaced.actions += 1 }
+		spin(0.3)
+		pointer(.up, host, 100, 50)
+		spin(0.3)
+		// Whether the press carries over to the new content is not known; the old action must not run.
+		check(removed.actions == 1 && replaced.actions <= 1, "a new rootView during the press drops the old action",
+		      (removed.actions, replaced.actions))
+		print("note: the new action ran \(replaced.actions) times")
+		below.removeFromSuperview()
+
+		let gone = Count()
+		let goneBelow = Below(frame: CGRect(x: 0, y: 100, width: 200, height: 200))
+		root.addSubview(goneBelow)
+		let leaving = _UIHostingView(rootView: AnyView(Color.red))
+		leaving.frame = CGRect(x: 0, y: 0, width: 200, height: 100)
+		goneBelow.addSubview(leaving)
+		leaving.rootView = AnyView(pressButton { [weak leaving] in
+			gone.actions += 1
+			leaving?.removeFromSuperview()
+		})
+		spin(0.5)
+		click(goneBelow, 100, 50)
+		check(gone.actions == 1 && leaving.superview == nil, "an action may remove its host", gone.actions)
+		goneBelow.removeFromSuperview()
+
+		let early = Count()
+		let below2 = Below(frame: CGRect(x: 0, y: 100, width: 200, height: 200))
+		root.addSubview(below2)
+		let dragged = _UIHostingView(rootView: AnyView(Color.red))
+		dragged.rootView = AnyView(Color.red.gesture(DragGesture(minimumDistance: 0)
+			.onChanged { [weak dragged] _ in early.changes += 1; dragged?.removeFromSuperview() }
+			.onEnded { _ in early.actions += 1 }))
+		dragged.frame = CGRect(x: 0, y: 0, width: 200, height: 100)
+		below2.addSubview(dragged)
+		spin(0.5)
+		pointer(.down, below2, 100, 50)
+		pointer(.up, below2, 100, 50)
+		spin(0.3)
+		check(early.changes == 1 && early.actions == 0 && below2.began == 0,
+		      "a host removed as the press begins gets no end", (early.changes, early.actions, below2.began))
+		below2.removeFromSuperview()
+	}
+
+	@MainActor static func testOwnViewAndCell(_ root: UIView) {
+		let drawn = Count(), target = Target()
+		let own = OwnViewController(rootView: AnyView(Color.red.onTapGesture { drawn.actions += 1 }))
+		own.loadViewIfNeeded()
+		own.button.addTarget(target, action: #selector(Target.fire), for: .touchUpInside)
+		root.addSubview(own.view)
+		spin(0.5)
+		click(own.view, 100, 75)
+		click(own.view, 100, 25)
+		check(target.fired == 1 && drawn.actions == 0, "a controller's own button works and its drawn content gets no input",
+		      (target.fired, drawn.actions))
+		own.view.removeFromSuperview()
+
+		let pressed = Count(), reused = Count(), rows = OneRow()
+		let content = VStack(spacing: 0) {
+			pressButton { pressed.actions += 1 }.frame(height: 50)
+			Color.clear.frame(height: 50)
+		}
+		let host = _UIHostingView(rootView: AnyView(content))
+		host.frame = CGRect(x: 0, y: 0, width: 200, height: 100)
+		rows.cell.contentView.addSubview(host)
+		let table = UITableView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+		table.rowHeight = 100
+		table.dataSource = rows
+		table.delegate = rows
+		root.addSubview(table)
+		spin(0.5)
+		click(host, 100, 25)
+		check(pressed.actions == 1 && rows.selected == 0, "a Button in a cell takes the click from the row",
+		      (pressed.actions, rows.selected))
+		click(host, 100, 75)
+		check(rows.selected == 1, "a click beside it selects the row", rows.selected)
+		// What reuse does to a cell: out of the table, new content, back in.
+		pointer(.down, host, 100, 25)
+		rows.cell.removeFromSuperview()
+		host.rootView = AnyView(pressButton { reused.actions += 1 })
+		table.addSubview(rows.cell)
+		spin(0.5)
+		pointer(.up, root, 100, 25)
+		spin(0.3)
+		check(pressed.actions == 1 && reused.actions == 0, "a cell reused during the press runs no action",
+		      (pressed.actions, reused.actions))
+		table.removeFromSuperview()
+	}
+
+	// Last: the toolbar stays. The real host window is asked to move, and only that call is replaced.
+	@MainActor static func testWindowDrag(_ root: UIView) {
+		guard let window = root.window, let scene = window.windowScene as NSObject?,
+		      let titlebar = scene.value(forKey: "titlebar") as? NSObject,
+		      let toolbar = NSClassFromString("NSToolbar") as? NSObject.Type,
+		      let host = scene.value(forKey: "_host") as? NSObject,
+		      let method = class_getInstanceMethod(type(of: host), NSSelectorFromString("performWindowDrag")) else {
+			check(false, "a toolbar and the host window are there")
+			return
+		}
+		titlebar.setValue(toolbar.init(), forKey: "toolbar")
+		spin(0.5)
+		check(window.safeAreaInsets.top >= 30, "the toolbar covers the top of the content", window.safeAreaInsets.top)
+		var windowDrags = 0
+		let counted: @convention(block) (AnyObject) -> Void = { _ in windowDrags += 1 }
+		method_setImplementation(method, imp_implementationWithBlock(counted))
+
+		let drag = Count()
+		let following = _UIHostingView(rootView: Color.red.gesture(DragGesture(minimumDistance: 0)
+			.onChanged { _ in drag.changes += 1 }.onEnded { _ in drag.actions += 1 }))
+		following.frame = CGRect(x: 0, y: 0, width: 200, height: 30)
+		let passing = _UIHostingView(rootView: Color.red)
+		passing.frame = CGRect(x: 200, y: 0, width: 200, height: 30)
+		window.addSubview(following)
+		window.addSubview(passing)
+		spin(0.5)
+		pointer(.down, following, 20, 10)
+		pointer(.dragged, following, 60, 10)
+		pointer(.up, following, 60, 10)
+		spin(0.3)
+		check(windowDrags == 0 && drag.changes >= 2 && drag.actions == 1, "a drag that a gesture takes stays in the content",
+		      (windowDrags, drag.changes, drag.actions))
+		pointer(.down, passing, 20, 10)
+		pointer(.dragged, passing, 60, 10)
+		pointer(.up, passing, 60, 10)
+		spin(0.3)
+		check(windowDrags == 1, "a drag of content without a gesture moves the window", windowDrags)
+		following.removeFromSuperview()
+		passing.removeFromSuperview()
+	}
+
 	@MainActor static func run(_ root: UIView) {
 		testClicks(root)
 		testDragAndMiss(root)
+		testCancel(root)
+		testRemoval(root)
+		testOwnViewAndCell(root)
+		testWindowDrag(root)
 		print(failures == 0 ? "PASS: swiftuiuikit_input (\(checks) checks)"
 		      : "FAIL: swiftuiuikit_input (\(failures)/\(checks) failed)")
 		exit(failures == 0 ? 0 : 1)
