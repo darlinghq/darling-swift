@@ -40,6 +40,7 @@ Event/HitTest/HitTestingSupport.swift
 Event/HitTest/ResponderBasedHitTesting.swift
 Event/InputEvent/Keyboard/KeyPressModifier.swift
 Event/InputEvent/Keyboard/KeyboardShortcut.swift
+Event/Platform/AppKit/AppKitKeyEventConversions.swift
 Event/Platform/AppKit/NSViewResponder.swift
 Event/Responder/AllowsWindowActivationEventsResponder.swift
 Event/Responder/AnyDragResponder.swift
