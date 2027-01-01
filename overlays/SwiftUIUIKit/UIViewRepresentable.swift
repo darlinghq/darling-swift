@@ -1,11 +1,13 @@
 // UIViewRepresentable and UIHostingController of SwiftUI, written for Darling from Apple's public SwiftUI
 // documentation; the requirement list follows OpenSwiftUI's declaration of the protocol (MIT).
 //
-// The UIKit side of SwiftUI is partial: a representable that is the root view of a hosting controller is shown,
-// while one inside other SwiftUI content occupies no space, as Darling's SwiftUI draws with AppKit only.
+// The UIKit side of SwiftUI is partial: a hosting view or controller shows a representable that is its root view, and
+// draws any other root with OpenSwiftUI's CAHostingLayer, which gets no input yet. A representable inside other
+// SwiftUI content occupies no space.
 
 import Foundation
-import SwiftUI
+import QuartzCore
+@_spi(ForUIKitOnly) import SwiftUI
 import UIKit
 
 @preconcurrency @MainActor
@@ -79,6 +81,7 @@ struct MountedView {
 	let view: UIView
 	let update: @MainActor (Any) -> Void
 	let sizeThatFits: @MainActor (CGSize) -> CGSize
+	var intrinsicContentSize: (@MainActor () -> CGSize)? = nil
 	let dismantle: @MainActor () -> Void
 }
 
@@ -139,14 +142,81 @@ func mountRootView<Content: View>(
 	_ rootView: Content,
 	into container: UIView,
 	parent: UIViewController?
-) -> MountedView? {
+) -> MountedView {
 	if let representable = rootView as? any UIViewRepresentable {
 		return mount(representable, into: container)
 	}
 	if let representable = rootView as? any UIViewControllerRepresentable {
 		return mountController(representable, into: container, parent: parent)
 	}
-	return nil
+	return mountDrawn(rootView, into: container)
+}
+
+@MainActor private var reportedContentTypes: Set<ObjectIdentifier> = []
+
+// Private, so that its overrides add no exported names.
+private final class DrawnContentView<Content: View>: UIView {
+	let hosting: CAHostingLayer<Content>
+
+	init(rootView: Content) {
+		var environment = EnvironmentValues()
+		environment.locale = .current
+		environment.calendar = .current
+		environment.timeZone = .current
+		hosting = CAHostingLayer(rootView: rootView, environment: environment)
+		super.init(frame: .zero)
+		// Hit tests then answer the view that hosts this one.
+		isUserInteractionEnabled = false
+		hosting.anchorPoint = .zero
+		layer.addSublayer(hosting)
+		hosting.observeSizeThatFitsChanges(proposal: .unspecified) { [weak self] _ in
+			self?.superview?.invalidateIntrinsicContentSize()
+		}
+	}
+
+	required init?(coder: NSCoder) {
+		return nil
+	}
+
+	override func layoutSubviews() {
+		super.layoutSubviews()
+		CATransaction.begin()
+		CATransaction.setDisableActions(true)
+		hosting.frame = bounds
+		let scale = window?.screen.scale ?? traitCollection.displayScale
+		if scale > 0, hosting.contentsScale != scale {
+			hosting.contentsScale = scale
+			hosting.setNeedsLayout()
+		}
+		CATransaction.commit()
+	}
+
+	override func didMoveToWindow() {
+		super.didMoveToWindow()
+		setNeedsLayout()
+	}
+}
+
+@MainActor
+private func mountDrawn<Content: View>(_ rootView: Content, into container: UIView) -> MountedView {
+	if reportedContentTypes.insert(ObjectIdentifier(Content.self)).inserted {
+		NSLog("%@", "SwiftUI: a hosting view of \(Content.self) draws its content but does not handle input yet")
+	}
+	let view = DrawnContentView(rootView: rootView)
+	view.frame = container.bounds
+	view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+	container.addSubview(view)
+	return MountedView(
+		view: view,
+		update: { value in
+			if let value = value as? Content {
+				view.hosting.rootView = value
+			}
+		},
+		sizeThatFits: { view.hosting.sizeThatFits(proposedSize(for: $0)) },
+		intrinsicContentSize: { view.hosting.sizeThatFits(.unspecified) },
+		dismantle: { view.removeFromSuperview() }
+	)
 }
 
 public struct UIHostingControllerSizingOptions: OptionSet, Sendable {
