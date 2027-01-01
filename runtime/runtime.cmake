@@ -98,6 +98,8 @@ foreach(arch IN LISTS runtime_archs)
 			"-DRUNTIME_AR=${runtime_tools}-ar" "-DRUNTIME_RANLIB=${runtime_tools}-ranlib"
 			-C "${runtime_view}/Runtimes/Core/cmake/caches/Vendors/Apple/apple-common.cmake"
 			-DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_FLAGS=${runtime_cxx_flags}"
+			# The sources put Swift.swiftmodule in a directory; without this, CMake 4.4.3 to 4.5.1 write a file of that name.
+			-DCMAKE_POLICY_DEFAULT_CMP0195=NEW
 			"-DSwiftCore_ARCH_SUBDIR=${arch}" -DSwiftCore_PLATFORM_SUBDIR=macosx
 			# As in the release; the first three differ from the defaults for Apple's own build.
 			-DSwiftCore_ENABLE_RUNTIME_FUNCTION_COUNTERS=OFF -DSwiftCore_ENABLE_STRICT_AVAILABILITY=OFF
