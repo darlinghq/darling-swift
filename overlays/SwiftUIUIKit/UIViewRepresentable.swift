@@ -211,12 +211,28 @@ private func mountDrawn<Content: View>(_ rootView: Content, into container: UIVi
 		update: { value in
 			if let value = value as? Content {
 				view.hosting.rootView = value
+				// The next render would be too late for a layout pass that comes first.
+				view.superview?.invalidateIntrinsicContentSize()
 			}
 		},
 		sizeThatFits: { view.hosting.sizeThatFits(proposedSize(for: $0)) },
 		intrinsicContentSize: { view.hosting.sizeThatFits(.unspecified) },
 		dismantle: { view.removeFromSuperview() }
 	)
+}
+
+// A controller's view, which reports the size of its content. Private, so that its overrides add no exported names.
+@preconcurrency @MainActor
+private final class ControllerRootView: UIView {
+	var content: (@MainActor () -> MountedView?)?
+
+	override var intrinsicContentSize: CGSize {
+		content?()?.intrinsicContentSize?() ?? super.intrinsicContentSize
+	}
+
+	override func sizeThatFits(_ size: CGSize) -> CGSize {
+		content?()?.sizeThatFits(size) ?? super.sizeThatFits(size)
+	}
 }
 
 public struct UIHostingControllerSizingOptions: OptionSet, Sendable {
@@ -262,6 +278,15 @@ open class UIHostingController<Content: View>: UIViewController {
 		if let previous = mounted {
 			self.mounted = nil
 			previous.dismantle()
+		}
+		// Replaced here and not in loadView, whose override would export a name Apple's library does not have.
+		// A view from a nib or a subclass is kept.
+		if let plain = view, type(of: plain) == UIView.self {
+			let container = ControllerRootView(frame: plain.frame)
+			container.autoresizingMask = plain.autoresizingMask
+			container.backgroundColor = plain.backgroundColor
+			container.content = { [weak self] in self?.mounted }
+			view = container
 		}
 		self.mounted = mountRootView(rootView, into: view, parent: self)
 	}

@@ -311,6 +311,19 @@ struct Main {
 		let controllerSize = controller.sizeThatFits(in: CGSize(width: 200, height: 100))
 		check(controllerSize.width > 0 && controllerSize.height > 0, "UIHostingController<Text> sizeThatFits above zero",
 		      controllerSize)
+		let intrinsic = controller.view.intrinsicContentSize, fitting = controller.view.sizeThatFits(CGSize(width: 200, height: 100))
+		check(intrinsic.width > 0 && intrinsic.height > 0 && fitting == controllerSize,
+		      "UIHostingController view reports the size of its content", (intrinsic, fitting))
+
+		// Before any render: the new size and the invalidation are both there at once.
+		let counting = CountingHostingView(rootView: Text("Hi"))
+		root.addSubview(counting)
+		let short = counting.intrinsicContentSize
+		counting.invalidations = 0
+		counting.rootView = Text("A much longer line of text")
+		check(counting.invalidations > 0 && counting.intrinsicContentSize.width > short.width,
+		      "rootView change invalidates the intrinsic size", (counting.invalidations, short))
+		counting.removeFromSuperview()
 
 		weak var weakStack: UIView?
 		weak var weakStackLayer: CALayer?
@@ -496,6 +509,15 @@ struct Main {
 		}
 		_ = UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(Delegate.self))
 		exit(2)
+	}
+}
+
+private final class CountingHostingView: _UIHostingView<Text> {
+	var invalidations = 0
+
+	override func invalidateIntrinsicContentSize() {
+		invalidations += 1
+		super.invalidateIntrinsicContentSize()
 	}
 }
 

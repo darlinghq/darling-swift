@@ -148,6 +148,7 @@ open class _UIHostingView<Content: View>: UIView {
 	}
 
 	public var safeAreaRegions: SafeAreaRegions = .all
+	// GUESS: ignored. A change of the drawn content's size always invalidates, as if this were true.
 	public var invalidatesIntrinsicContentSizeOnIdealSizeChange: Bool = false
 
 	public required init(rootView: Content) {
