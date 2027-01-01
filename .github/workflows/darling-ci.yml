@@ -1,0 +1,85 @@
+name: Darling CI (Submodule)
+
+# Builds Darling's packages with this repository in place of its src/external/swift submodule, so that a change here
+# that breaks Darling's build shows up on its own pull request instead of on Darling's master after the next submodule
+# update. The steps are those of darlinghq/darling-shared_github_actions@submodule_full_regression_v1, inlined because
+# that action checks the submodule out without Git LFS, and this repository's runtime dylibs are LFS files.
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    types: [ synchronize, opened, reopened, ready_for_review ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+permissions:
+  contents: read
+
+jobs:
+  full_regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Darling
+        uses: actions/checkout@v4
+        with:
+          repository: darlinghq/darling
+
+      # As in Darling's own workflow: LFS egress from git-lfs.darlinghq.org is metered, so nothing is smudged here and
+      # only ICU's LFS files, cached by revision, are materialised; this repository's come with its own checkout below.
+      - name: Checkout Darling's submodules
+        env:
+          GIT_LFS_SKIP_SMUDGE: 1
+        run: git submodule update --init --recursive --depth 1 --jobs 8
+
+      - name: Identify ICU's revision
+        id: icu
+        run: echo "rev=$(git rev-parse HEAD:src/external/icu)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore ICU's LFS objects
+        uses: actions/cache@v4
+        with:
+          path: .git/modules/src/external/icu/lfs
+          key: lfs-icu-${{ steps.icu.outputs.rev }}
+
+      - name: Materialise ICU's LFS files
+        run: git -C src/external/icu lfs pull
+
+      - name: Replace src/external/swift with this revision
+        run: rm -r src/external/swift
+
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+        with:
+          path: src/external/swift
+          submodules: recursive
+          lfs: true
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install devscripts equivs debhelper
+          sudo mk-build-deps -i -r -t "apt-get --no-install-recommends -y" debian/control
+
+      # https://github.com/actions/virtual-environments/issues/2606#issuecomment-772683150
+      - name: Free up space
+        run: sudo rm -rf /usr/share/dotnet
+
+      - name: Build DEBs
+        run: |
+          set -o pipefail
+          ./tools/debian/make-deb 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      # The build log runs to hundreds of thousands of lines: put the first errors where the run page shows them.
+      - name: Summarise the build failure
+        if: failure()
+        run: |
+          {
+            echo '### First build errors'
+            echo '```'
+            grep -n -m 40 -E -B 3 -A 6 '(^|: )error: |Undefined symbols|^ld: [^w]|fatal error: |CMake Error|The following tests FAILED' \
+              "$RUNNER_TEMP/build.log" || echo 'no compiler, linker, CMake or test error found; see the Build DEBs log'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
