@@ -294,14 +294,14 @@ extension String {
     }
 
     public init(localized resource: LocalizedStringResource) {
-        self = String._localized(resource._defaultValue, key: resource.key, table: resource.table, bundle: resource._bundle, locale: resource.locale)
+        self = resource._defaultValue._formatted(resource._localizedFormat, locale: resource.locale)
     }
 
     // Disfavored so that a literal argument picks the `LocalizationValue` form.
     @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
     @_disfavoredOverload
     public init(localized resource: LocalizedStringResource, options: LocalizationOptions) {
-        self = String._localized(resource._defaultValue, key: resource.key, table: resource.table, bundle: resource._bundle, locale: resource.locale, replacements: options.replacements)
+        self = resource._defaultValue._formatted(resource._localizedFormat, locale: resource.locale, replacements: options.replacements)
     }
 
     private static func _localized(_ value: LocalizationValue, key: String, table: String?, bundle: Bundle?, locale: Locale, replacements: [any CVarArg]? = nil) -> String {
@@ -434,6 +434,16 @@ public struct LocalizedStringResource : Equatable, ExpressibleByStringInterpolat
         case .forClass(let cls): return Bundle(for: cls)
         case .atURL(let url): return Bundle(url: url)
         }
+    }
+
+    /// The translation of `key` before its arguments are substituted. Unlike `String(localized:locale:)`, a resource is
+    /// looked up in its locale: with the current locale, which is the default, in the user's preferred languages, whatever
+    /// the main bundle is localized in, and with any other one in the localization that suits its identifier
+    /// (observed on macOS 26).
+    internal var _localizedFormat: String {
+        guard let bundle = _bundle else { return _defaultValue._key }
+        let languages = locale == .current || locale == .autoupdatingCurrent ? Locale.preferredLanguages : [locale.identifier]
+        return bundle.__localizedString(forKey: key, value: _defaultValue._key, table: table, localizations: languages)
     }
 }
 
