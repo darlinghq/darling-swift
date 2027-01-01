@@ -56,8 +56,6 @@ extension View {
 	                                          prompt: S) -> some View {
 		self
 	}
-
-	public func searchFocused(_ binding: FocusState<Bool>.Binding) -> some View { self }
 }
 
 extension Color {
