@@ -173,6 +173,37 @@ open class _UIHostingView<Content: View>: UIView {
 		return super.sizeThatFits(size)
 	}
 
+	private var input: DrawnInputView? { mounted?.view as? DrawnInputView }
+
+	open override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if input?.began(touches, on: self) != true {
+			super.touchesBegan(touches, with: event)
+		}
+	}
+
+	open override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if input?.moved(touches) != true {
+			super.touchesMoved(touches, with: event)
+		}
+	}
+
+	open override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if input?.ended(touches) != true {
+			super.touchesEnded(touches, with: event)
+		}
+	}
+
+	open override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if input?.cancelled(touches) != true {
+			super.touchesCancelled(touches, with: event)
+		}
+	}
+
+	// Darling's own, asked when a drag starts under the toolbar: false lets it move the window.
+	@objc(_darlingFollowsTouch:) func _darlingFollowsTouch(_ touch: UITouch) -> Bool {
+		input?.follows(touch) == true
+	}
+
 	deinit {
 		if let mounted {
 			dismantleOnMain(mounted)
