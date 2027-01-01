@@ -30,7 +30,6 @@ enum _TransferError: Error, CustomStringConvertible {
 
 extension TransferableError {
 	static func _noExport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypesForExport(type: $0) } ?? .exportFailed }
-	static func _noImport(_ type: UTType?) -> TransferableError { type.map { .noConformingContentTypes(type: $0) } ?? .importFailed }
 }
 
 func _decompose<R: TransferRepresentation>(_ representation: R, inputs: _TransferRepresentationInputs = _TransferRepresentationInputs()) -> [ResolvedTransferRepresentation] {
@@ -48,7 +47,8 @@ extension Transferable {
 extension ResolvedTransferRepresentation {
 	func _export(_ item: any Transferable) async throws -> _SentPayload {
 		guard let exporting else { throw TransferableError.exportFailed }
-		let currency = try await exporting(item)
+		let currency: any TransferableCurrency
+		do { currency = try await exporting(item) } catch { throw TransferableError.exportFailed }
 		if let data = currency as? Data { return .data(data) }
 		if let file = currency as? SentTransferredFile { return .file(file) }
 		throw _TransferError.invalidData("an exporter produced \(type(of: currency)), not bytes or a file")
@@ -57,6 +57,14 @@ extension ResolvedTransferRepresentation {
 	/// Runs the importer on `payload`: a file importer given bytes reads a scratch file, a data importer given a file
 	/// reads its bytes.
 	func _import(_ payload: _ReceivedPayload) async throws -> any Transferable {
+		do {
+			return try await _runImporter(payload)
+		} catch {
+			throw TransferableError.importFailed
+		}
+	}
+
+	private func _runImporter(_ payload: _ReceivedPayload) async throws -> any Transferable {
 		guard let importing else { throw TransferableError.importFailed }
 		if isFile {
 			switch payload {
@@ -85,33 +93,42 @@ func _makeScratchDirectory() throws -> URL {
 	return directory
 }
 
-/// A file name for bytes of `type`: the suggestion, with the type's extension when the suggestion has none.
-func _fileName(suggested: String?, for type: UTType?) -> String {
-	let base = suggested.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled"
-	if (base as NSString).pathExtension.isEmpty, let ext = type?.preferredFilenameExtension { return base + "." + ext }
-	return base
+/// The last path component of a suggested or received name; nil when that names no file inside a folder.
+func _safeName(_ name: String?) -> String? {
+	// By scalar: a "/" followed by a combining mark is one Character, and still a separator in a path.
+	guard let scalars = name?.unicodeScalars.split(separator: "/").last else { return nil }
+	let last = String(String.UnicodeScalarView(scalars))
+	return last == "." || last == ".." ? nil : last
 }
 
-/// Runs `body` with a file that holds `payload`'s content, then removes whatever copy was made for it.
+/// A file name for bytes of `type`: the suggestion or a UUID, with the extension UniformTypeIdentifiers gives it.
+func _fileName(suggested: String?, for type: UTType?) -> String {
+	let base = _safeName(suggested) ?? UUID().uuidString
+	guard let type else { return base }
+	return URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true).appendingPathComponent(base, conformingTo: type).lastPathComponent
+}
+
+/// Runs `body` with a scratch file that holds `payload`'s content, then removes it. A file keeps its own name and is
+/// copied even when the receiver may access the original; the suggested name is for bytes only.
 func _withFile<Result>(_ payload: _SentPayload, type: UTType, suggestedName: String?, _ body: (URL) async throws -> Result) async throws -> Result {
+	let directory = try _exportingFile(_makeScratchDirectory)
+	defer { try? FileManager.default.removeItem(at: directory) }
+	let file: URL
 	switch payload {
 	case .file(let sent):
-		if sent.allowAccessingOriginalFile || sent.isTemporarySentFile {
-			defer { if sent.isTemporarySentFile { try? FileManager.default.removeItem(at: sent.file) } }
-			return try await body(sent.file)
-		}
-		let directory = try _makeScratchDirectory()
-		defer { try? FileManager.default.removeItem(at: directory) }
-		let copy = directory.appendingPathComponent(suggestedName.map { _fileName(suggested: $0, for: type) } ?? sent.file.lastPathComponent)
-		try FileManager.default.copyItem(at: sent.file, to: copy)
-		return try await body(copy)
+		defer { if sent.isTemporarySentFile { try? FileManager.default.removeItem(at: sent.file) } }
+		file = directory.appendingPathComponent(_safeName(sent.file.lastPathComponent) ?? UUID().uuidString)
+		try _exportingFile { try FileManager.default.copyItem(at: sent.file, to: file) }
 	case .data(let data):
-		let directory = try _makeScratchDirectory()
-		defer { try? FileManager.default.removeItem(at: directory) }
-		let file = directory.appendingPathComponent(_fileName(suggested: suggestedName, for: type))
-		try data.write(to: file)
-		return try await body(file)
+		file = directory.appendingPathComponent(_fileName(suggested: suggestedName, for: type))
+		try _exportingFile { try data.write(to: file) }
 	}
+	return try await body(file)
+}
+
+// macOS reports a file it cannot read or write during an export as exportFailed.
+func _exportingFile<Result>(_ operation: () throws -> Result) throws -> Result {
+	do { return try operation() } catch { throw TransferableError.exportFailed }
 }
 
 func _bytes(of payload: _SentPayload) async throws -> Data {
@@ -120,7 +137,7 @@ func _bytes(of payload: _SentPayload) async throws -> Data {
 		return data
 	case .file(let sent):
 		defer { if sent.isTemporarySentFile { try? FileManager.default.removeItem(at: sent.file) } }
-		return try Data(contentsOf: sent.file)
+		return try _exportingFile { try Data(contentsOf: sent.file) }
 	}
 }
 
@@ -134,14 +151,15 @@ extension Transferable {
 		}
 	}
 
+	/// A requested type may be a supertype of a representation's type, not a subtype of it.
 	static func _importCandidates(of type: UTType?) -> [ResolvedTransferRepresentation] {
 		_allEntries().filter { entry in
-			entry.importing != nil && (type.map { $0.conforms(to: entry.contentType) } ?? true)
+			entry.importing != nil && (type.map { entry.contentType.conforms(to: $0) } ?? true)
 		}
 	}
 
 	static func _importing(_ payload: _ReceivedPayload, contentType: UTType?) async throws -> Self {
-		guard let entry = _importCandidates(of: contentType).first else { throw TransferableError._noImport(contentType) }
+		guard let entry = _importCandidates(of: contentType).first else { throw TransferableError.importFailed }
 		guard let item = try await entry._import(payload) as? Self else {
 			throw _TransferError.invalidData("the importer of \(entry.contentType.identifier) did not produce a \(Self.self)")
 		}
@@ -149,7 +167,9 @@ extension Transferable {
 	}
 
 	func _exporting(as type: UTType?) async throws -> (entry: ResolvedTransferRepresentation, payload: _SentPayload) {
-		guard let entry = _exportCandidates(as: type).first else { throw TransferableError._noExport(type) }
+		// With no type asked for, macOS takes the first representation even when its condition is false.
+		let chosen = type == nil ? Self._allEntries().first(where: { $0.exporting != nil }) : _exportCandidates(as: type).first
+		guard let entry = chosen else { throw TransferableError._noExport(type) }
 		return (entry, try await entry._export(self))
 	}
 }

@@ -1,0 +1,5 @@
+# Exports of libswiftCryptoTokenKit.dylib, from the declarations of CryptoTokenKit/TKSmartCard.swift (macOS branches). Check with exact_exports.py.
+__swift_FORCE_LOAD_$_swiftCryptoTokenKit
+(extension in CryptoTokenKit):__C.TKSmartCard.send(ins: Swift.UInt8, p1: Swift.UInt8, p2: Swift.UInt8, data: Foundation.Data?, le: Swift.Int?, reply: (Foundation.Data?, Swift.UInt16, Swift.Error?) -> ()) -> ()
+(extension in CryptoTokenKit):__C.TKSmartCard.send(ins: Swift.UInt8, p1: Swift.UInt8, p2: Swift.UInt8, data: Foundation.Data?, le: Swift.Int?) throws -> (sw: Swift.UInt16, response: Foundation.Data)
+(extension in CryptoTokenKit):__C.TKSmartCard.withSession<A>(() throws -> A) throws -> A

@@ -11,7 +11,7 @@ let path = NSTemporaryDirectory() + "file_handle_seek_to_end-\(getpid()).txt"
 FileManager.default.createFile(atPath: path, contents: Data("hello".utf8))
 defer { try? FileManager.default.removeItem(atPath: path) }
 
-let handle = (NSFileHandle.fileHandleForReading(atPath: path) as! NSFileHandle)
+let handle = FileHandle(forReadingAtPath: path)!
 do {
     check(try handle.seekToEnd() == 5, "seekToEnd returns the size")
     check(try handle.seekToEnd() == 5, "seekToEnd at the end stays at the size")

@@ -36,7 +36,8 @@ that says why. To see the difference, diff the file against the checkout, for ex
   `AttributedString+Markdown.swift`, `PresentationIntent.swift` and `AttributedString+Localized.swift`
   implement `AttributedString(markdown:)`, the presentation intents and `AttributedString(localized:)` from the
   public documentation, because swift-foundation does not have them. `FileHandle+SeekToEnd.swift` adds the throwing
-  `seekToEnd()` over the NSError-returning methods of Darling's `NSFileHandle`. `JSONDecoder.allowsJSON5` is a
+  `seekToEnd()` over the NSError-returning methods of Darling's `NSFileHandle`. `Bundle+Localized.swift` adds
+  `Bundle.localizedString(forKey:value:table:localizations:)` over the Objective-C method of the same name. `JSONDecoder.allowsJSON5` is a
   stored flag: the parser stays the 5.4 one, so JSON5-only input still fails to parse.
 - **The ICU shim.** `shims/FoundationICU.h` exposes the libicucore headers as the module `_FoundationICU` that
   swift-foundation imports. A header is admitted only when an overlay source calls into it.
@@ -220,12 +221,34 @@ had no `Predicate` type: a program or framework that names `Predicate<...>` (for
 metadata) bound `_$s10Foundation9PredicateVMa`, which nothing exported.
 
 Parts that upstream compiles only for Apple's Foundation framework (`FOUNDATION_FRAMEWORK`) stay out, as for the other
-upstream files: the conversion to and from `NSPredicate` and `NSExpression`, the `Codable` archiving of
-`Predicate` (its conformance and the keypath allow list; the expressions stay `Codable`, but `PredicateExpressions.KeyPath`
-throws "not supported" when encoding or decoding), `PredicateEvaluate`
-(`#Predicate` calling another predicate) and `StringCaseInsensitiveCompare`. `Predicate` therefore has no `Codable`
-conformance here. `PredicateExpressions.VariableID` takes its numbers from `LockedState` (already in the list): the
+upstream files: the `Codable` archiving of `Predicate` (its conformance and the keypath allow list; the expressions
+stay `Codable`, but `PredicateExpressions.KeyPath` throws "not supported" when encoding or decoding). `Predicate`
+therefore has no `Codable` conformance here. The conversion to and from `NSPredicate` and `NSExpression` is built
+(next section), and so are `PredicateEvaluate` and `StringCaseInsensitiveCompare` (framework list). `PredicateExpressions.VariableID` takes its numbers from `LockedState` (already in the list): the
 `Synchronization` branch of `PredicateExpression.swift` is compiled only off Darwin or with the framework flag.
+
+### NSPredicate.init?(Predicate)
+
+`FoundationEssentials/Predicate/NSPredicateConversion.swift` moves from the plain list to
+`SWIFT_FOUNDATION_FRAMEWORK_FILES`, so it gets `#if FOUNDATION_FRAMEWORK` as true like the other framework files
+and adds `NSPredicate.init?(_: Predicate<T>)` (the symbol Notes.app binds) and `NSExpression.init?(_: Expression<...>)`.
+`CMakeLists.txt` rewrites three things in the copy, each because the file names an Apple-private module:
+`#if canImport(Foundation_Private.NSExpression)` becomes `#if true`; `internal import Foundation_Private.NSExpression`
+becomes an import of `_SwiftFoundationOverlayShims`; `internal import Foundation_Private.NSPredicate` is dropped.
+`shims/FoundationOverlayShims.h` declares the three Darling-implemented methods the file calls and Apple's public
+headers lack: `+[NSExpression expressionForSymbolicString:]`, `+[NSExpression _newKeyPathExpressionForString:]` (Swift
+name `_newKeyPathExpression(for:)`) and `-[NSKeyPathExpression initWithOperand:andKeyPath:]`. So upstream's
+`NSKeyPathExpression(operand:andKeyPath:)` line compiles unchanged and makes an `NSKeyPathExpression`; for an operand
+other than `SELF` its `expressionType` is the function type, as observed on macOS 27.3.
+
+The file also relies on the Swift shapes of Apple's public API (`NSComparisonPredicate.Operator`, the
+`NSCompoundPredicate(andPredicateWithSubpredicates:)` initializers, `NSExpression.expressionType` as a property,
+`NSExpression(forConditional:...)`). Darling's headers give those through darling-foundation
+(`include/Foundation/Foundation.apinotes` and the NSExpression, NSComparisonPredicate and NSCompoundPredicate
+headers), so this overlay needs a darling-foundation that has them (darlinghq/darling-foundation#381 and #386);
+against older headers the file does not compile.
+
+Sources: swift-foundation open source (Apache-2.0), Darling source. No Apple binary or private source was read.
 
 `Foundation/Dictionary.swift` (the `Dictionary` and `NSDictionary` bridging of the 5.4 overlay) is now
 `Foundation/DictionaryBridging.swift`: swiftc names private declarations by file name and refuses two inputs both
@@ -262,8 +285,8 @@ key string swift-corelibs-foundation uses while `darling-foundation` declares no
 trees): `NSAttributedString(attributedString)` boxes `Morphology` as `__SwiftValue` under `"NSMorphology"`, which
 round-trips back to `AttributedString`, while non-`Morphology` Objective-C values under `"NSMorphology"` throw
 `CocoaError.coderInvalidValue` in scoped conversion and are dropped in unscoped conversion. Not provided: the macOS 14
-properties and `Morphology.Pronoun`, `isUnspecified`, `Morphology.user`, and the `inflect` and `inflectionAlternative`
-attributes (`canInflect` answers `false`).
+properties and `Morphology.Pronoun`, `isUnspecified` and `Morphology.user`. The `inflect` and `inflectionAlternative`
+attributes are stored and coded, but nothing inflects text (`canInflect` answers `false`).
 
 `tests/morphology.swift` (it also passes against the macOS 26.7.3 Foundation) covers `Morphology` raw values and `Codable` string forms, `CustomPronoun` language
 checks, case-insensitive storage and decoding as written, `InflectionRule`, `AttributedString` and
@@ -378,6 +401,10 @@ One more edit is applied to `SortDescriptor.swift`: Darling's `NSSortDescriptor.
 `ascending` as methods where Apple's header has properties, so the copy calls `descriptor.key()`, `.selector()` and
 `.ascending()`. Declaring them as properties in the header makes that edit unnecessary.
 
+`AttributedStringCodable.swift` is in the list for `AttributedString: Codable`, the `CodableWithConfiguration`
+conformances of `AttributedString` and `AttributeContainer`, and the coding of attribute values that conform to
+`NSSecureCoding`. Its import of Apple's `CollectionsInternal` becomes one of `_RopeModule`, which this overlay builds.
+
 Still not usable this way: `Predicate/Archiving` imports `ReflectionInternal` and `AsyncMessage+AsyncSequence.swift` needs
 `Deque`; those need Darling-written replacements. The `NotificationCenter` message files compile this way with their
 Apple-internal imports stripped (see "NotificationCenter messages").
@@ -458,10 +485,13 @@ name clashes with the NSNumber property).
 
 ## Accelerate BNNS descriptor overlay
 
-The default build compiles `overlays/Accelerate/Accelerate.swift`, which holds `BNNS.Shape`, `BNNSScalar` and the typed
-`BNNSNDArrayDescriptor` initializer. `DARLING_SWIFT_ACCELERATE_BNNS` replaces it with the opt-in source overlay for
-isolated validation: the same BNNS API in `overlays/Accelerate/BNNS.swift`, built over Darling's BNNS types, plus the
-wrappers below. The opt-in overlay does not yet cover the rest of the legacy export surface. Its regression fixture checks
+The default build compiles `overlays/Accelerate/BNNSShape.swift`, which holds `BNNS.Shape`, `BNNSScalar` and the typed
+`BNNSNDArrayDescriptor` initializer over the BNNS types of Darling's Accelerate headers, together with the Swift 5.2.2
+vImage and Quadrature wrappers below (`Quadrature.swift`, `vImage_Buffer.swift`, `vImage_CGImageFormat.swift`,
+`vImage_CVImageFormat.swift`, `vImage_Converter.swift`, `vImage_Error.swift`, `vImage_Options.swift` and the namespace enums of `Accelerate.swift` in
+`overlays/Accelerate/Swift522`). `DARLING_SWIFT_ACCELERATE_BNNS` replaces it with the opt-in source overlay for
+isolated validation: the same BNNS API in `overlays/Accelerate/BNNS.swift`, built over Darling's BNNS types, plus all
+the wrappers below. The opt-in overlay does not yet cover the rest of the legacy export surface. Its regression fixture checks
 exact buffer length, strided writes through the existing C random generator, and pointer identity. The API follows the
 public SDK and black-box descriptor checks on Intel macOS 26.7.3.
 
@@ -476,9 +506,23 @@ the vForce Clang submodule. Its provenance and license follow the other files
 in `overlays/Accelerate/Swift522`.
 
 The source overlay also builds the vImage wrappers (`vImage.Options`, `vImage_Buffer`, `vImage_CGImageFormat`,
-`vImageConverter`, `vImage.Error`) from
+`vImageConverter`, `vImageCVImageFormat`, `vImage.Error`) from
 [Swift 5.2.2](https://github.com/swiftlang/swift/tree/d66af16429153d81a8f5791a6da9d9b3d4b61bc7/stdlib/public/Darwin/Accelerate)
-under Apache-2.0 with the Swift Runtime Library Exception. The five files in `overlays/Accelerate/Swift522` keep their
-license notices, with trailing whitespace normalized. `vImage_CVImageFormat.swift`, the Core Video converters and the
-converter buffer-order queries are not built, because Darling's vImage declares no Core Video image formats or
-`vImage.BufferType`. The wrappers link the C vImage library.
+under Apache-2.0 with the Swift Runtime Library Exception. The six files in `overlays/Accelerate/Swift522` keep their
+license notices, with trailing whitespace normalized. Darling changes `vImage_CVImageFormat.swift` in three places: the
+results of the two Get functions are taken unretained, an unknown pixel buffer format gives nil instead of a crash, and
+the const view of a format no longer allocates memory. `Quadrature.swift` comes from the same release, unchanged but
+for trailing whitespace, over the C `quadrature_integrate`. The wrappers link the C vImage library.
+
+## simd
+
+`simd/simd.swift` and `simd/Quaternion.swift` come from the simd overlay of
+[swiftlang/swift](https://github.com/swiftlang/swift) at tag `swift-5.2.2-RELEASE` (commit
+`d66af16429153d81a8f5791a6da9d9b3d4b61bc7`), `stdlib/public/Darwin/simd`, Apache License v2.0 with the Runtime
+Library Exception. Upstream keeps them as `.gyb` templates; the files here are the output of `utils/gyb.py` of the same
+tag (`--line-directive ''`), with the licence header kept, and these changes:
+
+- `SIMD2`, `SIMD3` and `SIMD4` `_descriptionAsArray` are `@inlinable internal`, as the macOS SDK's
+  `simd.swiftinterface` declares them.
+- `Quaternion.swift` is unchanged. Darling's `QuaternionHashable.swift` adds the `Hashable` conformances of
+  `simd_quatf` and `simd_quatd`, which the 5.2.2 overlay does not have.

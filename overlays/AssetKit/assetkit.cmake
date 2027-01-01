@@ -57,7 +57,7 @@ add_darling_swift_object(PNG SOURCES ${png} MODULES LZ77 CRC Base16 BaseDigits D
 # AssetKit's CLZFSE import refers to the same API as Darling's existing LZFSE target.
 set(lzfse_header "${CMAKE_SOURCE_DIR}/src/external/lzfse/src/lzfse.h")
 set(lzfse_map "${CMAKE_CURRENT_BINARY_DIR}/assetkit-lzfse.modulemap")
-file(WRITE "${lzfse_map}" "module CLZFSE { header \"${lzfse_header}\" export * }\n")
+_darling_swift_write_if_different("${lzfse_map}" "module CLZFSE { header \"${lzfse_header}\" export * }\n")
 file(GLOB_RECURSE assetkit_sources "${adapted}/Sources/AssetKit/*.swift")
 add_darling_swift_library(AssetKit
     SOURCES ${assetkit_sources}

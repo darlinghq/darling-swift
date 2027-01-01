@@ -24,7 +24,6 @@ set(SWIFT_FOUNDATION_ESSENTIALS_FILES
 	"FoundationEssentials/AttributedString/AttributedString+_InternalRunsSlice.swift"
 	"FoundationEssentials/AttributedString/AttributedString.swift"
 	"FoundationEssentials/AttributedString/AttributedStringAttributeConstrainingBehavior.swift"
-	"FoundationEssentials/AttributedString/AttributedStringCodable.swift"
 	"FoundationEssentials/AttributedString/AttributedSubstring.swift"
 	"FoundationEssentials/AttributedString/Collection Stdlib Defaults.swift"
 	"FoundationEssentials/AttributedString/DiscontiguousAttributedSubstring.swift"
@@ -70,7 +69,6 @@ set(SWIFT_FOUNDATION_ESSENTIALS_FILES
 	"FoundationEssentials/Predicate/Expressions/Types.swift"
 	"FoundationEssentials/Predicate/Expressions/UnaryMinus.swift"
 	"FoundationEssentials/Predicate/KeyPath+Inspection.swift"
-	"FoundationEssentials/Predicate/NSPredicateConversion.swift"
 	"FoundationEssentials/Predicate/Predicate+Description.swift"
 	"FoundationEssentials/Predicate/Predicate.swift"
 	"FoundationEssentials/Predicate/PredicateBindings.swift"
@@ -86,6 +84,7 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/Duration+Utils.swift"
 	"FoundationInternationalization/Formatting/ByteCountFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/Date+AnchoredRelativeFormatStyle.swift"
+	"FoundationInternationalization/Formatting/Date/Date+IntervalFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/Date+RelativeFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/Date+VerbatimFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/DateFieldSymbol.swift"
@@ -93,6 +92,7 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 	"FoundationInternationalization/Formatting/Date/DateFormatStyle.swift"
 	"FoundationInternationalization/Formatting/Date/DateParseStrategy.swift"
 	"FoundationInternationalization/Formatting/Date/ICUDateFormatter.swift"
+	"FoundationInternationalization/Formatting/Date/ICUDateIntervalFormatter.swift"
 	"FoundationInternationalization/Formatting/Date/ICURelativeDateFormatter.swift"
 	"FoundationInternationalization/Formatting/Duration+Formatting.swift"
 	"FoundationInternationalization/Formatting/Duration+TimeFormatStyle.swift"
@@ -117,11 +117,13 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 )
 
 # Files compiled with `#if FOUNDATION_FRAMEWORK` taken as true: the variant Apple ships in Foundation.framework, which
-# defines the NSObject-based and localized API (CMakeLists.txt writes the copies to the build directory; the only
-# change is that condition).
+# defines the NSObject-based and localized API (CMakeLists.txt writes the copies to the build directory, with that
+# condition and the edits it lists changed).
 set(SWIFT_FOUNDATION_FRAMEWORK_FILES
+	"FoundationEssentials/AttributedString/AttributedStringCodable.swift"
 	"FoundationEssentials/Predicate/Expressions/PredicateEvaluation.swift"
 	"FoundationEssentials/Predicate/Expressions/StringComparison.swift"
+	"FoundationEssentials/Predicate/NSPredicateConversion.swift"
 	"FoundationInternationalization/Predicate/LocalizedString.swift"
 	"FoundationInternationalization/String/KeyPathComparator.swift"
 	"FoundationInternationalization/String/SortDescriptor.swift"

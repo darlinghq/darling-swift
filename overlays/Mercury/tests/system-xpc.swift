@@ -61,7 +61,7 @@ try peer.send(value: Request(command: "probe"), replyQueue: queue) { (result: Re
 }
 precondition(finished.wait(timeout: .now()+3) == .success)
 #if DARLING_MERCURY
-precondition((Mercury.XPCError.connectionInvalid as NSError).code() == 1001)
+precondition((Mercury.XPCError.connectionInvalid as NSError)._code == 1001)
 #else
 precondition((Mercury.XPCError.connectionInvalid as NSError).code == 1001)
 #endif

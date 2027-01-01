@@ -171,10 +171,15 @@ public extension Error where Self: CustomNSError, Self: RawRepresentable,
   var _code: Int { return self.errorCode }
 }
 
+// NSError.h declares its accessors as methods, or, in newer trees, as
+// properties; these two overloads let this file compile against either.
+private func _read<T>(_ method: () -> T?) -> T? { return method() }
+private func _read<T>(_ property: T?) -> T? { return property }
+
 public extension Error {
   /// Retrieve the localized description for this error.
   var localizedDescription: String {
-    return (self as NSError).localizedDescription()
+    return _read((self as NSError).localizedDescription)!
   }
 }
 
@@ -225,13 +230,13 @@ public func _getErrorDefaultUserInfo<T: Error>(_ error: T)
 
 extension NSError : Error {
   @nonobjc
-  public var _domain: String { return domain() }
+  public var _domain: String { return _read(domain) ?? "" }
 
   @nonobjc
-  public var _code: Int { return code() }
+  public var _code: Int { return _read(code)! }
 
   @nonobjc
-  public var _userInfo: AnyObject? { return userInfo() as NSDictionary? }
+  public var _userInfo: AnyObject? { return _read(userInfo) as NSDictionary? }
 
   /// The "embedded" NSError is itself.
   @nonobjc
@@ -306,11 +311,11 @@ extension _BridgedNSError where Self.RawValue: FixedWidthInteger {
   public var _code: Int { return Int(rawValue) }
 
   public init?(_bridgedNSError: __shared NSError) {
-    if _bridgedNSError.domain() != Self._nsErrorDomain {
+    if _bridgedNSError._domain != Self._nsErrorDomain {
       return nil
     }
 
-    self.init(rawValue: RawValue(_bridgedNSError.code()))
+    self.init(rawValue: RawValue(_bridgedNSError._code))
   }
 
   public func hash(into hasher: inout Hasher) {
@@ -340,7 +345,7 @@ public protocol _BridgedStoredNSError :
 /// Various helper implementations for _BridgedStoredNSError
 extension _BridgedStoredNSError {
   public var code: Code {
-    return Code(rawValue: unsafeBinaryIntegerFromInt(_nsError.code()))!
+    return Code(rawValue: unsafeBinaryIntegerFromInt(_nsError._code))!
   }
 
   /// Initialize an error within this domain with the given ``code``
@@ -361,7 +366,7 @@ extension _BridgedStoredNSError {
   /// Default implementation of ``init(_bridgedNSError:)`` to provide
   /// bridging from NSError.
   public init?(_bridgedNSError error: NSError) {
-    if error.domain() != Self.errorDomain {
+    if error._domain != Self.errorDomain {
       return nil
     }
 
@@ -371,11 +376,11 @@ extension _BridgedStoredNSError {
 
 /// Implementation of CustomNSError for all _BridgedStoredNSErrors.
 public extension _BridgedStoredNSError {
-  var errorCode: Int { return _nsError.code() }
+  var errorCode: Int { return _nsError._code }
 
   var errorUserInfo: [String : Any] {
     var result: [String : Any] = [:]
-    for (key, value) in _nsError.userInfo() ?? [:] {
+    for (key, value) in _nsError._userInfo as? [AnyHashable: Any] ?? [:] {
       if let key = key.base as? String {
         result[key] = value
       }

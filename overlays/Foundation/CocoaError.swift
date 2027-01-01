@@ -22,7 +22,7 @@ public struct CocoaError : _BridgedStoredNSError {
   public let _nsError: NSError
 
   public init(_nsError error: NSError) {
-    precondition(error.domain() == NSCocoaErrorDomain)
+    precondition(error._domain == NSCocoaErrorDomain)
     self._nsError = error
   }
 
@@ -46,7 +46,7 @@ public struct CocoaError : _BridgedStoredNSError {
 
 public extension CocoaError {
   private var _nsUserInfo: [AnyHashable : Any] {
-    return (self as NSError).userInfo() ?? [:]
+    return (self as NSError)._userInfo as? [AnyHashable: Any] ?? [:]
   }
 
   /// The file path associated with the error, if any.
@@ -57,7 +57,7 @@ public extension CocoaError {
   /// The string encoding associated with this error, if any.
   var stringEncoding: String.Encoding? {
     return (_nsUserInfo[NSStringEncodingErrorKey as NSString] as? NSNumber)
-             .map { String.Encoding(rawValue: $0.unsignedIntegerValue) }
+             .map { String.Encoding(rawValue: $0.uintValue) }
   }
 
   /// The underlying error behind this error, if any.

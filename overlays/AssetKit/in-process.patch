@@ -408,7 +408,7 @@ index e38e4e4..0c3d257 100644
 @@ -87,2 +87,4 @@ public enum SymbolTemplate {
 -        let parser = XMLParser(data: data)
 -        parser.delegate = delegate
-+        guard let parser = NSXMLParser(data: data) else {
++        guard let parser = XMLParser(data: data) else {
 +            throw SymbolError.noSymbolsGroup(asset: asset)
 +        }
 +        parser.setDelegate(delegate)
@@ -418,16 +418,16 @@ index e38e4e4..0c3d257 100644
 @@ -154 +156,2 @@ public enum SymbolTemplate {
 -        func parser(_ parser: XMLParser, foundCharacters string: String) {
 +        @objc(parser:foundCharacters:)
-+        func parser(_ parser: NSXMLParser, foundCharacters string: String) {
++        func parser(_ parser: XMLParser, foundCharacters string: String) {
 @@ -175,0 +179 @@ public enum SymbolTemplate {
 +        @objc(parser:didStartElement:namespaceURI:qualifiedName:attributes:)
 @@ -177 +181 @@ public enum SymbolTemplate {
 -            _ parser: XMLParser,
-+            _ parser: NSXMLParser,
++            _ parser: XMLParser,
 @@ -227 +231,2 @@ public enum SymbolTemplate {
 -        func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
 +        @objc(parser:didEndElement:namespaceURI:qualifiedName:)
-+        func parser(_ parser: NSXMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
++        func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
 diff --git a/Sources/AssetKit/XCAssetCompiler.swift b/Sources/AssetKit/XCAssetCompiler.swift
 index 5d9051e..2b080e3 100644
 --- a/Sources/AssetKit/XCAssetCompiler.swift

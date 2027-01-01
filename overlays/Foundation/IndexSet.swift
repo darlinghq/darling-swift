@@ -162,6 +162,16 @@ public struct IndexSet : ReferenceConvertible, Equatable, BidirectionalCollectio
     public init<R: RangeExpression>(integersIn range: R) where R.Bound == Element { 
       self.init(integersIn: range.relative(to: 0..<Int.max))
     }
+
+    /// `nil` if a range starts below 0.
+    @available(macOS 15.0, iOS 18.0, tvOS 18.0, watchOS 11.0, *)
+    public init?(integersIn indices: RangeSet<Element>) {
+        self.init()
+        for range in indices.ranges {
+            guard range.lowerBound >= 0 else { return nil }
+            insert(integersIn: range)
+        }
+    }
   
     /// Initialize an `IndexSet` with a single integer.
     public init(integer: Element) {
@@ -179,7 +189,7 @@ public struct IndexSet : ReferenceConvertible, Equatable, BidirectionalCollectio
     
     /// Returns the number of integers in `self`.
     public var count: Int {
-        return _handle.map { $0.count() }
+        return _handle.map { $0.count }
     }
     
     public func makeIterator() -> IndexingIterator<IndexSet> {
@@ -276,12 +286,12 @@ public struct IndexSet : ReferenceConvertible, Equatable, BidirectionalCollectio
 
     /// Returns the first integer in `self`, or nil if `self` is empty.
     public var first: Element? {
-        return _handle.map { _toOptional($0.firstIndex()) }
+        return _handle.map { _toOptional($0.firstIndex) }
     }
     
     /// Returns the last integer in `self`, or nil if `self` is empty.
     public var last: Element? {
-        return _handle.map { _toOptional($0.lastIndex()) }
+        return _handle.map { _toOptional($0.lastIndex) }
     }
     
     /// Returns an integer contained in `self` which is greater than `integer`, or `nil` if a result could not be found.

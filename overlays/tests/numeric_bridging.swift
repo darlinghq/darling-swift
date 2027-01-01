@@ -10,13 +10,13 @@ func check(_ condition: Bool, _ label: String) {
 }
 
 // Round trips through NSNumber
-check((UInt8(200) as NSNumber).unsignedCharValue == 200, "UInt8 -> NSNumber")
-check((Int16(-300) as NSNumber).shortValue == -300, "Int16 -> NSNumber")
-check((UInt16(60000) as NSNumber).unsignedShortValue == 60000, "UInt16 -> NSNumber")
-check((Int32(-70000) as NSNumber).intValue == -70000, "Int32 -> NSNumber")
-check((UInt32(4_000_000_000) as NSNumber).unsignedIntValue == 4_000_000_000, "UInt32 -> NSNumber")
-check((UInt64.max as NSNumber).unsignedLongLongValue == UInt64.max, "UInt64.max -> NSNumber")
-check((UInt(42) as NSNumber).unsignedIntegerValue == 42, "UInt -> NSNumber")
+check((UInt8(200) as NSNumber).uint8Value == 200, "UInt8 -> NSNumber")
+check((Int16(-300) as NSNumber).int16Value == -300, "Int16 -> NSNumber")
+check((UInt16(60000) as NSNumber).uint16Value == 60000, "UInt16 -> NSNumber")
+check((Int32(-70000) as NSNumber).int32Value == -70000, "Int32 -> NSNumber")
+check((UInt32(4_000_000_000) as NSNumber).uint32Value == 4_000_000_000, "UInt32 -> NSNumber")
+check((UInt64.max as NSNumber).uint64Value == UInt64.max, "UInt64.max -> NSNumber")
+check((UInt(42) as NSNumber).uintValue == 42, "UInt -> NSNumber")
 check((Float(1.5) as NSNumber).floatValue == 1.5, "Float -> NSNumber")
 check((CGFloat(2.25) as NSNumber).doubleValue == 2.25, "CGFloat -> NSNumber")
 

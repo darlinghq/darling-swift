@@ -1,0 +1,19 @@
+# Exports of libswiftGLKit.dylib, from the declarations of GLKit/GLKMath.swift (macOS branches). Check with exact_exports.py.
+# A subscript that is not static has a property descriptor beside its getter (lib/SIL/SIL.cpp, exportsPropertyDescriptor);
+# swift-demangle prints the descriptor as "subscript(Swift.Int) -> Swift.Float". The unions mangle with their C tags.
+__swift_FORCE_LOAD_$_swiftGLKit
+GLKit._indexHomogeneousValue<A, B>(Swift.UnsafePointer<A>, Swift.Int) -> B
+(extension in GLKit):__C._GLKMatrix2.subscript.getter : (Swift.Int) -> Swift.Float
+property descriptor for (extension in GLKit):__C._GLKMatrix2.subscript(Swift.Int) -> Swift.Float
+(extension in GLKit):__C._GLKMatrix3.subscript.getter : (Swift.Int) -> Swift.Float
+property descriptor for (extension in GLKit):__C._GLKMatrix3.subscript(Swift.Int) -> Swift.Float
+(extension in GLKit):__C._GLKMatrix4.subscript.getter : (Swift.Int) -> Swift.Float
+property descriptor for (extension in GLKit):__C._GLKMatrix4.subscript(Swift.Int) -> Swift.Float
+(extension in GLKit):__C._GLKVector2.subscript.getter : (Swift.Int) -> Swift.Float
+property descriptor for (extension in GLKit):__C._GLKVector2.subscript(Swift.Int) -> Swift.Float
+(extension in GLKit):__C._GLKVector3.subscript.getter : (Swift.Int) -> Swift.Float
+property descriptor for (extension in GLKit):__C._GLKVector3.subscript(Swift.Int) -> Swift.Float
+(extension in GLKit):__C._GLKVector4.subscript.getter : (Swift.Int) -> Swift.Float
+property descriptor for (extension in GLKit):__C._GLKVector4.subscript(Swift.Int) -> Swift.Float
+(extension in GLKit):__C._GLKQuaternion.subscript.getter : (Swift.Int) -> Swift.Float
+property descriptor for (extension in GLKit):__C._GLKQuaternion.subscript(Swift.Int) -> Swift.Float

@@ -1,11 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Foundation
+
 public protocol TipOption: Sendable {}
 
 extension Tips {
     public struct MaxDisplayCount: TipOption {
         let limit: Int
         public init(_ maxDisplayCount: Int) { limit = maxDisplayCount }
+    }
+
+    /// The longest time that a tip is displayed, in all its displays together. A display lasts at least 60 seconds
+    /// before it counts as too long.
+    public struct MaxDisplayDuration: TipOption {
+        static let shortestDisplay: TimeInterval = 60
+        let limit: TimeInterval
+        public init(_ maxDisplayDuration: TimeInterval) { limit = maxDisplayDuration }
+    }
+
+    public struct IgnoresDisplayFrequency: TipOption {
+        let ignores: Bool
+        public init(_ ignoresDisplayFrequency: Bool) { ignores = ignoresDisplayFrequency }
+    }
+
+    /// Not a public name of macOS.
+    // GUESS: what the option does is not known. It is only remembered.
+    @_spi(TipKitPrivate) public struct UsesConstellation: TipOption {
+        let uses: Bool
+        public init(_ usesConstellation: Bool) { uses = usesConstellation }
     }
 
     private struct OptionList: TipOption {

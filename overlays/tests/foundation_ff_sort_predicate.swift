@@ -25,7 +25,7 @@ let byName = SortDescriptor(\Person.name, comparator: .localizedStandard)
 check(people.sorted(using: byName).map(\.name) == ["Alice", "bob", "carol"], "SortDescriptor String comparator")
 
 let ns = NSSortDescriptor(byAge)
-check(ns.key() == "age" && !ns.ascending(), "NSSortDescriptor from SortDescriptor")
+check(ns.key == "age" && !ns.ascending, "NSSortDescriptor from SortDescriptor")
 if let back = SortDescriptor(NSSortDescriptor(key: "age", ascending: true), comparing: Person.self) {
     check(people.sorted(using: back).map(\.name) == ["Alice", "bob", "carol"], "SortDescriptor from NSSortDescriptor")
 } else {

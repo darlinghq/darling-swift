@@ -1,0 +1,15 @@
+Export ClosureBasedAnySubscriber's allocating initializer
+
+The SDK interface declares it @usableFromInline, and applications import it: @inlinable code of
+AnySubscriber refers to it.
+
+--- a/AnySubscriber.swift
++++ b/AnySubscriber.swift
+@@ -207,6 +207,7 @@
+     internal let receiveCompletionThunk: (Subscribers.Completion<Failure>) -> Void
+ 
+     
++    @usableFromInline
+     internal init(_ rcvSubscription: @escaping (Subscription) -> Void,
+                   _ rcvValue: @escaping (Input) -> Subscribers.Demand,
+                   _ rcvCompletion: @escaping (Subscribers.Completion<Failure>) -> Void) {

@@ -94,7 +94,7 @@ do {
     check(false, "invalid UTF-8")
 } catch DecodingError.dataCorrupted(let context) {
     let underlying = context.underlyingError as NSError?
-    check(underlying?.domain() == "NSCocoaErrorDomain" && underlying?.code() == 3840, "invalid UTF-8 reports NSCocoaErrorDomain 3840")
+    check(underlying?._domain == "NSCocoaErrorDomain" && underlying?._code == 3840, "invalid UTF-8 reports NSCocoaErrorDomain 3840")
 } catch {
     check(false, "invalid UTF-8 (\(error))")
 }

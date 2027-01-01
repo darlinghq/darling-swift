@@ -171,14 +171,14 @@ if #available(macOS 14.0, *) {
     queue.asyncAfterUnsafe(wallDeadline: .now() + .milliseconds(20)) { afterDone.signal() }
     check(afterDone.wait(timeout: .now() + 5) == .success, "asyncAfterUnsafe(wallDeadline:) runs")
 
-    // OS_dispatch_queue_concurrent: initially inactive until activated, and its blocks overlap.
-    let inactive = OS_dispatch_queue_concurrent(label: "combine-schedulers-inactive", attributes: OS_dispatch_queue_concurrent.Attributes.initiallyInactive)
+    // DispatchConcurrentQueue: initially inactive until activated, and its blocks overlap.
+    let inactive = DispatchConcurrentQueue(label: "combine-schedulers-inactive", attributes: DispatchConcurrentQueue.Attributes.initiallyInactive)
     let inactiveRan = DispatchSemaphore(value: 0)
     inactive.async { inactiveRan.signal() }
     check(inactiveRan.wait(timeout: .now() + 0.1) == .timedOut, "an initially inactive concurrent queue does not run")
     inactive.activate()
     check(inactiveRan.wait(timeout: .now() + 5) == .success, "the concurrent queue runs after activate")
-    let overlap = OS_dispatch_queue_concurrent(label: "combine-schedulers-overlap", attributes: OS_dispatch_queue_concurrent.Attributes([]))
+    let overlap = DispatchConcurrentQueue(label: "combine-schedulers-overlap", attributes: DispatchConcurrentQueue.Attributes([]))
     let a = DispatchSemaphore(value: 0), b = DispatchSemaphore(value: 0)
     var overlapped = false
     overlap.async { a.signal(); overlapped = b.wait(timeout: .now() + 5) == .success }
@@ -186,9 +186,9 @@ if #available(macOS 14.0, *) {
     overlap.sync(flags: DispatchWorkItemFlags.barrier) {}
     check(overlapped, "two blocks on a concurrent queue run at once")
 
-    // OS_dispatch_workloop: created inactive, configured, then activated; runs its work serially.
-    let workloop = OS_dispatch_workloop(label: "combine-schedulers-workloop")
-    let neverLoop = OS_dispatch_workloop(label: "combine-schedulers-workloop-never", autoreleaseFrequency: .never)
+    // DispatchWorkloop: created inactive, configured, then activated; runs its work serially.
+    let workloop = DispatchWorkloop(label: "combine-schedulers-workloop")
+    let neverLoop = DispatchWorkloop(label: "combine-schedulers-workloop-never", autoreleaseFrequency: .never)
     var workloopOrder: [Int] = []
     let workloopDone = DispatchSemaphore(value: 0)
     workloop.async { workloopOrder.append(1) }

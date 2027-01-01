@@ -235,7 +235,7 @@ extension VTRAWProcessingSession {
       guard let key = _vtConstant("kVTRAWProcessingPropertyKey_MetalDeviceRegistryID") else { return nil }
       var value: Unmanaged<CFTypeRef>?
       let status = withUnsafeMutablePointer(to: &value) { VTSessionCopyProperty(self, key, nil, $0) }
-      guard status == noErr, let registryID = (value?.takeRetainedValue() as? NSNumber)?.unsignedLongLongValue else {
+      guard status == noErr, let registryID = (value?.takeRetainedValue() as? NSNumber)?.uint64Value else {
         return nil
       }
       return MTLCopyAllDevices().first { $0.registryID == registryID }

@@ -30,7 +30,7 @@ public struct NSIndexSetIterator : IteratorProtocol {
 
   public mutating func next() -> Int? {
     if _first {
-      _current = _set.firstIndex()
+      _current = _set.firstIndex
       _first = false
     } else if let c = _current {
       _current = _set.indexGreaterThanIndex(c)

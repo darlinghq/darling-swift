@@ -60,5 +60,38 @@ let lens = circle1.intersection(circle2).boundingBoxOfPath
 check(abs(lens.minX - 5) < 0.05 && abs(lens.width - 5) < 0.05 && abs(lens.height - 8.65) < 0.1, "intersection of two circles (\(lens))")
 check(bounds(a.union(rectPath(10, 10, 1, 1))) == [0, 0, 11, 11], "union of disjoint squares spans both")
 
+// flattened(threshold:) replaces curves by lines that stay within the threshold and keeps everything else.
+func elements(_ path: CGPath) -> (kinds: String, points: [CGPoint]) {
+    var kinds = "", points: [CGPoint] = []
+    path.applyWithBlock { element in
+        let (kind, count) = [("M", 1), ("L", 1), ("Q", 2), ("C", 3), ("Z", 0)][Int(element.pointee.type.rawValue)]
+        kinds += kind
+        if count > 0 { points.append(element.pointee.points[count - 1]) }
+    }
+    return (kinds, points)
+}
+let arch = CGMutablePath()
+arch.move(to: .zero)
+arch.addQuadCurve(to: CGPoint(x: 100, y: 0), control: CGPoint(x: 50, y: 100)) // y = 2x - x * x / 50
+arch.closeSubpath()
+for threshold: CGFloat in [0.01, 0.1, 1, 10] {
+    let (kinds, points) = elements(arch.flattened(threshold: threshold))
+    let middles = zip(points, points.dropFirst()).map { CGPoint(x: ($0.x + $1.x) / 2, y: ($0.y + $1.y) / 2) }
+    func off(_ p: CGPoint) -> CGFloat { abs(2 * p.x - p.x * p.x / 50 - p.y) }
+    check(kinds == "M" + String(repeating: "L", count: points.count - 1) + "Z" && points.last == CGPoint(x: 100, y: 0),
+          "flattened(threshold: \(threshold)) has lines only and stays closed")
+    check(points.allSatisfy { off($0) < 1e-3 } && middles.allSatisfy { off($0) <= threshold }, "and is within the threshold of the curve")
+}
+check(elements(arch.flattened(threshold: 1000)).kinds == "MLZ", "a threshold larger than the curve leaves its chord")
+check(elements(arch.flattened(threshold: 0.01)).points.count > elements(arch.flattened(threshold: 1)).points.count, "a smaller threshold gives more lines")
+check(elements(arch.flattened(threshold: -1)).points == elements(arch.flattened(threshold: 1)).points
+      && elements(arch.flattened(threshold: 0)).points.count > 1000 && elements(arch.flattened(threshold: .infinity)).kinds == "MLZ",
+      "negative, zero and infinite thresholds")
+let lines = CGMutablePath()
+lines.addLines(between: [CGPoint(x: 1, y: 2), CGPoint(x: 3, y: 4), CGPoint(x: 5, y: 4)])
+check(elements(lines.flattened(threshold: 1)) == elements(lines), "an open path of lines stays as it is")
+check(elements(a.flattened(threshold: 1)) == elements(a), "and so does a rectangle")
+check(CGMutablePath().flattened(threshold: 1).isEmpty, "an empty path stays empty")
+
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

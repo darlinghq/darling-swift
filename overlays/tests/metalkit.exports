@@ -1,0 +1,5 @@
+# Exports of libswiftMetalKit.dylib, from the public declarations of MetalKit/MetalKit.swift. Check with exact_exports.py.
+__swift_FORCE_LOAD_$_swiftMetalKit
+static (extension in MetalKit):__C.MTKMesh.newMeshes(asset: __C.MDLAsset, device: __C.MTLDevice) throws -> (modelIOMeshes: [__C.MDLMesh], metalKitMeshes: [__C.MTKMesh])
+MetalKit.MTKModelIOVertexDescriptorFromMetalWithError(__C.MTLVertexDescriptor) throws -> __C.MDLVertexDescriptor
+MetalKit.MTKMetalVertexDescriptorFromModelIOWithError(__C.MDLVertexDescriptor) throws -> __C.MTLVertexDescriptor?

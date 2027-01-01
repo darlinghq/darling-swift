@@ -86,3 +86,15 @@ extension CGPath {
     }
   }
 }
+
+// developer.apple.com/documentation/coregraphics/cgpath/flattened(threshold:), over CGPathCreateCopyByFlattening, which
+// returns NULL only for a path with a coordinate that is not finite, or without memory.
+extension CGPath {
+  @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+  public func flattened(threshold: CGFloat) -> CGPath {
+    guard let result = CGPathCreateCopyByFlattening(self, threshold) else {
+      fatalError("CGPath.flattened(threshold:): the path cannot be flattened")
+    }
+    return result
+  }
+}

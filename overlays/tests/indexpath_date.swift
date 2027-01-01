@@ -18,7 +18,7 @@ check(pair < deep && !(deep < pair) && deep > pair, "Comparable depth-first orde
 check(pair.description == "[1, 2]", "description (\(pair.description))")
 for path in [IndexPath(), single, pair, deep] {
     let ns = path as NSIndexPath
-    check(ns.length() == path.count, "IndexPath \(path) bridges to NSIndexPath")
+    check(ns.length == path.count, "IndexPath \(path) bridges to NSIndexPath")
     check((ns as IndexPath) == path, "NSIndexPath \(path) bridges back")
 }
 check(Set([pair, deep, pair]).count == 2, "IndexPath is Hashable")
@@ -34,7 +34,7 @@ check(later > epoch && epoch < later && later - 60 == epoch, "comparison and ari
 check(epoch.compare(later) == .orderedAscending, "compare returns NSComparisonResult")
 check(Date.distantPast < epoch && epoch < Date.distantFuture, "distantPast/distantFuture")
 let nsDate = later as NSDate
-check(nsDate.timeIntervalSince1970() == 60, "Date bridges to NSDate")
+check(nsDate.timeIntervalSince1970 == 60, "Date bridges to NSDate")
 check((nsDate as Date) == later, "NSDate bridges back")
 check(!later.description.isEmpty, "description (\(later.description))")
 check(epoch.distance(to: later) == 60 && epoch.advanced(by: 60) == later, "distance(to:) and advanced(by:)")

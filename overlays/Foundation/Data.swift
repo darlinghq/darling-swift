@@ -47,7 +47,7 @@ import Builtin // Darling: the overlay is built without DEPLOYMENT_RUNTIME_SWIFT
 
 internal func __NSDataIsCompact(_ data: NSData) -> Bool {
     var compact = true
-    let len = data.length()
+    let len = data.length
     data.enumerateByteRanges { (_, byteRange, stop) in
         if byteRange.length != len {
             compact = false
@@ -514,7 +514,7 @@ internal final class __DataStorage : @unchecked Sendable {
         _bytes = UnsafeMutableRawPointer(mutating: immutableReference.bytes)
         _capacity = 0
         _needToZero = false
-        _length = immutableReference.length()
+        _length = immutableReference.length
         _deallocator = { _, _ in
             _fixLifetime(immutableReference)
         }
@@ -526,7 +526,7 @@ internal final class __DataStorage : @unchecked Sendable {
         _bytes = mutableReference.mutableBytes()
         _capacity = 0
         _needToZero = false
-        _length = mutableReference.length()
+        _length = mutableReference.length
         _deallocator = { _, _ in
             _fixLifetime(mutableReference)
         }
@@ -538,7 +538,7 @@ internal final class __DataStorage : @unchecked Sendable {
         _bytes = UnsafeMutableRawPointer(mutating: customReference.bytes)
         _capacity = 0
         _needToZero = false
-        _length = customReference.length()
+        _length = customReference.length
         _deallocator = { _, _ in
             _fixLifetime(customReference)
         }
@@ -550,7 +550,7 @@ internal final class __DataStorage : @unchecked Sendable {
         _bytes = customMutableReference.mutableBytes()
         _capacity = 0
         _needToZero = false
-        _length = customMutableReference.length()
+        _length = customMutableReference.length
         _deallocator = { _, _ in
             _fixLifetime(customMutableReference)
         }
@@ -596,7 +596,7 @@ internal class __NSSwiftData : NSData {
         _backing = backing
         _range = range
     }
-    @objc override func length() -> Int {
+    @objc override var length: Int {
         return _range.upperBound - _range.lowerBound
     }
 
@@ -615,7 +615,7 @@ internal class __NSSwiftData : NSData {
     }
 
     @objc override func mutableCopy(with zone: NSZone? = nil) -> Any {
-        return NSMutableData(bytes: bytes, length: length())!
+        return NSMutableData(bytes: bytes, length: length)!
     }
 
 
@@ -2061,7 +2061,7 @@ public struct Data : ReferenceConvertible, Equatable, Hashable, RandomAccessColl
     /// - parameter reference: The instance of `NSData` that you wish to wrap. This instance will be copied by `struct Data`.
     public init(referencing reference: __shared NSData) {
         // This is not marked as inline because _providesConcreteBacking would need to be marked as usable from inline however that is a dynamic lookup in objc contexts.
-        let length = reference.length()
+        let length = reference.length
         if length == 0 {
             _representation = .empty
         } else {

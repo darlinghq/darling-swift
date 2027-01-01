@@ -41,15 +41,19 @@ foreach(sym IN LISTS vt_corevideo_symbols)
 	string(APPEND vt_link_options "-Wl,-U,${sym}\n")
 endforeach()
 set(vt_link_file "${CMAKE_CURRENT_BINARY_DIR}/swiftVideoToolbox-corevideo-undefined.rsp")
-file(WRITE "${vt_link_file}" "${vt_link_options}")
+_darling_swift_write_if_different("${vt_link_file}" "${vt_link_options}")
 
 add_darling_swift_library(VideoToolbox
 	SOURCES "${vt_overlay}/VideoToolbox.swift" "${vt_overlay}/FrameProcessor.swift" "${vt_overlay}/Sessions.swift"
 		"${vt_overlay}/RAWProcessing.swift"
-	MODULES CoreVideo CoreMedia Foundation CoreGraphics Dispatch CoreFoundation ObjectiveC Darwin
+	MODULES CoreVideo CoreMedia Foundation CoreGraphics CoreText UniformTypeIdentifiers Dispatch CoreFoundation ObjectiveC Darwin
 	FLAGS ${overlay_shims} -Xcc "-fmodule-map-file=${vt_overlay}/shims/module.modulemap"
 	LINK_FLAGS "@${vt_link_file}"
 	LIBRARIES VideoToolbox CoreMedia CoreVideo Metal Foundation)
 if (TARGET swiftVideoToolbox)
 	add_dependencies(swiftVideoToolbox swiftVideoToolbox_CoreVideo)
+endif()
+# The SDK's headers import Metal, whose overlay the compile takes only if it is built by then.
+if (TARGET swiftVideoToolbox AND TARGET swiftMetal)
+	add_dependencies(swiftVideoToolbox swiftMetal)
 endif()

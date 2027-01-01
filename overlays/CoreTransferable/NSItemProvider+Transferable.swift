@@ -8,12 +8,11 @@ import UniformTypeIdentifiers
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, *)
 extension NSItemProvider {
-	/// Registers a representation per exporting entry of `T`; each loads the item and exports it when asked.
+	/// Takes the item now and registers a representation per exporting entry that accepts it; each exports when loaded.
 	public func register<T>(_ transferable: @autoclosure @escaping @Sendable () -> T) where T: Transferable {
-		for entry in T._allEntries() where entry.exporting != nil {
+		let item = transferable()
+		for entry in T._allEntries() where entry.exporting != nil && entry.accepts(item) {
 			_registerEntry(entry, removesTemporaryFiles: true) {
-				let item = transferable()
-				guard entry.accepts(item) else { return .failure(TransferableError._noExport(entry.contentType)) }
 				do { return .success(try await entry._export(item)) } catch { return .failure(error) }
 			}
 		}
@@ -79,7 +78,10 @@ extension NSItemProvider {
 		// `scratch` is a directory made for this load; it goes once the importer is done with the file in it.
 		let finish: @Sendable (_ReceivedPayload, _ scratch: URL?) -> Void = { payload, scratch in
 			Task {
-				defer { if let scratch { try? FileManager.default.removeItem(at: scratch) } }
+				// macOS keeps a received file past the completion and removes it shortly after.
+				defer {
+					if let scratch { DispatchQueue.global().asyncAfter(deadline: .now() + 1) { try? FileManager.default.removeItem(at: scratch) } }
+				}
 				do {
 					guard let item = try await entry._import(payload) as? T else { throw _TransferError.invalidData("not a \(T.self)") }
 					completionHandler(.success(item))
@@ -92,12 +94,12 @@ extension NSItemProvider {
 		if entry.isFile {
 			// The provider removes the file it hands over when this handler returns, so the item reads a copy.
 			let load: @Sendable (URL?, Bool, (any Error)?) -> Void = { url, isInPlace, error in
-				guard let url else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(type: entry.contentType))) }
+				guard let url else { return completionHandler(.failure(error ?? TransferableError.importFailed)) }
 				if isInPlace { return finish(.file(ReceivedTransferredFile(file: url, isOriginalFile: true)), nil) }
 				do {
 					let directory = try _makeScratchDirectory()
 					do {
-						let copy = directory.appendingPathComponent(url.lastPathComponent)
+						let copy = directory.appendingPathComponent(_safeName(url.lastPathComponent) ?? "Untitled")
 						try FileManager.default.copyItem(at: url, to: copy)
 						finish(.file(ReceivedTransferredFile(file: copy, isOriginalFile: false)), directory)
 					} catch {
@@ -114,7 +116,7 @@ extension NSItemProvider {
 			return loadFileRepresentation(forTypeIdentifier: type) { url, error in load(url, false, error) }
 		}
 		return loadDataRepresentation(forTypeIdentifier: type) { data, error in
-			guard let data else { return completionHandler(.failure(error ?? TransferableError.noConformingContentTypes(type: entry.contentType))) }
+			guard let data else { return completionHandler(.failure(error ?? TransferableError.importFailed)) }
 			finish(.data(data), nil)
 		}
 	}

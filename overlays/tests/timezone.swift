@@ -29,7 +29,7 @@ if let newYork = TimeZone(identifier: "America/New_York") {
     check(newYork == TimeZone(identifier: "America/New_York")! && newYork != TimeZone(identifier: "Europe/Paris")!, "equality")
     check(Set([newYork, TimeZone(identifier: "America/New_York")!, TimeZone(identifier: "Asia/Tokyo")!]).count == 2, "Hashable")
     let ns = newYork as NSTimeZone
-    check(ns.name() == "America/New_York", "TimeZone bridges to NSTimeZone")
+    check(ns.name == "America/New_York", "TimeZone bridges to NSTimeZone")
     check((ns as TimeZone) == newYork, "NSTimeZone bridges back")
     check(newYork.description == "America/New_York (fixed)", "description (\(newYork.description))")
 } else {

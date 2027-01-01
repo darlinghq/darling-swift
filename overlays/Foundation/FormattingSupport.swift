@@ -316,15 +316,6 @@ extension String {
     }
 }
 
-// From Date+IntervalFormatStyle.swift (swift-foundation, swift-6.3.3-RELEASE): only the generic formatted(_:). The
-// no-argument and date:time: forms need Date.IntervalFormatStyle, which this overlay does not have.
-@available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
-extension Range where Bound == Date {
-    public func formatted<S>(_ style: S) -> S.FormatOutput where S : Foundation.FormatStyle, S.FormatInput == Range<Date> {
-        style.format(self)
-    }
-}
-
 // From Date+FormatStyle.swift, whose non-framework branch names the FoundationEssentials module.
 @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
 extension Date {

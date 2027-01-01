@@ -12,7 +12,7 @@ let ping = Notification.Name("VDTypedNotificationPing")
 
 final class Observer : NSObject {
     var received: [Notification.Name] = []
-    @objc func handle(_ note: NSNotification) { received.append(note.name()) }
+    @objc func handle(_ note: NSNotification) { received.append(note.name) }
 }
 
 let center = NotificationCenter.default
@@ -34,7 +34,7 @@ center.post(Notification(name: ping, object: sender))
 check(observer.received.count == 2 && delivered?.userInfo?["k"] as? Int == 1, "removeObserver(_:name:object:) and token removal")
 
 let made = NSNotification(name: ping, object: nil)
-check(made.name() == ping && (made as Notification).name == ping, "NSNotification(name:object:) and bridging")
+check(made.name == ping && (made as Notification).name == ping, "NSNotification(name:object:) and bridging")
 
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 if failures != 0 { exit(1) }

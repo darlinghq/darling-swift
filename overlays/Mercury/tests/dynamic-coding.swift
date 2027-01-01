@@ -36,9 +36,9 @@ guard let child = NSError(domain: "child", code: 17, userInfo: nil) as NSError?,
 }
 let nsError = try decoder.decode(NSErrorContainer.self, from: encoder.encode(NSErrorContainer(rawValue: sample))).rawValue
 #if DARLING_MERCURY
-precondition(nsError.domain() == sample.domain() && nsError.code() == sample.code())
-let info = nsError.userInfo() ?? [:]
-precondition((info[NSUnderlyingErrorKey] as? NSError)?.domain() == "child")
+precondition(nsError._domain == sample._domain && nsError._code == sample._code)
+let info = nsError._userInfo as? [AnyHashable: Any] ?? [:]
+precondition((info[NSUnderlyingErrorKey] as? NSError)?._domain == "child")
 #else
 precondition(nsError.domain == sample.domain && nsError.code == sample.code)
 let info = nsError.userInfo
@@ -53,7 +53,7 @@ let fallbackError = Data("""
     """.utf8)
 let recovered = try JSONDecoder().decode(NSErrorContainer.self, from: fallbackError).rawValue
 #if DARLING_MERCURY
-precondition((recovered.userInfo()?[NSUnderlyingErrorKey] as? NSError)?.domain() == "inner")
+precondition(((recovered._userInfo as? [String: Any])?[NSUnderlyingErrorKey] as? NSError)?._domain == "inner")
 #else
 precondition((recovered.userInfo[NSUnderlyingErrorKey] as? NSError)?.domain == "inner")
 #endif

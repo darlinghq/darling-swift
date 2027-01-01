@@ -45,7 +45,8 @@ struct Root: View {
             if show {
                 Probe(value: count)
             }
-            Toggle("switch", isOn: $on)
+            // A toggle with no style is a checkbox on macOS
+            Toggle("switch", isOn: $on).toggleStyle(.switch)
         }
         .frame(width: 200, height: 100)
     }

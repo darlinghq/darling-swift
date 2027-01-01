@@ -9,7 +9,7 @@ func check(_ condition: Bool, _ label: String) {
 
 let swiftString = "Héllo, Darling 🦀"
 let ns = swiftString as NSString
-check(ns.length() == swiftString.utf16.count, "String as NSString keeps UTF-16 length (\(ns.length()))")
+check(ns.length == swiftString.utf16.count, "String as NSString keeps UTF-16 length (\(ns.length))")
 let back = ns as String
 check(back == swiftString, "NSString as String round-trips")
 let upper: String = ns.uppercase()

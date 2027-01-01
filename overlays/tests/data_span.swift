@@ -95,14 +95,14 @@ let source = pattern(100)
 let mutable = NSMutableData(bytes: Array(source), length: 100)!
 var bridged = mutable as Data
 writeViaMutableSpan(&bridged, at: 0, 0x99)
-check(bridged[0] == 0x99 && Data(referencing: mutable) == source && mutable.length() == 100,
+check(bridged[0] == 0x99 && Data(referencing: mutable) == source && mutable.length == 100,
     "writing to a Data bridged from NSMutableData leaves the NSMutableData unchanged")
 check(viaBytes(mutable as Data) == Array(source), "bytes of a Data bridged from NSMutableData")
 
 // Immutable NSData: Data is a value type, so a write through a mutable span must never reach the NSData that
 // Data(referencing:) wraps (the documentation of Data(referencing:) says a mutated Data copies the contents first).
 func contents(_ nsdata: NSData) -> [UInt8] {
-    Array(UnsafeRawBufferPointer(start: nsdata.bytes, count: nsdata.length()))
+    Array(UnsafeRawBufferPointer(start: nsdata.bytes, count: nsdata.length))
 }
 func edited(_ bytes: [UInt8], _ index: Int, _ value: UInt8) -> [UInt8] {
     var copy = bytes
@@ -205,7 +205,7 @@ if let probe = malloc(largeCount) {
         check(referencing.span.count == largeCount, "span size of a Data of Int32.max bytes made from an NSData")
         writeViaMutableSpan(&referencing, at: largeCount - 1, 0x7F)
         check(referencing[largeCount - 1] == 0x7F && referencing[0] == 0, "a Data of Int32.max bytes made from an NSData shows its own write")
-        check(memory.load(fromByteOffset: largeCount - 1, as: UInt8.self) == 0 && nsdata.length() == largeCount,
+        check(memory.load(fromByteOffset: largeCount - 1, as: UInt8.self) == 0 && nsdata.length == largeCount,
             "a write to a Data of Int32.max bytes made from an NSData leaves the NSData unchanged")
         referencing = Data()
         free(memory)

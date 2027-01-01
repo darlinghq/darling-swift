@@ -2,9 +2,9 @@
 # Stages the OpenSwiftUI sources of Darling as the one module SwiftUI (overlays/OpenSwiftUI/stage) and checks the result: one
 # tree with both targets, no import of OpenSwiftUICore left, no reference qualified with the old module names, the SPI
 # headers and the sources changed for Darling (commits of the checkout), a self alias dropped, no condition on an importable
-# Accessibility module left, and that two files that would be staged under one base name are refused. Needs python3 and the
-# OpenSwiftUI submodule (src/external/OpenSwiftUI) checked out;
-# OPENSWIFTUI_SOURCE names another checkout.
+# Accessibility module left, and that two files that would be staged under one base name are refused. Also stages
+# OpenAttributeGraph as AttributeGraph. Needs python3 and the OpenSwiftUI and OpenAttributeGraph submodules (src/external)
+# checked out; OPENSWIFTUI_SOURCE names another checkout.
 #
 #   overlays/tests/openswiftui_stage.sh [<scratch directory>]
 set -eu
@@ -71,6 +71,26 @@ for condition in '#if canImport(Accessibility) && os(macOS)' '#elseif canImport(
 		echo "FAIL: not refused: $condition"; fail=1
 	else
 		echo "ok: refused: $condition"
+	fi
+done
+
+# OpenAttributeGraph under the names of AttributeGraph: nothing keeps an OAG name, the same input gives the same tree, and a
+# name the sources already have or an OAG no rule renames is refused. OPENATTRIBUTEGRAPH_SOURCE names another checkout.
+oag=${OPENATTRIBUTEGRAPH_SOURCE:-$here/../../../OpenAttributeGraph}
+[ -d "$oag/Sources/OpenAttributeGraph" ] || { echo "FAIL: $oag is not a checkout of OpenAttributeGraph (git submodule update --init src/external/OpenAttributeGraph)"; exit 1; }
+for n in 1 2; do
+	python3 "$dir/stage/stage-as-attributegraph.py" "$oag/Sources" "$scratch/ag$n" > /dev/null || fail=1
+done
+check "AttributeGraph is staged the same twice" diff -r --no-dereference "$scratch/ag1" "$scratch/ag2"
+check "no OAG file name is left" test -z "$(find "$scratch/ag1" -name '*OAG*')"
+check "the module and the C names are renamed" grep -rq '@_silgen_name("AGGraphGetValue")' "$scratch/ag1/AttributeGraph"
+for case in 'int OAGName; int AGName;' 'int xOAGName;'; do
+	mkdir -p "$scratch/agbad"
+	echo "$case" > "$scratch/agbad/a.c"
+	if python3 "$dir/stage/stage-as-attributegraph.py" "$scratch/agbad" "$scratch/agbadstage" > /dev/null 2>&1; then
+		echo "FAIL: not refused: $case"; fail=1
+	else
+		echo "ok: refused: $case"
 	fi
 done
 

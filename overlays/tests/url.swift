@@ -62,7 +62,7 @@ check(relative.description == "c/d.txt -- https://example.com/a/b/", "relative U
 
 // Bridging and equality
 let ns = web as NSURL
-check(ns.absoluteString() == web.absoluteString, "URL bridges to NSURL")
+check(ns.absoluteString == web.absoluteString, "URL bridges to NSURL")
 check((ns as URL) == web, "NSURL bridges back and compares equal")
 check(Set([web, web, file]).count == 2, "URL is Hashable")
 check(web.description == web.absoluteString, "description (\(web.description))")

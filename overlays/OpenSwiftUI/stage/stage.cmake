@@ -1,0 +1,42 @@
+# osui_stage(<error variable> <script> <source directory> <staging directory>): runs python3 <script> <source> <staging>/Sources
+# when the key, the content of the script and of every file the tree is made from, changed. A tree made at every configure
+# would recompile everything that is built from it, since ninja compares file times; a changed submodule commit or a local
+# edit stages again, and nothing else does. Needs OPENSWIFTUI_PYTHON. The error variable is empty on success.
+function(osui_stage error script source stage)
+	set(${error} "" PARENT_SCOPE)
+	file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${source}/*")
+	list(SORT sources)
+	set(key_text "${source}")
+	set(inputs "${script}")
+	foreach(file IN LISTS sources)
+		# A link to a directory is listed like a file; what it points to is under the sources under its own name.
+		if (NOT IS_DIRECTORY "${file}")
+			list(APPEND inputs "${file}")
+		endif()
+	endforeach()
+	foreach(file IN LISTS inputs)
+		file(SHA256 "${file}" hash)
+		string(APPEND key_text "\n${file} ${hash}")
+	endforeach()
+	string(SHA256 key "${key_text}")
+	set(stamp "${stage}/.key")
+	set(staged_key "")
+	if (EXISTS "${stamp}")
+		file(READ "${stamp}" staged_key)
+	endif()
+	# A change to the script or to a source file has to run CMake again (a new file too: CONFIGURE_DEPENDS above).
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${inputs})
+	if (staged_key STREQUAL key)
+		return()
+	endif()
+	get_filename_component(script_name "${script}" NAME)
+	message(STATUS "OpenSwiftUI: staging ${source} with ${script_name}")
+	file(REMOVE "${stamp}")
+	execute_process(COMMAND "${OPENSWIFTUI_PYTHON}" "${script}" "${source}" "${stage}/Sources"
+		RESULT_VARIABLE rc OUTPUT_QUIET ERROR_VARIABLE stderr)
+	if (NOT rc EQUAL 0)
+		set(${error} "staging ${source} with ${script_name} failed:\n${stderr}" PARENT_SCOPE)
+		return()
+	endif()
+	file(WRITE "${stamp}" "${key}")
+endfunction()

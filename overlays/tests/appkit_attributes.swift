@@ -68,8 +68,7 @@ do {
 let unscoped = AttributeContainer(dict)
 check(unscoped.font === regular && unscoped.paragraphStyle === style, "default table converts NSFont and NSParagraphStyle")
 
-// The keys' own encode and decode (Darling's Foundation has no AttributedString: Codable), through a property list and a
-// JSON round trip. Observed on a real Mac: the value is an
+// The keys' own encode and decode, through a property list and a JSON round trip. Observed on a real Mac: the value is an
 // NSKeyedArchiver archive (secure coding is inferred, not observed), written as Data by a property list encoder and as its base64 string by JSON; the archive is
 // version 100000 with the single top-level key "root", and an NSFont archive lists the classes NSFont and NSObject.
 struct FontBox: Codable {
@@ -287,6 +286,29 @@ do {
     checkColorRejectsInvalidArchive(Stroke.self, fontArchiveJSON, "StrokeColorAttribute")
 } catch {
     check(false, "encoding non-NSColor archive fixture threw \(error)")
+}
+
+typealias UnderlineStyle = AttributeScopes.AppKitAttributes.UnderlineStyleAttribute
+check(UnderlineStyle.name == NSAttributedString.Key.underlineStyle.rawValue, "UnderlineStyleAttribute.name")
+do {
+    check(try UnderlineStyle.objectiveCValue(for: .single) == NSNumber(value: 1), "UnderlineStyleAttribute to Objective-C")
+    check(try UnderlineStyle.value(for: NSNumber(value: 9)) == .double, "UnderlineStyleAttribute from Objective-C")
+} catch {
+    check(false, "UnderlineStyleAttribute conversion threw \(error)")
+}
+// Observed on a real Mac: the encoded value is the style's integer.
+struct UnderlineBox: Codable {
+    let style: NSUnderlineStyle
+    init(_ style: NSUnderlineStyle) { self.style = style }
+    init(from decoder: Decoder) throws { style = try UnderlineStyle.decode(from: decoder) }
+    func encode(to encoder: Encoder) throws { try UnderlineStyle.encode(style, to: encoder) }
+}
+do {
+    let data = try JSONEncoder().encode([UnderlineBox(.double)])
+    check(String(decoding: data, as: UTF8.self) == "[9]", "UnderlineStyleAttribute encodes as its integer")
+    check(try JSONDecoder().decode([UnderlineBox].self, from: data).first?.style == .double, "UnderlineStyleAttribute decodes")
+} catch {
+    check(false, "coding an underline style threw \(error)")
 }
 
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")

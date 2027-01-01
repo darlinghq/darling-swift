@@ -34,9 +34,27 @@ extension DispatchTime {
 	}
 }
 
+// The names libdispatch 1542's headers give to Swift, for older headers. CMakeLists.txt defines the condition.
+#if !DARLING_DISPATCH_SWIFT_NAMES
+public typealias DispatchSerialQueue = OS_dispatch_queue_serial
+public typealias _DispatchSerialExecutorQueue = OS_dispatch_queue_serial_executor
+public typealias DispatchConcurrentQueue = OS_dispatch_queue_concurrent
+public typealias DispatchWorkloop = OS_dispatch_workloop
+
+@available(macOS 10.14, iOS 12.0, tvOS 12.0, watchOS 5.0, *)
+private func __dispatch_workloop_set_autorelease_frequency(_ workloop: DispatchWorkloop, _ frequency: __dispatch_autorelease_frequency_t) {
+	dispatch_workloop_set_autorelease_frequency(workloop, frequency)
+}
+
+@available(macOS 11.0, iOS 14.0, tvOS 14.0, watchOS 7.0, *)
+private func __dispatch_workloop_set_os_workgroup(_ workloop: DispatchWorkloop, _ workgroup: WorkGroup) {
+	dispatch_workloop_set_os_workgroup(workloop, workgroup)
+}
+#endif
+
 // DispatchSerialQueue (macOS 14 SDK).
 @available(macOS 10.10, iOS 8.0, *)
-extension OS_dispatch_queue_serial {
+extension DispatchSerialQueue {
 	public struct Attributes : OptionSet {
 		public let rawValue: UInt64
 		public init(rawValue: UInt64) { self.rawValue = rawValue }
@@ -75,7 +93,7 @@ extension OS_dispatch_queue_serial {
 
 // DispatchSerialQueue as a Swift concurrency executor (macOS 14 SDK).
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
-extension OS_dispatch_queue_serial_executor: @unchecked Sendable, SerialExecutor {
+extension _DispatchSerialExecutorQueue: @unchecked Sendable, SerialExecutor {
 	public func enqueue(_ job: consuming ExecutorJob) {
 		let job = UnownedJob(job)
 		let executor = asUnownedSerialExecutor()
@@ -156,7 +174,7 @@ extension DispatchSource.MemoryPressureEvent: CustomStringConvertible {
 
 // DispatchConcurrentQueue (macOS 14 SDK).
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
-extension OS_dispatch_queue_concurrent {
+extension DispatchConcurrentQueue {
 	public struct Attributes : OptionSet, Sendable {
 		public let rawValue: UInt64
 		public init(rawValue: UInt64) { self.rawValue = rawValue }
@@ -187,7 +205,7 @@ extension OS_dispatch_queue_concurrent {
 
 // DispatchWorkloop (macOS 14 SDK). The SDK's Attributes has no members.
 @available(macOS 14.0, iOS 17.0, tvOS 17.0, watchOS 10.0, *)
-extension OS_dispatch_workloop {
+extension DispatchWorkloop {
 	public struct Attributes : OptionSet, Sendable {
 		public let rawValue: UInt64
 		public init(rawValue: UInt64) { self.rawValue = rawValue }
@@ -202,10 +220,10 @@ extension OS_dispatch_workloop {
 		// The setters below abort on an active workloop, so it is created inactive and activated at the end.
 		self.init(__inactiveLabel: label)
 		if autoreleaseFrequency != .inherit {
-			dispatch_workloop_set_autorelease_frequency(self, autoreleaseFrequency._rawValue)
+			__dispatch_workloop_set_autorelease_frequency(self, autoreleaseFrequency._rawValue)
 		}
 		if let workgroup = osWorkgroup {
-			dispatch_workloop_set_os_workgroup(self, workgroup)
+			__dispatch_workloop_set_os_workgroup(self, workgroup)
 		}
 		activate()
 	}

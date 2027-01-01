@@ -1,0 +1,11 @@
+# Exports of libswiftContacts.dylib, from the declarations of Contacts/CNError.swift (macOS branches). Check with exact_exports.py.
+# Swift names the error struct CNError; it mangles with the C name of its NS_ERROR_ENUM, CNErrorCode (CNError.h); swift-demangle
+# prints that synthesized struct as "related decl 'e' for CNErrorCode". Each computed property has a getter and a
+# property descriptor.
+__swift_FORCE_LOAD_$_swiftContacts
+(extension in Contacts):__C_Synthesized.related decl 'e' for CNErrorCode.affectedRecords.getter : [Swift.AnyObject]?
+property descriptor for (extension in Contacts):__C_Synthesized.related decl 'e' for CNErrorCode.affectedRecords : [Swift.AnyObject]?
+(extension in Contacts):__C_Synthesized.related decl 'e' for CNErrorCode.affectedRecordIdentifiers.getter : [Swift.String]?
+property descriptor for (extension in Contacts):__C_Synthesized.related decl 'e' for CNErrorCode.affectedRecordIdentifiers : [Swift.String]?
+(extension in Contacts):__C_Synthesized.related decl 'e' for CNErrorCode.keyPaths.getter : [Swift.String]?
+property descriptor for (extension in Contacts):__C_Synthesized.related decl 'e' for CNErrorCode.keyPaths : [Swift.String]?

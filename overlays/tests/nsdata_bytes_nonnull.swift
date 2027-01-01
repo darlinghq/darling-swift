@@ -20,20 +20,20 @@ for n in [1, 14, 15, 100_000] {
     let pointer = nsdata.bytes
     check(pointerType(pointer) == "UnsafeRawPointer", "bytes is an UnsafeRawPointer, \(n) bytes")
     check(pointer.load(fromByteOffset: n - 1, as: UInt8.self) == expected[n - 1], "pointer arithmetic on bytes reads the last byte, \(n) bytes")
-    check(Array(UnsafeRawBufferPointer(start: nsdata.bytes, count: nsdata.length())) == expected, "bytes holds the contents, \(n) bytes")
+    check(Array(UnsafeRawBufferPointer(start: nsdata.bytes, count: nsdata.length)) == expected, "bytes holds the contents, \(n) bytes")
     check(nsdata[n - 1] == expected[n - 1] && nsdata[0] == expected[0], "NSData DataProtocol subscript reads through bytes, \(n) bytes")
     check(nsdata.regions.count == 1 && Array(nsdata.regions[0]) == expected, "NSData DataProtocol regions covers the contents, \(n) bytes")
 }
 
 // An empty Data still gives a pointer, which must not be read (the length is zero).
 let empty = Data() as NSData
-check(empty.length() == 0 && pointerType(empty.bytes) == "UnsafeRawPointer", "empty Data gives a pointer of length 0")
+check(empty.length == 0 && pointerType(empty.bytes) == "UnsafeRawPointer", "empty Data gives a pointer of length 0")
 check(empty.regions.isEmpty, "empty NSData has no regions")
 
 // A slice of a Data: bytes starts at the slice, not at the parent.
 let parent = Data((0..<100).map { UInt8($0) })
 let slice = (parent[40..<60] as Data) as NSData
-check(slice.bytes.load(as: UInt8.self) == 40 && slice.length() == 20, "bytes of a slice points at the slice")
+check(slice.bytes.load(as: UInt8.self) == 40 && slice.length == 20, "bytes of a slice points at the slice")
 
 print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

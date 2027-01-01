@@ -53,7 +53,7 @@ sentence.enumerateSubstrings(in: sentence.index(sentence.startIndex, offsetBy: 1
 }
 var objcPieces: [String] = []
 let nsSentence = sentence as NSString
-nsSentence.enumerateSubstrings(in: NSRange(location: 1, length: nsSentence.length() - 1), options: byWords) { piece, _, _, _ in
+nsSentence.enumerateSubstrings(in: NSRange(location: 1, length: nsSentence.length - 1), options: byWords) { piece, _, _, _ in
     objcPieces.append(piece ?? "")
 }
 check(!swiftPieces.isEmpty && swiftPieces == objcPieces, "enumerateSubstrings matches NSString (\(swiftPieces))")

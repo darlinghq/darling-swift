@@ -90,7 +90,7 @@ try XPCFileTransfer(forFileAt: input).write(to: output, options: .init(), report
     false
 }, completion: { error in
     #if DARLING_MERCURY
-    precondition((error as NSError?)?.code() == Int(ECANCELED))
+    precondition((error as NSError?)?._code == Int(ECANCELED))
     #else
     precondition((error as NSError?)?.code == Int(ECANCELED))
     #endif

@@ -138,20 +138,13 @@ public struct XPCDictionary {
             if CFGetTypeID(value) == CFBooleanGetTypeID() {
                 return xpc_uint64_create(value.boolValue ? 1 : 0)
             }
-            #if DARLING_MERCURY
-            let unsigned = value.unsignedLongLongValue
-            let signed = value.longLongValue
-            #else
-            let unsigned = value.uint64Value
-            let signed = value.int64Value
-            #endif
             switch UnicodeScalar(UInt8(bitPattern: value.objCType.pointee)) {
             case "f", "d":
                 return xpc_double_create(value.doubleValue)
             case "C", "S", "I", "L", "Q":
-                return xpc_uint64_create(unsigned)
+                return xpc_uint64_create(value.uint64Value)
             default:
-                return xpc_int64_create(signed)
+                return xpc_int64_create(value.int64Value)
             }
         case let value as NSDictionary:
             return convert(value)

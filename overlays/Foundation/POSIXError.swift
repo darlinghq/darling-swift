@@ -19,7 +19,7 @@ public struct POSIXError : _BridgedStoredNSError {
   public let _nsError: NSError
 
   public init(_nsError error: NSError) {
-    precondition(error.domain() == NSPOSIXErrorDomain)
+    precondition(error._domain == NSPOSIXErrorDomain)
     self._nsError = error
   }
 

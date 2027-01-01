@@ -39,6 +39,14 @@ extension Tips.Event {
         await donate(Tips.EmptyDonation())
     }
 
+    public func sendDonation(_ completion: (@Sendable () -> Void)? = nil)
+    where DonationInfo == Tips.EmptyDonation {
+        Task {
+            await donate()
+            completion?()
+        }
+    }
+
     public func donate(_ donation: DonationInfo) async {
         do {
             Store.shared.donate(id, try JSONEncoder().encode(Donation(donation)))

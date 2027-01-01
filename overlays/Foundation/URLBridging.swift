@@ -54,7 +54,7 @@ extension URLComponents : ReferenceConvertible, _ObjectiveCBridgeable {
         components.percentEncodedPassword = source.percentEncodedPassword
         components.percentEncodedHost = source.percentEncodedHost
         if let port = source.port as NSNumber? {
-            components.port = Int(port.intValue)
+            components.port = Int(port.int32Value)
         }
         components.percentEncodedPath = source.percentEncodedPath ?? ""
         components.percentEncodedQuery = source.percentEncodedQuery

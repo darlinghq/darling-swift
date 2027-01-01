@@ -262,10 +262,21 @@ extension AttributedStringProtocol {
     }
 }
 
-// Omitted for Darling: AttributedStringProtocol.range(of:options:locale:) and its
-// _range helper. Both take a String.CompareOptions default of [], and Darling's
-// NSStringCompareOptions imports as a plain raw-value struct rather than an OptionSet
-// (see NSStringAPI.swift), so the array literal does not type-check. The body also needs
-// swift-foundation's pure-Swift Substring._range(of:options:), which needs the Unicode
-// scalar property tables. No binary in the macOS app corpus binds these symbols.
+@available(macOS 12, iOS 15, tvOS 15, watchOS 8, *)
+extension AttributedStringProtocol {
+    // Darling: swift-foundation's version searches with its pure-Swift Substring._range(of:options:),
+    // which needs the Unicode scalar property tables. This one searches the plain characters with
+    // NSString (the String.range(of:options:locale:) of NSStringAPI.swift) and maps the UTF-8 offsets
+    // of the match back onto the attributed string. The default options are spelled with the raw
+    // value because Darling's NSStringCompareOptions is not an OptionSet.
+    public func range<T: StringProtocol>(of stringToFind: T, options: String.CompareOptions = String.CompareOptions(rawValue: 0), locale: Locale? = nil) -> Range<AttributedString.Index>? {
+        let plain = String(self.characters)
+        guard let range = plain.range(of: stringToFind, options: options, range: nil, locale: locale) else {
+            return nil
+        }
+        let startOffset = plain.utf8.distance(from: plain.startIndex, to: range.lowerBound)
+        let endOffset = plain.utf8.distance(from: plain.startIndex, to: range.upperBound)
+        return self._utf8Index(at: startOffset) ..< self._utf8Index(at: endOffset)
+    }
+}
 

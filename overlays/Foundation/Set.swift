@@ -51,7 +51,7 @@ extension Set : _ObjectiveCBridgeable {
       // String and NSString have different concepts of equality, so
       // string-keyed NSSets may generate key collisions when bridged over to
       // Swift. See rdar://problem/35995647
-      var set = Set(minimumCapacity: s.count())
+      var set = Set(minimumCapacity: s.count)
       s.enumerateObjects({ anyMember, _ in
         set.insert(anyMember as! Element)
       })
@@ -61,7 +61,7 @@ extension Set : _ObjectiveCBridgeable {
 
     // `Set<Element>` where `Element` is a value type may not be backed by
     // an NSSet.
-    var builder = _SetBuilder<Element>(count: s.count())
+    var builder = _SetBuilder<Element>(count: s.count)
     s.enumerateObjects({ anyMember, _ in
       builder.add(member: anyMember as! Element)
     })

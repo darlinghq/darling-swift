@@ -19,7 +19,7 @@ extension NotificationCenter {
         private let center: NotificationCenter
         private let observer: Any
 
-        fileprivate init(center: NotificationCenter, name: NSNotificationName, object: AnyObject?) {
+        fileprivate init(center: NotificationCenter, name: NSNotification.Name, object: AnyObject?) {
             var continuation: AsyncStream<Notification>.Continuation!
             stream = AsyncStream(bufferingPolicy: .unbounded) { continuation = $0 }
             self.center = center
@@ -53,7 +53,7 @@ extension NotificationCenter {
         }
     }
 
-    public func notifications(named name: NSNotificationName, object: AnyObject? = nil) -> Notifications {
+    public func notifications(named name: NSNotification.Name, object: AnyObject? = nil) -> Notifications {
         return Notifications(center: self, name: name, object: object)
     }
 }

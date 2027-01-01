@@ -12,7 +12,7 @@ extension _Error {
     public static func ~= (pattern: Self, error: any Error) -> Bool {
         let other = error as NSError
         #if DARLING_MERCURY
-        return other.domain() == Self.errorDomain && other.code() == pattern.errorCode
+        return other._domain == Self.errorDomain && other._code == pattern.errorCode
         #else
         return other.domain == Self.errorDomain && other.code == pattern.errorCode
         #endif

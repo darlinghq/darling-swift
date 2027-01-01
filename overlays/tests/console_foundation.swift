@@ -10,16 +10,16 @@ func check(_ condition: Bool, _ label: String) {
 
 // NSString literals: ASCII, non-ASCII (UTF-8) and a mutable subclass.
 let ascii: NSString = "hello"
-check(ascii.length() == 5 && (ascii as String) == "hello", "ASCII NSString literal")
+check(ascii.length == 5 && (ascii as String) == "hello", "ASCII NSString literal")
 let accented: NSString = "h\u{e9}llo \u{1F600}"
-check((accented as String) == "h\u{e9}llo \u{1F600}" && accented.length() == 8, "non-ASCII NSString literal (length \(accented.length()))")
+check((accented as String) == "h\u{e9}llo \u{1F600}" && accented.length == 8, "non-ASCII NSString literal (length \(accented.length))")
 let empty: NSString = ""
-check(empty.length() == 0, "empty NSString literal")
+check(empty.length == 0, "empty NSString literal")
 // A single-scalar literal arrives as a StaticString without a pointer representation.
 let letter: NSString = "x"
-check((letter as String) == "x" && letter.length() == 1, "single-scalar ASCII NSString literal (\(letter))")
+check((letter as String) == "x" && letter.length == 1, "single-scalar ASCII NSString literal (\(letter))")
 let emoji: NSString = "\u{1F600}"
-check((emoji as String) == "\u{1F600}" && emoji.length() == 2, "single-scalar non-BMP NSString literal (length \(emoji.length()))")
+check((emoji as String) == "\u{1F600}" && emoji.length == 2, "single-scalar non-BMP NSString literal (length \(emoji.length))")
 let mutable: NSMutableString = "abc"
 mutable.append("d")
 check((mutable as String) == "abcd", "NSMutableString literal stays mutable (\(mutable))")
@@ -41,7 +41,7 @@ if let unarchiver = NSKeyedUnarchiver(forReadingWith: data as Data) {
     let wrongClass: NSNumber? = unarchiver.decodeObject(of: NSNumber.self, forKey: "name")
     check(wrongClass == nil, "decodeObject(of:) with the wrong class gives nil")
     let number: NSNumber? = unarchiver.decodeObject(of: NSNumber.self, forKey: "number")
-    check(number?.intValue == 7, "decodeObject(of: NSNumber.self)")
+    check(number?.int32Value == 7, "decodeObject(of: NSNumber.self)")
     let missingName: NSString? = unarchiver.decodeObject(of: NSString.self, forKey: "missing")
     check(missingName == nil, "decodeObject(of:) for a missing key")
     let classes: [AnyClass]? = [NSString.self, NSNumber.self]
@@ -57,10 +57,8 @@ if let unarchiver = NSKeyedUnarchiver(forReadingWith: data as Data) {
 
 // With secure coding on, Darling's unarchiver pushes the classes as the allowed set.
 if let secure = NSKeyedUnarchiver(forReadingWith: data as Data) {
-    typealias SetBool = @convention(c) (AnyObject, Selector, Bool) -> Void
-    let setter = Selector(("setRequiresSecureCoding:"))
-    unsafeBitCast(secure.method(for: setter), to: SetBool.self)(secure, setter, true)
-    check(secure.requiresSecureCoding(), "requiresSecureCoding is on")
+    secure.requiresSecureCoding = true
+    check(secure.requiresSecureCoding, "requiresSecureCoding is on")
     let secureName: Any? = secure.decodeObject(of: [NSString.self] as [AnyClass]?, forKey: "name")
     check(secureName as? String == "value", "decodeObject(of: [classes]) with secure coding")
 } else {

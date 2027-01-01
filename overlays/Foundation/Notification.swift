@@ -65,7 +65,7 @@ public struct Notification : ReferenceConvertible, Equatable, Hashable {
         return description
     }
 
-    public typealias Name = NSNotificationName
+    public typealias Name = NSNotification.Name
 
     /// Compare two notifications for equality.
     public static func ==(lhs: Notification, rhs: Notification) -> Bool {
@@ -130,14 +130,14 @@ extension Notification : _ObjectiveCBridgeable {
     }
 
     public static func _conditionallyBridgeFromObjectiveC(_ x: NSNotification, result: inout Notification?) -> Bool {
-        result = Notification(name: x.name(), object: x.object(), userInfo: x.userInfo())
+        result = Notification(name: x.name, object: x.object, userInfo: x.userInfo)
         return true
     }
 
     @_effects(readonly)
     public static func _unconditionallyBridgeFromObjectiveC(_ source: NSNotification?) -> Notification {
         guard let src = source else { return Notification(name: Name(rawValue: "")) }
-        return Notification(name: src.name(), object: src.object(), userInfo: src.userInfo())
+        return Notification(name: src.name, object: src.object, userInfo: src.userInfo)
     }
 }
 

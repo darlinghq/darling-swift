@@ -128,7 +128,7 @@ public struct TimeZone : Hashable, Equatable, ReferenceConvertible {
 
     /// The geopolitical region identifier that identifies the time zone.
     public var identifier: String {
-        return _wrapped.name() ?? ""
+        return _wrapped.name ?? ""
     }
 
     /// The current difference in seconds between the time zone and Greenwich Mean Time.

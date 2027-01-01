@@ -22,7 +22,7 @@ extension NSData : DataProtocol {
     public var startIndex: Int { return 0 }
 
     @nonobjc
-    public var endIndex: Int { return length() }
+    public var endIndex: Int { return length }
 
     @nonobjc
     public func lastRange<D, R>(of data: D, in r: R) -> Range<Int>? where D : DataProtocol, R : RangeExpression, NSData.Index == R.Bound {
@@ -36,7 +36,7 @@ extension NSData : DataProtocol {
 
     @nonobjc
     public var regions: [Data] {
-        let count = length()
+        let count = length
         guard count > 0 else { return [] }
         return [Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: bytes), count: count, deallocator: .custom({ (ptr: UnsafeMutableRawPointer, count: Int) -> Void in
             withExtendedLifetime(self) { }
@@ -45,7 +45,7 @@ extension NSData : DataProtocol {
 
     @nonobjc
     public subscript(position: Int) -> UInt8 {
-        precondition(position >= 0 && position < length(), "NSData index out of range")
+        precondition(position >= 0 && position < length, "NSData index out of range")
         return bytes.load(fromByteOffset: position, as: UInt8.self)
     }
 }

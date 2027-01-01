@@ -7,7 +7,7 @@ import CoreMedia
 import Foundation
 
 private func _pixelFormats(_ numbers: [NSNumber]) -> [OSType] {
-  return numbers.map { $0.unsignedIntValue }
+  return numbers.map { $0.uint32Value }
 }
 
 // The SDK's .tbd lists the initializing entry points (`fc`) of the parameter classes' convenience initializers, which
@@ -183,7 +183,7 @@ extension VTLowLatencySuperResolutionScalerConfiguration {
 @available(visionOS, unavailable)
 extension VTSuperResolutionScalerConfiguration {
   public class var supportedScaleFactors: [Int] {
-    return self.__supportedScaleFactors.map { $0.integerValue }
+    return self.__supportedScaleFactors.map { $0.intValue }
   }
 
   public var supportedPixelFormats: [OSType] {

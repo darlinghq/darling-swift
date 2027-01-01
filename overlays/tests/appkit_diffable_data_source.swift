@@ -21,6 +21,10 @@ func check(_ condition: Bool, _ label: String) {
     @objc(tableView:viewForTableColumn:row:) func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView?
 }
 
+@objc protocol RowReader {
+    @objc(tableView:rowViewForRow:) func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView?
+}
+
 var snapshot = NSDiffableDataSourceSnapshot<String, Int>()
 snapshot.appendSections(["a", "b"])
 snapshot.appendItems([1, 2], toSection: "a")
@@ -101,4 +105,26 @@ _ = tableReader.tableView(tableView, viewFor: column, row: 1)
 check(cellRequests.count == 1 && cellRequests[0] == (1, 2), "table: the cell provider gets the row and the identifier")
 check(tableReader.tableView(tableView, viewFor: column, row: 9) == nil, "table: no view outside the snapshot")
 
+var rowRequests: [(Int, AnyHashable)] = []
+let providedRow = NSTableRowView(frame: .zero)
+table.rowViewProvider = { _, row, identifier in
+    rowRequests.append((row, identifier))
+    return providedRow
+}
+check((table as NSObject).responds(to: Selector(("tableView:rowViewForRow:"))), "table: serves row views")
+let rowReader = unsafeBitCast(table as AnyObject, to: RowReader.self)
+check(rowReader.tableView(tableView, rowViewForRow: 1) === providedRow, "table: the row view comes from the provider")
+check(rowRequests.count == 1 && rowRequests[0] == (1, AnyHashable(2)), "table: the provider gets the row and the identifier")
+
+// The bridge to the Objective-C class keeps the sections and their items, both ways.
+var bridged = NSDiffableDataSourceSnapshot<String, Int>()
+bridged.appendSections(["x", "y"])
+bridged.appendItems([7, 8], toSection: "x")
+bridged.appendItems([9], toSection: "y")
+let reference = bridged._bridgeToObjectiveC()
+check(reference.numberOfSections == 2 && reference.numberOfItems == 3, "bridge: counts in the Objective-C object")
+let back = NSDiffableDataSourceSnapshot<String, Int>._unconditionallyBridgeFromObjectiveC(reference)
+check(back.sectionIdentifiers == ["x", "y"] && back.itemIdentifiers(inSection: "x") == [7, 8] && back.itemIdentifiers(inSection: "y") == [9],
+      "bridge: identifiers come back")
+check(NSDiffableDataSourceSnapshot<String, Int>._unconditionallyBridgeFromObjectiveC(nil).numberOfSections == 0, "bridge: nil is empty")
 if failures != 0 { exit(1) }

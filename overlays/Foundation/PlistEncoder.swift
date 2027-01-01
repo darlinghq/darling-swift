@@ -345,7 +345,7 @@ fileprivate struct _PlistUnkeyedEncodingContainer : UnkeyedEncodingContainer {
 
     /// The number of elements encoded into the container.
     public var count: Int {
-        return self.container.count()
+        return self.container.count
     }
 
     // MARK: - Initialization
@@ -402,7 +402,7 @@ fileprivate struct _PlistUnkeyedEncodingContainer : UnkeyedEncodingContainer {
     }
 
     public mutating func superEncoder() -> Encoder {
-        return __PlistReferencingEncoder(referencing: self.encoder, at: self.container.count(), wrapping: self.container)
+        return __PlistReferencingEncoder(referencing: self.encoder, at: self.container.count, wrapping: self.container)
     }
 }
 

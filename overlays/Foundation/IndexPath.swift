@@ -619,7 +619,7 @@ public struct IndexPath : ReferenceConvertible, Equatable, Hashable, MutableColl
     // MARK: - Bridging Helpers
     
     fileprivate init(nsIndexPath: __shared ReferenceType) {
-        let count = nsIndexPath.length()
+        let count = nsIndexPath.length
         switch count {
         case 0:
             _indexes = []

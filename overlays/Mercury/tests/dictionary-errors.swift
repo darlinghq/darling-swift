@@ -24,7 +24,7 @@ let value: Error? = alias["first"]
 guard let error = value as NSError? else { fatalError("The XPC dictionary lost its stored error") }
 precondition(error._domain == "fixture" && error._code == -18)
 #if DARLING_MERCURY
-let info = error.userInfo() ?? [:]
+let info = error._userInfo as? [AnyHashable: Any] ?? [:]
 #else
 let info = error.userInfo
 #endif

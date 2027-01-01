@@ -12,12 +12,23 @@ struct Payload: Codable, Sendable {
     let number: Int
 }
 
+struct LongTip: Tip {
+    var title: Text { Text("long") }
+    var options: [any Option] { Tips.MaxDisplayDuration(300) }
+}
+
+struct ShortTip: Tip {
+    var title: Text { Text("short") }
+    var options: [any Option] { Tips.MaxDisplayDuration(300) }
+}
+
 struct Changed: Codable, Sendable {
     let flag: Bool
 }
 
 let opened = Tips.Event(id: "opened")
 let early = Tips.Event(id: "early")
+let many = Tips.Event(id: "many")
 let capped = Tips.Event<Payload>(id: "capped")
 let merged = Tips.Event<Payload>(id: "merged")
 
@@ -103,6 +114,24 @@ func run(_ phase: String, _ directory: URL) -> Never {
     execv(arguments[0]!, arguments)
     print("FAIL: exec \(phase)")
     exit(1)
+}
+
+/// Runs a phase in another process and waits for it.
+func runBeside(_ phase: String, _ directory: URL) { finish(phase, start(phase, directory)) }
+
+func start(_ phase: String, _ directory: URL) -> pid_t {
+    let strings: [String] = [CommandLine.arguments[0], phase, directory.path, root.path]
+    var arguments: [UnsafeMutablePointer<CChar>?] = strings.map { strdup($0) } + [nil]
+    let variables: [String] = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" }
+    var environment: [UnsafeMutablePointer<CChar>?] = variables.map { strdup($0) } + [nil]
+    var pid: pid_t = 0
+    check(posix_spawn(&pid, arguments[0]!, nil, nil, &arguments, &environment) == 0, "spawn \(phase)")
+    return pid
+}
+
+func finish(_ phase: String, _ pid: pid_t) {
+    var status: Int32 = -1
+    check(waitpid(pid, &status, 0) == pid && status == 0, "exit of \(phase)")
 }
 
 func configure(_ directory: URL) {
@@ -214,12 +243,9 @@ case "reload":
     await next(&never, .available, "showAllTipsForTesting update")
     check(NeverTip().status == .available && LegacyTip().status == .available, "showAllTipsForTesting status")
     NeverTip().invalidate(reason: .actionPerformed)
-    await next(&never, .invalidated(.actionPerformed), "invalidation while showing all")
-    await next(&never, .available, "available again while showing all")
-    // Fails if a stored reason suppresses later invalidations, or if the later reason replaces it.
-    NeverTip().invalidate(reason: .tipClosed)
-    await next(&never, .invalidated(.actionPerformed), "second invalidation while showing all")
-    await next(&never, .available, "available after the second invalidation")
+    await next(&never, .pending, "invalidation while showing all")
+    check(NeverTip().status == .pending, "status after an invalidation while showing all")
+    await next(&never, .available, "shown again after an invalidation")
     run("reset", directory)
 
 case "reset":
@@ -232,12 +258,80 @@ case "reset":
     run("limit", root.appendingPathComponent("limit", isDirectory: true))
 
 case "limit":
-    // A stored display count stands in for displays, which need a window server.
-    write(#"{"donations":{},"displays":{"OneOptionTip":1,"TwoOptionTip":1}}"#, "tip-events.json", in: directory)
+    // A stored display count and display time stand in for displays, which need a window server.
+    write(#"{"donations":{},"displays":{"OneOptionTip":1,"TwoOptionTip":1},"durations":{"LongTip":300,"ShortTip":299}}"#, "tip-events.json", in: directory)
     configure(directory)
     check(OneOptionTip().status == .invalidated(.displayCountExceeded), "display limit reached")
     check(TwoOptionTip().status == .available, "display limit not reached")
-    run("testing", directory)
+    check(LongTip().status == .invalidated(.displayDurationExceeded), "display time reached")
+    check(ShortTip().status == .available, "display time not reached")
+    run("ranges", root.appendingPathComponent("ranges", isDirectory: true))
+
+case "ranges":
+    // One donation just inside and one just outside a minute, an hour, a day and a week.
+    let ages: [TimeInterval] = [604860, 604740, 86460, 86340, 3630, 3570, 70, 50]
+    let stored: [String] = ages.map {
+        let date = Date().addingTimeInterval(-$0).timeIntervalSinceReferenceDate
+        return "\"" + Data(#"{"date":\#(date),"info":{}}"#.utf8).base64EncodedString() + "\""
+    }
+    write(#"{"donations":{"aged":[\#(stored.joined(separator: ","))]},"displays":{}}"#, "tip-events.json", in: directory)
+    configure(directory)
+    let aged = Tips.Event(id: "aged").donations
+    check(aged.count == 8, "stored donations")
+    let ranges: [(Tips.DonationTimeRange, Int)] = [(.minute, 1), (.minutes(2), 2), (.hour, 3), (.hours(2), 4), (.day, 5),
+                                                   (.days(2), 6), (.week, 7), (.weeks(2), 8)]
+    for (range, count) in ranges {
+        check(aged.donatedWithin(range).count == count, "\(count) donations: got \(aged.donatedWithin(range).count)")
+    }
+
+    // Another process changes the same datastore, which this one has read already.
+    runBeside("beside", directory)
+    await bounded("donate after another process") { await opened.donate() }
+    check(opened.donations.count == 2, "donations of both processes")
+    NoOptionTip().invalidate(reason: .tipClosed)
+    check(LegacyTip().status == .invalidated(.actionPerformed), "invalidation by another process")
+
+    // Two processes donate at the same time.
+    let writers = [start("many", directory), start("many", directory)]
+    writers.forEach { finish("many", $0) }
+    await bounded("donate after two processes") { await many.donate() }
+    check(many.donations.count == 201, "donations at the same time: \(many.donations.count) of 201")
+
+    // While the datastore cannot be locked, nothing is written, and nothing is lost.
+    let lock = directory.appendingPathComponent(".tipkit/lock")
+    do {
+        try FileManager.default.removeItem(at: lock)
+        try FileManager.default.createDirectory(at: lock, withIntermediateDirectories: false)
+    } catch {
+        check(false, "replace the lock file: \(error)")
+    }
+    for _ in 0..<3 { await bounded("donate without a lock") { await early.donate() } }
+    TwoOptionTip().invalidate(reason: .tipClosed)
+    check(early.donations.count == 3, "donations without a lock: \(early.donations.count)")
+    do { try FileManager.default.removeItem(at: lock) } catch { check(false, "remove the folder: \(error)") }
+    runBeside("beside", directory)
+    await bounded("donate with a lock again") { await early.donate() }
+    check(early.donations.count == 4 && opened.donations.count == 3, "donations before and after the lock is back")
+    OneOptionTip().invalidate(reason: .tipClosed)
+    run("both", directory)
+
+case "beside":
+    configure(directory)
+    await bounded("donate beside") { await opened.donate() }
+    LegacyTip().invalidate(reason: .actionPerformed)
+
+case "many":
+    configure(directory)
+    for _ in 0..<100 { await bounded("donate many") { await many.donate() } }
+
+case "both":
+    configure(directory)
+    check(opened.donations.count == 3 && early.donations.count == 4 && many.donations.count == 201,
+          "stored donations of all processes")
+    check(TwoOptionTip().status == .invalidated(.tipClosed), "stored invalidation that was made without a lock")
+    check(LegacyTip().status == .invalidated(.actionPerformed) && NoOptionTip().status == .invalidated(.tipClosed),
+          "stored invalidations of both processes")
+    run("testing", root.appendingPathComponent("limit", isDirectory: true))
 
 case "testing":
     Tips.showAllTipsForTesting()

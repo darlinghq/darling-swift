@@ -1,0 +1,24 @@
+# Exports of libswiftXCTest.dylib, from overlays/XCTest (swift-5.2.2-RELEASE).
+# Check with exact_exports.py.
+static (extension in XCTest):__C.XCTContext.runActivity<A>(named: Swift.String, block: (__C.XCTActivity) throws -> A) throws -> A
+(extension in XCTest):__C.XCUIElement.typeKey(_: __C.XCUIKeyboardKey, modifierFlags: __C.XCUIKeyModifierFlags) -> ()
+XCTest.XCTFail(_: Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertNil(_: @autoclosure () throws -> Any?, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertNotNil(_: @autoclosure () throws -> Any?, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssert(_: @autoclosure () throws -> Swift.Bool, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertTrue(_: @autoclosure () throws -> Swift.Bool, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertFalse(_: @autoclosure () throws -> Swift.Bool, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertEqual<A where A: Swift.Equatable>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertNotEqual<A where A: Swift.Equatable>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertThrowsError<A>(_: @autoclosure () throws -> A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt, _: (Swift.Error) -> ()) -> ()
+XCTest.XCTAssertNoThrow<A>(_: @autoclosure () throws -> A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertEqual<A where A: Swift.FloatingPoint>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, accuracy: A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertEqualWithAccuracy<A where A: Swift.FloatingPoint>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, accuracy: A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertNotEqual<A where A: Swift.FloatingPoint>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, accuracy: A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertNotEqualWithAccuracy<A where A: Swift.FloatingPoint>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, _: A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertGreaterThan<A where A: Swift.Comparable>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertGreaterThanOrEqual<A where A: Swift.Comparable>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertLessThan<A where A: Swift.Comparable>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+XCTest.XCTAssertLessThanOrEqual<A where A: Swift.Comparable>(_: @autoclosure () throws -> A, _: @autoclosure () throws -> A, _: @autoclosure () -> Swift.String, file: Swift.StaticString, line: Swift.UInt) -> ()
+__XCTRunThrowableBlockBridge
+__swift_FORCE_LOAD_$_swiftXCTest
