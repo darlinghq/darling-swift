@@ -762,10 +762,15 @@ set(quicklook_ui_header "${quicklook_ui_include}/QuickLookUI/QuickLookUI.h")
 set(quicklook_ui_modulemap "${CMAKE_CURRENT_BINARY_DIR}/QuickLookUI.modulemap")
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/overlays/QuickLookSwiftUI/QuickLookUI.modulemap.in"
     "${quicklook_ui_modulemap}" @ONLY)
+# With libswiftQuickLookUI, "import QuickLookUI" finds its module and links it, so it has to be built first.
+set(quicklook_ui_overlay)
+if (TARGET swiftQuickLookUI)
+    set(quicklook_ui_overlay QuickLookUI)
+endif()
 add_darling_swift_library(_QuickLook_SwiftUI
     FRAMEWORK
     SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/overlays/QuickLookSwiftUI/Preview.swift"
-    MODULES SwiftUI AppKit Foundation Combine
+    MODULES ${quicklook_ui_overlay} SwiftUI AppKit Foundation Combine
     FLAGS ${osui_swiftui_test_flags} -Xcc "-fmodule-map-file=${quicklook_ui_modulemap}" -Xcc "-I${quicklook_ui_include}"
     LIBRARIES QuickLookUI AppKit Foundation)
 add_dependencies(openswiftui swift_QuickLook_SwiftUI)

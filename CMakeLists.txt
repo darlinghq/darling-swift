@@ -238,6 +238,7 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		SOURCES "${OVERLAYS}/FeedbackService/FeedbackService.swift")
 
 	include(overlays/sdk-frameworks.cmake)
+	include(overlays/QuickLookUI/quicklookui.cmake)
 	include(overlays/CoreMediaIO/coremediaio.cmake)
 	include(overlays/RelevanceKit/relevancekit.cmake)
 	# links the VideoToolbox, CoreVideo and Metal frameworks

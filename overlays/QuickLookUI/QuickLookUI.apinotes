@@ -1,0 +1,25 @@
+# Copyright (C) 2026 Lubos Dolezel
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# How QLPreviewReply imports into Swift: the three initializers and the NSStringEncoding property are SwiftPrivate
+# (prefixed with __), and QuickLookUI.swift declares the Swift API over them. The module map that names this file's
+# module is generated next to a copy of it (quicklookui.cmake): Clang looks for <module>.apinotes there.
+---
+Name: QuickLookUI
+Classes:
+  - Name: QLPreviewReply
+    Methods:
+      - Selector: "initWithContextSize:isBitmap:drawingBlock:"
+        MethodKind: Instance
+        SwiftPrivate: true
+      - Selector: "initForPDFWithPageSize:documentCreationBlock:"
+        MethodKind: Instance
+        SwiftPrivate: true
+      - Selector: "initWithDataOfContentType:contentSize:dataCreationBlock:"
+        MethodKind: Instance
+        SwiftPrivate: true
+    Properties:
+      - Name: stringEncoding
+        PropertyKind: Instance
+        SwiftPrivate: true
