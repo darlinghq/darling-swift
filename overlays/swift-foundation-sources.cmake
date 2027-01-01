@@ -120,6 +120,8 @@ set(SWIFT_FOUNDATION_INTERNATIONALIZATION_FILES
 # defines the NSObject-based and localized API (CMakeLists.txt writes the copies to the build directory, with that
 # condition and the edits it lists changed).
 set(SWIFT_FOUNDATION_FRAMEWORK_FILES
+	# Without its enum, which is NSComparisonResult here: the Codable conformance.
+	"FoundationEssentials/ComparisonResult.swift"
 	"FoundationEssentials/AttributedString/AttributedStringCodable.swift"
 	"FoundationEssentials/Predicate/Expressions/PredicateEvaluation.swift"
 	"FoundationEssentials/Predicate/Expressions/StringComparison.swift"
