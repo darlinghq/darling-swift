@@ -2,8 +2,8 @@
 // documentation; the requirement list follows OpenSwiftUI's declaration of the protocol (MIT).
 //
 // The UIKit side of SwiftUI is partial: a hosting view or controller shows a representable that is its root view, and
-// draws any other root with OpenSwiftUI's CAHostingLayer, which gets no input yet. A representable inside other
-// SwiftUI content occupies no space.
+// draws any other root with OpenSwiftUI's CAHostingLayer. Clicks and drags reach drawn content, except in a
+// controller that has a view of its own. A representable inside other SwiftUI content occupies no space.
 
 import Foundation
 import QuartzCore
@@ -154,8 +154,69 @@ func mountRootView<Content: View>(
 
 @MainActor private var reportedContentTypes: Set<ObjectIdentifier> = []
 
-// Private, so that its overrides add no exported names.
-private final class DrawnContentView<Content: View>: UIView {
+// Sends the touches on a host to its drawn content as presses of the primary button, one touch at a time. Internal,
+// so that it adds no exported names, and without the content's type, so that both hosts can use it.
+class DrawnInputView: UIView {
+	// Weak, as the touch holds the host, which holds this view. UIKitCore's own list still holds a touch, and so the
+	// host, until the touch is over.
+	private weak var tracked: UITouch?
+
+	// Overridden by the view that has the layer.
+	fileprivate func send(_ event: CAHostingLayerEvent) -> Bool { false }
+	fileprivate func cancelPresses() {}
+
+	// True keeps the whole touch; the host passes a refused one on. An action may run, and remove the host, inside send.
+	func began(_ touches: Set<UITouch>, on host: UIView) -> Bool {
+		// A touchesBegan that a recognizer held back can reach a host that has left the touch's window.
+		guard let window, let touch = touches.first(where: { $0.view === host && $0.window === window }) else {
+			return false
+		}
+		// A press whose end never came is given up, not ended.
+		cancel()
+		tracked = touch
+		let taken = send(.mousePressed(button: .primary, location: touch.location(in: self), instant: .now))
+		if !taken {
+			tracked = nil
+		}
+		return taken
+	}
+
+	func moved(_ touches: Set<UITouch>) -> Bool {
+		guard let touch = tracked, touches.contains(touch) else { return false }
+		_ = send(.mouseDragged(location: touch.location(in: self), instant: .now))
+		return true
+	}
+
+	func ended(_ touches: Set<UITouch>) -> Bool {
+		guard let touch = tracked, touches.contains(touch) else { return false }
+		tracked = nil
+		_ = send(.mouseLifted(button: .primary, location: touch.location(in: self), instant: .now))
+		return true
+	}
+
+	func cancelled(_ touches: Set<UITouch>) -> Bool {
+		guard let touch = tracked, touches.contains(touch) else { return false }
+		cancel()
+		return true
+	}
+
+	// A touch the host has not seen counts as not followed: the layer can't be hit-tested without sending it a press.
+	func follows(_ touch: UITouch) -> Bool { touch === tracked }
+
+	private func cancel() {
+		tracked = nil
+		cancelPresses()
+	}
+
+	// UIKit goes on sending a touch to a view that left its window, and no action may run then. The touch stays tracked,
+	// so that the rest of it does not reach the next responder; the layer ignores it without a press.
+	override func willMove(toWindow newWindow: UIWindow?) {
+		super.willMove(toWindow: newWindow)
+		cancelPresses()
+	}
+}
+
+private final class DrawnContentView<Content: View>: DrawnInputView {
 	let hosting: CAHostingLayer<Content>
 
 	init(rootView: Content) {
@@ -178,6 +239,10 @@ private final class DrawnContentView<Content: View>: UIView {
 		return nil
 	}
 
+	override func send(_ event: CAHostingLayerEvent) -> Bool { hosting.send(event: event) }
+
+	override func cancelPresses() { hosting.cancelMousePresses() }
+
 	override func layoutSubviews() {
 		super.layoutSubviews()
 		CATransaction.begin()
@@ -199,8 +264,11 @@ private final class DrawnContentView<Content: View>: UIView {
 
 @MainActor
 private func mountDrawn<Content: View>(_ rootView: Content, into container: UIView) -> MountedView {
-	if reportedContentTypes.insert(ObjectIdentifier(Content.self)).inserted {
-		NSLog("%@", "SwiftUI: a hosting view of \(Content.self) draws its content but does not handle input yet")
+	// A view of the controller's own does not pass its touches on.
+	let takesTouches = container is ControllerRootView || container is _UIHostingView<Content>
+	if !takesTouches, reportedContentTypes.insert(ObjectIdentifier(Content.self)).inserted {
+		NSLog("%@", "SwiftUI: a hosting controller of \(Content.self) with its own view draws its content " +
+		      "but does not handle input")
 	}
 	let view = DrawnContentView(rootView: rootView)
 	view.frame = container.bounds
@@ -221,7 +289,8 @@ private func mountDrawn<Content: View>(_ rootView: Content, into container: UIVi
 	)
 }
 
-// A controller's view, which reports the size of its content. Private, so that its overrides add no exported names.
+// A controller's view, which reports the size of its content and takes its touches. Private, so that its overrides
+// add no exported names.
 @preconcurrency @MainActor
 private final class ControllerRootView: UIView {
 	var content: (@MainActor () -> MountedView?)?
@@ -232,6 +301,37 @@ private final class ControllerRootView: UIView {
 
 	override func sizeThatFits(_ size: CGSize) -> CGSize {
 		content?()?.sizeThatFits(size) ?? super.sizeThatFits(size)
+	}
+
+	private var input: DrawnInputView? { content?()?.view as? DrawnInputView }
+
+	override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if input?.began(touches, on: self) != true {
+			super.touchesBegan(touches, with: event)
+		}
+	}
+
+	override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if input?.moved(touches) != true {
+			super.touchesMoved(touches, with: event)
+		}
+	}
+
+	override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if input?.ended(touches) != true {
+			super.touchesEnded(touches, with: event)
+		}
+	}
+
+	override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+		if input?.cancelled(touches) != true {
+			super.touchesCancelled(touches, with: event)
+		}
+	}
+
+	// Darling's own, asked when a drag starts under the toolbar: false lets it move the window.
+	@objc(_darlingFollowsTouch:) func _darlingFollowsTouch(_ touch: UITouch) -> Bool {
+		input?.follows(touch) == true
 	}
 }
 
