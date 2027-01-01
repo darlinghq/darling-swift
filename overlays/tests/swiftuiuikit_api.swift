@@ -557,7 +557,9 @@ private final class Delegate: UIResponder, UIApplicationDelegate {
 		window.rootViewController = controller
 		window.makeKeyAndVisible()
 		self.window = window
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Main.run(controller.view) }
+		// A main-queue block would keep the queue from running others while the tests spin the run loop.
+		let view: UIView = controller.view
+		Timer.scheduledTimer(withTimeInterval: 0.2, repeats: false) { _ in MainActor.assumeIsolated { Main.run(view) } }
 		return true
 	}
 }
