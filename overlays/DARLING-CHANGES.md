@@ -405,6 +405,10 @@ One more edit is applied to `SortDescriptor.swift`: Darling's `NSSortDescriptor.
 conformances of `AttributedString` and `AttributeContainer`, and the coding of attribute values that conform to
 `NSSecureCoding`. Its import of Apple's `CollectionsInternal` becomes one of `_RopeModule`, which this overlay builds.
 
+`ComparisonResult.swift` is in the list for `ComparisonResult: Codable`, which applications import from Foundation.
+Its enum is inside `#if !FOUNDATION_FRAMEWORK`, so only the conformance is compiled, on `NSComparisonResult`.
+`tests/foundation_comparison_result_codable.swift` covers it.
+
 Still not usable this way: `Predicate/Archiving` imports `ReflectionInternal` and `AsyncMessage+AsyncSequence.swift` needs
 `Deque`; those need Darling-written replacements. The `NotificationCenter` message files compile this way with their
 Apple-internal imports stripped (see "NotificationCenter messages").
