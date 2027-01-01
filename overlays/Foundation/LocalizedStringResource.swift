@@ -442,7 +442,10 @@ public struct LocalizedStringResource : Equatable, ExpressibleByStringInterpolat
     /// (observed on macOS 26).
     internal var _localizedFormat: String {
         guard let bundle = _bundle else { return _defaultValue._key }
-        let languages = locale == .current || locale == .autoupdatingCurrent ? Locale.preferredLanguages : [locale.identifier]
+        // By identifier: coding a locale keeps nothing else, and in Darling a locale made from the current one's identifier
+        // is not equal to it, so a decoded resource would lose the preferred languages.
+        let isCurrent = locale == .autoupdatingCurrent || locale.identifier == Locale.current.identifier
+        let languages = isCurrent ? Locale.preferredLanguages : [locale.identifier]
         return bundle.__localizedString(forKey: key, value: _defaultValue._key, table: table, localizations: languages)
     }
 }
