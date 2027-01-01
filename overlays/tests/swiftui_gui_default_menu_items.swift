@@ -51,11 +51,12 @@ func spin() { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)) }
 @MainActor func run() {
     let bar = NSApp.mainMenu?.items.map { $0.submenu?.title ?? "" } ?? []
     let name = bar.first ?? ""
-    check(Array(bar.dropFirst()) == ["File", "Edit", "Window"], "the menus and their order: \(bar)")
+    check(Array(bar.dropFirst()) == ["File", "Edit", "Window", "Help"], "the menus and their order: \(bar)")
     check(titles(0) == ["About \(name)", "-", "Hide \(name)", "-", "Quit \(name)"], "the app menu")
     check(titles(1) == ["New Window", "-", "Close"], "File")
     check(titles(2) == ["Undo", "Redo", "-", "Cut", "Copy", "Paste", "Paste and Match Style", "Delete", "Select All"], "Edit")
     check(titles(3) == ["Minimize", "Zoom"], "Window")
+    check(titles(4) == ["\(name) Help"], "Help")
     let board = NSPasteboard.general
     board.clearContents()
     check(isEnabled(2, "Undo") == false, "nothing to undo")
