@@ -2,7 +2,8 @@
 
 // Unit test for SwiftUIUIKit: UIViewRepresentable._resetUIView, UIViewControllerRepresentable,
 // UIHostingController.sizeThatFits(in:), _UIHostingView, DynamicTypeSize/UIContentSizeCategory,
-// LayoutDirection, UserInterfaceSizeClass, UIColor(Color), and ImageRenderer UIKit extensions.
+// LayoutDirection, UserInterfaceSizeClass, UIColor(Color), ImageRenderer UIKit extensions, and the drawing of other
+// SwiftUI content by hosting views and controllers. A Mac Catalyst program: it runs inside UIApplicationMain.
 
 import CoreGraphics
 import Darwin
@@ -79,12 +80,12 @@ private final class ProbeChildVC: UIViewController {
 		v.preferredSize = CGSize(width: 80, height: 40)
 		self.view = v
 	}
-	override func willMove(toParentViewController parent: UIViewController?) {
-		super.willMove(toParentViewController: parent)
+	override func willMove(toParent parent: UIViewController?) {
+		super.willMove(toParent: parent)
 		log?.events.append("vc:willMove:\(parent == nil ? "nil" : "parent")")
 	}
-	override func didMove(toParentViewController parent: UIViewController?) {
-		super.didMove(toParentViewController: parent)
+	override func didMove(toParent parent: UIViewController?) {
+		super.didMove(toParent: parent)
 		log?.events.append("vc:didMove:\(parent == nil ? "nil" : "parent"):hasSuperview=\(viewIfLoaded?.superview != nil)")
 	}
 }
@@ -128,6 +129,54 @@ private struct ProbeVCRep: UIViewControllerRepresentable {
 
 	static func dismantleUIViewController(_ uiViewController: ProbeChildVC, coordinator: TestCoordinator) {
 		coordinator.log.events.append("vc:dismantle:\(coordinator.tag):superviewNil=\(uiViewController.viewIfLoaded?.superview == nil)")
+	}
+}
+
+// Darling's headers do not say for every Create function who owns the result.
+private func owned<T: AnyObject>(_ value: Unmanaged<T>?) -> T? { value?.takeRetainedValue() }
+private func owned<T: AnyObject>(_ value: T?) -> T? { value }
+
+// One pixel of a view's layer tree, row 0 on top.
+@MainActor private func pixel(_ view: UIView, _ x: Int, _ y: Int) -> (r: Int, g: Int, b: Int) {
+	let w = Int(view.bounds.width), h = Int(view.bounds.height)
+	var data = [UInt8](repeating: 0, count: w * h * 4)
+	data.withUnsafeMutableBytes { bytes in
+		guard let space = owned(CGColorSpaceCreateDeviceRGB()),
+		      let context = owned(CGBitmapContextCreate(bytes.baseAddress, w, h, 8, w * 4, space,
+		                          CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue))) else { return }
+		CGContextTranslateCTM(context, 0, CGFloat(h))
+		CGContextScaleCTM(context, 1, -1)
+		view.layer.render(in: context)
+	}
+	let i = (y * w + x) * 4
+	return (Int(data[i]), Int(data[i + 1]), Int(data[i + 2]))
+}
+
+private func isRed(_ p: (r: Int, g: Int, b: Int)) -> Bool { p.r > 180 && p.g < 110 && p.b < 110 }
+private func isGreen(_ p: (r: Int, g: Int, b: Int)) -> Bool { p.g > 150 && p.r < 120 && p.b < 120 }
+private func isBlue(_ p: (r: Int, g: Int, b: Int)) -> Bool { p.b > 180 && p.r < 90 }
+
+// renderInContext: lays out and draws what is pending by itself, so a redraw check needs this first.
+@MainActor private func pending(_ layer: CALayer) -> Bool {
+	layer.needsLayout() || layer.needsDisplay() || (layer.sublayers ?? []).contains { pending($0) }
+}
+
+@MainActor private func spin(_ seconds: Double) {
+	let end = Date().addingTimeInterval(seconds)
+	while Date() < end {
+		_ = RunLoop.main.run(mode: .default, before: min(end, Date().addingTimeInterval(0.05)))
+	}
+}
+
+private final class Change {
+	var run: (() -> Void)?
+}
+
+private struct StateColor: View {
+	let change: Change
+	@State var changed = false
+	var body: some View {
+		(changed ? Color.green : Color.red).onAppear { change.run = { changed = true } }
 	}
 }
 
@@ -197,7 +246,7 @@ struct Main {
 			let host = UIHostingController(rootView: ProbeVCRep(value: 10, customSize: CGSize(width: 150, height: 90), log: log))
 			weakHost = host
 			check(host.sizeThatFits(in: CGSize(width: 300, height: 300)) == CGSize(width: 150, height: 90), "VC sizeThatFits custom")
-			let child = host.childViewControllers.first as? ProbeChildVC
+			let child = host.children.first as? ProbeChildVC
 			weakChildVC = child
 			check(child != nil && child?.parent === host && child?.view.superview === host.view, "child VC containment wired")
 			check(log.events.contains("vc:didMove:parent:hasSuperview=true"), "didMove(toParent:) runs after addSubview", log.events)
@@ -205,8 +254,8 @@ struct Main {
 			check(child?.value == 20 && host.sizeThatFits(in: CGSize(width: 200, height: 200)) == CGSize(width: 80, height: 40), "VC update & fallback")
 			host.view = nil
 			_ = host.view
-			check(host.childViewControllers.count == 1, "view reload dismantles prior child VC without leaking", host.childViewControllers.count)
-			weakChildVC = host.childViewControllers.first as? ProbeChildVC
+			check(host.children.count == 1, "view reload dismantles prior child VC without leaking", host.children.count)
+			weakChildVC = host.children.first as? ProbeChildVC
 		}
 		check(weakHost == nil && weakChildVC == nil, "UIHostingController<VC> deallocates without retain cycle")
 		check(log.events.contains("vc:willMove:nil") && log.events.contains("vc:didMove:nil:hasSuperview=false"),
@@ -250,6 +299,79 @@ struct Main {
 		check(sHV.width.isFinite && sHV.height.isFinite && sHV.width >= 0 && sHV.height >= 0 &&
 		      sHC.width.isFinite && sHC.height.isFinite && sHC.width >= 0 && sHC.height >= 0,
 		      "Non-representable hosting sizes are finite non-negative", (sHV, sHC))
+	}
+
+	@MainActor static func testDrawnContent(_ root: UIView) {
+		let text = _UIHostingView(rootView: Text("Hello"))
+		let textSize = text.sizeThatFits(CGSize(width: 200, height: 100))
+		check(textSize.width > 0 && textSize.height > 0, "_UIHostingView<Text> sizeThatFits above zero", textSize)
+		check(text.intrinsicContentSize.width > 0 && text.intrinsicContentSize.height > 0,
+		      "_UIHostingView<Text> intrinsicContentSize above zero", text.intrinsicContentSize)
+		let controller = UIHostingController(rootView: Text("Hello"))
+		let controllerSize = controller.sizeThatFits(in: CGSize(width: 200, height: 100))
+		check(controllerSize.width > 0 && controllerSize.height > 0, "UIHostingController<Text> sizeThatFits above zero",
+		      controllerSize)
+		let intrinsic = controller.view.intrinsicContentSize, fitting = controller.view.sizeThatFits(CGSize(width: 200, height: 100))
+		check(intrinsic.width > 0 && intrinsic.height > 0 && fitting == controllerSize,
+		      "UIHostingController view reports the size of its content", (intrinsic, fitting))
+
+		// A subclass's own views stay, whether it adds them before viewDidLoad or makes the root view itself.
+		let early = EarlySubviewController(rootView: Text("Hello"))
+		early.loadViewIfNeeded()
+		check(early.own.superview === early.view, "subview added before super.viewDidLoad stays")
+		let custom = OwnViewController(rootView: Text("Hello"))
+		custom.loadViewIfNeeded()
+		check(custom.own.superview === custom.view, "subview of a subclass's loadView stays")
+
+		// Before any render: the new size and the invalidation are both there at once.
+		let counting = CountingHostingView(rootView: Text("Hi"))
+		root.addSubview(counting)
+		let short = counting.intrinsicContentSize
+		counting.invalidations = 0
+		counting.rootView = Text("A much longer line of text")
+		check(counting.invalidations > 0 && counting.intrinsicContentSize.width > short.width,
+		      "rootView change invalidates the intrinsic size", (counting.invalidations, short))
+		counting.removeFromSuperview()
+
+		weak var weakStack: UIView?
+		weak var weakStackLayer: CALayer?
+		autoreleasepool {
+			let view = _UIHostingView(rootView: VStack(spacing: 0) { Color.red; Color.blue })
+			weakStack = view
+			view.frame = CGRect(x: 0, y: 0, width: 40, height: 40)
+			root.addSubview(view)
+			spin(0.5)
+			weakStackLayer = view.subviews.first?.layer.sublayers?.first
+			check(isRed(pixel(view, 20, 10)) && isBlue(pixel(view, 20, 30)), "drawn stack: colour, top and bottom",
+			      (pixel(view, 20, 10), pixel(view, 20, 30)))
+			check(view.hitTest(CGPoint(x: 20, y: 20), with: nil) === view, "hit test answers the hosting view")
+			view.frame = CGRect(x: 0, y: 0, width: 40, height: 80)
+			spin(0.5)
+			check(!pending(view.layer), "second bounds: nothing pending")
+			check(isRed(pixel(view, 20, 30)) && isBlue(pixel(view, 20, 60)), "second bounds give a second layout",
+			      (pixel(view, 20, 30), pixel(view, 20, 60)))
+			view.removeFromSuperview()
+		}
+
+		let change = Change()
+		weak var weakController: UIHostingController<StateColor>?
+		autoreleasepool {
+			let host = UIHostingController(rootView: StateColor(change: change))
+			weakController = host
+			host.view.frame = CGRect(x: 0, y: 0, width: 40, height: 40)
+			root.addSubview(host.view)
+			spin(0.5)
+			check(isRed(pixel(host.view, 20, 20)), "UIHostingController draws its content", pixel(host.view, 20, 20))
+			change.run?()
+			spin(0.5)
+			check(!pending(host.view.layer), "@State change: nothing pending")
+			check(isGreen(pixel(host.view, 20, 20)), "@State change redraws", pixel(host.view, 20, 20))
+			host.view.removeFromSuperview()
+		}
+		change.run = nil
+		spin(1.5)
+		check(weakStack == nil && weakStackLayer == nil, "_UIHostingView with drawn content deallocates")
+		check(weakController == nil, "UIHostingController with drawn content deallocates")
 	}
 
 	@MainActor static func testDynamicTypeAndLayoutAndColor() {
@@ -374,7 +496,8 @@ struct Main {
 		check(allAliased, "All 6 AAE aliases point to exact implementation addresses")
 	}
 
-	@MainActor static func main() {
+	@MainActor static func run(_ root: UIView) {
+		testDrawnContent(root)
 		testViewRepresentable()
 		testViewControllerRepresentable()
 		testHostingView()
@@ -383,5 +506,60 @@ struct Main {
 		testExportedSymbols()
 		print(failures == 0 ? "PASS: swiftuiuikit_api (\(checks) checks)" : "FAIL: swiftuiuikit_api (\(failures)/\(checks) failed)")
 		exit(failures == 0 ? 0 : 1)
+	}
+
+	@MainActor static func main() {
+		setbuf(stdout, nil)
+		// A hang must not look like a pass.
+		DispatchQueue.global().asyncAfter(deadline: .now() + 120) {
+			print("FAIL: swiftuiuikit_api (watchdog)")
+			_exit(3)
+		}
+		_ = UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(Delegate.self))
+		exit(2)
+	}
+}
+
+private final class CountingHostingView: _UIHostingView<Text> {
+	var invalidations = 0
+
+	override func invalidateIntrinsicContentSize() {
+		invalidations += 1
+		super.invalidateIntrinsicContentSize()
+	}
+}
+
+private final class EarlySubviewController: UIHostingController<Text> {
+	let own = UIView()
+
+	override func viewDidLoad() {
+		view.addSubview(own)
+		super.viewDidLoad()
+	}
+}
+
+private final class OwnViewController: UIHostingController<Text> {
+	let own = UIView()
+
+	override func loadView() {
+		let root = UIView()
+		root.addSubview(own)
+		view = root
+	}
+}
+
+private final class Delegate: UIResponder, UIApplicationDelegate {
+	var window: UIWindow?
+	func application(_ application: UIApplication,
+	                 didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+		let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+		let controller = UIViewController()
+		window.rootViewController = controller
+		window.makeKeyAndVisible()
+		self.window = window
+		// A main-queue block would keep the queue from running others while the tests spin the run loop.
+		let view: UIView = controller.view
+		Timer.scheduledTimer(withTimeInterval: 0.2, repeats: false) { _ in MainActor.assumeIsolated { Main.run(view) } }
+		return true
 	}
 }

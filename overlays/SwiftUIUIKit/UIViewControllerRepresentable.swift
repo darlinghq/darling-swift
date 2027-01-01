@@ -138,8 +138,7 @@ func mountController<R: UIViewControllerRepresentable>(
 	)
 }
 
-// GUESS: only a representable is shown; other content draws nothing. Sizes are proposed to the content as
-// UIHostingController proposes them, so a very large one counts as unspecified.
+// Sizes are proposed to the content as UIHostingController proposes them, so a very large one counts as unspecified.
 @preconcurrency @MainActor
 open class _UIHostingView<Content: View>: UIView {
 	private var mounted: MountedView?
@@ -149,6 +148,7 @@ open class _UIHostingView<Content: View>: UIView {
 	}
 
 	public var safeAreaRegions: SafeAreaRegions = .all
+	// GUESS: ignored. A change of the drawn content's size always invalidates, as if this were true.
 	public var invalidatesIntrinsicContentSizeOnIdealSizeChange: Bool = false
 
 	public required init(rootView: Content) {
@@ -160,6 +160,10 @@ open class _UIHostingView<Content: View>: UIView {
 	@available(*, unavailable)
 	public required init?(coder: NSCoder) {
 		return nil
+	}
+
+	open override var intrinsicContentSize: CGSize {
+		mounted?.intrinsicContentSize?() ?? super.intrinsicContentSize
 	}
 
 	open override func sizeThatFits(_ size: CGSize) -> CGSize {
