@@ -157,7 +157,8 @@ func mountRootView<Content: View>(
 // Sends the touches on a host to its drawn content as presses of the primary button, one touch at a time. Internal,
 // so that it adds no exported names, and without the content's type, so that both hosts can use it.
 class DrawnInputView: UIView {
-	// Weak: the touch holds the host, which holds this view.
+	// Weak, as the touch holds the host, which holds this view. UIKitCore's own list still holds a touch, and so the
+	// host, until the touch is over.
 	private weak var tracked: UITouch?
 
 	// Overridden by the view that has the layer.
@@ -166,8 +167,10 @@ class DrawnInputView: UIView {
 
 	// True keeps the whole touch; the host passes a refused one on. An action may run, and remove the host, inside send.
 	func began(_ touches: Set<UITouch>, on host: UIView) -> Bool {
-		// A touchesBegan that a recognizer held back can reach a host that has left its window.
-		guard window != nil, let touch = touches.first(where: { $0.view === host }) else { return false }
+		// A touchesBegan that a recognizer held back can reach a host that has left the touch's window.
+		guard let window, let touch = touches.first(where: { $0.view === host && $0.window === window }) else {
+			return false
+		}
 		// A press whose end never came is given up, not ended.
 		cancel()
 		tracked = touch

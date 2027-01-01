@@ -126,6 +126,15 @@ private final class OwnViewController: UIHostingController<AnyView> {
 	}
 }
 
+// Counts the presses that reach the host.
+private final class HeardHost: _UIHostingView<AnyView> {
+	var heard = 0
+	override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+		heard += 1
+		super.touchesBegan(touches, with: event)
+	}
+}
+
 // Counts the touches that reach the cell.
 private final class CountingCell: UITableViewCell {
 	var touched = 0
@@ -297,15 +306,20 @@ struct Main {
 		// Straight into another window, with no moment outside one.
 		let other = UIWindow(windowScene: root.window!.windowScene!)
 		other.frame = root.window!.frame
+		// At the same place, so that the release is inside the host and would run the action.
+		let elsewhere = Below(frame: below.frame)
+		other.addSubview(elsewhere)
 		pointer(.down, host, 100, 50)
-		other.addSubview(host)
+		spin(0.3)
+		check(isGreen(pixel(host, 100, 50)), "the press is drawn before the move", pixel(host, 100, 50))
+		elsewhere.addSubview(host)
 		spin(0.5)
 		pointer(.up, below, 100, 50)
 		spin(0.3)
 		check(removed.actions == 1 && isRed(pixel(host, 100, 50)), "a host moved to another window gives the press up",
 		      (removed.actions, pixel(host, 100, 50)))
-		check(below.began + below.ended + below.cancelled == 0, "and keeps the rest of the touch",
-		      (below.began, below.ended, below.cancelled))
+		check(elsewhere.began + elsewhere.ended + elsewhere.cancelled == 0, "and keeps the rest of the touch",
+		      (elsewhere.began, elsewhere.ended, elsewhere.cancelled))
 		below.addSubview(host)
 		spin(0.5)
 
@@ -352,6 +366,38 @@ struct Main {
 		check(early.changes == 1 && early.actions == 0 && below2.began == 0,
 		      "a host removed as the press begins gets no end", (early.changes, early.actions, below2.began))
 		below2.removeFromSuperview()
+	}
+
+	// A tap recognizer above holds touchesBegan back until the pointer has moved too far for a tap.
+	@MainActor static func testHeldBackBegan(_ root: UIView) {
+		for moved in [false, true] {
+			let held = Count(), target = Target()
+			let below = Below(frame: CGRect(x: 0, y: 100, width: 200, height: 200))
+			let tap = UITapGestureRecognizer(target: target, action: #selector(Target.fire))
+			tap.delaysTouchesBegan = true
+			below.addGestureRecognizer(tap)
+			let host = HeardHost(rootView: AnyView(pressButton { held.actions += 1 }))
+			host.frame = CGRect(x: 0, y: 0, width: 200, height: 100)
+			below.addSubview(host)
+			root.addSubview(below)
+			let other = UIWindow(windowScene: root.window!.windowScene!)
+			other.frame = root.window!.frame
+			spin(0.5)
+			pointer(.down, below, 20, 50)
+			check(host.heard == 0, "a recognizer holds the press back", host.heard)
+			if moved {
+				other.addSubview(host)
+			} else {
+				host.removeFromSuperview()
+			}
+			spin(0.3)
+			pointer(.dragged, below, 150, 50)
+			pointer(.up, below, 150, 50)
+			spin(0.3)
+			check(host.heard == 1 && held.actions == 0, "a held-back press does not start in a host that left the window",
+			      (moved, host.heard, held.actions))
+			below.removeFromSuperview()
+		}
 	}
 
 	@MainActor static func testOwnViewAndCell(_ root: UIView) {
@@ -447,6 +493,7 @@ struct Main {
 		testDragAndMiss(root)
 		testCancel(root)
 		testRemoval(root)
+		testHeldBackBegan(root)
 		testOwnViewAndCell(root)
 		testWindowDrag(root)
 		print(failures == 0 ? "PASS: swiftuiuikit_input (\(checks) checks)"
