@@ -27,6 +27,8 @@ struct AxisSpec {
     var position: AxisMarkPosition
     var values: AxisMarkValues
     var items: @MainActor (AxisValue) -> [AxisItem]
+    /// The `compositingLayer` styles around the marks, innermost first.
+    var layers: [(AnyView) -> AnyView] = []
 }
 
 public struct _AxisContentInputs {}

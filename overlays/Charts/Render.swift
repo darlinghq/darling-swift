@@ -13,10 +13,13 @@ struct PathShape: Shape {
 struct ChartRenderer: View {
     let marks: [Mark]
     let configuration: ChartConfiguration
+    @State private var position: Datum?
+    @State private var dragOrigin: Double?
 
     var body: some View {
         GeometryReader { geometry in
-            ChartDrawing(marks: marks, configuration: configuration, size: geometry.size).view
+            ChartDrawing(marks: marks, configuration: configuration, size: geometry.size,
+                         scroll: ScrollState(position: $position, dragOrigin: $dragOrigin)).view
         }
         .frame(minWidth: 0, idealWidth: 200, minHeight: 0, idealHeight: 200)
     }
@@ -47,13 +50,68 @@ private struct Canvasful {
         elements.append(Element(id: elements.count, view: AnyView(view)))
     }
 
+    /// Styles such as gradients span the whole canvas; otherwise they span the path that is filled.
+    /// QUIRK: a rectangle mark's styles span the mark, not the plot, unless it asks (black-box observation on macOS
+    /// 26.7.3 (tier 2), swiftui_gui_charts_marks). GUESS: the other mark types do the same.
+    var stylesSpanCanvas = true
+
     mutating func fill(_ path: Path, _ style: AnyShapeStyle, opacity: Double = 1) {
         guard !path.isEmpty else { return }
-        add(PathShape(shape: path).fill(style).frame(width: size.width, height: size.height).opacity(opacity))
+        if stylesSpanCanvas {
+            add(PathShape(shape: path).fill(style).frame(width: size.width, height: size.height).opacity(opacity))
+            return
+        }
+        // Whole points, so that the path keeps its place.
+        let box = path.boundingRect.integral
+        add(PathShape(shape: path.offsetBy(dx: -box.minX, dy: -box.minY)).fill(style).frame(width: box.width, height: box.height)
+            .position(x: box.midX, y: box.midY).frame(width: size.width, height: size.height).opacity(opacity))
     }
 
     mutating func stroke(_ path: Path, _ style: AnyShapeStyle, _ stroke: StrokeStyle, opacity: Double = 1) {
         fill(path.strokedPath(stroke), style, opacity: opacity)
+    }
+
+    /// What was drawn for one mark, with the effects that apply to the mark as a whole.
+    func applying(_ mark: Mark, frame: CGRect, mask: Canvasful?) -> Canvasful {
+        if mask == nil && mark.clip == nil && mark.shadow == nil && mark.blendMode == nil { return self }
+        var view = AnyView(Layers(elements: elements, size: size))
+        if let mask { view = AnyView(view.mask(Layers(elements: mask.elements, size: size))) }
+        if let clip = mark.clip { view = AnyView(view.clipShape(PathShape(shape: clip.path(frame)), style: clip.style)) }
+        if let shadow = mark.shadow { view = AnyView(view.shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)) }
+        if let mode = mark.blendMode { view = AnyView(view.blendMode(mode)) }
+        var result = Canvasful(size: size)
+        result.add(view)
+        return result
+    }
+
+    /// Puts another canvas on top, as one view when there is something to apply to it.
+    mutating func add(_ other: Canvasful, applying modifiers: [(AnyView) -> AnyView]) {
+        if modifiers.isEmpty {
+            for element in other.elements { add(element.view) }
+        } else if !other.elements.isEmpty {
+            add(modifiers.reduce(AnyView(Layers(elements: other.elements, size: other.size).compositingGroup())) { $1($0) })
+        }
+    }
+
+    /// Puts the marks on top in order; neighbours of one group become one view.
+    /// A group whose marks `zIndex` separates becomes several layers.
+    mutating func add(_ drawn: [(Canvasful, ArraySlice<MarkGroup>)]) {
+        var i = 0
+        while i < drawn.count {
+            guard let group = drawn[i].1.last else {
+                for element in drawn[i].0.elements { add(element.view) }
+                i += 1
+                continue
+            }
+            var members: [(Canvasful, ArraySlice<MarkGroup>)] = []
+            while i < drawn.count && drawn[i].1.last === group {
+                members.append((drawn[i].0, drawn[i].1.dropLast()))
+                i += 1
+            }
+            var inner = Canvasful(size: size)
+            inner.add(members)
+            add(group.apply(AnyView(Layers(elements: inner.elements, size: size).compositingGroup())))
+        }
     }
 }
 
@@ -82,13 +140,15 @@ private struct Span {
     var marks: [Mark]
     let configuration: ChartConfiguration
     let size: CGSize
+    let scroll: ScrollState
 
     private var spans: [Int: Span] = [:]
     private var horizontal = false
     private var halfSlotX = 0.0
     private var halfSlotY = 0.0
 
-    init(marks: [Mark], configuration: ChartConfiguration, size: CGSize) {
+    init(marks: [Mark], configuration: ChartConfiguration, size: CGSize, scroll: ScrollState) {
+        self.scroll = scroll
         self.marks = marks
         self.configuration = configuration
         self.size = size
@@ -210,8 +270,8 @@ private struct Span {
         return width
     }
 
-    private func leading(_ axis: AxisConfiguration) -> Bool {
-        specs(axis).contains { $0.position.name == "leading" }
+    private func leading(_ axis: AxisConfiguration, _ side: String = "leading") -> Bool {
+        specs(axis).contains { $0.position.name == side }
     }
 
     // MARK: Geometry
@@ -273,6 +333,13 @@ private struct Span {
         let x = mark.x.flatMap { layout.x?.position($0) } ?? mark.fixedXStart ?? layout.plot.width / 2
         let y = mark.y.flatMap { layout.y?.position($0) } ?? mark.fixedYStart ?? layout.plot.height / 2
         return CGPoint(x: x + mark.offset.width, y: y + mark.offset.height)
+    }
+
+    /// QUIRK: `yStart` moves the upper edge on screen and `yEnd` the lower one, whatever the values are, and only marks
+    /// that span a range have them (black-box observation on macOS 26.7.3 (tier 2), swiftui_gui_charts_marks).
+    private func offsetEnds(_ ys: Extent, _ mark: Mark) -> Extent {
+        guard mark.yEnd != nil || mark.fixedYStart != nil || mark.fixedYEnd != nil else { return ys }
+        return Extent(lower: ys.lower + mark.startOffset, upper: ys.upper + mark.endOffset)
     }
 
     // MARK: Lines
@@ -356,10 +423,13 @@ private struct Span {
         var turned = 0.0
         let lineKeys = order.compactMap { marks[$0].lineStyleKey }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
 
+        var drawn: [(Canvasful, ArraySlice<MarkGroup>)] = []
         for i in order {
             let mark = marks[i]
             let move = CGAffineTransform(translationX: mark.offset.width, y: mark.offset.height)
             var bounds: CGRect?
+            var layer = Canvasful(size: canvas.size)
+            layer.stylesSpanCanvas = mark.alignsStyleWithPlot
             switch mark.kind {
             case .bar, .rectangle:
                 let xs: Extent, ys: Extent
@@ -375,10 +445,11 @@ private struct Span {
                     xs = extent(mark, horizontalAxis: true, scale: layout.x, length: width, groups: groups)
                     ys = extent(mark, horizontalAxis: false, scale: layout.y, length: height, groups: groups)
                 }
-                let rect = CGRect(x: xs.lower, y: ys.lower, width: max(0, xs.length), height: max(0, ys.length))
+                let moved = offsetEnds(ys, mark)
+                let rect = CGRect(x: xs.lower, y: moved.lower, width: max(0, xs.length), height: max(0, moved.length))
                 let radius = min(mark.cornerRadius, rect.width / 2, rect.height / 2)
                 let path = radius > 0 ? Path(roundedRect: rect, cornerRadius: radius) : Path(rect)
-                canvas.fill(path.applying(move), style(of: mark, layout), opacity: mark.opacity)
+                layer.fill(path.applying(move), style(of: mark, layout), opacity: mark.opacity)
                 bounds = rect.applying(move)
             case .rule:
                 var path = Path()
@@ -390,8 +461,9 @@ private struct Span {
                     } else {
                         ys = Extent(lower: mark.fixedYStart ?? 0, upper: mark.fixedYEnd ?? height)
                     }
-                    path.move(to: CGPoint(x: x, y: ys.lower))
-                    path.addLine(to: CGPoint(x: x, y: ys.upper))
+                    let moved = offsetEnds(ys, mark)
+                    path.move(to: CGPoint(x: x, y: moved.lower))
+                    path.addLine(to: CGPoint(x: x, y: moved.upper))
                 } else {
                     let y = mark.y.flatMap { layout.y?.position($0) } ?? mark.fixedYStart ?? height / 2
                     var xs = Extent(lower: mark.fixedXStart ?? 0, upper: mark.fixedXEnd ?? width)
@@ -402,10 +474,10 @@ private struct Span {
                     path.addLine(to: CGPoint(x: xs.upper, y: y))
                 }
                 path = path.applying(move)
-                canvas.stroke(path, style(of: mark, layout), mark.lineStyle ?? StrokeStyle(lineWidth: 1), opacity: mark.opacity)
+                layer.stroke(path, style(of: mark, layout), mark.lineStyle ?? StrokeStyle(lineWidth: 1), opacity: mark.opacity)
                 bounds = path.boundingRect
             case .point:
-                bounds = drawSymbol(mark, at: point(mark, layout), layout, symbols: symbols, into: &canvas)
+                bounds = drawSymbol(mark, at: point(mark, layout), layout, symbols: symbols, into: &layer)
             case .line:
                 let key = seriesKey(mark)
                 if series[key]?.first == i {
@@ -417,9 +489,9 @@ private struct Span {
                     if mark.lineStyle == nil, let k = mark.lineStyleKey, let n = lineKeys.firstIndex(of: k), n > 0 {
                         stroke.dash = [[6, 3], [2, 2], [8, 3, 2, 3]][(n - 1) % 3]
                     }
-                    canvas.stroke(path, style(of: mark, layout), stroke, opacity: mark.opacity)
+                    layer.stroke(path, style(of: mark, layout), stroke, opacity: mark.opacity)
                 }
-                if mark.showsSymbol { _ = drawSymbol(mark, at: point(mark, layout), layout, symbols: symbols, into: &canvas) }
+                if mark.showsSymbol { _ = drawSymbol(mark, at: point(mark, layout), layout, symbols: symbols, into: &layer) }
                 let p = point(mark, layout)
                 bounds = CGRect(x: p.x, y: p.y, width: 0, height: 0)
             case .area:
@@ -453,7 +525,7 @@ private struct Span {
                     path.addLine(to: back[0])
                     extend(&path, back, mark.interpolation)
                     path.closeSubpath()
-                    canvas.fill(path.applying(move), style(of: mark, layout), opacity: mark.opacity)
+                    layer.fill(path.applying(move), style(of: mark, layout), opacity: mark.opacity)
                 }
                 let p = point(mark, layout)
                 bounds = CGRect(x: p.x, y: p.y, width: 0, height: 0)
@@ -488,15 +560,29 @@ private struct Span {
                     path.addLine(to: center)
                 }
                 path.closeSubpath()
-                canvas.fill(path, style(of: mark, layout), opacity: mark.opacity)
+                layer.fill(path, style(of: mark, layout), opacity: mark.opacity)
                 let mid = (start + end) / 2
                 let r = Double(inner + outer) / 2
                 bounds = CGRect(x: center.x + CGFloat(r * cos(mid)), y: center.y + CGFloat(r * sin(mid)), width: 0, height: 0)
             }
+            var mask: Canvasful?
+            if let content = mark.mask {
+                var masking = self
+                masking.marks = content
+                masking.spans = [:]
+                masking.stack()
+                var stencil = Canvasful(size: canvas.size)
+                _ = masking.draw(layout, into: &stencil)
+                mask = stencil
+            }
+            // A mark without an area of its own, a line for one, is clipped to the plot.
+            let frame = bounds.flatMap { $0.isEmpty ? nil : $0 } ?? CGRect(origin: .zero, size: canvas.size)
+            drawn.append((layer.applying(mark, frame: frame, mask: mask), mark.groups[...]))
             if let bounds {
                 for a in mark.annotations { annotations.append((a, bounds)) }
             }
         }
+        canvas.add(drawn)
         return annotations
     }
 
@@ -549,6 +635,9 @@ private struct Span {
         }
         layout.plot = CGRect(x: left, y: top, width: max(0, size.width - left - right), height: plotHeight)
         x?.length = layout.plot.width
+        if configuration.scrollableAxes.contains(.horizontal), let visible = configuration.visibleX {
+            x?.show(visible, from: configuration.scrollX?.read() ?? scroll.position.wrappedValue)
+        }
         layout.x = x
         layout.y = y
 
@@ -559,8 +648,19 @@ private struct Span {
 
         let sectorsOnly = marks.allSatisfy { $0.kind == .sector }
         if !sectorsOnly {
-            if showX, let scale = layout.x { axis(scale, configuration.x, horizontalAxis: true, plot: plot, grid: &plotCanvas, labels: &labels) }
-            if showY, let scale = layout.y { axis(scale, configuration.y, horizontalAxis: false, plot: plot, grid: &plotCanvas, labels: &labels) }
+            if showX, let scale = layout.x {
+                var axisLabels = Canvasful(size: size)
+                axis(scale, configuration.x, horizontalAxis: true, plot: plot, grid: &plotCanvas, labels: &axisLabels)
+                let band = CGRect(x: 0, y: leading(configuration.x, "top") ? 0 : plot.maxY, width: size.width,
+                                  height: leading(configuration.x, "top") ? plot.minY : labelHeight + 6)
+                add(axisLabels, of: configuration.x, in: band, to: &labels)
+            }
+            if showY, let scale = layout.y {
+                var axisLabels = Canvasful(size: size)
+                axis(scale, configuration.y, horizontalAxis: false, plot: plot, grid: &plotCanvas, labels: &axisLabels)
+                let band = CGRect(x: left > 0 ? 0 : plot.maxX, y: 0, width: left > 0 ? left : right, height: size.height)
+                add(axisLabels, of: configuration.y, in: band, to: &labels)
+            }
         }
 
         let proxy = ChartProxy(layout: layout)
@@ -570,6 +670,7 @@ private struct Span {
 
         let annotations = draw(layout, into: &plotCanvas)
         var plotView = AnyView(Layers(elements: plotCanvas.elements, size: plot.size))
+        if let scale = layout.x, scale.window != nil { plotView = AnyView(scrolling(plotView, scale)) }
         if let style = configuration.plotStyle { plotView = style(ChartPlotContent(view: plotView)) }
         chart.add(plotView.frame(width: plot.width, height: plot.height).position(x: plot.midX, y: plot.midY)
             .frame(width: size.width, height: size.height))
@@ -577,6 +678,7 @@ private struct Span {
         for element in labels.elements { chart.add(element.view) }
 
         for (annotation, bounds) in annotations {
+            if layout.x?.window != nil && (bounds.midX < 0 || bounds.midX > plot.width) { continue }
             let rect = bounds.offsetBy(dx: plot.minX, dy: plot.minY)
             let gap = annotation.spacing ?? 3
             var center = CGPoint(x: rect.midX, y: rect.midY)
@@ -591,8 +693,7 @@ private struct Span {
             case .bottomTrailing: center = CGPoint(x: rect.maxX, y: rect.maxY + gap + labelHeight / 2)
             default: center.y = rect.minY - gap - labelHeight / 2
             }
-            chart.add(annotation.view.font(labelFont).fixedSize().position(x: center.x, y: center.y)
-                .frame(width: size.width, height: size.height))
+            chart.add(PlacedAnnotation(annotation: annotation, center: center, plot: plot, size: size).font(labelFont))
         }
 
         if let title = configuration.y.title {
@@ -627,10 +728,44 @@ private struct Span {
         return AnyView(Layers(elements: chart.elements, size: size))
     }
 
+    /// Marks outside the window are cut off, and a drag moves the window.
+    private func scrolling(_ plot: AnyView, _ scale: PositionScale) -> some View {
+        let scroll = scroll
+        let binding = configuration.scrollX
+        return plot.clipped().contentShape(Rectangle()).gesture(DragGesture()
+            .onChanged { drag in
+                let origin = scroll.dragOrigin.wrappedValue ?? scale.window!.leading
+                scroll.dragOrigin.wrappedValue = origin
+                guard let start = scale.dragged(from: origin, by: drag.translation.width) else { return }
+                scroll.position.wrappedValue = start
+                binding?.write(start)
+            }
+            .onEnded { _ in scroll.dragOrigin.wrappedValue = nil })
+    }
+
+    /// The ticks and labels of an axis fill `band`; a style of the axis sees just that part of the chart.
+    private func add(_ axisLabels: Canvasful, of axis: AxisConfiguration, in band: CGRect, to labels: inout Canvasful) {
+        guard let style = axis.style else {
+            for element in axisLabels.elements { labels.add(element.view) }
+            return
+        }
+        let part = Layers(elements: axisLabels.elements, size: size).offset(x: -band.minX, y: -band.minY)
+            .frame(width: band.width, height: band.height, alignment: .topLeading)
+        labels.add(style(ChartAxisContent(view: AnyView(part))).position(x: band.midX, y: band.midY)
+            .frame(width: size.width, height: size.height))
+    }
+
     /// Gridlines go into the plot canvas, ticks and labels around it.
     private func axis(_ scale: PositionScale, _ axis: AxisConfiguration, horizontalAxis: Bool, plot: CGRect,
-                      grid: inout Canvasful, labels: inout Canvasful) {
+                      grid allGrid: inout Canvasful, labels allLabels: inout Canvasful) {
         for spec in specs(axis) {
+            var grid = Canvasful(size: allGrid.size)
+            var labels = Canvasful(size: allLabels.size)
+            // The gridlines and the labels of a layered axis are styled as two views.
+            defer {
+                allGrid.add(grid, applying: spec.layers)
+                allLabels.add(labels, applying: spec.layers)
+            }
             let atStart = horizontalAxis ? spec.position.name == "top" : spec.position.name == "leading"
             var nextFree: CGFloat = -.infinity
             for (tick, items) in marked(scale, spec) {

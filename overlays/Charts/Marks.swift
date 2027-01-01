@@ -8,6 +8,7 @@ import SwiftUI
 struct Annotation {
     var position: AnnotationPosition
     var spacing: CGFloat?
+    var overflow = AnnotationOverflowResolution.automatic
     var view: AnyView
 }
 
@@ -49,6 +50,15 @@ struct Mark {
     var innerRadius: MarkDimension = .automatic
     var outerRadius: MarkDimension = .automatic
     var angularInset: CGFloat = 0
+    var startOffset: CGFloat = 0
+    var endOffset: CGFloat = 0
+    var shadow: MarkShadow?
+    var blendMode: BlendMode?
+    var mask: [Mark]?
+    var clip: (path: (CGRect) -> Path, style: FillStyle)?
+    /// Innermost first.
+    var groups: [MarkGroup] = []
+    var alignsStyleWithPlot = false
 
     init(_ kind: Kind) { self.kind = kind }
 }
@@ -471,6 +481,23 @@ public struct BasicChartSymbolShape: ChartSymbolShape {
 
     public var perceptualUnitRect: CGRect { CGRect(x: 0, y: 0, width: 1, height: 1) }
     public typealias AnimatableData = EmptyAnimatableData
+}
+
+/// The outline of a symbol, drawn inside the symbol's frame.
+struct SymbolBorder: ChartSymbolShape {
+    let symbol: BasicChartSymbolShape
+    let lineWidth: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        symbol.path(in: rect.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)).strokedPath(StrokeStyle(lineWidth: lineWidth))
+    }
+
+    var perceptualUnitRect: CGRect { symbol.perceptualUnitRect }
+    typealias AnimatableData = EmptyAnimatableData
+}
+
+extension BasicChartSymbolShape {
+    public func strokeBorder(lineWidth: CGFloat) -> some ChartSymbolShape { SymbolBorder(symbol: self, lineWidth: lineWidth) }
 }
 
 extension ChartSymbolShape where Self == BasicChartSymbolShape {

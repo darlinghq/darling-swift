@@ -14,6 +14,7 @@ struct AxisConfiguration {
     var type: ScaleType?
     var startPadding: CGFloat = 0
     var endPadding: CGFloat = 0
+    var style: (@MainActor (ChartAxisContent) -> AnyView)?
 }
 
 struct StyleScale {
@@ -26,11 +27,19 @@ struct ChartConfiguration {
     var x = AxisConfiguration()
     var y = AxisConfiguration()
     var styles = StyleScale()
+    var scrollableAxes: Axis.Set = []
+    var visibleX: Double?
+    var scrollX: ScrollBinding?
     var legendHidden = false
     var legendContent: AnyView?
     var plotStyle: (@MainActor (ChartPlotContent) -> AnyView)?
     var overlays: [(Alignment, @MainActor (ChartProxy) -> AnyView)] = []
     var backgrounds: [(Alignment, @MainActor (ChartProxy) -> AnyView)] = []
+}
+
+/// A type by which an app chooses between chart implementations; there is one here.
+public protocol AGChartsDecider {
+    static var isEnabled: Bool { get }
 }
 
 private struct ChartConfigurationKey: EnvironmentKey {
@@ -45,8 +54,12 @@ extension EnvironmentValues {
 }
 
 extension View {
-    fileprivate func chart(_ change: @escaping (inout ChartConfiguration) -> Void) -> some View {
+    func chart(_ change: @escaping (inout ChartConfiguration) -> Void) -> some View {
         transformEnvironment(\.chartConfiguration, transform: change)
+    }
+
+    public func attributeGraphBasedChart<Decider>(_ decider: Decider.Type) -> some View where Decider: AGChartsDecider {
+        self
     }
 
     public func chartXAxis(_ visibility: Visibility) -> some View {

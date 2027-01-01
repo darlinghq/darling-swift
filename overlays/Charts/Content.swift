@@ -10,6 +10,8 @@ public struct _ChartContentLayoutInputs {}
 public struct _ChartContentRenderInputs {}
 public struct _ChartContentRenderOutputs {}
 public struct _ChartContentCollectInputs {}
+public struct _ChartContentInputs {}
+public struct _ChartContentOutputs {}
 public struct _ChartContentCollectOutputs {
     var marks: [Mark]
 
@@ -22,6 +24,9 @@ public struct _ChartContentCollectOutputs {
     @preconcurrency @MainActor static func _layoutChartContent(_ content: Self, _ inputs: _ChartContentLayoutInputs)
     @preconcurrency @MainActor static func _renderChartContent(_ content: Self, _ inputs: _ChartContentRenderInputs) -> _ChartContentRenderOutputs
     @preconcurrency @MainActor static func _collectChartContent(content: Self, inputs: _ChartContentCollectInputs) -> _ChartContentCollectOutputs
+    // Hooks into the view graph; this implementation draws from `_collectChartContent` and calls neither.
+    nonisolated static func _makeChartContent(content: _GraphValue<Self>, inputs: _ChartContentInputs) -> _ChartContentOutputs
+    nonisolated static func _chartContentCount(inputs: _ChartContentInputs) -> Int?
 }
 
 extension ChartContent {
@@ -33,6 +38,11 @@ extension ChartContent {
         if Body.self == Never.self { return _ChartContentCollectOutputs() }
         return Body._collectChartContent(content: content.body, inputs: inputs)
     }
+
+    nonisolated public static func _makeChartContent(content: _GraphValue<Self>, inputs: _ChartContentInputs) -> _ChartContentOutputs {
+        _ChartContentOutputs()
+    }
+    nonisolated public static func _chartContentCount(inputs: _ChartContentInputs) -> Int? { nil }
 
     @usableFromInline nonisolated internal static var conformanceToChartContent: UnsafeRawPointer {
         // An existential metatype is the type's metadata followed by the witness table.

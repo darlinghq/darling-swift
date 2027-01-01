@@ -40,11 +40,21 @@ func render<V: View>(_ view: V) -> Picture {
     window.makeKeyAndOrderFront(nil)
     spin(0.6)
     hosting.layoutSubtreeIfNeeded()
+#if DARLING
     let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: numericCast(width), pixelsHigh: numericCast(height), bitsPerSample: 8,
         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: "NSDeviceRGBColorSpace", bytesPerRow: numericCast(width * 4), bitsPerPixel: 32)!
     hosting.layer!.render(in: NSGraphicsContext(bitmapImageRep: image)!.cgContext)
     let data = image.bitmapData()!
     let picture = Picture(bytes: Array(UnsafeBufferPointer(start: data, count: width * height * 4)))
+#else
+    var bytes = [UInt8](repeating: 0, count: width * height * 4)
+    bytes.withUnsafeMutableBytes { buffer in
+        let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        hosting.layer!.render(in: context)
+    }
+    let picture = Picture(bytes: bytes)
+#endif
     window.close()
     return picture
 }
@@ -281,6 +291,191 @@ do {
     check(legend > 20, "the legend shows the series colour (\(legend) pixels)")
     check(left > 5, "leading y axis labels are drawn (\(left) pixels)")
 }
+
+// The modifiers that change how marks look once placed.
+do {
+    var bar: BarMark { BarMark(x: .value("n", "A"), y: .value("y", 5)) }
+    let p = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), yStart: .value("y", 0), yEnd: .value("y", 5)).foregroundStyle(red).offset(x: 0, yStart: -20, yEnd: -30)
+    }.chartYScale(domain: 0...10)))
+    expect(p, 150, 90, isRed, "offset(x:yStart:yEnd:): the upper edge moved up")
+    expect(p, 150, 185, isWhite, "offset(x:yStart:yEnd:): the lower edge moved up")
+    expect(p, 150, 70, isWhite, "offset(x:yStart:yEnd:): above the moved edge")
+    let reversed = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), yStart: .value("y", 5), yEnd: .value("y", 0)).foregroundStyle(red).offset(x: 0, yStart: -20, yEnd: -30)
+    }.chartYScale(domain: 0...10)))
+    expect(reversed, 150, 90, isRed, "offset of a reversed range: yStart still moves the upper edge")
+    expect(reversed, 150, 185, isWhite, "offset of a reversed range: yEnd the lower one")
+    let value = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red).offset(x: 0, yStart: -20, yEnd: -30)
+    }.chartYScale(domain: 0...10)))
+    expect(value, 150, 103, isRed, "BarMark(x:y:) has no yStart: its top stays")
+    expect(value, 150, 97, isWhite, "BarMark(x:y:): nothing above its top")
+    expect(value, 150, 197, isRed, "BarMark(x:y:) has no yEnd: its foot stays")
+    let masked = picture(bare(Chart {
+        Plot { bar.foregroundStyle(red) }.mask { RectangleMark(yStart: .value("y", 0), yEnd: .value("y", 2)) }
+    }.chartYScale(domain: 0...10)))
+    expect(masked, 150, 180, isRed, "mask: kept where the mask is")
+    expect(masked, 150, 130, isWhite, "mask: cut off elsewhere")
+    let clipped = picture(bare(Chart {
+        RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 10), yStart: .value("y", 0), yEnd: .value("y", 5))
+            .foregroundStyle(red).clipShape(Circle())
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+    expect(clipped, 150, 150, isRed, "clipShape: inside the shape, which fills the mark")
+    expect(clipped, 30, 110, isWhite, "clipShape: outside it")
+    expect(clipped, 70, 150, isWhite, "clipShape: beside the circle")
+    let layered = picture(bare(Chart {
+        ForEach([0, 3], id: \.self) { x in
+            RectangleMark(xStart: .value("x", x), xEnd: .value("x", x + 7), yStart: .value("y", 0), yEnd: .value("y", 5)).foregroundStyle(red)
+        }.compositingLayer { $0.opacity(0.5) }
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+    let one = layered.color(30, 150).g, both = layered.color(150, 150).g
+    check(one > 90 && one < 170 && abs(one - both) < 10, "compositingLayer: the marks are faded as one (\(one), \(both))")
+}
+
+// Plot, RulePlot and a symbol's border.
+do {
+    struct Spread: Identifiable { let id: Int; let low: Int; let high: Int }
+    let p = picture(bare(Chart {
+        RulePlot([Spread(id: 5, low: 2, high: 8)], x: .value("x", \.id), yStart: .value("low", \.low), yEnd: .value("high", \.high))
+            .foregroundStyle(red).lineStyle(StrokeStyle(lineWidth: 6))
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+    expect(p, 150, 100, isRed, "RulePlot: the rule")
+    expect(p, 150, 20, isWhite, "RulePlot: above its end")
+    let ring = picture(bare(Chart {
+        PointMark(x: .value("x", 5), y: .value("y", 5)).symbolSize(3600).symbol(BasicChartSymbolShape.square.strokeBorder(lineWidth: 8))
+            .foregroundStyle(red)
+    }).chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+    expect(ring, 150, 100, isWhite, "strokeBorder: the middle is empty")
+    var border = 0
+    for x in 150..<200 where isRed(ring.color(x, 100)) { border += 1 }
+    check(border >= 4, "strokeBorder: the border is drawn (\(border) pixels)")
+}
+
+// A scrollable chart shows the window of the domain that starts at the bound position.
+do {
+    var position = 5
+    let p = picture(bare(Chart {
+        ForEach([1, 7], id: \.self) { x in PointMark(x: .value("x", x), y: .value("y", 5)).symbolSize(100).foregroundStyle(x < 5 ? red : blue) }
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+        .chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 5)
+        .chartScrollPosition(x: Binding(get: { position }, set: { position = $0 })))
+    expect(p, 120, 100, isBlue, "chartScrollPosition: 7 is two fifths into the window from 5")
+    var left = 0
+    for x in 0..<width where isRed(p.color(x, 100)) { left += 1 }
+    check(left == 0, "a value left of the window is not drawn (\(left) pixels)")
+    let points = bare(Chart {
+        ForEach([1, 7], id: \.self) { x in PointMark(x: .value("x", x), y: .value("y", 5)).symbolSize(100).foregroundStyle(x < 5 ? red : blue) }
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+    expect(picture(points.chartXVisibleDomain(length: 5)), 210, 100, isBlue, "a chart that does not scroll shows the whole domain")
+    expect(picture(points.chartScrollableAxes(.horizontal).chartXVisibleDomain(length: 5).chartScrollPosition(x: .constant(9))),
+           120, 100, isBlue, "a position past the end shows the last window")
+}
+
+// The domain of the y scale, and an annotation kept inside the plot.
+do {
+    var domain: [Double] = []
+    _ = picture(Chart { BarMark(x: .value("x", "a"), y: .value("y", 7)) }.chartYScale(domain: 2...20).chartOverlay { proxy in
+        Color.clear.onAppear { domain = proxy.yDomain(dataType: Double.self) }
+    })
+    check(domain == [2, 20], "ChartProxy.yDomain \(domain)")
+    let p = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 10)).foregroundStyle(red)
+            .annotation(position: .top, overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) { blue.frame(width: 20, height: 20) }
+    }.chartYScale(domain: 0...10)))
+    expect(p, 150, 10, isBlue, "overflowResolution fit: the annotation stays inside")
+    let free = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 10)).foregroundStyle(red)
+            .annotation(position: .top, overflowResolution: .automatic) { blue.frame(width: 20, height: 20) }
+    }.chartYScale(domain: 0...10)).frame(width: 200, height: 100))
+    expect(free, 150, 40, isBlue, "automatic overflow resolution leaves the annotation above the chart")
+}
+
+// An axis style wraps the whole axis.
+do {
+    let p = picture(Chart { BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red) }
+        .chartYAxis(.hidden).chartXAxisStyle { $0.opacity(0) })
+    var ink = 0
+    for y in height - 12..<height { for x in 0..<width where !isWhite(p.color(x, y)) && !isRed(p.color(x, y)) { ink += 1 } }
+    check(ink == 0, "chartXAxisStyle: the labels are faded out (\(ink) pixels)")
+    // macOS draws nothing behind the axis content, so the visible case is a style that leaves it as it is.
+    let chart = Chart { BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red) }
+    let x = picture(chart.chartYAxis(.hidden).chartXAxisStyle { $0.opacity(1) })
+    var labels = 0
+    for y in height - 12..<height { for column in 0..<width where !isWhite(x.color(column, y)) && !isRed(x.color(column, y)) { labels += 1 } }
+    check(labels > 10, "chartXAxisStyle: the styled axis is drawn (\(labels) pixels)")
+    func beside(_ p: Picture) -> Int {
+        var count = 0
+        for row in 0..<height { for column in width - 10..<width where !isWhite(p.color(column, row)) && !isRed(p.color(column, row)) { count += 1 } }
+        return count
+    }
+    let y = beside(picture(chart.chartXAxis(.hidden).chartYAxisStyle { $0.opacity(1) }))
+    check(y > 10, "chartYAxisStyle: the styled axis is drawn (\(y) pixels)")
+    let faded = beside(picture(chart.chartXAxis(.hidden).chartYAxisStyle { $0.opacity(0) }))
+    check(faded == 0, "chartYAxisStyle: the labels are faded out (\(faded) pixels)")
+}
+
+// What a mark's styles span, and fills at fractional or non-finite places.
+do {
+    let gradient = LinearGradient(gradient: Gradient(colors: [red, blue]), startPoint: .top, endPoint: .bottom)
+    var half: RectangleMark {
+        RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 10), yStart: .value("y", 0), yEnd: .value("y", 5))
+    }
+    func drawn<C: ChartContent>(_ content: C) -> Picture {
+        picture(bare(Chart { content }.chartXScale(domain: 0...10).chartYScale(domain: 0...10)))
+    }
+    let own = drawn(half.foregroundStyle(gradient)).color(150, 110)
+    check(own.r > 190 && own.b < 100, "a gradient spans the mark \(own)")
+    let plot = drawn(half.foregroundStyle(gradient).alignsMarkStylesWithPlotArea()).color(150, 110)
+    check(plot.r > 90 && plot.r < 170 && plot.b > 130 && plot.b < 210, "alignsMarkStylesWithPlotArea: it spans the plot \(plot)")
+    let shadow = drawn(RectangleMark(xStart: .value("x", 2), xEnd: .value("x", 5), yStart: .value("y", 0), yEnd: .value("y", 5))
+        .foregroundStyle(red).shadow(color: blue, radius: 0, x: 60))
+    expect(shadow, 180, 150, isBlue, "shadow: beside the mark")
+
+    // 3 of 0...7 is at 128.57 points.
+    let joined = picture(bare(Chart {
+        RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 3), yStart: .value("y", 0), yEnd: .value("y", 10)).foregroundStyle(red)
+        RectangleMark(xStart: .value("x", 3), xEnd: .value("x", 7), yStart: .value("y", 0), yEnd: .value("y", 10)).foregroundStyle(red)
+    }.chartXScale(domain: 0...7).chartYScale(domain: 0...10)))
+    for x in 127...130 { expect(joined, x, 100, isRed, "adjacent rectangles: no seam") }
+    let missing = picture(bare(Chart {
+        BarMark(x: .value("n", "A"), y: .value("y", 5)).foregroundStyle(red)
+        BarMark(x: .value("n", "B"), y: .value("y", Double.nan)).foregroundStyle(red)
+    }.chartYScale(domain: 0...10)))
+    expect(missing, 75, 150, isRed, "a NaN value elsewhere leaves a bar as it is")
+}
+
+// Not covered: compositingLayer of axis content.
+
+// Apple's SDK does not offer ChartContent.blendMode to programs, so only our Charts is checked.
+#if DARLING || OWN_CHARTS
+do {
+    let view = bare(Chart {
+        RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 7), yStart: .value("y", 0), yEnd: .value("y", 10)).foregroundStyle(blue)
+        RectangleMark(xStart: .value("x", 3), xEnd: .value("x", 10), yStart: .value("y", 0), yEnd: .value("y", 10)).foregroundStyle(red)
+            .blendMode(.multiply)
+    }.chartXScale(domain: 0...10).chartYScale(domain: 0...10))
+#if DARLING
+    let p = picture(view)
+#else
+    // CALayer.render leaves blend modes out on macOS.
+    let bytes = MainActor.assumeIsolated {
+        let renderer = ImageRenderer(content: view.frame(width: CGFloat(width), height: CGFloat(height)).background(Color.white))
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        bytes.withUnsafeMutableBytes { buffer in
+            CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                .draw(renderer.cgImage!, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return bytes
+    }
+    let p = Picture(bytes: bytes)
+#endif
+    let both = p.color(150, 100)
+    check(both.r < 90 && both.b < 90, "blendMode(.multiply): red over blue is dark \(both)")
+    expect(p, 250, 100, isRed, "blendMode: the mark alone keeps its colour")
+}
+#endif
 
 print(failures == 0 ? "PASS: swiftui_gui_charts_marks" : "FAIL: swiftui_gui_charts_marks (\(failures))")
 exit(failures == 0 ? 0 : 1)

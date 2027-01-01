@@ -28,7 +28,7 @@ trap cleanup EXIT
 fail=0
 
 common="-target $arch-apple-macosx26.0 -sdk $sdk -resource-dir $resource -I $stdlib -I $modules -module-cache-path $work/cache
-	-Xcc -iframework -Xcc $sdk/System/Library/Frameworks/CoreServices.framework/Frameworks -swift-version 5"
+	-Xcc -iframework -Xcc $sdk/System/Library/Frameworks/CoreServices.framework/Frameworks -swift-version 5 -D DARLING"
 framework=$root/System/Library/Frameworks
 # The AppKit, CoreGraphics and QuartzCore the programs use are bound by name when they load: the stubs of the build only carry
 # the install names that the framework links, so the programs resolve their own references at run time.

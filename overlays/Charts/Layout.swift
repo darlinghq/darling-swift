@@ -19,11 +19,16 @@ struct PositionScale {
     var isDate = false
     var startPadding: CGFloat = 0
     var endPadding: CGFloat = 0
+    /// Set on a scrolled scale; categories before `firstShown` lie left of the plot.
+    var window: ScrollWindow?
+    var domain: ClosedRange<Double>?
+    var firstShown: CGFloat = 0
+    var shownCount: Int?
 
     private var usable: CGFloat { max(0, length - startPadding - endPadding) }
 
     var bandWidth: CGFloat? {
-        if case .band(let values) = kind { return usable / CGFloat(max(1, values.count)) }
+        if case .band(let values) = kind { return usable / CGFloat(max(1, shownCount ?? values.count)) }
         return nil
     }
 
@@ -61,7 +66,7 @@ struct PositionScale {
         switch kind {
         case .band(let values):
             guard let i = values.firstIndex(of: value), let width = bandWidth else { return nil }
-            return startPadding + (CGFloat(i) + 0.5) * width
+            return startPadding + (CGFloat(i) - firstShown + 0.5) * width
         case .continuous:
             guard let v = value.scalar else { return nil }
             return position(scalar: v)
@@ -78,7 +83,7 @@ struct PositionScale {
         switch kind {
         case .band(let values):
             guard let width = bandWidth, width > 0 else { return nil }
-            let i = Int(((position - startPadding) / width).rounded(.down))
+            let i = Int(((position - startPadding) / width + firstShown).rounded(.down))
             return values.indices.contains(i) ? values[i] : nil
         case .continuous(let lower, let upper, let transform):
             guard usable > 0 else { return nil }
@@ -128,7 +133,9 @@ private func calendarDates(from lower: Double, to upper: Double, component: Cale
 /// The values marked on an axis, and their labels.
 func ticks(for scale: PositionScale, values: AxisMarkValues) -> [Tick] {
     func tick(_ value: Datum, _ label: String) -> Tick? {
-        scale.position(value).map { Tick(value: value, label: label, position: $0) }
+        guard let position = scale.position(value) else { return nil }
+        if scale.window != nil && (position < -0.5 || position > scale.length + 0.5) { return nil }
+        return Tick(value: value, label: label, position: position)
     }
     if case .values(let list) = values.kind {
         return list.compactMap { tick($0, $0.name) }
