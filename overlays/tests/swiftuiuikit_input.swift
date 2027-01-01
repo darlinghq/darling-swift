@@ -126,8 +126,20 @@ private final class OwnViewController: UIHostingController<AnyView> {
 	}
 }
 
+// Counts the touches that reach the cell.
+private final class CountingCell: UITableViewCell {
+	var touched = 0
+	override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { touched += 1; super.touchesBegan(touches, with: event) }
+	override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { touched += 1; super.touchesMoved(touches, with: event) }
+	override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { touched += 1; super.touchesEnded(touches, with: event) }
+	override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+		touched += 1
+		super.touchesCancelled(touches, with: event)
+	}
+}
+
 private final class OneRow: NSObject, UITableViewDataSource, UITableViewDelegate {
-	let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+	let cell = CountingCell(style: .default, reuseIdentifier: nil)
 	var selected = 0
 	func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { 1 }
 	func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell { cell }
@@ -269,15 +281,33 @@ struct Main {
 		let (below, host) = mounted(pressButton { removed.actions += 1 }, in: root)
 		pointer(.down, host, 100, 50)
 		host.removeFromSuperview()
-		// The window goes on sending the touch to the host.
-		pointer(.up, below, 100, 50)
-		spin(0.3)
-		check(removed.actions == 0, "a host removed during the press runs no action", removed.actions)
+		// The window goes on sending the touch to the host, which is back before it ends.
 		below.addSubview(host)
 		spin(0.5)
+		pointer(.dragged, below, 110, 50)
+		pointer(.up, below, 110, 50)
+		spin(0.3)
+		check(removed.actions == 0, "a host removed during the press runs no action", removed.actions)
+		check(below.began + below.moved + below.ended + below.cancelled == 0, "and passes none of the touch on",
+		      (below.began, below.moved, below.ended, below.cancelled))
 		check(isRed(pixel(host, 100, 50)), "and comes back not pressed", pixel(host, 100, 50))
 		click(host, 100, 50)
 		check(removed.actions == 1, "and takes the next click", removed.actions)
+
+		// Straight into another window, with no moment outside one.
+		let other = UIWindow(windowScene: root.window!.windowScene!)
+		other.frame = root.window!.frame
+		pointer(.down, host, 100, 50)
+		other.addSubview(host)
+		spin(0.5)
+		pointer(.up, below, 100, 50)
+		spin(0.3)
+		check(removed.actions == 1 && isRed(pixel(host, 100, 50)), "a host moved to another window gives the press up",
+		      (removed.actions, pixel(host, 100, 50)))
+		check(below.began + below.ended + below.cancelled == 0, "and keeps the rest of the touch",
+		      (below.began, below.ended, below.cancelled))
+		below.addSubview(host)
+		spin(0.5)
 
 		let replaced = Count()
 		pointer(.down, host, 100, 50)
@@ -357,6 +387,7 @@ struct Main {
 		click(host, 100, 75)
 		check(rows.selected == 1, "a click beside it selects the row", rows.selected)
 		// What reuse does to a cell: out of the table, new content, back in.
+		rows.cell.touched = 0
 		pointer(.down, host, 100, 25)
 		rows.cell.removeFromSuperview()
 		host.rootView = AnyView(pressButton { reused.actions += 1 })
@@ -366,6 +397,7 @@ struct Main {
 		spin(0.3)
 		check(pressed.actions == 1 && reused.actions == 0, "a cell reused during the press runs no action",
 		      (pressed.actions, reused.actions))
+		check(rows.cell.touched == 0, "and the cell gets none of the touch", rows.cell.touched)
 		table.removeFromSuperview()
 	}
 

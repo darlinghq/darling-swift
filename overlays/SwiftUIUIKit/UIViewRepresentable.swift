@@ -157,7 +157,8 @@ func mountRootView<Content: View>(
 // Sends the touches on a host to its drawn content as presses of the primary button, one touch at a time. Internal,
 // so that it adds no exported names, and without the content's type, so that both hosts can use it.
 class DrawnInputView: UIView {
-	private var tracked: UITouch?
+	// Weak: the touch holds the host, which holds this view.
+	private weak var tracked: UITouch?
 
 	// Overridden by the view that has the layer.
 	fileprivate func send(_ event: CAHostingLayerEvent) -> Bool { false }
@@ -165,12 +166,13 @@ class DrawnInputView: UIView {
 
 	// True keeps the whole touch; the host passes a refused one on. An action may run, and remove the host, inside send.
 	func began(_ touches: Set<UITouch>, on host: UIView) -> Bool {
-		guard let touch = touches.first(where: { $0.view === host }) else { return false }
+		// A touchesBegan that a recognizer held back can reach a host that has left its window.
+		guard window != nil, let touch = touches.first(where: { $0.view === host }) else { return false }
 		// A press whose end never came is given up, not ended.
 		cancel()
 		tracked = touch
 		let taken = send(.mousePressed(button: .primary, location: touch.location(in: self), instant: .now))
-		if !taken, tracked === touch {
+		if !taken {
 			tracked = nil
 		}
 		return taken
@@ -198,17 +200,16 @@ class DrawnInputView: UIView {
 	// A touch the host has not seen counts as not followed: the layer can't be hit-tested without sending it a press.
 	func follows(_ touch: UITouch) -> Bool { touch === tracked }
 
-	func cancel() {
+	private func cancel() {
 		tracked = nil
 		cancelPresses()
 	}
 
-	// UIKit goes on sending a touch to a view that left its window, and an action must not run then.
+	// UIKit goes on sending a touch to a view that left its window, and no action may run then. The touch stays tracked,
+	// so that the rest of it does not reach the next responder; the layer ignores it without a press.
 	override func willMove(toWindow newWindow: UIWindow?) {
 		super.willMove(toWindow: newWindow)
-		if newWindow == nil {
-			cancel()
-		}
+		cancelPresses()
 	}
 }
 
@@ -281,10 +282,7 @@ private func mountDrawn<Content: View>(_ rootView: Content, into container: UIVi
 		},
 		sizeThatFits: { view.hosting.sizeThatFits(proposedSize(for: $0)) },
 		intrinsicContentSize: { view.hosting.sizeThatFits(.unspecified) },
-		dismantle: {
-			view.cancel()
-			view.removeFromSuperview()
-		}
+		dismantle: { view.removeFromSuperview() }
 	)
 }
 
