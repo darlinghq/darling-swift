@@ -65,7 +65,7 @@ public struct Notification : ReferenceConvertible, Equatable, Hashable {
         return description
     }
 
-    public typealias Name = NSNotificationName
+    public typealias Name = NSNotification.Name
 
     /// Compare two notifications for equality.
     public static func ==(lhs: Notification, rhs: Notification) -> Bool {

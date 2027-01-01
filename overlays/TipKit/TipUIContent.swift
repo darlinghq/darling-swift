@@ -11,7 +11,7 @@ private func picture(_ view: some View, width: CGFloat? = nil, _ traits: UITrait
     let scheme: ColorScheme = traits.userInterfaceStyle == .dark ? .dark : .light
     let renderer = ImageRenderer(content: view.environment(\.colorScheme, scheme))
     renderer.proposedSize = ProposedViewSize(width: width, height: nil)
-    renderer.scale = max(1, UIScreen.main().scale)
+    renderer.scale = max(1, UIScreen.main.scale)
     return renderer.cgImage.flatMap { UIImage(cgImage: $0, scale: renderer.scale, orientation: .up) }
 }
 

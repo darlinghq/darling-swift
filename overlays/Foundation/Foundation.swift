@@ -125,7 +125,7 @@ extension String {
     _ format: String, _ arguments: CVarArg...
   ) -> String {
     return withVaList(arguments) {
-      NSString(format: format, locale: NSLocale.currentLocale(), arguments: $0) as String
+      NSString(format: format, locale: NSLocale.current, arguments: $0) as String
     }
   }
 

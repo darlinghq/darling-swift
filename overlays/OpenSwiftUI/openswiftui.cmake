@@ -421,7 +421,7 @@ set(osui_availability_names OpenSwiftUI_v1_0 OpenSwiftUI_v1_4 OpenSwiftUI_v2_0 O
 	OpenSwiftUI_v2_3 OpenSwiftUI_v3_0 OpenSwiftUI_v3_2 OpenSwiftUI_v3_4 OpenSwiftUI_v4_0 OpenSwiftUI_v4_1 OpenSwiftUI_v4_4
 	OpenSwiftUI_v5_0 OpenSwiftUI_v5_1 OpenSwiftUI_v5_2 OpenSwiftUI_v5_4 OpenSwiftUI_v5_5 OpenSwiftUI_v6_0 OpenSwiftUI_v7_0
 	OpenSwiftUI_v8_0)
-set(osui_swiftui_flags ${overlay_shims} -module-abi-name SwiftUI -Onone -package-name darling_private_swiftui
+set(osui_swiftui_flags ${overlay_shims} -module-abi-name SwiftUI -package-name darling_private_swiftui
 	-DOPENSWIFTUI_DARLING -DOPENSWIFTUI_NO_MORPHOLOGY -DOPENSWIFTUI_NO_ADAPTIVE_IMAGE_GLYPH -DOPENSWIFTUI -DOPENSWIFTUI_SWIFTUI_ABI
 	-DOPENATTRIBUTEGRAPH_DARLING -DOPENSWIFTUI_RELEASE_2024 -DOPENSWIFTUI_SUPPORT_2021_API -DOPENSWIFTUI_SUPPORT_2022_API
 	-DOPENSWIFTUI_SUPPORT_2023_API -DOPENSWIFTUI_SUPPORT_2024_API -DOPENSWIFTUI_CF_CGTYPES -DOPENRENDERBOX_CF_CGTYPES
@@ -681,7 +681,9 @@ if (COMPONENT_gui)
 		endif()
 	endforeach()
 	add_darling_swift_object(SwiftUIUIKit
-		SOURCES "${swiftui_uikit_dir}/UIViewRepresentable.swift" "${swiftui_uikit_dir}/Compatibility.swift"
+		SOURCES "${swiftui_uikit_dir}/UIViewRepresentable.swift"
+			"${swiftui_uikit_dir}/UIViewControllerRepresentable.swift"
+			"${swiftui_uikit_dir}/Compatibility.swift"
 		MODULES SwiftUI Foundation
 		MODULE_SUBDIR iOSSupport
 		FLAGS -module-abi-name SwiftUI -enable-library-evolution ${osui_swiftui_test_flags} ${swiftui_uikit_flags}

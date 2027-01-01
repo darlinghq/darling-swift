@@ -8,26 +8,26 @@ import Foundation
 
 @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
 extension URLSession {
-    public func upload(for request: URLRequest, fromFile fileURL: URL, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (Data, URLResponse) {
+    public func upload(for request: URLRequest, fromFile fileURL: URL, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (Data, URLResponse) {
         try await _transfer(delegate: delegate) { completion in
             self.uploadTask(with: request, fromFile: fileURL) { data, response, error in completion((data ?? Data(), response), error) }
         }
     }
 
-    public func download(for request: URLRequest, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {
+    public func download(for request: URLRequest, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {
         try await _transfer(delegate: delegate) { completion in
             self.downloadTask(with: request) { url, response, error in _keepDownload(url, response, error, completion) }
         }
     }
 
-    public func download(resumeFrom resumeData: Data, delegate: (any NSURLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {
+    public func download(resumeFrom resumeData: Data, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) {
         try await _transfer(delegate: delegate) { completion in
             self.downloadTask(withResumeData: resumeData) { url, response, error in _keepDownload(url, response, error, completion) }
         }
     }
 
     /// Runs a task to completion, cancelling it when the calling task is cancelled.
-    private func _transfer<Value: Sendable>(delegate: (any NSURLSessionTaskDelegate)?,
+    private func _transfer<Value: Sendable>(delegate: (any URLSessionTaskDelegate)?,
                                             make: (@escaping @Sendable ((Value, URLResponse?), Error?) -> Void) -> URLSessionTask) async throws -> (Value, URLResponse) {
         let box = _TaskBox()
         return try await withTaskCancellationHandler(operation: {

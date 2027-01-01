@@ -32,17 +32,36 @@ common="-target $arch-apple-macosx26.0 -sdk $sdk -resource-dir $resource -I $std
 framework=$root/System/Library/Frameworks
 # The AppKit, CoreGraphics and QuartzCore the programs use are bound by name when they load: the stubs of the build only carry
 # the install names that the framework links, so the programs resolve their own references at run time.
-for src in "$here"/swiftui_gui_*.swift; do
+# Compiles and links one program. What a compiler or linker says stays in a log of the program's own, and a program that does
+# not compile leaves the file <name>.failed: the loop that runs the programs reports both.
+compile() {
+	src=$1
 	name=$(basename "$src" .swift)
 	# A test that needs more options for the compiler has a line "// swiftc: <options>".
 	options=$(sed -n 's|^// swiftc: ||p' "$src")
 	# shellcheck disable=SC2086
-	"$swiftc" -c $common $options @"$build/openswiftui-test-flags.rsp" -o "$work/$name.o" "$src" 2> "$work/compile.log" || { grep -a "error" "$work/compile.log"; echo "FAIL: $name does not compile"; fail=1; continue; }
+	"$swiftc" -c $common $options @"$build/openswiftui-test-flags.rsp" -o "$work/$name.o" "$src" 2> "$work/$name.compile.log" || { : > "$work/$name.failed"; return 0; }
 	charts=
 	grep -q "^import Charts" "$src" && charts=$framework/Charts.framework/Versions/A/Charts
 	"$ld" -arch "$arch" -platform_version macos 26.0 26.0 -syslibroot "$root" -o "$work/$name" "$work/$name.o" -L "$root/usr/lib" -L "$root/usr/lib/swift" \
 		-F "$framework" -lSystem -lobjc "$framework/SwiftUI.framework/Versions/A/SwiftUI" ${charts:+"$charts"} "$framework/Combine.framework/Versions/A/Combine" \
-		"$framework/Symbols.framework/Versions/A/Symbols" -undefined dynamic_lookup 2>&1 | grep -av "^ld: warning" || true
+		"$framework/Symbols.framework/Versions/A/Symbols" -undefined dynamic_lookup > "$work/$name.link.log" 2>&1 || true
+}
+
+# The programs are built at most four at a time.
+jobs=0
+for src in "$here"/swiftui_gui_*.swift; do
+	compile "$src" &
+	jobs=$((jobs + 1))
+	[ "$jobs" -lt 4 ] || { wait; jobs=0; }
+done
+wait
+
+# They run one after another: each needs the focus.
+for src in "$here"/swiftui_gui_*.swift; do
+	name=$(basename "$src" .swift)
+	[ ! -e "$work/$name.failed" ] || { grep -a "error" "$work/$name.compile.log"; echo "FAIL: $name does not compile"; fail=1; continue; }
+	grep -av "^ld: warning" "$work/$name.link.log" || true
 	envs="DARLING_NOTHING=1"
 	[ -z "${DISPLAY:-}" ] || envs="$envs DISPLAY=$DISPLAY DARLING_APPKIT_BACKEND=x11"
 	[ -z "${WAYLAND_DISPLAY:-}" ] || envs="DARLING_NOTHING=1 DARLING_APPKIT_BACKEND=wayland WAYLAND_DISPLAY=$WAYLAND_DISPLAY"

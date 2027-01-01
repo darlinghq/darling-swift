@@ -300,3 +300,11 @@ property descriptor for (extension in CloudKit):__C.CKFetchShareMetadataOperatio
 property descriptor for (extension in CloudKit):__C.CKFetchShareMetadataOperation.perShareMetadataResultBlock : ((Foundation.URL, Swift.Result<__C.CKShareMetadata, Swift.Error>) -> ())?
 property descriptor for (extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidSaveShareBlock : ((__C.CKRecordID, Swift.Result<__C.CKShare, Swift.Error>) -> ())?
 property descriptor for (extension in CloudKit):__C.CKSystemSharingUIObserver.systemSharingUIDidStopSharingBlock : ((__C.CKRecordID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchWebAuthTokenOperation.fetchWebAuthTokenResultBlock.getter : ((Swift.Result<Swift.String, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchWebAuthTokenOperation.fetchWebAuthTokenResultBlock.modify : ((Swift.Result<Swift.String, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKFetchWebAuthTokenOperation.fetchWebAuthTokenResultBlock.setter : ((Swift.Result<Swift.String, Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneDeleteBlock.getter : ((__C.CKRecordZoneID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneDeleteBlock.modify : ((__C.CKRecordZoneID, Swift.Result<(), Swift.Error>) -> ())?
+(extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneDeleteBlock.setter : ((__C.CKRecordZoneID, Swift.Result<(), Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKFetchWebAuthTokenOperation.fetchWebAuthTokenResultBlock : ((Swift.Result<Swift.String, Swift.Error>) -> ())?
+property descriptor for (extension in CloudKit):__C.CKModifyRecordZonesOperation.perRecordZoneDeleteBlock : ((__C.CKRecordZoneID, Swift.Result<(), Swift.Error>) -> ())?

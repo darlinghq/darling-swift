@@ -111,3 +111,16 @@ extension extern_proc {
         set { self.p_un.__p_starttime = newValue }
     }
 }
+
+extension audit_token_t: Equatable {
+    public static func == (lhs: audit_token_t, rhs: audit_token_t) -> Bool {
+        lhs.val.0 == rhs.val.0 &&
+        lhs.val.1 == rhs.val.1 &&
+        lhs.val.2 == rhs.val.2 &&
+        lhs.val.3 == rhs.val.3 &&
+        lhs.val.4 == rhs.val.4 &&
+        lhs.val.5 == rhs.val.5 &&
+        lhs.val.6 == rhs.val.6 &&
+        lhs.val.7 == rhs.val.7
+    }
+}

@@ -144,7 +144,7 @@ public final class NWListener: CustomDebugStringConvertible {
 					newValue(newConnection)
 				}
 			} else {
-				nw_listener_set_state_changed_handler(self.nw, nil)
+				nw_listener_set_new_connection_handler(self.nw, nil)
 			}
 		}
 		get {
@@ -152,7 +152,22 @@ public final class NWListener: CustomDebugStringConvertible {
 		}
 	}
 
+	private let _stateLock = NSLock()
 	private var _state : State = .setup
+
+	private func _setState(_ state: State) {
+		_stateLock.lock()
+		_state = state
+		_stateLock.unlock()
+	}
+
+	/// Access the current state of the listener
+	public var state: NWListener.State {
+		_stateLock.lock()
+		defer { _stateLock.unlock() }
+		return self._state
+	}
+
 	private let nw: nw_listener_t
 
 	private var _stateUpdateHandler: ((_ state: NWListener.State) -> Void)?
@@ -163,12 +178,15 @@ public final class NWListener: CustomDebugStringConvertible {
 		set {
 			self._stateUpdateHandler = newValue
 			if let newValue = newValue {
-				nw_listener_set_state_changed_handler(self.nw) { (state, error) in
-					self._state = NWListener.State(state, error)
-					newValue(self._state)
+				nw_listener_set_state_changed_handler(self.nw) { [weak self] (state, error) in
+					let nextState = NWListener.State(state, error)
+					self?._setState(nextState)
+					newValue(nextState)
 				}
 			} else {
-				nw_listener_set_state_changed_handler(self.nw, nil)
+				nw_listener_set_state_changed_handler(self.nw) { [weak self] (state, error) in
+					self?._setState(NWListener.State(state, error))
+				}
 			}
 		}
 		get {
@@ -294,6 +312,11 @@ public final class NWListener: CustomDebugStringConvertible {
 	/// be ignored.
 	public func start(queue: DispatchQueue) {
 		self._queue = queue
+		if self._stateUpdateHandler == nil {
+			nw_listener_set_state_changed_handler(self.nw) { [weak self] (state, error) in
+				self?._setState(NWListener.State(state, error))
+			}
+		}
 		nw_listener_set_queue(self.nw, queue)
 		nw_listener_start(self.nw)
 	}

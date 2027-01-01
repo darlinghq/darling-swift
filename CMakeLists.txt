@@ -343,6 +343,17 @@ if (SWIFT_TOOLCHAIN_FOUND)
 		SOURCES "${OVERLAYS}/PreviewsServicesUI/PreviewsServicesUI.swift"
 		LINK_FLAGS -Wl,-current_version,23.20.6)
 
+	# PreviewsServices.framework (private): the connection types Xcode's Previews libraries import. There is no
+	# service behind them in Darling.
+	add_darling_swift_library(PreviewsServices
+		PRIVATE_FRAMEWORK
+		SOURCES "${OVERLAYS}/PreviewsServices/PreviewsServices.swift"
+		MODULES XPC Dispatch ObjectiveC Darwin
+		FLAGS ${overlay_shims} -Xcc -fmodule-map-file=${OVERLAYS}/XPC/shims/module.modulemap
+			-Xcc -fmodule-map-file=${OVERLAYS}/PreviewsServices/include/module.modulemap
+		NATIVE_SOURCES "${OVERLAYS}/PreviewsServices/UVPropertyList.m"
+		NATIVE_FLAGS -I${OVERLAYS}/PreviewsServices/include)
+
 	# MLModelSpecification.framework (private): the Core ML model format as Swift values, for Xcode's MPSToolsUI.
 	add_darling_swift_library(MLModelSpecification
 		PRIVATE_FRAMEWORK
@@ -564,6 +575,8 @@ if (SWIFT_TOOLCHAIN_FOUND AND BUILD_TARGET_64BIT AND TARGET swiftFoundation)
 	target_link_libraries(swiftWebKit "${CMAKE_CURRENT_SOURCE_DIR}/libswiftCore.dylib" swiftFoundation objc)
 	add_dependencies(swiftWebKit swiftFoundation)
 endif()
+
+include(runtime/runtime.cmake)
 
 include(swift_markers.cmake)
 

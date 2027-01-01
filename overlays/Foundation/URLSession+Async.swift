@@ -2,8 +2,6 @@
 
 @_exported import Foundation // Clang module
 
-public typealias URLSessionTaskDelegate = NSURLSessionTaskDelegate
-
 @available(macOS 12.0, iOS 15.0, tvOS 15.0, watchOS 8.0, *)
 extension URLSession {
     public func data(

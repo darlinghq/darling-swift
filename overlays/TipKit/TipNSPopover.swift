@@ -35,6 +35,19 @@ public final class TipNSPopover: NSPopover {
     @preconcurrency public required init(_ tip: any Tip, delegate: (any NSPopoverDelegate)? = nil,
                          actionHandler: @escaping @MainActor @Sendable (Tips.Action) -> Void = { _ in }) {
         super.init()
+        prepare(tip, delegate: delegate, actionHandler: actionHandler)
+    }
+
+    // Programs built for macOS 14 call this one.
+    @_disfavoredOverload
+    @preconcurrency public required init(_ tip: some Tip, delegate: (any NSPopoverDelegate)? = nil,
+                         actionHandler: @escaping @MainActor @Sendable (Tips.Action) -> Void = { _ in }) {
+        super.init()
+        prepare(tip, delegate: delegate, actionHandler: actionHandler)
+    }
+
+    private func prepare(_ tip: any Tip, delegate: (any NSPopoverDelegate)?,
+                         actionHandler: @escaping @MainActor @Sendable (Tips.Action) -> Void) {
         self.delegate = delegate
         behavior = .transient
         tipID = tip.id

@@ -14,6 +14,7 @@ public protocol UIViewRepresentable: View where Body == Never {
 
 	func makeUIView(context: Context) -> UIViewType
 	func updateUIView(_ uiView: UIViewType, context: Context)
+	func _resetUIView(_ uiView: UIViewType, coordinator: Coordinator, destroy: () -> Void)
 	static func dismantleUIView(_ uiView: UIViewType, coordinator: Coordinator)
 
 	associatedtype Coordinator = Void
@@ -35,6 +36,10 @@ extension UIViewRepresentable where Coordinator == () {
 }
 
 extension UIViewRepresentable {
+	public func _resetUIView(_ uiView: UIViewType, coordinator: Coordinator, destroy: () -> Void) {
+		destroy()
+	}
+
 	public static func dismantleUIView(_ uiView: UIViewType, coordinator: Coordinator) {}
 	public func _identifiedViewTree(in uiView: UIViewType) -> _IdentifiedViewTree { .empty }
 	public func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIViewType, context: Context) -> CGSize? { nil }
@@ -69,25 +74,79 @@ public struct UIViewRepresentableContext<Representable: UIViewRepresentable> {
 	}
 }
 
-// The view of a mounted representable, with what has to run when it goes away.
-private struct MountedView {
+// The view of a mounted representable, with what has to run when it updates, sizes, or goes away.
+struct MountedView {
 	let view: UIView
 	let update: @MainActor (Any) -> Void
+	let sizeThatFits: @MainActor (CGSize) -> CGSize
 	let dismantle: @MainActor () -> Void
 }
 
+private struct UncheckedMounted: @unchecked Sendable {
+	let mounted: MountedView
+}
+
+func dismantleOnMain(_ mounted: MountedView) {
+	if Thread.isMainThread {
+		MainActor.assumeIsolated { mounted.dismantle() }
+	} else {
+		let box = UncheckedMounted(mounted: mounted)
+		DispatchQueue.main.async {
+			MainActor.assumeIsolated { box.mounted.dismantle() }
+		}
+	}
+}
+
+// The proposal for UIHostingController.sizeThatFits(in:), as observed on macOS 26.7.3 (Mac Catalyst, black box): a
+// dimension that is not a number or is at least 2777777 is unspecified, a negative one is 0.
+func proposedSize(for size: CGSize) -> ProposedViewSize {
+	func axis(_ value: CGFloat) -> CGFloat? {
+		(value.isNaN || value >= 2_777_777) ? nil : max(value, 0)
+	}
+	return ProposedViewSize(width: axis(size.width), height: axis(size.height))
+}
+
 @MainActor
-private func mount<R: UIViewRepresentable>(_ representable: R) -> MountedView {
+private func mount<R: UIViewRepresentable>(_ representable: R, into container: UIView) -> MountedView {
 	let context = UIViewRepresentableContext<R>(coordinator: representable.makeCoordinator())
 	let view = representable.makeUIView(context: context)
-	representable.updateUIView(view, context: context)
-	return MountedView(view: view,
-	                   update: { value in
-	                       if let value = value as? R {
-	                           value.updateUIView(view, context: context)
-	                       }
-	                   },
-	                   dismantle: { R.dismantleUIView(view, coordinator: context.coordinator) })
+	view.frame = container.bounds
+	view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+	container.addSubview(view)
+	var current = representable
+	current.updateUIView(view, context: context)
+	return MountedView(
+		view: view,
+		update: { value in
+			if let value = value as? R {
+				current = value
+				value.updateUIView(view, context: context)
+			}
+		},
+		sizeThatFits: { size in
+			current.sizeThatFits(proposedSize(for: size), uiView: view, context: context)
+				?? view.sizeThatFits(size)
+		},
+		dismantle: {
+			view.removeFromSuperview()
+			R.dismantleUIView(view, coordinator: context.coordinator)
+		}
+	)
+}
+
+@MainActor
+func mountRootView<Content: View>(
+	_ rootView: Content,
+	into container: UIView,
+	parent: UIViewController?
+) -> MountedView? {
+	if let representable = rootView as? any UIViewRepresentable {
+		return mount(representable, into: container)
+	}
+	if let representable = rootView as? any UIViewControllerRepresentable {
+		return mountController(representable, into: container, parent: parent)
+	}
+	return nil
 }
 
 public struct UIHostingControllerSizingOptions: OptionSet, Sendable {
@@ -108,7 +167,7 @@ open class UIHostingController<Content: View>: UIViewController {
 	}
 
 	// These options are only remembered: Darling neither sizes the controller by its content nor insets the
-	// content by the safe area. sizeThatFits(in:) is missing: the size of the content is not known here.
+	// content by the safe area.
 	public var sizingOptions: UIHostingControllerSizingOptions = []
 	public final var safeAreaRegions: SafeAreaRegions = .all
 	public var _disableSafeArea = false
@@ -130,18 +189,24 @@ open class UIHostingController<Content: View>: UIViewController {
 
 	open override func viewDidLoad() {
 		super.viewDidLoad()
-		if let representable = rootView as? any UIViewRepresentable {
-			let mounted = mount(representable)
-			mounted.view.frame = view.bounds
-			mounted.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-			view.addSubview(mounted.view)
-			self.mounted = mounted
+		if let previous = mounted {
+			self.mounted = nil
+			previous.dismantle()
 		}
+		self.mounted = mountRootView(rootView, into: view, parent: self)
+	}
+
+	open func sizeThatFits(in size: CGSize) -> CGSize {
+		loadViewIfNeeded()
+		if let mounted {
+			return mounted.sizeThatFits(size)
+		}
+		return view.sizeThatFits(size)
 	}
 
 	deinit {
 		if let mounted {
-			MainActor.assumeIsolated { mounted.dismantle() }
+			dismantleOnMain(mounted)
 		}
 	}
 }

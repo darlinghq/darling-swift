@@ -105,8 +105,35 @@ private final class _FileHandleByteSource: _AsyncByteSource, @unchecked Sendable
     }
 }
 
+/// The download behind a URL's AsyncBytes and its iterators. As on macOS, it is cancelled when the last of them is gone
+/// or when a task is cancelled while it waits for bytes. A task that is already cancelled when it needs more bytes gets
+/// CancellationError and the download goes on.
+private final class _URLSessionByteSource: _AsyncByteSource, @unchecked Sendable {
+    let task: URLSessionDataTask
+    let collector = _URLSessionCollector()
+
+    init(_ task: URLSessionDataTask) {
+        self.task = task
+        task.delegate = collector
+    }
+
+    // The task holds the collector, not this object, so the last reader to go ends up here.
+    deinit { task.cancel() }
+
+    func read(into buffer: UnsafeMutableRawBufferPointer) async throws -> Int {
+        try Task.checkCancellation()
+        let (task, collector) = (self.task, self.collector)
+        return try await withTaskCancellationHandler(operation: {
+            try await collector.read(into: buffer)
+        }, onCancel: {
+            collector.stop()
+            task.cancel()
+        })
+    }
+}
+
 /// Collects the body of a data task as it arrives.
-private final class _URLSessionByteSource: NSObject, _AsyncByteSource, NSURLSessionDataDelegate, @unchecked Sendable {
+private final class _URLSessionCollector: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var chunks: [Data] = []
     private var finished = false
@@ -140,9 +167,21 @@ private final class _URLSessionByteSource: NSObject, _AsyncByteSource, NSURLSess
         }
     }
 
+    func start(_ task: URLSessionDataTask) {
+        lock.lock()
+        let shouldResume = !finished
+        lock.unlock()
+        if shouldResume { task.resume() } else { task.cancel() }
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (NSURLSessionResponseDisposition) -> Void) {
         lock.lock()
+        if finished {
+            lock.unlock()
+            completionHandler(.cancel)
+            return
+        }
         self.response = response
         let continuation = responseContinuation
         responseContinuation = nil
@@ -153,6 +192,10 @@ private final class _URLSessionByteSource: NSObject, _AsyncByteSource, NSURLSess
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         lock.lock()
+        guard !finished else {
+            lock.unlock()
+            return
+        }
         chunks.append(data)
         let continuation = wake()
         lock.unlock()
@@ -163,6 +206,10 @@ private final class _URLSessionByteSource: NSObject, _AsyncByteSource, NSURLSess
     @objc(URLSession:task:didCompleteWithError:)
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: NSError?) {
         lock.lock()
+        guard !finished else {
+            lock.unlock()
+            return
+        }
         finished = true
         failure = error
         let continuation = wake()
@@ -173,30 +220,56 @@ private final class _URLSessionByteSource: NSObject, _AsyncByteSource, NSURLSess
         if let responseWaiter { responseWaiter.resume(throwing: error ?? URLError(.badServerResponse)) }
     }
 
-    func read(into buffer: UnsafeMutableRawBufferPointer) async throws -> Int {
-        while true {
-            if leftover.isEmpty {
-                lock.lock()
-                if !chunks.isEmpty {
-                    leftover = chunks.removeFirst()
-                    lock.unlock()
-                } else if finished {
-                    let failure = self.failure
-                    lock.unlock()
-                    if let failure { throw failure }
-                    return 0
-                } else {
-                    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                        waiting = continuation
-                        lock.unlock()
-                    }
-                    continue
-                }
-            }
+    /// Ends any wait for response or bytes with URLError.cancelled without depending on the delegate being told.
+    func stop() {
+        lock.lock()
+        let responseWaiter: CheckedContinuation<URLResponse, Error>?
+        if !finished {
+            finished = true
+            failure = URLError(.cancelled)
+            chunks.removeAll()
+            leftover = Data()
+            responseWaiter = responseContinuation
+            responseContinuation = nil
+        } else {
+            responseWaiter = nil
+        }
+        let continuation = wake()
+        lock.unlock()
+        continuation?.resume()
+        responseWaiter?.resume(throwing: URLError(.cancelled))
+    }
+
+    /// Copies what has arrived, 0 at the end of the download, nil if the reader has to wait.
+    private func take(into buffer: UnsafeMutableRawBufferPointer) throws -> Int? {
+        lock.lock()
+        defer { lock.unlock() }
+        if leftover.isEmpty && !chunks.isEmpty { leftover = chunks.removeFirst() }
+        if !leftover.isEmpty {
             let count = Swift.min(leftover.count, buffer.count)
             leftover.copyBytes(to: buffer.bindMemory(to: UInt8.self), count: count)
             leftover = leftover.dropFirst(count)
             return count
+        }
+        if let failure { throw failure }
+        return finished ? 0 : nil
+    }
+
+    func read(into buffer: UnsafeMutableRawBufferPointer) async throws -> Int {
+        while true {
+            if let count = try take(into: buffer) { return count }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                lock.lock()
+                if chunks.isEmpty && leftover.isEmpty && !finished {
+                    // macOS traps too: only one iterator at a time can wait.
+                    if waiting != nil { fatalError("URLSession.AsyncBytes: two iterators waited for bytes at the same time") }
+                    waiting = continuation
+                    lock.unlock()
+                } else {
+                    lock.unlock()
+                    continuation.resume()
+                }
+            }
         }
     }
 }
@@ -268,26 +341,37 @@ private final class _URLResourceByteSource: _AsyncByteSource, @unchecked Sendabl
     init(url: URL) { self.url = url }
 
     func read(into buffer: UnsafeMutableRawBufferPointer) async throws -> Int {
+        try Task.checkCancellation()
+        let source: any _AsyncByteSource
+        var downloadToStart: _URLSessionByteSource?
         lock.lock()
-        var source = inner
-        lock.unlock()
-        if source == nil {
-            if url.isFileURL {
-                let descriptor = open(url.path, O_RDONLY)
-                if descriptor < 0 { throw CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: url]) }
-                source = _FileHandleByteSource(FileHandle(fileDescriptor: descriptor, closeOnDealloc: true))
-            } else {
-                let collector = _URLSessionByteSource()
-                let task = URLSession.shared.dataTask(with: url)
-                task.delegate = collector
-                task.resume()
-                source = collector
-            }
+        if let existing = inner {
+            source = existing
+            lock.unlock()
+        } else if url.isFileURL {
+            lock.unlock()
+            let descriptor = open(url.path, O_RDONLY)
+            if descriptor < 0 { throw CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: url]) }
             lock.lock()
-            inner = source
+            if let existing = inner {
+                source = existing
+                lock.unlock()
+                close(descriptor)
+            } else {
+                let created = _FileHandleByteSource(FileHandle(fileDescriptor: descriptor, closeOnDealloc: true))
+                inner = created
+                source = created
+                lock.unlock()
+            }
+        } else {
+            let download = _URLSessionByteSource(URLSession.shared.dataTask(with: url))
+            inner = download
+            source = download
+            downloadToStart = download
             lock.unlock()
         }
-        return try await source!.read(into: buffer)
+        if let download = downloadToStart { download.collector.start(download.task) }
+        return try await source.read(into: buffer)
     }
 }
 
@@ -316,13 +400,15 @@ extension URLSession {
     }
 
     public func bytes(for request: URLRequest, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (URLSession.AsyncBytes, URLResponse) {
-        let source = _URLSessionByteSource()
-        let task = dataTask(with: request)
-        task.delegate = source
+        let source = _URLSessionByteSource(dataTask(with: request))
+        let (task, collector) = (source.task, source.collector)
         let response = try await withTaskCancellationHandler(operation: {
-            task.resume()
-            return try await source.awaitResponse()
-        }, onCancel: { task.cancel() })
+            collector.start(task)
+            return try await collector.awaitResponse()
+        }, onCancel: {
+            collector.stop()
+            task.cancel()
+        })
         return (AsyncBytes(source: source, task: task), response)
     }
 

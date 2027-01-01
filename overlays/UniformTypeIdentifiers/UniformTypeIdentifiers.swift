@@ -3,8 +3,9 @@
 // Darling's Objective-C UTType, which holds the type table, conformances and tag lookups; every member here
 // forwards to it. Built with library evolution, so apps reach UTType only through these symbols.
 //
-// Not included: the String extensions, the other NSItemProvider extensions (only loadDataRepresentation(for:) is
-// here), the mutating URL
+// Not included: the String extensions, the remaining NSItemProvider extensions (only init(contentsOf:...),
+// registerDataRepresentation(for:...), registerFileRepresentation(for:...), loadDataRepresentation(for:),
+// and loadFileRepresentation(for:...) are here), the mutating URL
 // forms of appendingPathComponent(_:conformingTo:) and appendingPathExtension(for:), macOS 26's referenceAccessoryURL
 // and setDefaultHandler(to:completionHandler:).
 
@@ -534,9 +535,101 @@ extension UTTagClass: Codable {
 }
 
 extension NSItemProvider {
+	/// Creates an item provider that provides the contents of a file URL.
+	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+	public convenience init(
+		contentsOf fileURL: URL,
+		contentType: UTType? = nil,
+		openInPlace: Bool = false,
+		coordinated: Bool = false,
+		visibility: NSItemProviderRepresentationVisibility = .all
+	) {
+		self.init()
+		let resolvedType: UTType
+		if let contentType {
+			resolvedType = contentType
+		} else if let resourceType = try? fileURL.resourceValues(forKeys: [.contentTypeKey]).contentType {
+			resolvedType = resourceType
+		} else {
+			let ext = fileURL.pathExtension
+			if fileURL.hasDirectoryPath {
+				if !ext.isEmpty, let dirType = UTType(filenameExtension: ext, conformingTo: .directory), dirType.isDeclared {
+					resolvedType = dirType
+				} else {
+					resolvedType = .directory
+				}
+			} else if !ext.isEmpty {
+				if let declared = UTType(tag: ext, tagClass: .filenameExtension, conformingTo: nil), declared.isDeclared {
+					resolvedType = declared
+				} else {
+					resolvedType = UTType(filenameExtension: ext) ?? .data
+				}
+			} else {
+				resolvedType = .data
+			}
+		}
+		let name = fileURL.lastPathComponent
+		if !name.isEmpty && name != "/" {
+			suggestedName = name
+		}
+		registerFileRepresentation(
+			for: resolvedType,
+			visibility: visibility,
+			openInPlace: openInPlace
+		) { completionHandler in
+			completionHandler(fileURL, coordinated, nil)
+			return nil
+		}
+	}
+
+	/// Registers a data-backed representation for the given content type.
+	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+	public func registerDataRepresentation(
+		for contentType: UTType,
+		visibility: NSItemProviderRepresentationVisibility = .all,
+		loadHandler: @escaping @Sendable (@escaping (Data?, (any Error)?) -> Void) -> Progress?
+	) {
+		registerDataRepresentation(forTypeIdentifier: contentType.identifier, visibility: visibility) { completion in
+			loadHandler { data, error in
+				completion(data, error as NSError?)
+			}
+		}
+	}
+
+	/// Registers a file-backed representation for the given content type.
+	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+	public func registerFileRepresentation(
+		for contentType: UTType,
+		visibility: NSItemProviderRepresentationVisibility = .all,
+		openInPlace: Bool = false,
+		loadHandler: @escaping @Sendable (@escaping (URL?, Bool, (any Error)?) -> Void) -> Progress?
+	) {
+		let fileOptions: NSItemProviderFileOptions = openInPlace ? .openInPlace : []
+		registerFileRepresentation(forTypeIdentifier: contentType.identifier, fileOptions: fileOptions, visibility: visibility) { completion in
+			loadHandler { url, completed, error in
+				completion(url, completed, error as NSError?)
+			}
+		}
+	}
+
 	/// Loads the data of the representation with the given content type.
 	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
 	public func loadDataRepresentation(for contentType: UTType, completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) -> Progress {
 		return loadDataRepresentation(forTypeIdentifier: contentType.identifier, completionHandler: completionHandler)
+	}
+
+	/// Loads a file representation for the given content type.
+	@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+	public func loadFileRepresentation(
+		for contentType: UTType,
+		openInPlace: Bool = false,
+		completionHandler: @escaping @Sendable (URL?, Bool, (any Error)?) -> Void
+	) -> Progress {
+		if openInPlace {
+			return loadInPlaceFileRepresentation(forTypeIdentifier: contentType.identifier, completionHandler: completionHandler)
+		}
+		return loadFileRepresentation(forTypeIdentifier: contentType.identifier) { url, error in
+			completionHandler(url, false, error)
+		}
 	}
 }

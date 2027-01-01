@@ -5,8 +5,9 @@
 // Objective-C runtime, and no app imports them.
 //
 // Provenance. Names: applications import both classes' type descriptors, initializers, the dispatch
-// thunks of apply, snapshot(), numberOfRows(in:), itemIdentifier(forRow:), row(forItemIdentifier:), indexPath(for:),
-// itemIdentifier(for:) and the supplementaryViewProvider setter, and the method descriptor of the table class's
+// thunks of apply, snapshot(), numberOfRows(in:), itemIdentifier(forRow:), sectionIdentifier(forRow:),
+// row(forItemIdentifier:), indexPath(for:), itemIdentifier(for:) and the supplementaryViewProvider setter, and the
+// method descriptor of the table class's
 // initializer (rung 5, llvm-nm -u -m; the table CellProvider is `(NSTableView, NSTableColumn, Int, ItemIdentifierType)
 // -> NSView` as the mangled initializer states it). Declarations: Apple's public documentation,
 // https://developer.apple.com/documentation/appkit/nscollectionviewdiffabledatasource-axww and
@@ -24,7 +25,7 @@
 // NSTableView asks its delegate for cell views); that a missing item from the provider traps.
 // rowViewProvider is asked through the delegate's tableView:rowViewForRow:, so it is not called when the table has
 // another delegate. sectionHeaderViewProvider is stored but never called: the table has no section header rows (above).
-// Left out: defaultRowAnimation, sectionIdentifier(forRow:), row(forSectionIdentifier:) and the Reference classes.
+// Left out: defaultRowAnimation, row(forSectionIdentifier:) and the Reference classes.
 
 @_exported import Foundation
 
@@ -116,6 +117,9 @@ open class NSTableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemId
     /// Stored only: section header rows are not shown yet.
     open var sectionHeaderViewProvider: SectionHeaderViewProvider?
 
+    /// Stored only: nothing is animated. The starting value is that of macOS 26.
+    open var defaultRowAnimation: NSTableView.AnimationOptions = .effectFade
+
     private weak var host: NSTableView?
     private let cellProvider: CellProvider
     private var current = NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>()
@@ -154,6 +158,12 @@ open class NSTableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemId
         return current.indexOfItem(identifier)
     }
 
+    /// The identifier of the section header at `row`, or `nil` when `row` is not a section header row.
+    /// Section header rows are not shown yet, so this returns `nil`.
+    open func sectionIdentifier(forRow row: Int) -> SectionIdentifierType? {
+        return nil
+    }
+
     @objc(numberOfRowsInTableView:)
     func numberOfRowsInTableView(_ tableView: NSTableView) -> Int {
         return numberOfRows(in: tableView)
@@ -169,5 +179,40 @@ open class NSTableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemId
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let tableColumn = tableColumn, let identifier = itemIdentifier(forRow: row) else { return nil }
         return cellProvider(tableView, tableColumn, row, identifier)
+    }
+}
+
+/// The bridge to the Objective-C class (NSDiffableDataSourceSnapshotReference), which Swift code of an app reaches when
+/// an Objective-C signature names a snapshot. Sections and their items are carried over; reload marks are not.
+extension NSDiffableDataSourceSnapshot: _ObjectiveCBridgeable {
+    public func _bridgeToObjectiveC() -> NSDiffableDataSourceSnapshotReference {
+        let reference = NSDiffableDataSourceSnapshotReference()
+        for section in sectionIdentifiers {
+            reference.appendSections(withIdentifiers: [section])
+            reference.appendItems(withIdentifiers: itemIdentifiers(inSection: section), intoSectionWithIdentifier: section)
+        }
+        return reference
+    }
+
+    public static func _forceBridgeFromObjectiveC(_ source: NSDiffableDataSourceSnapshotReference, result: inout Self?) {
+        result = _unconditionallyBridgeFromObjectiveC(source)
+    }
+
+    public static func _conditionallyBridgeFromObjectiveC(_ source: NSDiffableDataSourceSnapshotReference,
+                                                          result: inout Self?) -> Bool {
+        result = _unconditionallyBridgeFromObjectiveC(source)
+        return true
+    }
+
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: NSDiffableDataSourceSnapshotReference?) -> Self {
+        var snapshot = Self()
+        guard let source = source else { return snapshot }
+        for section in source.sectionIdentifiers {
+            let identifier = section as! SectionIdentifierType
+            snapshot.appendSections([identifier])
+            let items = source.itemIdentifiersInSection(withIdentifier: section)
+            snapshot.appendItems((items ?? []).map { $0 as! ItemIdentifierType }, toSection: identifier)
+        }
+        return snapshot
     }
 }

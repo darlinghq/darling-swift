@@ -52,3 +52,14 @@ static (extension in AVFoundation):__C.CMTimeMapping._forceBridgeFromObjectiveC(
 static (extension in AVFoundation):__C.CMTimeMapping._conditionallyBridgeFromObjectiveC(_: __C.NSValue, result: inout __C.CMTimeMapping?) -> Swift.Bool
 static (extension in AVFoundation):__C.CMTimeMapping._unconditionallyBridgeFromObjectiveC(__C.NSValue?) -> __C.CMTimeMapping
 protocol conformance descriptor for __C.CMTimeMapping : Swift._ObjectiveCBridgeable in AVFoundation
+# AVCaptureValues.swift
+(extension in AVFoundation):__C.AVCapturePhotoOutput.supportedFlashModes.getter : [__C.AVCaptureFlashMode]
+property descriptor for (extension in AVFoundation):__C.AVCapturePhotoOutput.supportedFlashModes : [__C.AVCaptureFlashMode]
+(extension in AVFoundation):__C.AVCapturePhotoOutput.availablePhotoPixelFormatTypes.getter : [Swift.UInt32]
+property descriptor for (extension in AVFoundation):__C.AVCapturePhotoOutput.availablePhotoPixelFormatTypes : [Swift.UInt32]
+(extension in AVFoundation):__C.AVCapturePhotoOutput.availableRawPhotoPixelFormatTypes.getter : [Swift.UInt32]
+property descriptor for (extension in AVFoundation):__C.AVCapturePhotoOutput.availableRawPhotoPixelFormatTypes : [Swift.UInt32]
+(extension in AVFoundation):__C.AVCaptureDeviceFormat.supportedColorSpaces.getter : [__C.AVCaptureColorSpace]
+property descriptor for (extension in AVFoundation):__C.AVCaptureDeviceFormat.supportedColorSpaces : [__C.AVCaptureColorSpace]
+(extension in AVFoundation):__C.AVMetadataMachineReadableCodeObject.corners.getter : [__C.CGPoint]
+property descriptor for (extension in AVFoundation):__C.AVMetadataMachineReadableCodeObject.corners : [__C.CGPoint]

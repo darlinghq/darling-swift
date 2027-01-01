@@ -60,6 +60,10 @@ extension String {
   public typealias CompareOptions = NSStringCompareOptions
 }
 
+extension NSString {
+  public typealias CompareOptions = NSStringCompareOptions
+}
+
 extension StringProtocol {
   /// Encodes a string or substring with the requested NSString encoding.
   public func data(using encoding: String.Encoding, allowLossyConversion: Bool = false) -> Data? {

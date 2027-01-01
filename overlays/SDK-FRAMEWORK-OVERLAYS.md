@@ -32,6 +32,8 @@ Network (`overlays/Network`, 12 files) is the same tag's `stdlib/public/Darwin/N
 the shim module `_SwiftNetworkOverlayShims` (`overlays/shims/NetworkOverlayShims.h`, see DARLING-CHANGES.md), and it needs
 libnetwork's prototypes for the `nw_*` functions and the Network and Security Clang module maps in the SDK. The C side
 is still largely stubs in libnetwork, so the Swift types construct and compile but most operations do nothing yet.
+`NWProtocolFramer.swift` is not from apple/swift: it is written for Darling from Apple's public documentation, on top of
+the `nw_framer` functions of libnetwork. `tests/network_protocol_framer.swift` covers it.
 
 ## CoreMedia
 

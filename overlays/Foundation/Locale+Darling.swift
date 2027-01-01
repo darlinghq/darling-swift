@@ -243,6 +243,28 @@ extension Locale {
         Locale.keywordValue(identifier: identifier, key: Locale.Subdivision.legacyKeywordKey).map { Subdivision($0) }
     }
 
+    /// The measurement system used by the locale.
+    @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
+    public var measurementSystem: MeasurementSystem {
+        let icuID = identifier(.icu)
+        if let value = Locale.keywordValue(identifier: icuID, key: MeasurementSystem.legacyKeywordKey) {
+            if value.lowercased() == "imperial" {
+                return .uk
+            }
+            return MeasurementSystem(value)
+        }
+        var status = U_ZERO_ERROR
+        let output = ulocdata_getMeasurementSystem(icuID, &status)
+        if status.isSuccess {
+            switch output {
+            case UMS_US: return .us
+            case UMS_UK: return .uk
+            default: return .metric
+            }
+        }
+        return .metric
+    }
+
     /// The locales for the user's preferred languages, in preference order.
     @available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)
     public static var preferredLocales: [Locale] {
