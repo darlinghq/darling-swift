@@ -315,6 +315,14 @@ struct Main {
 		check(intrinsic.width > 0 && intrinsic.height > 0 && fitting == controllerSize,
 		      "UIHostingController view reports the size of its content", (intrinsic, fitting))
 
+		// A subclass's own views stay, whether it adds them before viewDidLoad or makes the root view itself.
+		let early = EarlySubviewController(rootView: Text("Hello"))
+		early.loadViewIfNeeded()
+		check(early.own.superview === early.view, "subview added before super.viewDidLoad stays")
+		let custom = OwnViewController(rootView: Text("Hello"))
+		custom.loadViewIfNeeded()
+		check(custom.own.superview === custom.view, "subview of a subclass's loadView stays")
+
 		// Before any render: the new size and the invalidation are both there at once.
 		let counting = CountingHostingView(rootView: Text("Hi"))
 		root.addSubview(counting)
@@ -518,6 +526,25 @@ private final class CountingHostingView: _UIHostingView<Text> {
 	override func invalidateIntrinsicContentSize() {
 		invalidations += 1
 		super.invalidateIntrinsicContentSize()
+	}
+}
+
+private final class EarlySubviewController: UIHostingController<Text> {
+	let own = UIView()
+
+	override func viewDidLoad() {
+		view.addSubview(own)
+		super.viewDidLoad()
+	}
+}
+
+private final class OwnViewController: UIHostingController<Text> {
+	let own = UIView()
+
+	override func loadView() {
+		let root = UIView()
+		root.addSubview(own)
+		view = root
 	}
 }
 

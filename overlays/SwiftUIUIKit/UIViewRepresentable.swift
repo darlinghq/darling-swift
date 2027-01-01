@@ -273,20 +273,23 @@ open class UIHostingController<Content: View>: UIViewController {
 		return nil
 	}
 
-	open override func viewDidLoad() {
-		super.viewDidLoad()
-		if let previous = mounted {
-			self.mounted = nil
-			previous.dismantle()
-		}
-		// Replaced here and not in loadView, whose override would export a name Apple's library does not have.
-		// A view from a nib or a subclass is kept.
-		if let plain = view, type(of: plain) == UIView.self {
+	open override func loadView() {
+		super.loadView()
+		// Only the empty view a controller makes for itself is replaced: anything else may hold content.
+		if nibName == nil, storyboard == nil, let plain = view, type(of: plain) == UIView.self, plain.subviews.isEmpty {
 			let container = ControllerRootView(frame: plain.frame)
 			container.autoresizingMask = plain.autoresizingMask
 			container.backgroundColor = plain.backgroundColor
 			container.content = { [weak self] in self?.mounted }
 			view = container
+		}
+	}
+
+	open override func viewDidLoad() {
+		super.viewDidLoad()
+		if let previous = mounted {
+			self.mounted = nil
+			previous.dismantle()
 		}
 		self.mounted = mountRootView(rootView, into: view, parent: self)
 	}
