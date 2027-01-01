@@ -60,11 +60,11 @@ python3 "$dir/stage/stage-as-swiftui.py" "$scratch/alias" "$scratch/aliasstage" 
 check "a self alias is dropped" test -z "$(grep -c 'typealias Foo' "$scratch/aliasstage/OpenSwiftUICore/A.swift" | grep -v '^0$' || true)"
 check "and a qualified reference is requalified" grep -q 'SwiftUI.Bar()' "$scratch/aliasstage/OpenSwiftUICore/A.swift"
 
-# A condition on Accessibility is turned off, its #endif comment is left alone, and a form the script does not know is refused.
+# A condition on Accessibility is rewritten, its #endif comment is left alone, and a form the script does not know is refused.
 mkdir -p "$scratch/ax/OpenSwiftUICore" "$scratch/ax/OpenSwiftUI"
 printf '#if canImport(Accessibility)\nimport Accessibility\n#endif // canImport(Accessibility)\n' > "$scratch/ax/OpenSwiftUICore/A.swift"
 python3 "$dir/stage/stage-as-swiftui.py" "$scratch/ax" "$scratch/axstage" > /dev/null || fail=1
-check "a condition on canImport(Accessibility) is turned off" grep -qx '#if false' "$scratch/axstage/OpenSwiftUICore/A.swift"
+check "a condition on canImport(Accessibility) is rewritten" grep -qx '#if OPENSWIFTUI_DARLING_ACCESSIBILITY' "$scratch/axstage/OpenSwiftUICore/A.swift"
 for condition in '#if canImport(Accessibility) && os(macOS)' '#elseif canImport( Accessibility )' '#if canImport(Accessibility, _version: 1)'; do
 	printf '%s\n' "$condition" > "$scratch/ax/OpenSwiftUICore/A.swift"
 	if python3 "$dir/stage/stage-as-swiftui.py" "$scratch/ax" "$scratch/axstage" > /dev/null 2>&1; then
