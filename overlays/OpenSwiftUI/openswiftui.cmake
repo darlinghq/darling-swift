@@ -481,9 +481,10 @@ if (TARGET swiftMetal)
 endif()
 set(osui_link_libraries ${osui_stub_targets} clang_rt_osx)
 set(osui_link_dependencies swiftSymbols swiftCombine ${osui_stub_targets})
-# darling builds Accessibility after this directory, and only with the GUI stubs, so it is a dependency of the targets and
-# not of MODULES. The define turns on the code that stage/stage-as-swiftui.py guards with it.
-if (COMPONENT_gui_stubs)
+# Accessibility is built after this directory, so only the targets depend on it: a changed module does not recompile
+# SwiftUI. The define turns on the code that stage/stage-as-swiftui.py guards with it.
+if (COMPONENT_gui_stubs AND NOT "fw-Accessibility" IN_LIST DARLING_SKIP_UNITS
+		AND EXISTS "${DARLING_TOP_DIRECTORY}/src/frameworks/Accessibility/src/AccessibilityCharts.swift")
 	osui_stub(Accessibility A)
 	list(APPEND osui_link_libraries OpenSwiftUIStubAccessibility)
 	list(APPEND osui_link_dependencies OpenSwiftUIStubAccessibility Accessibility_lipo)
