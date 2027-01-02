@@ -64,8 +64,7 @@ extension AttributedString {
 
     @_disfavoredOverload
     public init<S : AttributeScope>(localized resource: LocalizedStringResource, including scope: S.Type) {
-        let format = resource._bundle?.localizedString(forKey: resource.key, value: resource._defaultValue._key, table: resource.table) ?? resource._defaultValue._key
-        self = resource._defaultValue._localizedAttributedString(format, options: [], locale: resource.locale, scope: scope)
+        self = resource._defaultValue._localizedAttributedString(resource._localizedFormat, options: [], locale: resource.locale, scope: scope)
     }
 }
 
