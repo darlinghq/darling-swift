@@ -69,6 +69,15 @@ both(resource("n %lld", "n \(0)", pluralURL, Locale(identifier: "de")), "de.othe
 both(resource("n %lld", "n \(0)", pluralURL, Locale(identifier: "en")), "en.other 0", "plural, locale en")
 both(resource("n %lld", "n \(0)", pluralURL, Locale(identifier: "fr")), "en.one 0", "plural, locale fr, English table")
 
+// A plural beside an argument that Markdown would read: the argument stays as it is.
+let mixedURL = makeBundle("mixed.bundle", ["en"]) { _ in
+    ["Localizable.stringsdict": ["%@ %lld": [
+        "NSStringLocalizedFormatKey": "%1$@ %2$#@v@",
+        "v": ["NSStringFormatSpecTypeKey": "NSStringPluralRuleType", "NSStringFormatValueTypeKey": "lld",
+              "one": "%lld item", "other": "%lld items"]]]]
+}
+both(resource("%@ %lld", "\("*a*") \(2)", mixedURL, Locale(identifier: "en")), "*a* 2 items", "plural beside a string")
+
 let bundle = Bundle(url: url)!
 check(String(localized: "k", bundle: bundle, locale: Locale(identifier: "de")),
       String(localized: "k", bundle: bundle), "String(localized:locale:) does not choose the localization")
