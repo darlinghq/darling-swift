@@ -164,6 +164,7 @@ class DrawnInputView: UIView {
 	// Overridden by the view that has the layer.
 	fileprivate func send(_ event: CAHostingLayerEvent) -> Bool { false }
 	fileprivate func cancelPresses() {}
+	fileprivate func containsHit(at point: CGPoint) -> Bool { false }
 
 	// True keeps the whole touch; the host passes a refused one on. An action may run, and remove the host, inside send.
 	func began(_ touches: Set<UITouch>, on host: UIView) -> Bool {
@@ -200,8 +201,17 @@ class DrawnInputView: UIView {
 		return true
 	}
 
-	// A touch the host has not seen counts as not followed: the layer can't be hit-tested without sending it a press.
+	// A touch the host has not seen counts as not followed so non-interactive content under the toolbar still allows window dragging.
 	func follows(_ touch: UITouch) -> Bool { touch === tracked }
+
+	func hostHitTest(_ point: CGPoint, on host: UIView, superResult: UIView?) -> UIView? {
+		guard let hit = superResult else { return nil }
+		if hit !== host { return hit }
+		if let backgroundColor = host.backgroundColor, backgroundColor.cgColor.alpha > 0.01 {
+			return host
+		}
+		return containsHit(at: host.convert(point, to: self)) ? host : nil
+	}
 
 	private func cancel() {
 		tracked = nil
@@ -242,6 +252,16 @@ private final class DrawnContentView<Content: View>: DrawnInputView {
 	override func send(_ event: CAHostingLayerEvent) -> Bool { hosting.send(event: event) }
 
 	override func cancelPresses() { hosting.cancelMousePresses() }
+
+	override func containsHit(at point: CGPoint) -> Bool {
+		if hosting.frame != bounds {
+			CATransaction.begin()
+			CATransaction.setDisableActions(true)
+			hosting.frame = bounds
+			CATransaction.commit()
+		}
+		return hosting.hitTest(point) != nil
+	}
 
 	override func layoutSubviews() {
 		super.layoutSubviews()
@@ -304,6 +324,12 @@ private final class ControllerRootView: UIView {
 	}
 
 	private var input: DrawnInputView? { content?()?.view as? DrawnInputView }
+
+	override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+		let hit = super.hitTest(point, with: event)
+		guard let input else { return hit }
+		return input.hostHitTest(point, on: self, superResult: hit)
+	}
 
 	override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
 		if input?.began(touches, on: self) != true {

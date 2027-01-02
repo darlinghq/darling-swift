@@ -175,6 +175,12 @@ open class _UIHostingView<Content: View>: UIView {
 
 	private var input: DrawnInputView? { mounted?.view as? DrawnInputView }
 
+	open override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+		let hit = super.hitTest(point, with: event)
+		guard let input else { return hit }
+		return input.hostHitTest(point, on: self, superResult: hit)
+	}
+
 	open override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
 		if input?.began(touches, on: self) != true {
 			super.touchesBegan(touches, with: event)

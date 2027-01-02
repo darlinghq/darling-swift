@@ -488,6 +488,50 @@ struct Main {
 		passing.removeFromSuperview()
 	}
 
+	@MainActor static func testHitTestPassThrough(_ root: UIView) {
+		let container = UIView(frame: CGRect(x: 0, y: 0, width: 120, height: 120))
+		root.addSubview(container)
+
+		let behind = UIView(frame: CGRect(x: 0, y: 0, width: 120, height: 120))
+		container.addSubview(behind)
+
+		// 1. Spacer passes through to view behind; interactive view returns the host.
+		let overlay = _UIHostingView(rootView: VStack(spacing: 0) {
+			Spacer().frame(width: 120, height: 60)
+			Color.red.frame(width: 120, height: 60).onTapGesture {}
+		})
+		overlay.frame = CGRect(x: 0, y: 0, width: 120, height: 120)
+		container.addSubview(overlay)
+		// Pre-layout hitTest (before spin/layoutSubviews) must still sync hosting.frame and hit-test accurately.
+		check(container.hitTest(CGPoint(x: 60, y: 30), with: nil) === behind,
+		      "hitTest over Spacer passes through before layoutSubviews")
+		check(container.hitTest(CGPoint(x: 60, y: 90), with: nil) === overlay,
+		      "hitTest over interactive SwiftUI content returns host before layoutSubviews")
+		spin(0.1)
+		check(container.hitTest(CGPoint(x: 60, y: 30), with: nil) === behind,
+		      "hitTest over Spacer passes through after layoutSubviews")
+		check(container.hitTest(CGPoint(x: 60, y: 90), with: nil) === overlay,
+		      "hitTest over interactive SwiftUI content returns host after layoutSubviews")
+
+		// 2. Opaque backgroundColor on host intercepts hits even over Spacer.
+		overlay.backgroundColor = .white
+		check(container.hitTest(CGPoint(x: 60, y: 30), with: nil) === overlay,
+		      "opaque host backgroundColor intercepts hitTest over Spacer")
+		overlay.backgroundColor = nil
+
+		// 3. allowsHitTesting(false) passes through via UIHostingController.
+		let hc = UIHostingController(rootView: Color.blue.frame(width: 120, height: 120).allowsHitTesting(false))
+		hc.view.frame = CGRect(x: 0, y: 0, width: 120, height: 120)
+		overlay.removeFromSuperview()
+		container.addSubview(hc.view)
+		spin(0.1)
+		check(container.hitTest(CGPoint(x: 60, y: 60), with: nil) === behind,
+		      "UIHostingController with allowsHitTesting(false) passes hitTest through")
+
+		hc.view.removeFromSuperview()
+		container.removeFromSuperview()
+	}
+
 	@MainActor static func run(_ root: UIView) {
 		testClicks(root)
 		testDragAndMiss(root)
@@ -495,6 +539,7 @@ struct Main {
 		testRemoval(root)
 		testHeldBackBegan(root)
 		testOwnViewAndCell(root)
+		testHitTestPassThrough(root)
 		testWindowDrag(root)
 		print(failures == 0 ? "PASS: swiftuiuikit_input (\(checks) checks)"
 		      : "FAIL: swiftuiuikit_input (\(failures)/\(checks) failed)")
