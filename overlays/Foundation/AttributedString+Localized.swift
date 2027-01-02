@@ -76,8 +76,10 @@ extension String.LocalizationValue {
 
         // Specifiers become private-use scalars the format doesn't contain, so Markdown can't read their `*`s.
         let scalars = format.unicodeScalars
-        let used = Set(scalars)
-        var candidates = (UInt32(0xF0000)...0xFFFFD).lazy.compactMap { Unicode.Scalar($0) }.filter { !used.contains($0) }.makeIterator()
+        var candidates = Self._unusedScalars(scalars)
+        if _FormatSpecifier.all(in: scalars).contains(where: { $0.format.contains("#") && $0.text.last == "@" }) {
+            return _stringsdictAttributedString(format, markers: &candidates, options: options, locale: locale, scope: scope, markdownOptions: markdownOptions)
+        }
         var specifiers: [Unicode.Scalar : _FormatSpecifier] = [:]
         var protected = String.UnicodeScalarView()
         var rest = scalars.startIndex
@@ -104,6 +106,55 @@ extension String.LocalizationValue {
             if let specifier = specifiers[parsed.unicodeScalars[i]] {
                 result.append(parsed[copied..<i])
                 result.append(_replacement(for: specifier, attributes: parsed[i..<next].runs.first!.attributes, nextArgument: &nextArgument, options: options, locale: locale))
+                copied = next
+            }
+            i = next
+        }
+        result.append(parsed[copied...])
+        return result
+    }
+
+    /// Private-use scalars that `scalars` doesn't contain.
+    private static func _unusedScalars(_ scalars: String.UnicodeScalarView) -> AnyIterator<Unicode.Scalar> {
+        let used = Set(scalars)
+        var unused = (UInt32(0xF0000)...0xFFFFD).lazy.compactMap { Unicode.Scalar($0) }.filter { !used.contains($0) }.makeIterator()
+        return AnyIterator { unused.next() }
+    }
+
+    /// A format with stringsdict variables (`%#@name@`) can only be expanded by NSString, from the localized format as a
+    /// whole. Strings and objects go in as markers, so that Markdown doesn't read what they contain. Numbers are formatted
+    /// by NSString, which needs them for the plural rule, and get no `replacementIndex`.
+    private func _stringsdictAttributedString<S : AttributeScope>(_ format: String, markers candidates: inout AnyIterator<Unicode.Scalar>, options: AttributedString.FormattingOptions, locale: Locale, scope: S.Type, markdownOptions: AttributedString.MarkdownParsingOptions) -> AttributedString {
+        var marked = self
+        var markers: [Unicode.Scalar : Int] = [:]
+        for (index, argument) in _arguments.enumerated() where _attributedArguments[index] != nil || argument is String || type(of: argument as Any) is AnyClass {
+            guard let marker = candidates.next() else { preconditionFailure("no private-use scalar left for an argument") }
+            markers[marker] = index
+            marked._arguments[index] = String(Character(marker))
+        }
+        let parsed = Self._parse(marked._formatted(format, locale: locale), scope: scope, options: markdownOptions)
+
+        var result = AttributedString()
+        var copied = parsed.startIndex
+        var i = parsed.unicodeScalars.startIndex
+        while i < parsed.unicodeScalars.endIndex {
+            let next = parsed.unicodeScalars.index(after: i)
+            if let index = markers[parsed.unicodeScalars[i]] {
+                let attributes = parsed[i..<next].runs.first!.attributes
+                var replacement: AttributedString
+                if let attributed = _attributedArguments[index] {
+                    replacement = attributed.string
+                    if !attributed.options.contains(.insertAttributesWithoutMerging) {
+                        replacement.mergeAttributes(attributes, mergePolicy: .keepCurrent)
+                    }
+                } else {
+                    replacement = AttributedString(String(format: "%@", locale: locale, arguments: [_arguments[index]]), attributes: attributes)
+                }
+                if options.contains(.applyReplacementIndexAttribute) {
+                    replacement.replacementIndex = index + 1
+                }
+                result.append(parsed[copied..<i])
+                result.append(replacement)
                 copied = next
             }
             i = next
